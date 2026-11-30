@@ -1,4 +1,4 @@
-# Builds, tests and publishes the Maviray.Pdf NuGet package to GitHub Packages.
+# Builds, tests and publishes the NuGet packages, Maviray.Pdf and Maviray.Pdf.Fonts.Default, to GitHub Packages.
 #
 # - Every push to main (an approved, merged pull request) publishes a release and tags it vX.Y.Z.
 # - A repository admin can run it by hand on any branch to publish a pre-release package of that branch.
@@ -81,7 +81,18 @@ jobs:
           dotnet build --no-restore -c "$CONFIGURATION"
           -p:Version="$VERSION" -p:AssemblyVersion="$ASSEMBLY_VERSION" -p:FileVersion="$FILE_VERSION"
 
+      # A release runs the same PDF and font checks as a pull request, and can't skip them (spec D-12, F-14).
+      - name: Install the PDF and font validators
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qpdf poppler-utils python3-fonttools
+          qpdf --version
+          pdftoppm -v
+          python3 -c "import fontTools; print('fontTools', fontTools.version)"
+
       - name: Test
+        env:
+          MAVIRAY_PDF_REQUIRE_VALIDATORS: true
         run: dotnet test --no-build -c "$CONFIGURATION"
 
       - name: Pack

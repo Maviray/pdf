@@ -2,7 +2,7 @@
 
 A fully managed .NET library for generating PDF documents from C# code. You compose documents through a fluent layout API, and every layer is written in C#: the PDF writer, the font parser and subsetter, text layout, image handling and the layout engine.
 
-> **Status: early development.** Version 0.0.1 contains only the build and publishing set-up: the `Maviray.Pdf` package exists but has no PDF features yet. The [design document](docs/design/Maviray.Pdf-Design-Document.md) is a draft (v0.2). The next milestone is P0 Foundations: the PDF object model, a streaming writer, and a hello-world file that opens cleanly in every major viewer.
+> **Status: early development.** The published version is [0.1.0](docs/releases/0.1.0/README.md), the first with a public API. It brings the PDF writer, embedded TrueType fonts, text layout and the fluent layout API that [A first document](#a-first-document) shows. Before 1.0, any release may change the API. The [design document](docs/design/Maviray.Pdf-Design-Document.md) is a draft (v0.6).
 
 ## Why fully managed
 
@@ -35,7 +35,7 @@ Version 1 targets data-driven business documents in European languages: invoices
 
 ## Planned API
 
-This is the shape the design document proposes. Names and details may change before P1.
+This is the v1 API as the design document (draft v0.6) describes it. Release 0.1.0 has pages, containers, text and fonts; tables and images come in P2, so the table below doesn't work yet.
 
 ```csharp
 FontRegistry.Default.Register("Inter", File.OpenRead("Inter-Regular.ttf"));
@@ -47,7 +47,7 @@ Document.Create(doc =>
 
     doc.Page(page =>
     {
-        page.Size(PageSizes.A4);
+        page.Size(PageSize.A4);
         page.Margin(20, Unit.Millimetre);
         page.DefaultTextStyle(t => t.FontFamily("Inter").FontSize(10));
 
@@ -59,7 +59,7 @@ Document.Create(doc =>
             col.Item().Text(customer.Name).Bold();
             col.Item().Table(table =>
             {
-                table.Columns(c => { c.Relative(3); c.Constant(80); });
+                table.Columns(c => { c.Flex(3); c.Fixed(80); });
                 table.Header(h => { h.Cell().Text("Item"); h.Cell().AlignRight().Text("Amount"); });
                 foreach (var line in invoice.Lines)
                 {
@@ -71,10 +71,10 @@ Document.Create(doc =>
 
         page.Footer().AlignCenter().Text(t =>
         {
-            t.Span("Page "); t.CurrentPageNumber(); t.Span(" of "); t.TotalPages();
+            t.Span("Page "); t.PageNumber(); t.Span(" of "); t.PageCount();
         });
     });
-}).GeneratePdf(outputStream);
+}).Save(outputStream);
 ```
 
 ## Architecture
@@ -105,19 +105,19 @@ The [design document](docs/design/Maviray.Pdf-Design-Document.md) covers the det
 | --- | --- |
 | P0 · Foundations | PDF object model, streaming writer, content-stream builder, text in the standard 14 fonts; solution layout and CI |
 | P1 · MVP layout | Fluent API, pages with header and footer, core containers, rich text across pages, TrueType subsetting, page numbers |
-| P2 · Business documents | Tables, images, keep-together rules, components, font fallback, vector canvas |
+| P2 · Business documents | Tables, images, keep-together rules, components, font fallback, justified text, vector canvas, PDF/A-2b and PDF/A-3b with embedded e-invoice XML (ZUGFeRD, Factur-X) |
 | P3 · Typography and navigation | Kerning, ligatures, hyphenation, OpenType CFF fonts, links, bookmarks, table of contents |
-| P4 · Compliance | PDF/A-2b and PDF/A-3b, embedded e-invoice XML (ZUGFeRD, Factur-X) |
-| P5 · Advanced | Tagged PDF and PDF/UA, AES-256 encryption, SVG subset, right-to-left text |
+| P4 · Output and colour | Cross-reference streams and object streams, ICC profiles from images, CMYK colour |
+| P5 · Advanced | Tagged PDF and PDF/UA, AES-256 encryption, SVG subset, right-to-left and complex scripts |
 
-Each phase ends at a gate with a testable criterion; the design document lists them. Phases have no dates yet. We size them after P0.
+Each phase ends at a gate with a testable criterion; the design document lists them. Phases have no dates yet.
 
 ## Dependency policy
 
 - **The core package ships with nothing else.** It references no NuGet packages and no native libraries, and makes no P/Invoke calls.
 - **Trimming and Native AOT stay safe.** No runtime reflection and no dynamic code generation.
 - **Tooling is allowed, because it never ships.** Test, benchmark and fuzzing tools are fine in test projects.
-- **External validators check our output in CI.** These are qpdf, poppler (`pdftoppm`, `pdftotext`) and veraPDF.
+- **External validators check our output in CI.** These are qpdf and poppler (`pdftoppm`, `pdftotext`, `pdffonts`), and fontTools for the font parser. veraPDF joins with PDF/A in P2.
 - **Optional features go in add-on packages,** such as `Maviray.Pdf.Fonts.System` for system font discovery. This keeps the core small.
 
 ## Getting started
@@ -133,13 +133,74 @@ dotnet test
 
 Packages are published to GitHub Packages. [Versions and packages](docs/versions-and-packages.md) explains how to add the feed and how versions are numbered.
 
+### A first document
+
+This method writes a one-page invoice. It needs the `Maviray.Pdf` and `Maviray.Pdf.Fonts.Default` packages, and `using Maviray.Pdf;`. `RegisterNotoSans()` adds Noto Sans, the family of the default text style, to the process-wide font registry; a second call does nothing. Noto Sans is licensed under the SIL Open Font License.
+
+```csharp
+static void SaveInvoice(string path)
+{
+    FontRegistry.Default.RegisterNotoSans();
+
+    (string Item, string Amount)[] lines =
+    [
+        ("Server maintenance, November", "€1,200.00"),
+        ("Backup storage, 2 TB", "€80.00"),
+        ("Support, 6 hours × €95.00", "€570.00"),
+    ];
+
+    Document.Create(document =>
+    {
+        document.Metadata(metadata => metadata.Title("Invoice 2026-0042").Author("Maviray GmbH").Language("en-GB"));
+        document.Page(page =>
+        {
+            page.Size(PageSize.A4);
+            page.Margin(20, Unit.Millimetre);
+            page.DefaultTextStyle(style => style.FontSize(10));
+
+            page.Header().PaddingBottom(12).Text("Invoice 2026-0042").FontSize(20).Bold();
+
+            page.Content().Column(column =>
+            {
+                column.Spacing(6);
+                column.Item().Text("Maviray GmbH · Musterstraße 1 · 10115 Berlin").FontColor(Color.FromHex("#666666"));
+                column.Item().PaddingTop(12).BorderBottom(1, Color.Black).Row(row =>
+                {
+                    row.Flex().Text("Item").Bold();
+                    row.Fixed(100).AlignRight().Text("Amount").Bold();
+                });
+                foreach (var (item, amount) in lines)
+                {
+                    column.Item().Row(row =>
+                    {
+                        row.Flex().Text(item);
+                        row.Fixed(100).AlignRight().Text(amount);
+                    });
+                }
+
+                column.Item().BorderTop(1, Color.Black).AlignRight().Text("Total: €1,850.00").Bold();
+            });
+
+            page.Footer().AlignCenter().Text(text =>
+            {
+                text.Span("Page ");
+                text.PageNumber();
+                text.Span(" of ");
+                text.PageCount();
+            });
+        });
+    }).Save(path);
+}
+```
+
 ## Repository layout
 
 | Path | Contents |
 | --- | --- |
 | `src/Maviray.Pdf/` | The library |
+| `src/Maviray.Pdf.Fonts.Default/` | The default fonts package: Noto Sans and `RegisterNotoSans()` |
 | `tests/Maviray.Pdf.Tests/` | Its tests |
-| `docs/` | The design document (draft v0.2), and how versions and packages work |
+| `docs/` | The design document (draft v0.6), the release records, the QA material, and how versions and packages work |
 | `.github/workflows/` | The build check for pull requests, and package publishing |
 | `GitVersion.yml` | The version rules |
 | `global.json`, `nuget.config`, `Directory.Packages.props` | The SDK version, the package source and the package versions |

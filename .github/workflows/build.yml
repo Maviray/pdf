@@ -43,5 +43,38 @@ jobs:
       - name: Build
         run: dotnet build --no-restore -c "$CONFIGURATION"
 
+      # The tests check every generated PDF, and every font the parser reads, with tools we didn't write (spec D-11, F-13).
+      - name: Install the PDF and font validators
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qpdf poppler-utils python3-fonttools
+          qpdf --version
+          pdftoppm -v
+          python3 -c "import fontTools; print('fontTools', fontTools.version)"
+
       - name: Test
+        env:
+          # A missing validator fails the run instead of skipping its checks.
+          MAVIRAY_PDF_REQUIRE_VALIDATORS: true
         run: dotnet test --no-build -c "$CONFIGURATION"
+
+      # The text engine must not depend on ICU (spec T-01), so its tests run a second time with globalization
+      # invariant. A namespace filter matches exactly, so the text namespace and its sub-namespaces are both named.
+      - name: Test the text engine without ICU
+        env:
+          DOTNET_SYSTEM_GLOBALIZATION_INVARIANT: true
+          MAVIRAY_PDF_REQUIRE_VALIDATORS: true
+        run: >-
+          dotnet test --no-build -c "$CONFIGURATION"
+          --filter-namespace "Maviray.Pdf.Tests.Text"
+          --filter-namespace "Maviray.Pdf.Tests.Text.*"
+
+      # The PDFs and renders the tests wrote, for checking by hand in Acrobat, Chrome and Firefox (spec D-13).
+      - name: Upload the generated PDFs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: generated-pdfs
+          path: tests/**/bin/**/generated/
+          if-no-files-found: warn
+          retention-days: 14

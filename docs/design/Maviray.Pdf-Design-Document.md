@@ -1,6 +1,6 @@
 # Maviray.Pdf — Fully Managed .NET PDF Generation Library
 
-**Design Document · Draft v0.2** · Nov 19, 2026 · Yan Doldonov
+**Design Document · Draft v0.6** · Nov 23, 2026 · Yan Doldonov
 
 ## Summary
 
@@ -15,11 +15,24 @@ Why fully managed:
 
 The trade-off is that we own the hard parts that Skia and HarfBuzz would otherwise provide: font subsetting, text shaping and line breaking. Scope control is therefore the main risk, and the roadmap is built around it.
 
-This is draft v0.2. It records four decisions taken since v0.1: the name Maviray.Pdf, a revenue-gated licence, a public source repository, and net10.0 as the only target framework. It is the input for the functional specification and, later, the implementation plan. Decisions still open are collected under Open questions.
+This is draft v0.6. Draft v0.2 recorded four decisions: the name Maviray.Pdf, a revenue-gated licence, a public source repository, and net10.0 as the only target framework. Draft v0.3 settled the questions that were still open:
+
+- the one document that defines v1;
+- API naming, the default unit and a default font;
+- when PDF/A-3 and PDF/UA arrive;
+- that only the fluent API is public.
+
+Draft v0.4 takes in the [P1 fonts spec](../releases/0.1.0/specs/2026-11-20-p1-fonts-design.md): the PDF writer uses the font engine, a subset gets one glyph per glyph and character, and a subset keeps a fixed list of tables. It also moves Layers out of FR-06 to P2, where the element catalog already had it.
+
+Draft v0.5 takes in the [P1 text spec](../releases/0.1.0/specs/2026-11-23-p1-text-design.md). NFC normalization comes from the library's own implementation, because .NET's depends on ICU. Line metrics come from `OS/2` when the font asks for that, and a word too wide for its line breaks between grapheme clusters. The packages also carry the notice for the Unicode data.
+
+Draft v0.6 takes in the [P1 layout spec](../releases/0.1.0/specs/2026-11-23-p1-layout-design.md). It fixes the public names, which the example below now uses. The layout engine's protocol gets names of its own and `double` lengths. In P1 only the Text element caches, and missing faces aren't synthesized.
+
+It is the input for the functional specification and, later, the implementation plan. Open questions records every answer, and the questions deferred to the phase that needs them.
 
 ## Goals and non-goals
 
-Version 1 targets data-driven business documents in European languages: invoices, reports, contracts, certificates and policy summaries.
+Version 1 targets data-driven business documents in European languages: invoices, reports, contracts, certificates and policy summaries. One of them defines "done": a multi-page German invoice (see Driving document).
 
 **Goals**
 
@@ -39,6 +52,23 @@ Version 1 targets data-driven business documents in European languages: invoices
 - Complex-script shaping (Arabic, Hebrew right-to-left, Indic). The text pipeline leaves room for it, but it is not built in v1.
 - AcroForm fields, form filling and digital signatures.
 - A visual (WYSIWYG) designer.
+- Creating or validating e-invoice XML (ZUGFeRD, Factur-X, XRechnung). The library embeds the XML that the caller supplies.
+
+## Driving document
+
+One real document defines "done" for P1 and P2: a multi-page invoice in German from a company to its business customers. It is kept in the repository with synthetic data, and the P1 and P2 gates are checked against it.
+
+| Part | Content | What it exercises | Phase |
+| --- | --- | --- | --- |
+| Header | Seller name and logo, invoice number and date, repeated on every page | Header slot, Row, Image | P1; logo in P2 |
+| Addresses | Seller and buyer address blocks side by side | Row, Text | P1 |
+| Line items | Position, description, quantity, unit price, VAT rate and amount, over several pages, with the column headings repeated on every page | Automatic paging. In P1 a Column of Rows, with the headings in the page header; from P2 a Table with a repeated header row | P1; Table in P2 |
+| Totals | Net amount, VAT per rate and gross amount, never split across pages | Keep-together | P2 |
+| Footer | "Seite X von Y", bank details, company registration | Footer slot, page number, total pages | P1 |
+| Languages | German throughout; Turkish and Cyrillic names in the buyer data and item descriptions | Subsetting, ToUnicode, text extraction | P1 |
+| E-invoice | Factur-X / ZUGFeRD XML from the caller, embedded in a PDF/A-3b file | PDF/A-3b, embedded files, XMP | P2 |
+
+An invoice was chosen over a policy summary because it needs most of P1 and P2: paging, repeated headings, page totals, a logo, keep-together totals and mixed scripts. It also leads straight to e-invoicing. Companies in Germany with more than EUR 800,000 annual turnover must issue structured e-invoices to business customers from January 2027, all companies from 2028, and ZUGFeRD is one of the accepted formats.
 
 ## Requirements
 
@@ -53,7 +83,7 @@ There are 35 starting requirements, each with an ID that the spec and the tests 
 | FR-03 | Header, content and footer slots; header and footer repeat on every page | Must | P1 |
 | FR-04 | Automatic paging: any element tree flows across as many pages as needed | Must | P1 |
 | FR-05 | Current page number and total page count inside text | Must | P1 |
-| FR-06 | Containers: Column, Row (fixed, relative and auto widths), Padding, Align, Width/Height constraints, Background, Border, Layers | Must | P1 |
+| FR-06 | Containers: Column, Row (fixed, relative and auto widths), Padding, Align, Width/Height constraints, Background, Border. Layers follows in P2 | Must | P1 |
 | FR-07 | Rich text spans: family, size, weight, italic, colour, underline, strikethrough, letter spacing, line height; left, center, right and justified alignment | Must | P1 (justify P2) |
 | FR-08 | Embedded, subsetted TrueType (glyf) fonts with a ToUnicode map | Must | P1 |
 | FR-09 | Clear layout errors: content that can never fit throws an exception naming the element path | Must | P1 |
@@ -68,7 +98,7 @@ There are 35 starting requirements, each with an ID that the spec and the tests 
 | FR-18 | Hyphenation for German, English, Russian and Turkish | Should | P3 |
 | FR-19 | Hyperlinks (external and internal), bookmarks, table of contents with page numbers | Should | P3 |
 | FR-20 | OpenType CFF (.otf) fonts | Should | P3 |
-| FR-21 | PDF/A-2b and PDF/A-3b, including embedded files such as ZUGFeRD or Factur-X invoice XML | Should | P4 |
+| FR-21 | PDF/A-2b and PDF/A-3b, including embedded files such as ZUGFeRD or Factur-X invoice XML | Must | P2 |
 | FR-22 | Tagged PDF and PDF/UA conformance | Could | P5 |
 | FR-23 | Encryption and permissions (AES-256) | Could | P5 |
 | FR-24 | SVG subset | Could | P5 |
@@ -107,12 +137,15 @@ flowchart TD
     api --> tree --> layout --> canvas --> writer
     layout --> text --> fonts
     canvas --> fonts
+    writer --> fonts
     writer --> images
 
     style layout stroke-width:3px
 ```
 
 Arrows run from caller to callee. The canvas is the seam between layout and output: the null canvas serves the layout pass, the recording canvas serves tests, and the PDF canvas produces the file.
+
+**Only the fluent API is public.** The element tree, layout engine, canvas, writer and the three shared services are `internal`. Tests reach them through `InternalsVisibleTo`. A type below the fluent layer becomes public only where the API needs it, such as the drawing surface of the Canvas element in P2. P0 therefore ships no public API, and the first public API arrives with P1.
 
 ## Public API design
 
@@ -128,14 +161,14 @@ Document.Create(doc =>
 
     doc.Page(page =>
     {
-        page.Size(PageSizes.A4);
+        page.Size(PageSize.A4);
         page.Margin(20, Unit.Millimetre);
         page.DefaultTextStyle(t => t.FontFamily("Inter").FontSize(10));
 
         page.Header().Row(row =>
         {
-            row.RelativeItem().Text("Rechnung").FontSize(20).Bold();
-            row.ConstantItem(120).Image(logoBytes);
+            row.Flex().Text("Rechnung").FontSize(20).Bold();
+            row.Fixed(120).Image(logoBytes);
         });
 
         page.Content().PaddingVertical(12).Column(col =>
@@ -144,7 +177,7 @@ Document.Create(doc =>
             col.Item().Text(customer.Name).Bold();
             col.Item().Table(table =>
             {
-                table.Columns(c => { c.Relative(3); c.Constant(80); });
+                table.Columns(c => { c.Flex(3); c.Fixed(80); });
                 table.Header(h => { h.Cell().Text("Position"); h.Cell().AlignRight().Text("Betrag"); });
                 foreach (var line in invoice.Lines)
                 {
@@ -156,10 +189,10 @@ Document.Create(doc =>
 
         page.Footer().AlignCenter().Text(t =>
         {
-            t.Span("Seite "); t.CurrentPageNumber(); t.Span(" von "); t.TotalPages();
+            t.Span("Seite "); t.PageNumber(); t.Span(" von "); t.PageCount();
         });
     });
-}).GeneratePdf(outputStream);
+}).Save(outputStream);
 ```
 
 **API principles**
@@ -168,33 +201,33 @@ Document.Create(doc =>
 - **One child per container, many per layout element.** Column, Row, Table and Layers take a descriptor callback; everything else wraps one child.
 - **Text has its own descriptor.** `Text(...)` returns a span descriptor for style chaining. `Text(t => ...)` builds rich text from spans, page numbers and links.
 - **Components.** `IComponent.Compose(IContainer)` packages reusable blocks such as an address box or a totals table. Dynamic components are called again on every page.
-- **Units.** Points (1/72 inch) internally; helpers accept millimetres, centimetres and inches.
-- **Colours.** A `Color` struct for RGB with hex parsing; CMYK is added with PDF/A and print profiles.
+- **Units.** Points (1/72 inch) are the default in the public API and the only unit inside the library. Every size parameter also has an overload that takes a `Unit`: millimetres, centimetres or inches.
+- **Colours.** A `Color` struct for RGB with hex parsing; CMYK is added in P4.
 - **Settings.** Document-level options: PDF version, conformance level, compression level, deterministic mode, layout diagnostics.
-- **Output.** `GeneratePdf(Stream)`, `GeneratePdf(string path)` and `byte[] GeneratePdf()`. Generation is synchronous and CPU-bound. An async overload only wraps stream writes.
+- **Output.** `Save(Stream)`, `Save(string path)` and `byte[] ToBytes()`. Generation is synchronous and CPU-bound. An async overload only wraps stream writes.
 - **Errors.** Content that can never fit throws `LayoutException` with the element path, for example `Page 3 > Content > Column[2] > Table > Row 14`.
 
-The API shape deliberately resembles QuestPDF so users can migrate easily. The implementation must be clean-room (see Packaging and licensing).
+The API shape deliberately resembles QuestPDF so users can migrate easily. Generic layout terms such as Column, Row, Padding, Text and Table stay. Names that are distinctive to QuestPDF get names of our own, for example ShowEntire, EnsureSpace, ShowOnce, SkipOnce, RelativeItem and ConstantItem. The P1 layout spec fixes the public names, and this document uses them. The names of P2 and later elements are still working names, fixed by the spec of their phase. The implementation must be clean-room (see Packaging and licensing).
 
 ## Layout engine
 
 The layout engine runs a two-phase protocol. Each element is first measured against the space available, then drawn. Measuring reports whether the element fits fully, fits partly, or does not fit at all. Paging, splitting and keep-together rules all follow from that single contract.
 
 ```csharp
-public enum SpacePlanKind { Wrap, PartialRender, FullRender }
+public enum Fit { None, Partial, Full }
 
-public readonly record struct SpacePlan(SpacePlanKind Kind, float Width, float Height);
+public readonly record struct Measurement(Fit Fit, double Width, double Height);
 
 public abstract class Element
 {
     // Pure: may run many times per page and must not change state.
-    public abstract SpacePlan Measure(Size available, LayoutContext context);
+    public abstract Measurement Measure(Size available, LayoutContext context);
 
     // Commits: draws what fits and advances the element's cursor.
     public abstract void Draw(Size available, DrawContext context);
 
     // Restores the initial state before a new generation pass.
-    public virtual void ResetState() { }
+    public virtual void Reset() { }
 
     public virtual IReadOnlyList<Element> Children => [];
 }
@@ -202,17 +235,17 @@ public abstract class Element
 
 **Contract**
 
-- **FullRender:** everything remaining fits in the returned width and height.
-- **PartialRender:** part fits. `Draw` renders that part, and the rest continues on the next page.
-- **Wrap:** nothing fits here, so the parent moves the element to the next page.
+- **Full:** everything remaining fits in the returned width and height.
+- **Partial:** part fits. `Draw` renders that part, and the rest continues on the next page.
+- **None:** nothing fits here, so the parent moves the element to the next page.
 - `Measure` has no side effects and gives the same answer for the same state and size. That is what makes caching safe.
 - A returned size never exceeds the available size.
-- After a PartialRender, `Draw` must consume at least one unit (a line, a row, a child). Otherwise the engine stops with a no-progress error rather than looping forever.
+- After a Partial, `Draw` must consume at least one unit (a line, a row, a child). Otherwise the engine stops with a no-progress error rather than looping forever.
 
 **Generation passes**
 
-1. **Layout pass.** Runs the paging loop against a null canvas. It counts pages and records the positions of named sections for total pages, tables of contents and internal links. No text encoding or image work is done.
-2. **Reset.** Calls `ResetState` on the whole tree.
+1. **Layout pass.** Runs the paging loop against a null canvas. It counts pages and records the positions of named sections for total pages, tables of contents and internal links. No text encoding or image work is done. When a page count shows in the text, the layout pass repeats until it ends with the count it showed, at most three times (P1 layout spec, L-04).
+2. **Reset.** Calls `Reset` on the whole tree.
 3. **Render pass.** Runs the loop again against the PDF canvas, with page totals and positions now known.
 
 If the tree uses no total-pages span, table of contents or forward link, the layout pass is skipped.
@@ -246,19 +279,19 @@ A page that ends with a partial fit loops back for the next page. Content that c
 | Table | Grid with header and footer rows and spans | Splits by row; tall rows split inside | P2 |
 | Image | Raster image with a fit mode | Never splits; moves to the next page | P2 |
 | Layers | Stacks children in z-order (watermarks, backgrounds) | Primary layer drives paging | P2 |
-| ShowEntire, EnsureSpace | Keep content together, or require minimum space | Turns a partial fit into Wrap | P2 |
+| ShowEntire, EnsureSpace | Keep content together, or require minimum space | Turns a partial fit into None | P2 |
 | ShowOnce, SkipOnce, ShowIf | Page-conditional visibility | Follows the child | P2 |
 | Canvas | User-drawn vector content of a fixed size | Never splits | P2 |
 | Section, Hyperlink | Named location for links and contents; clickable area | Follows the child | P3 |
 
 **Key algorithms**
 
-- **Column** measures children from its cursor, adds their heights, and stops at the first partial fit or Wrap. Spacing is added only between items on the same page. It returns Wrap only when its first remaining child wraps.
+- **Column** measures children from its cursor, adds their heights, and stops at the first Partial or None. Spacing is added only between items on the same page. It returns None only when its first remaining child does.
 - **Row** resolves widths in order: constant, then auto (the child measured at unlimited width), then relative shares of the rest. Its height is the tallest unfinished cell. If any cell wraps, the whole row wraps. A cell that finished on an earlier page draws nothing on later pages.
-- **Text** lays out lines once per width and caches them. Measuring counts how many lines from the cursor fit; zero lines means Wrap.
+- **Text** lays out lines once per width and caches them. Measuring counts how many lines from the cursor fit; zero lines means None.
 - **Impossible content.** An element that wraps on a fresh, empty page can never fit, so the engine throws `LayoutException`. ShowEntire on content taller than a page falls back to splitting and logs a warning.
 
-**Caching and diagnostics.** Measure results are cached per element by available size and state version, and `Draw` invalidates them. A debug mode draws element bounds and names on the page. Every layout exception reports the element path, the available size and the requested size.
+**Caching and diagnostics.** In P1 only the Text element caches: it keeps its line layout per width. Caching other measure results waits for the P3 benchmarks. A debug mode draws element bounds and names on the page. Every layout exception reports the element path, the available size and the requested size.
 
 ## Text and typography
 
@@ -266,20 +299,20 @@ Text is the largest engineering cost in a fully managed library, so v1 limits it
 
 **Pipeline**
 
-1. **Normalize.** Input strings are normalized to NFC and split into grapheme clusters (`StringInfo`, `Rune`), so a cluster is never broken.
+1. **Normalize.** Input strings are normalized to NFC by the library's own implementation of UAX #15, generated from the Unicode Character Database. .NET's `string.Normalize` isn't used, because it depends on ICU and changes nothing in invariant-globalization mode. The strings are then split into grapheme clusters with `StringInfo`, so a cluster is never broken.
 2. **Itemize.** Spans are cut into runs that share one style, one font (after fallback), one script and one direction.
 3. **Shape.** Each run maps code points to glyph IDs and advances.
     - v1: `cmap` lookup plus `hmtx` advances.
     - P3: pair kerning from GPOS (or the legacy `kern` table) and standard ligatures from GSUB.
     - P5: contextual shaping for Arabic and Hebrew behind the same `IShaper` interface.
-4. **Break lines.** Break opportunities follow Unicode UAX #14 (line breaking). v1 uses greedy filling; hyphenation (Liang patterns) arrives in P3. Optimal Knuth–Plass breaking is a later option.
-5. **Lay out lines.** Alignment, letter spacing, baseline and line height from `hhea`/`OS/2` metrics. Justification positions each word explicitly, because the PDF word-spacing operator (`Tw`) does not work with two-byte glyph encodings.
+4. **Break lines.** Break opportunities follow the default rules of Unicode UAX #14 (line breaking). v1 uses greedy filling, and breaks a word too wide for its line between grapheme clusters. Soft hyphens work from P1; hyphenation (Liang patterns) arrives in P3. Optimal Knuth–Plass breaking is a later option.
+5. **Lay out lines.** Alignment, letter spacing, baseline and line height. The metrics come from `OS/2`'s typographic values when the font sets `USE_TYPO_METRICS`, and from `hhea` otherwise. Letter spacing, and from P2 justification, position glyphs explicitly with `TJ`, because the PDF word-spacing operator (`Tw`) does not work with two-byte glyph encodings.
 6. **Page.** Lines are the unit of splitting across pages; widow and orphan control comes with P2.
 
 **Fonts**
 
 - **Registration only.** Fonts are registered from a stream, byte array or file path. The core never scans system fonts; that is a separate optional package. This is what keeps behaviour identical on servers, containers and WebAssembly.
-- **Matching.** Family, weight (100 to 900) and style, resolved to the nearest available face with CSS-style weight matching. Synthetic bold and italic are a fallback that logs a warning.
+- **Matching.** Family, weight (100 to 900) and style, resolved to the nearest available face with CSS-style weight matching. P1 synthesizes nothing: a missing face falls back to the nearest one and raises a diagnostic. Synthetic bold and italic may follow later.
 - **Fallback.** A style can name an ordered list of families, and each grapheme falls back to the first family that covers it. A glyph no font covers renders as `.notdef` and raises a diagnostic event.
 - **Parsed once.** A loaded font is immutable and shared across documents and threads. Subset state belongs to each document.
 - **Not in v1:** variable-font instancing, TrueType Collections (`.ttc`) and colour fonts. Each throws a clear `NotSupportedException`.
@@ -288,7 +321,7 @@ Text is the largest engineering cost in a fully managed library, so v1 limits it
 
 Every font is embedded as a subset containing only the glyphs the document uses, in a Type 0 font with Identity-H encoding. This is what makes any Unicode character printable and searchable, and it keeps files small.
 
-**Glyph IDs are assigned on first use.** When the PDF canvas first draws a glyph, it gets the next subset glyph ID (0 is reserved for `.notdef`). Content streams are written with those IDs immediately. The subset font is built once at the end, in the same order, so nothing has to be renumbered or rewritten.
+**Glyph IDs are assigned on first use.** When the PDF canvas first draws a glyph for a character, that pair gets the next subset glyph ID (0 is reserved for `.notdef`). A glyph that stands for two characters, such as a space and a no-break space, gets one ID for each, so each copies out as itself. Content streams are written with those IDs immediately. The subset font is built once at the end, in the same order, so nothing has to be renumbered or rewritten.
 
 **TrueType subset build (P1)**
 
@@ -296,7 +329,7 @@ Every font is embedded as a subset containing only the glyphs the document uses,
 2. **Rebuild `glyf` and `loca`.** Original glyph data is copied, component indices are remapped to subset IDs, and `loca` uses the long format.
 3. **Rebuild metrics.** `hmtx`, `hhea.numberOfHMetrics` and `maxp.numGlyphs` are rewritten for the subset.
 4. **Fix `head`.** Set `indexToLocFormat`, recompute table checksums and `checkSumAdjustment`.
-5. **Keep hinting.** Copy `cvt `, `fpgm` and `prep` unchanged, write `post` as format 3, and drop `cmap`, `kern`, GPOS and GSUB, which the PDF does not need.
+5. **Keep hinting.** Copy `cvt `, `fpgm`, `prep` and `gasp` unchanged, and write `post` as format 3. Drop every other table: `cmap`, `name`, `OS/2`, `kern`, GPOS and GSUB, which the PDF does not need, and `hdmx`, `LTSH` and `VDMX`, which would no longer match the glyph count.
 
 **PDF objects per font**
 
@@ -351,7 +384,7 @@ Images are passed through in their original encoding wherever PDF allows it. Dec
 | PNG, no transparency (grey, RGB, palette) | IDAT data embedded as-is with FlateDecode and the PNG predictor (`/Predictor 15`); palettes become an `/Indexed` colour space | P2 |
 | PNG with an alpha channel or `tRNS` | Decoded, then split into a colour image and an `/SMask` alpha image, both Flate-compressed | P2 |
 | PNG, 16-bit or interlaced | 16-bit kept at 16 bits per component; Adam7 interlacing decoded fully | P2 |
-| Embedded ICC profile | Written as an ICCBased colour space; needed for PDF/A | P4 |
+| Embedded ICC profile | Written as an ICCBased colour space. Until P4, PDF/A mode refuses a CMYK image, because it doesn't match the sRGB OutputIntent | P4 |
 | BMP, GIF, WebP, TIFF | Optional decoder packages, not in the core | Later |
 
 **Image options.** Fit modes are FitWidth, FitHeight, FitArea and Stretch. An optional target DPI for downsampling large photos needs a managed JPEG encoder, so it is deferred.
@@ -366,13 +399,13 @@ Navigation features build on the layout pass, which already knows where every na
 
 | Feature | How the PDF carries it | Phase |
 | --- | --- | --- |
-| Metadata | Info dictionary in P1; XMP metadata stream and `/Lang` in P4 | P1, P4 |
+| Metadata | Info dictionary and `/Lang` in P1; XMP metadata stream in P2 | P1, P2 |
 | External hyperlinks | Link annotations with a URI action over the element's area | P3 |
 | Internal links | Named destinations created from Section elements | P3 |
 | Bookmarks | `/Outlines` tree built from sections and headings | P3 |
 | Table of contents | Page numbers taken from the layout pass | P3 |
-| PDF/A-2b | All fonts embedded (already true), XMP, sRGB OutputIntent with ICC profile, no encryption, document ID | P4 |
-| PDF/A-3b and attachments | Embedded files with `/AFRelationship`, e.g. ZUGFeRD or Factur-X e-invoice XML | P4 |
+| PDF/A-2b | All fonts embedded (already true), XMP, sRGB OutputIntent with ICC profile, no encryption, document ID | P2 |
+| PDF/A-3b and attachments | Embedded files with `/AFRelationship`, e.g. ZUGFeRD or Factur-X e-invoice XML, and the Factur-X XMP extension schema | P2 |
 | Tagged PDF and PDF/UA | Structure tree with marked content (`BDC`/`EMC`), role mapping, alt text, reading order; elements map to Heading, Paragraph, Table and Figure | P5 |
 | Encryption | AES-256 (revision 6) with user and owner passwords and permissions | P5 |
 | Digital signatures | Not planned for v1; reserving signature byte ranges is a later option | Later |
@@ -422,12 +455,13 @@ Every layer is tested on its own, and every generated file is checked by tools w
 | Layout engine | Positions and sizes of every element | A recording canvas captures draw calls; assertions run without any PDF |
 | Whole documents | No unintended change in output | Deterministic mode plus snapshot tests (Verify) on the PDF bytes |
 | Rendering | Same look across viewers | Pages rasterized with pdftoppm and PDFium, compared to approved PNGs |
+| Text engine | NFC normalization and line-break opportunities | Unicode's `NormalizationTest.txt` and `LineBreakTest.txt`, every test, in both globalization modes |
 | Text extraction | ToUnicode correctness for German, Turkish, Cyrillic, Greek | `pdftotext` output compared to the source strings |
-| Conformance | PDF/A and PDF/UA rules | veraPDF in CI from P4 |
+| Conformance | PDF/A and PDF/UA rules | veraPDF in CI from P2 |
 | Untrusted input | Font and image parsers do not crash or hang | Fuzzing with SharpFuzz, then corpus regression |
 | Platforms | Same output everywhere | CI matrix: Windows, Linux, macOS; x64 and ARM64; Native AOT publish; Blazor WebAssembly smoke test |
 
-A manual check on every release covers the viewers that cannot run in CI: Adobe Acrobat and macOS Preview.
+A manual check on every release covers the viewers that cannot run in CI: Adobe Acrobat and macOS Preview. Preview needs a Mac, so a release checked without one says in its report that Preview wasn't checked.
 
 ## Packaging, platforms and licensing
 
@@ -437,8 +471,10 @@ Maviray.Pdf ships as one core NuGet package with no runtime dependencies. Option
 
 - `Maviray.Pdf`: API, layout, text, fonts, images, PDF writer.
 - `Maviray.Pdf.Fonts.System`: optional discovery of installed system fonts, for desktop and server only.
-- `Maviray.Pdf.Fonts.Default`: optional bundled open-licence font (OFL), so a first document works with zero setup.
+- `Maviray.Pdf.Fonts.Default`: optional Noto Sans in regular, bold, italic and bold italic, under the SIL Open Font License, with the licence file in the package. A first document then works with zero setup. It arrives with P1.
 - Later: `Maviray.Pdf.Svg`, extra image decoders, and a previewer tool with hot reload.
+
+Every package carries `THIRD-PARTY-NOTICES.md`. It holds the Unicode License for the Unicode data that the text engine's tables are generated from.
 
 **Publishing.** CI publishes packages to GitHub Packages, in the Maviray organisation's feed, the same as Maviray's other libraries. nuget.org isn't used for now (see Open questions). A merge into `main` publishes a release; a repository admin can publish a pre-release from any branch. Versions follow Semantic Versioning, calculated from git history. [Versions and packages](../versions-and-packages.md) has the details.
 
@@ -484,9 +520,9 @@ Scope is the biggest risk. Each phase therefore ends in a working, usable librar
 
 | Risk | Impact | Mitigation |
 | --- | --- | --- |
-| Feature creep towards full QuestPDF parity | High | v1 is defined by one real document (see Open questions); phase gates; non-goals list |
+| Feature creep towards full QuestPDF parity | High | v1 is defined by one real document (see Driving document); phase gates; non-goals list; e-invoice XML stays the caller's |
 | Solo side project stalls before it is useful | High | P1 is small and usable on its own; dogfood it on a real internal document early |
-| Layout engine loops forever or splits content unpredictably | High | Strict SpacePlan contract, no-progress detection, element-path errors, recording-canvas tests |
+| Layout engine loops forever or splits content unpredictably | High | Strict measure contract, no-progress detection, element-path errors, recording-canvas tests |
 | Text shaping scope grows (complex scripts, variable fonts) | High | v1 limited to Latin, Cyrillic and Greek; `IShaper` seam for later; clear NotSupported errors |
 | Viewer incompatibilities (Acrobat, PDFium, pdf.js, Preview) | Medium | Multi-viewer rendering checks from P0; qpdf on every file |
 | Font edge cases: CFF, broken tables, odd cmaps | Medium | glyf fonts first; open-font test corpus; fuzzing |
@@ -495,23 +531,24 @@ Scope is the biggest risk. Each phase therefore ends in a working, usable librar
 
 ## Open questions
 
-These decisions need an answer before the spec is final. The first two shape everything else. Each open item carries a proposed default; tick it once it is decided.
+Every question that blocks P0, P1 or P2 is decided. The three still open are deferred to the phase that needs them, and each is answered before that phase starts.
 
-- [ ] **Driving use case for v1.** Which real document defines "done" for P1 and P2? Proposed: a multi-page invoice or policy summary with a table, logo, totals and page numbers.
+- [x] **Driving use case for v1.** Decided: a multi-page German invoice to business customers. See Driving document.
 - [x] **Licence model.** Decided: revenue-gated, free below an annual revenue threshold and paid above it. See Packaging and licensing.
-- [ ] **Licence legal review.** Version 1.0 in `LICENSE` was written without a lawyer, and it names the Licensor as "Maviray" because no legal entity exists yet. Proposed: name the legal entity once it is formed, and have the licence reviewed before the first commercial licence is sold.
+- [x] **Licence legal review.** Decided: name the legal entity in the licence once it is formed, and have the licence reviewed before the first commercial licence is sold. Until then, version 1.0 in `LICENSE` stays as written, with "Maviray" as the Licensor.
 - [x] **Source availability.** Decided: a public repository, source-available under the Maviray.Pdf Licence, with outside contributions accepted under licence section 10.
 - [x] **Public package feed.** Decided for now: GitHub Packages only, in the Maviray feed that Maviray's other libraries use. Outside users need a GitHub token with `read:packages` to install from it, so revisit this before the first commercial release.
 - [x] **Product name.** Decided: Maviray.Pdf. Every project, package and namespace sits under it.
 - [x] **Target frameworks.** Decided: net10.0 only. .NET 8 reached end of support on 10 November 2026, and netstandard2.0 is not needed.
-- [ ] **PDF/A-3 timing.** Do e-invoices (ZUGFeRD or Factur-X) move PDF/A-3b forward from P4 into P2?
-- [ ] **Accessibility timing.** Is PDF/UA a sales requirement early, for example for insurers or the public sector?
-- [ ] **Complex scripts.** Never, a managed shaper later, or an optional HarfBuzz plug-in that gives up "fully managed" for those who opt in?
-- [ ] **Default font.** Bundle one open font package, and if so which one: Noto Sans, Inter or Source Sans 3?
-- [ ] **API naming.** Mirror QuestPDF names closely for easy migration, or use distinct names for a clearer IP position?
-- [ ] **Default unit.** Points or millimetres in the public API?
-- [ ] **Hyphenation languages.** Which pattern sets ship in the core: German, English, Russian, Turkish?
-- [ ] **Previewer.** Is a live preview tool (hot reload of a document while coding) in scope, and in which phase?
+- [x] **Public surface of P0.** Decided: only the fluent API is public, so the P0 layers are internal and P0 ships no public API. Release 0.1.0 carries P0 and P1 together. See Architecture.
+- [x] **PDF/A-3 timing.** Decided: PDF/A-2b and PDF/A-3b move from P4 into P2, because the driving document is a German invoice. The library embeds the XML the caller supplies.
+- [x] **Accessibility timing.** Decided: PDF/UA stays in P5 unless a customer needs it earlier. Elements keep their semantic roles from P1, so moving it earlier needs no API break.
+- [ ] **Complex scripts.** Deferred until after v1. The `IShaper` interface keeps all three options open: never, a managed shaper, or an optional HarfBuzz plug-in that gives up "fully managed" for those who opt in.
+- [x] **Default font.** Decided: Noto Sans in `Maviray.Pdf.Fonts.Default`, from P1. It covers Latin, Cyrillic and Greek under the SIL Open Font License.
+- [x] **API naming.** Decided: keep QuestPDF's shape and its generic layout terms, and give names that are distinctive to QuestPDF names of our own. The functional specification fixes the names. See Public API design.
+- [x] **Default unit.** Decided: points, with an overload that takes a `Unit` for every size.
+- [ ] **Hyphenation languages.** Deferred to P3, when the licences of the pattern sets are checked. FR-18 lists the proposed set: German, English, Russian and Turkish.
+- [ ] **Previewer.** Deferred to P5, where the roadmap puts it. It would be a separate tool, not part of the core package.
 
 ## Roadmap
 
@@ -519,19 +556,21 @@ Six phases take Maviray.Pdf from a spike to a full-featured library. Each phase 
 
 | Phase | Scope | Gate |
 | --- | --- | --- |
-| **P0 · Foundations** | PDF object model and streaming writer; content-stream builder; standard-14 Helvetica text and rectangles. Solution layout and CI with qpdf checks and pdftoppm renders. | Hello-world opens cleanly in Acrobat, Chrome, Firefox and Preview; qpdf reports no errors |
-| **P1 · MVP layout** | Fluent API; page with header, content and footer; metadata; deterministic mode. Column, Row, Padding, Align, Background, Border, Line, PageBreak. Rich text wrapping across pages; TrueType subsetting with ToUnicode; page numbers. | A real 10-page document is generated; German, Turkish and Cyrillic text copies out correctly |
-| **P2 · Business documents** | Table with repeated headers, spans and split rows; JPEG and PNG images. ShowEntire, EnsureSpace, components, font fallback, justified text, vector canvas. Visual regression suite and parser fuzzing in CI; public API documented. | Invoice and report samples match approved renders in every viewer |
+| **P0 · Foundations** | PDF object model and streaming writer; content-stream builder; standard-14 Helvetica text and rectangles. Solution layout and CI with qpdf checks and pdftoppm renders. | Hello-world opens cleanly in Acrobat, Chrome and Firefox; qpdf reports no errors. macOS Preview is checked with release 0.1.0, if a Mac is available |
+| **P1 · MVP layout** | Fluent API; page with header, content and footer; metadata; deterministic mode. Column, Row, Padding, Align, Background, Border, Line, PageBreak. Rich text wrapping across pages; TrueType subsetting with ToUnicode; page numbers. The `Maviray.Pdf.Fonts.Default` package. | The driving invoice, built from Columns and Rows, runs to 10 pages; its German, Turkish and Cyrillic text copies out correctly |
+| **P2 · Business documents** | Table with repeated headers, spans and split rows; JPEG and PNG images. ShowEntire, EnsureSpace, components, font fallback, justified text, vector canvas. PDF/A-2b and 3b with XMP, sRGB OutputIntent and embedded files (ZUGFeRD / Factur-X). Visual regression suite, veraPDF and parser fuzzing in CI; public API documented. | The driving invoice matches its approved renders in every viewer, and its PDF/A-3b version with embedded XML passes veraPDF |
 | **P3 · Typography and navigation** | Kerning and ligatures, hyphenation, CFF (.otf) fonts. Hyperlinks, bookmarks, table of contents; benchmark baseline and targets. | Performance targets met on all four benchmark scenarios |
-| **P4 · Compliance** | PDF/A-2b and 3b with XMP, sRGB OutputIntent and embedded files (ZUGFeRD / Factur-X). Cross-reference streams and object streams. | veraPDF passes for every PDF/A sample |
+| **P4 · Output and colour** | Cross-reference streams and object streams. ICC profiles embedded from images; CMYK colour. | Every sample passes qpdf and veraPDF with cross-reference and object streams on |
 | **P5 · Advanced** | Tagged PDF and PDF/UA, AES-256 encryption, SVG subset. Right-to-left and complex scripts; previewer tool. | PDF/UA machine checks pass in veraPDF |
 
-P1 is the first release worth dogfooding. The phases have no dates yet. Size them after P0, when the real pace of the writer and font work is known.
+P1 is the first release worth dogfooding. Release 0.1.0 carries P0 and P1 together, because P0 has no public API. The phases have no dates yet. Size them after P0, when the real pace of the writer and font work is known.
 
 ## References
 
 - [ISO 32000-2:2020 (PDF 2.0) and ISO 14289 (PDF/UA)](https://pdfa.org/sponsored-standards): the core PDF and accessibility standards, free from the PDF Association.
 - [OpenType specification 1.9.1, font file structure](https://learn.microsoft.com/en-us/typography/opentype/spec/otff): table directory, checksums and the tables the parser and subsetter handle.
 - [UAX #14: Unicode Line Breaking Algorithm](https://www.unicode.org/reports/tr14/): break opportunities for the line breaker.
-- [veraPDF](https://verapdf.org/home/): open-source validator for every PDF/A level and PDF/UA machine checks, used in CI from P4.
+- [UAX #15: Unicode Normalization Forms](https://www.unicode.org/reports/tr15/) and [UAX #29: Unicode Text Segmentation](https://www.unicode.org/reports/tr29/): NFC and grapheme clusters.
+- [Unicode Character Database 16.0.0](https://www.unicode.org/Public/16.0.0/ucd/): the data the text engine's tables are generated from.
+- [veraPDF](https://verapdf.org/home/): open-source validator for every PDF/A level and PDF/UA machine checks, used in CI from P2.
 - [QuestPDF Community License 3.0](https://www.questpdf.com/license/community.html): the licence terms behind the clean-room rule.
