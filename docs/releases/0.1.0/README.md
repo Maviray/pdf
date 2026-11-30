@@ -1,6 +1,6 @@
 # Release 0.1.0: Foundations and MVP layout
 
-**Status:** in progress, updated 2026-11-30.
+**Status:** released 2026-11-30 as [v0.1.0](https://github.com/Maviray/pdf/releases/tag/v0.1.0) from [#52](https://github.com/Maviray/pdf/pull/52), updated 2026-11-30.
 
 Release 0.1.0 carries phases P0 and P1 of the [design document](../../design/Maviray.Pdf-Design-Document.md). P0 has no public API, so 0.1.0 is the first release with one. Work items are GitHub issues in the milestone [v0.1.0](https://github.com/Maviray/pdf/milestone/1).
 
@@ -30,7 +30,7 @@ Release 0.1.0 carries phases P0 and P1 of the [design document](../../design/Mav
 | [#38](https://github.com/Maviray/pdf/issues/38) P1.13 | Default fonts package | Merged 2026-11-30 in [#48](https://github.com/Maviray/pdf/pull/48). Plan: [issue 38](plans/2026-11-24-issue-38-default-fonts-package.md). Log: [issue 38](execution-logs/2026-11-24-issue-38-default-fonts-package.md) |
 | [#39](https://github.com/Maviray/pdf/issues/39) P1.14 | Invoice gate | Merged 2026-11-30 in [#49](https://github.com/Maviray/pdf/pull/49). Plan: [issue 39](plans/2026-11-24-issue-39-invoice-gate.md). Log: [issue 39](execution-logs/2026-11-24-issue-39-invoice-gate.md) |
 
-macOS Preview isn't checked in P0, because no Mac is available. The 0.1.0 release check covers it if a Mac is available by then, and otherwise records it as not checked.
+macOS Preview wasn't checked for 0.1.0, because no Mac was available. The [viewer check report](../../qa/reports/2026-11-30-viewer-check-run.md) records it as not checked.
 
 ## Layout
 
