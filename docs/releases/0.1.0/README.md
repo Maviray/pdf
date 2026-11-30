@@ -20,7 +20,7 @@ Release 0.1.0 carries phases P0 and P1 of the [design document](../../design/Mav
 | P1 text spec | Design of P1 Text and its four work items | Approved, 2026-11-23, merged in [#28](https://github.com/Maviray/pdf/pull/28). Design: [P1 Text](specs/2026-11-23-p1-text-design.md) |
 | [#30](https://github.com/Maviray/pdf/issues/30) P1.5 | Unicode data and NFC | Merged 2026-11-24 in [#40](https://github.com/Maviray/pdf/pull/40). Plan: [issue 30](plans/2026-11-23-issue-30-unicode-data-nfc.md). Log: [issue 30](execution-logs/2026-11-23-issue-30-unicode-data-nfc.md) |
 | [#31](https://github.com/Maviray/pdf/issues/31) P1.6 | Line breaking | Merged 2026-11-30 in [#41](https://github.com/Maviray/pdf/pull/41). Plan: [issue 31](plans/2026-11-23-issue-31-line-breaking.md). Log: [issue 31](execution-logs/2026-11-23-issue-31-line-breaking.md) |
-| [#32](https://github.com/Maviray/pdf/issues/32) P1.7 | Text layout | In review, 2026-11-23. Plan: [issue 32](plans/2026-11-23-issue-32-text-layout.md). Log: [issue 32](execution-logs/2026-11-23-issue-32-text-layout.md) |
+| [#32](https://github.com/Maviray/pdf/issues/32) P1.7 | Text layout | Merged 2026-11-30 in [#42](https://github.com/Maviray/pdf/pull/42). Plan: [issue 32](plans/2026-11-23-issue-32-text-layout.md). Log: [issue 32](execution-logs/2026-11-23-issue-32-text-layout.md) |
 | [#33](https://github.com/Maviray/pdf/issues/33) P1.8 | Text gate | In review, 2026-11-24. Plan: [issue 33](plans/2026-11-24-issue-33-text-gate.md). Log: [issue 33](execution-logs/2026-11-24-issue-33-text-gate.md) |
 | P1 layout spec | Design of P1 Layout and fluent API and its six work items | Approved, 2026-11-23, merged in [#29](https://github.com/Maviray/pdf/pull/29). Design: [P1 Layout](specs/2026-11-23-p1-layout-design.md) |
 
