@@ -1,6 +1,6 @@
 # Viewer check
 
-Status: 2026-11-24
+Status: 2026-11-30
 
 A check by hand that the gate files open cleanly and read correctly in the viewers CI can't run. It is repeated for each release (design document, Testing and validation).
 - **The hello-world file** is the P0 gate.
@@ -150,7 +150,7 @@ Ten A4 pages in portrait, white, in Noto Sans. Nothing reaches into the 2 cm mar
      ```
 
      It prints `Exact` when every line matches, in order: 24 for the fonts file, 60 for the text file. Otherwise, for each line that differs, it prints the line number, the copied line and its character codes. A missing line shows as an empty copied line.
-   - The text file holds characters that viewers may paste differently: the no-break spaces U+00A0 and U+202F, and the U+00AD at the end of line 11. A viewer may paste such a space as a space (U+0020), or drop the U+00AD or paste it as a hyphen (U+002D). A viewer that drops it may also join line 11 to line 12, so every later line shows as different, one line on. Such a difference is recorded in the notes, and it doesn't fail the file. Any other difference does.
+   - The text file holds characters that viewers may paste differently: the no-break spaces U+00A0 and U+202F, and the U+00AD at the end of line 11. A viewer may paste such a space as a space (U+0020), or drop the U+00AD or paste it as a hyphen (U+002D). A viewer that drops it may also join line 11 to line 12, so every later line shows as different, one line on. It may also drop a real hyphen (U+002D) at the end of a line and join the two parts of the word, or the two lines, so that the three `E-` line ends paste as `EMail-Adresse`. Acrobat and Chrome do this to PDFs from other producers too, so it isn't a fault of the file. Such a difference is recorded in the notes, and it doesn't fail the file. Any other difference does.
    - For the invoice file, select the text of page 1, or all the text, and copy it. Viewers paste the cells of a row in different orders and with different separators, so this snippet doesn't compare lines. It checks that each line of `InvoiceGatePassesEveryCheck.txt` occurs somewhere in the copied text, exactly. Put that file's path in the first line:
 
      ```powershell
