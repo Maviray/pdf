@@ -2,7 +2,7 @@
 
 A fully managed .NET library for generating PDF documents from C# code. You compose documents through a fluent layout API, and every layer is written in C#: the PDF writer, the font parser and subsetter, text layout, image handling and the layout engine.
 
-> **Status: early development.** The published version, 0.0.1, contains only the build and publishing set-up. Release [0.1.0](docs/releases/0.1.0/README.md) is in progress on `develop`. It brings the PDF writer, embedded TrueType fonts, text layout and the fluent layout API that [A first document](#a-first-document) shows. The [design document](docs/design/Maviray.Pdf-Design-Document.md) is a draft (v0.6).
+> **Status: early development.** The published version is [0.1.0](docs/releases/0.1.0/README.md), the first with a public API. It brings the PDF writer, embedded TrueType fonts, text layout and the fluent layout API that [A first document](#a-first-document) shows. Before 1.0, any release may change the API. The [design document](docs/design/Maviray.Pdf-Design-Document.md) is a draft (v0.6).
 
 ## Why fully managed
 
@@ -35,7 +35,7 @@ Version 1 targets data-driven business documents in European languages: invoices
 
 ## Planned API
 
-This is the v1 API as the design document (draft v0.6) describes it. P1 brings pages, containers, text and fonts; tables and images come in P2.
+This is the v1 API as the design document (draft v0.6) describes it. Release 0.1.0 has pages, containers, text and fonts; tables and images come in P2, so the table below doesn't work yet.
 
 ```csharp
 FontRegistry.Default.Register("Inter", File.OpenRead("Inter-Regular.ttf"));
@@ -105,19 +105,19 @@ The [design document](docs/design/Maviray.Pdf-Design-Document.md) covers the det
 | --- | --- |
 | P0 · Foundations | PDF object model, streaming writer, content-stream builder, text in the standard 14 fonts; solution layout and CI |
 | P1 · MVP layout | Fluent API, pages with header and footer, core containers, rich text across pages, TrueType subsetting, page numbers |
-| P2 · Business documents | Tables, images, keep-together rules, components, font fallback, vector canvas |
+| P2 · Business documents | Tables, images, keep-together rules, components, font fallback, justified text, vector canvas, PDF/A-2b and PDF/A-3b with embedded e-invoice XML (ZUGFeRD, Factur-X) |
 | P3 · Typography and navigation | Kerning, ligatures, hyphenation, OpenType CFF fonts, links, bookmarks, table of contents |
-| P4 · Compliance | PDF/A-2b and PDF/A-3b, embedded e-invoice XML (ZUGFeRD, Factur-X) |
-| P5 · Advanced | Tagged PDF and PDF/UA, AES-256 encryption, SVG subset, right-to-left text |
+| P4 · Output and colour | Cross-reference streams and object streams, ICC profiles from images, CMYK colour |
+| P5 · Advanced | Tagged PDF and PDF/UA, AES-256 encryption, SVG subset, right-to-left and complex scripts |
 
-Each phase ends at a gate with a testable criterion; the design document lists them. Phases have no dates yet. We size them after P0.
+Each phase ends at a gate with a testable criterion; the design document lists them. Phases have no dates yet.
 
 ## Dependency policy
 
 - **The core package ships with nothing else.** It references no NuGet packages and no native libraries, and makes no P/Invoke calls.
 - **Trimming and Native AOT stay safe.** No runtime reflection and no dynamic code generation.
 - **Tooling is allowed, because it never ships.** Test, benchmark and fuzzing tools are fine in test projects.
-- **External validators check our output in CI.** These are qpdf, poppler (`pdftoppm`, `pdftotext`) and veraPDF.
+- **External validators check our output in CI.** These are qpdf and poppler (`pdftoppm`, `pdftotext`, `pdffonts`), and fontTools for the font parser. veraPDF joins with PDF/A in P2.
 - **Optional features go in add-on packages,** such as `Maviray.Pdf.Fonts.System` for system font discovery. This keeps the core small.
 
 ## Getting started
