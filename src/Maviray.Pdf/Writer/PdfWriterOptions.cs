@@ -31,6 +31,9 @@ internal sealed class PdfWriterOptions
     /// checked, or null for none.</summary>
     public string? Language { get; init; }
 
+    /// <summary>The profile of the e-invoice among the attachments, which the XMP metadata names (E-06), or null.</summary>
+    public FacturXProfile? FacturX { get; init; }
+
     /// <summary>The attached files, in the order of <c>/AF</c> (E-05).</summary>
     public IReadOnlyList<PdfAttachment> Attachments { get; init; } = [];
 

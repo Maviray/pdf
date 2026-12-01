@@ -10,7 +10,7 @@ namespace Maviray.Pdf.Writer;
 /// </summary>
 internal static class XmpPacket
 {
-    private const string RdfNamespace = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
+    internal const string RdfNamespace = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
     private const string IdentificationNamespace = "http://www.aiim.org/pdfa/ns/id/";
     private const string DublinCoreNamespace = "http://purl.org/dc/elements/1.1/";
     private const string PdfNamespace = "http://ns.adobe.com/pdf/1.3/";
@@ -28,8 +28,9 @@ internal static class XmpPacket
     /// <param name="info">The values, already cleaned: see <see cref="PdfDocumentInfo.Cleaned"/>.</param>
     /// <param name="language">A BCP 47 tag, or null for none.</param>
     /// <param name="conformance">The standard the packet says the file conforms to.</param>
+    /// <param name="facturX">The profile of the e-invoice the file carries, or null for none.</param>
     /// <exception cref="ArgumentException">A text has a character XML can't hold.</exception>
-    public static byte[] Write(PdfDocumentInfo info, string? language, PdfConformance conformance = PdfConformance.None)
+    public static byte[] Write(PdfDocumentInfo info, string? language, PdfConformance conformance, FacturXProfile? facturX)
     {
         ArgumentNullException.ThrowIfNull(info);
 
@@ -43,6 +44,11 @@ internal static class XmpPacket
             WriteDublinCore(xml, info, language);
             WritePdf(xml, info);
             WriteXmp(xml, info);
+            if (facturX is not null)
+            {
+                FacturXMetadata.Write(xml, facturX);
+            }
+
             xml.WriteEndElement();
             xml.WriteEndElement();
             xml.WriteProcessingInstruction("xpacket", "end=\"w\"");
@@ -100,7 +106,8 @@ internal static class XmpPacket
         xml.WriteEndElement();
     }
 
-    private static void WriteStartDescription(XmlWriter xml, string prefix, string namespaceUri)
+    /// <summary>Opens an <c>rdf:Description</c> of the document for the properties of one namespace.</summary>
+    internal static void WriteStartDescription(XmlWriter xml, string prefix, string namespaceUri)
     {
         xml.WriteStartElement("rdf", "Description", RdfNamespace);
         xml.WriteAttributeString("rdf", "about", RdfNamespace, string.Empty);

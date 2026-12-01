@@ -126,7 +126,7 @@ public sealed class MetadataTests
     {
         var file = Write(Full, language: "tr-TR", compression: level);
 
-        Assert.Equal(Encoding.UTF8.GetString(XmpPacket.Write(Full, "tr-TR")), Packet(file));
+        Assert.Equal(Encoding.UTF8.GetString(XmpPacket.Write(Full, "tr-TR", PdfConformance.None, null)), Packet(file));
     }
 
     [Fact]

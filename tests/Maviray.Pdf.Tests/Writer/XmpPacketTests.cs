@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using Maviray.Pdf.Tests.EInvoice;
 using Maviray.Pdf.Writer;
 
 namespace Maviray.Pdf.Tests.Writer;
@@ -29,7 +30,7 @@ public sealed class XmpPacketTests
         + "<xmp:CreatorTool>Maviray.Pdf.Tests</xmp:CreatorTool>"
         + "<xmp:CreateDate>2026-11-23T14:05:00+01:00</xmp:CreateDate></rdf:Description>"
         + "</rdf:RDF></x:xmpmeta><?xpacket end=\"w\"?>",
-        Text(XmpPacket.Write(Full, "tr-TR")));
+        Text(XmpPacket.Write(Full, "tr-TR", PdfConformance.None, null)));
 
     [Fact]
     public void WithNothingSetOnlyTheProducerIsWritten() => Assert.Equal(
@@ -37,7 +38,7 @@ public sealed class XmpPacketTests
         + "<rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">"
         + $"<rdf:Description rdf:about=\"\" xmlns:pdf=\"http://ns.adobe.com/pdf/1.3/\"><pdf:Producer>Maviray.Pdf {PackageVersion.Value}</pdf:Producer></rdf:Description>"
         + "</rdf:RDF></x:xmpmeta><?xpacket end=\"w\"?>",
-        Text(XmpPacket.Write(PdfDocumentInfo.None, null)));
+        Text(XmpPacket.Write(PdfDocumentInfo.None, null, PdfConformance.None, null)));
 
     // Each property is written when its own value is set, and not for another's.
     [Theory]
@@ -54,7 +55,7 @@ public sealed class XmpPacketTests
             name == "title" ? "x" : null, name == "creator" ? "x" : null, name == "description" ? "x" : null,
             name == "Keywords" ? "x" : null, name == "CreatorTool" ? "x" : null, name == "CreateDate" ? Full.CreationDate : null);
 
-        var properties = Properties(XmpPacket.Write(info, name == "language" ? "x" : null));
+        var properties = Properties(XmpPacket.Write(info, name == "language" ? "x" : null, PdfConformance.None, null));
 
         Assert.Equal(new[] { name, "Producer" }.Order(StringComparer.Ordinal), properties.Order(StringComparer.Ordinal));
     }
@@ -71,7 +72,7 @@ public sealed class XmpPacketTests
     [InlineData("Fatura – Счёт № 42 \U0001F600\U0001FFFE")]
     public void ATextReadsBackUnchanged(string text)
     {
-        var packet = XmpPacket.Write(new PdfDocumentInfo(text, text, text, text, text, null), null);
+        var packet = XmpPacket.Write(new PdfDocumentInfo(text, text, text, text, text, null), null, PdfConformance.None, null);
 
         Assert.All(new[] { "title", "description", "creator", "Keywords", "CreatorTool" }, name => Assert.Equal(text, Value(packet, name)));
         Assert.Single(Regex.Matches(Text(packet), Regex.Escape("<?xpacket end=")));
@@ -87,8 +88,68 @@ public sealed class XmpPacketTests
         + "<rdf:Description rdf:about=\"\" xmlns:pdfaid=\"http://www.aiim.org/pdfa/ns/id/\">"
         + $"<pdfaid:part>{part}</pdfaid:part><pdfaid:conformance>B</pdfaid:conformance></rdf:Description>"
         + "<rdf:Description rdf:about=\"\" xmlns:dc=",
-        Text(XmpPacket.Write(Full, "tr-TR", conformance)),
+        Text(XmpPacket.Write(Full, "tr-TR", conformance, null)),
         StringComparison.Ordinal);
+
+    public static TheoryData<string, string> FacturXLevels
+    {
+        get
+        {
+            var data = new TheoryData<string, string>();
+            foreach (var level in InvoiceXmlSample.Levels)
+            {
+                data.Add(InvoiceXmlSample.Guideline(level), level);
+            }
+
+            return data;
+        }
+    }
+
+    // The Factur-X properties, and the schema that describes them, which PDF/A asks for (E-06).
+    [Theory]
+    [MemberData(nameof(FacturXLevels))]
+    public void TheFacturXPropertiesComeLast(string guideline, string level)
+    {
+        static string Property(string name, string description) =>
+            "<rdf:li rdf:parseType=\"Resource\">"
+            + $"<pdfaProperty:name>{name}</pdfaProperty:name><pdfaProperty:valueType>Text</pdfaProperty:valueType>"
+            + $"<pdfaProperty:category>external</pdfaProperty:category><pdfaProperty:description>{description}</pdfaProperty:description>"
+            + "</rdf:li>";
+
+        var packet = Text(XmpPacket.Write(Full, "tr-TR", PdfConformance.PdfA3b, FacturXProfile.Find(guideline)));
+
+        Assert.EndsWith(
+            "</xmp:CreateDate></rdf:Description>"
+            + "<rdf:Description rdf:about=\"\" xmlns:fx=\"urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#\">"
+            + "<fx:DocumentType>INVOICE</fx:DocumentType><fx:DocumentFileName>factur-x.xml</fx:DocumentFileName>"
+            + $"<fx:Version>1.0</fx:Version><fx:ConformanceLevel>{level}</fx:ConformanceLevel></rdf:Description>"
+            + "<rdf:Description rdf:about=\"\" xmlns:pdfaExtension=\"http://www.aiim.org/pdfa/ns/extension/\""
+            + " xmlns:pdfaSchema=\"http://www.aiim.org/pdfa/ns/schema#\" xmlns:pdfaProperty=\"http://www.aiim.org/pdfa/ns/property#\">"
+            + "<pdfaExtension:schemas><rdf:Bag><rdf:li rdf:parseType=\"Resource\">"
+            + "<pdfaSchema:schema>Factur-X PDFA Extension Schema</pdfaSchema:schema>"
+            + "<pdfaSchema:namespaceURI>urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#</pdfaSchema:namespaceURI>"
+            + "<pdfaSchema:prefix>fx</pdfaSchema:prefix><pdfaSchema:property><rdf:Seq>"
+            + Property("DocumentFileName", "The name of the embedded XML document")
+            + Property("DocumentType", "The type of the hybrid document")
+            + Property("Version", "The version of the standard")
+            + Property("ConformanceLevel", "The conformance level")
+            + "</rdf:Seq></pdfaSchema:property></rdf:li></rdf:Bag></pdfaExtension:schemas></rdf:Description>"
+            + "</rdf:RDF></x:xmpmeta><?xpacket end=\"w\"?>",
+            packet,
+            StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(PdfConformance.None)]
+    [InlineData(PdfConformance.PdfA3b)]
+    public void WithoutAProfileNoFacturXPropertiesAreWritten(PdfConformance conformance)
+    {
+        var packet = Text(XmpPacket.Write(Full, "tr-TR", conformance, null));
+
+        Assert.DoesNotContain("fx:", packet, StringComparison.Ordinal);
+        Assert.DoesNotContain("pdfaExtension", packet, StringComparison.Ordinal);
+        Assert.DoesNotContain("factur-x", packet, StringComparison.Ordinal);
+    }
 
     // The caller cleans the values. One that wasn't must stop the save, rather than give a packet nothing can read.
     [Fact]
@@ -97,9 +158,9 @@ public sealed class XmpPacketTests
         string[] texts = ["\0", "\u0001", "\u001F", "\uFFFE", "\uFFFF", "a" + (char)0xD83D, (char)0xDE00 + "a"];
         Assert.All(texts, text =>
         {
-            Assert.Throws<ArgumentException>(() => XmpPacket.Write(PdfDocumentInfo.None with { Title = text }, null));
-            Assert.Throws<ArgumentException>(() => XmpPacket.Write(PdfDocumentInfo.None with { Keywords = text }, null));
-            Assert.Throws<ArgumentException>(() => XmpPacket.Write(PdfDocumentInfo.None, text));
+            Assert.Throws<ArgumentException>(() => XmpPacket.Write(PdfDocumentInfo.None with { Title = text }, null, PdfConformance.None, null));
+            Assert.Throws<ArgumentException>(() => XmpPacket.Write(PdfDocumentInfo.None with { Keywords = text }, null, PdfConformance.None, null));
+            Assert.Throws<ArgumentException>(() => XmpPacket.Write(PdfDocumentInfo.None, text, PdfConformance.None, null));
         });
     }
 
@@ -111,7 +172,7 @@ public sealed class XmpPacketTests
     {
         var date = new DateTimeOffset(2026, 11, 23, 14, 5, 0, 987, new TimeSpan(hours, minutes, 0));
 
-        Assert.Equal(expected, Value(XmpPacket.Write(PdfDocumentInfo.None with { CreationDate = date }, null), "CreateDate"));
+        Assert.Equal(expected, Value(XmpPacket.Write(PdfDocumentInfo.None with { CreationDate = date }, null, PdfConformance.None, null), "CreateDate"));
     }
 
     [Theory]
@@ -120,12 +181,12 @@ public sealed class XmpPacketTests
     [InlineData("fi-FI")]
     public void TheCultureChangesNothing(string culture)
     {
-        var expected = XmpPacket.Write(Full, "tr-TR");
+        var expected = XmpPacket.Write(Full, "tr-TR", PdfConformance.None, null);
         var before = CultureInfo.CurrentCulture;
         try
         {
             CultureInfo.CurrentCulture = new CultureInfo(culture);
-            Assert.Equal(expected, XmpPacket.Write(Full, "tr-TR"));
+            Assert.Equal(expected, XmpPacket.Write(Full, "tr-TR", PdfConformance.None, null));
         }
         finally
         {
