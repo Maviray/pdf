@@ -78,6 +78,19 @@ public sealed class XmpPacketTests
         Assert.DoesNotContain((byte)'\r', packet);
     }
 
+    // The caller cleans the values. One that wasn't must stop the save, rather than give a packet nothing can read.
+    [Fact]
+    public void ATextXmlCantHoldThrows()
+    {
+        string[] texts = ["\0", "\u0001", "\u001F", "\uFFFE", "\uFFFF", "a" + (char)0xD83D, (char)0xDE00 + "a"];
+        Assert.All(texts, text =>
+        {
+            Assert.Throws<ArgumentException>(() => XmpPacket.Write(PdfDocumentInfo.None with { Title = text }, null));
+            Assert.Throws<ArgumentException>(() => XmpPacket.Write(PdfDocumentInfo.None with { Keywords = text }, null));
+            Assert.Throws<ArgumentException>(() => XmpPacket.Write(PdfDocumentInfo.None, text));
+        });
+    }
+
     [Theory]
     [InlineData(1, 0, "2026-11-23T14:05:00+01:00")]
     [InlineData(-5, -30, "2026-11-23T14:05:00-05:30")]

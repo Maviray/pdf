@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using Maviray.Pdf.Tests.Validation;
 using Maviray.Pdf.Writer;
 
@@ -137,6 +138,23 @@ public sealed class MetadataTests
         Qpdf.Check(path);
         Assert.Equal(packet, Qpdf.StreamData(path, 3));
         Assert.Equal(packet, Poppler.Metadata(path));
+    }
+
+    // Tools find the packet by scanning the file, forwards or backwards, so a text must never look like one (E-02).
+    [Fact]
+    public void ATextThatIsAPacketIsntFoundAsOne()
+    {
+        const string Fake = "<?xpacket begin=\"\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?><x:xmpmeta xmlns:x=\"adobe:ns:meta/\"/><?xpacket end=\"w\"?>";
+
+        var file = Write(new PdfDocumentInfo(Fake, Fake, Fake, Fake, Fake, null));
+
+        Assert.Single(Regex.Matches(Text(file), "<\\?xpacket begin="));
+        Assert.Single(Regex.Matches(Text(file), "<\\?xpacket end="));
+        Assert.Equal(Fake, XmpPacketTests.Value(Encoding.UTF8.GetBytes(Packet(file)), "title"));
+        foreach (var key in new[] { "Title", "Author", "Subject", "Keywords", "Creator" })
+        {
+            Assert.Contains($"/{key} <{Convert.ToHexString(Encoding.ASCII.GetBytes(Fake))}>", Text(file), StringComparison.Ordinal);
+        }
     }
 
     // The caller's text, in the Info dictionary and in the packet. Control characters and half a pair become U+FFFD in both.
