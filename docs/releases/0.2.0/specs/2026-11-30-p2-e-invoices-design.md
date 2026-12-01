@@ -1,6 +1,6 @@
 # P2 E-invoices: design
 
-**Status:** proposed, 2026-11-30. Release 0.2.0. The first spec for phase P2 of the [design document](../../../design/Maviray.Pdf-Design-Document.md) (draft v0.7). It builds on the [P1 layout spec](../../0.1.0/specs/2026-11-23-p1-layout-design.md).
+**Status:** approved, 2026-12-01. Release 0.2.0. The first spec for phase P2 of the [design document](../../../design/Maviray.Pdf-Design-Document.md) (draft v0.7). It builds on the [P1 layout spec](../../0.1.0/specs/2026-11-23-p1-layout-design.md).
 
 ## Intent
 
@@ -130,7 +130,8 @@ Every document gets an XMP metadata stream: the catalog's `/Metadata`, with `/Ty
 | `fx:` properties and their extension schema | E-06 | The document is an e-invoice |
 
 - The packet is UTF-8, starts with `<?xpacket begin="U+FEFF" id="W5M0MpCehiHzreSzNTczkc9d"?>` and ends with `<?xpacket end="w"?>`. It has no padding, and its header has neither a `bytes` nor an `encoding` attribute.
-- **Characters XML can't hold** (control characters other than tab, line feed and carriage return, U+FFFE, U+FFFF and lone surrogates) become U+FFFD, in the Info dictionary too, so both say the same.
+- **Characters XML can't hold** (U+0000 to U+001F other than tab, line feed and carriage return, U+FFFE, U+FFFF and lone surrogates) become U+FFFD, in the Info dictionary too, so both say the same.
+- **One packet to find.** A PDF text string that holds `<?xpacket` is written as hex, so a tool that scans the file can't take a title for the packet.
 - Properties come in the order of the table, and the text has no line breaks that depend on the platform.
 
 ### E-03 Conformance and the output intent

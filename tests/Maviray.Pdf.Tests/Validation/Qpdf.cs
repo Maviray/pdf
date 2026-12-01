@@ -12,4 +12,19 @@ internal static class Qpdf
             Assert.Fail($"qpdf --check exited with {result.ExitCode} for {path}:\n{result.StandardOutput}\n{result.StandardError}");
         }
     }
+
+    /// <summary>
+    /// The decoded data of stream object <paramref name="number"/> as UTF-8 text. Fails unless qpdf finds no errors and no
+    /// warnings.
+    /// </summary>
+    public static string StreamData(string path, int number)
+    {
+        var result = ExternalTool.Run("qpdf", $"--show-object={number}", "--filtered-stream-data", path);
+        if (result.ExitCode != 0)
+        {
+            Assert.Fail($"qpdf --show-object={number} exited with {result.ExitCode} for {path}:\n{result.StandardError}");
+        }
+
+        return result.StandardOutput;
+    }
 }
