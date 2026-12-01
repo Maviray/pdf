@@ -50,11 +50,14 @@ public sealed class InvoiceCiiTests
 
         Assert.Equal(["Maviray GmbH", "Hohenzollernring 72", "50672", "Köln", "DE"], Party("SellerTradeParty"));
         Assert.Equal(["Yıldız Lojistik GmbH", "İnönü-Straße 14", "40210", "Düsseldorf", "DE"], Party("BuyerTradeParty"));
-        Assert.Equal("z. Hd. Ayşe Kılıç", Single(root, [.. agreement, "BuyerTradeParty", "DefinedTradeContact", "PersonName"]));
+        Assert.Equal("Ayşe Kılıç", Single(root, [.. agreement, "BuyerTradeParty", "DefinedTradeContact", "PersonName"]));
         Assert.Equal("DE999999999", Single(root, [.. agreement, "SellerTradeParty", "SpecifiedTaxRegistration", "ID"]));
         Assert.Equal("VA", (string?)Assert.Single(root.Descendants(Ram + "SpecifiedTaxRegistration")).Element(Ram + "ID")!.Attribute("schemeID"));
         Assert.Equal("DE89370400440532013000", Assert.Single(root.Descendants(Ram + "IBANID")).Value);
         Assert.Equal("58", Single(root, "SupplyChainTradeTransaction", "ApplicableHeaderTradeSettlement", "SpecifiedTradeSettlementPaymentMeans", "TypeCode"));
+        Assert.Equal(
+            "Zahlbar innerhalb von 14 Tagen ohne Abzug.",
+            Single(root, "SupplyChainTradeTransaction", "ApplicableHeaderTradeSettlement", "SpecifiedTradePaymentTerms", "Description"));
     }
 
     [Fact]

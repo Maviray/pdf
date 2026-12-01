@@ -13,6 +13,7 @@ namespace Maviray.Pdf.Tests.Validation;
 public sealed class MustangSelfTests
 {
     private static readonly byte[] Xml = InvoiceXmlSample.Utf8(InvoiceXmlSample.En16931);
+
     [Fact]
     public void MustangAcceptsAnEInvoice()
     {

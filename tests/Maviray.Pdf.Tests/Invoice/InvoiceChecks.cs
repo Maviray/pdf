@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using System.Text.RegularExpressions;
 using Maviray.Pdf.Tests.Validation;
 
@@ -77,6 +78,14 @@ internal static class InvoiceChecks
         var fonts = Poppler.ListFonts(path);
         Assert.NotEmpty(fonts);
         Assert.All(fonts, font => Assert.True(font.Embedded && font.Subset && font.Unicode, font.ToString()));
+
+        // Every font maps a space. pdftotext makes the spaces from the gaps, so nothing above shows it.
+        var maps = Regex.Matches(Encoding.Latin1.GetString(File.ReadAllBytes(path)), @"/ToUnicode (\d+) 0 R");
+        Assert.Equal(fonts.Count, maps.Count);
+        Assert.All(maps, map => Assert.Contains(
+            "> <0020>\n",
+            Qpdf.StreamData(path, int.Parse(map.Groups[1].Value, CultureInfo.InvariantCulture)).Replace("\r", "", StringComparison.Ordinal),
+            StringComparison.Ordinal));
 
         // 6. No ink outside the margins, at 72 dpi, where a pixel is a point.
         var margin = InvoiceDocument.MarginCentimetres * 72 / 2.54;

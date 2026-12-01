@@ -56,12 +56,17 @@ public sealed class EInvoiceGateTests
         Assert.Equal("urn:cen.eu:en16931:2017", Text(root.Element(Rsm + "ExchangedDocumentContext")!, "ID"));
 
         // 4. That XML says what the pages print.
-        CheckHeader(root, pages[0]);
+        CheckHeader(root, pages[0], invoice.Bank);
         CheckItems(root, pages);
-        CheckTotals(root, pages[^1]);
+        CheckTotals(root, pages[^1], invoice.Bank);
+        Assert.All(pages.Skip(1).SkipLast(1), page => Assert.Empty(OtherLines(page, invoice.Bank)));
 
-        // 5. The pages are the plain invoice's, pixel for pixel, and that comparison can fail.
-        CheckPages(path, bytes, invoice);
+        // 5. It is the plain invoice but for what an e-invoice adds.
+        var plain = InvoiceDocument.Create(invoice, new FontRegistry().RegisterNotoSans()).ToBytes();
+        var plainPath = GeneratedFiles.Save(plain, name: "PlainInvoice");
+        Assert.Empty(EmbeddedFile.ReadAll(plainPath));
+        EInvoiceComparison.CheckPages(plainPath, path);
+        EInvoiceComparison.CheckFile(plain, bytes);
 
         // 6. Deterministic: fresh data and a fresh registry give the same bytes.
         Assert.Equal(
@@ -73,7 +78,7 @@ public sealed class EInvoiceGateTests
         Mustang.Check(path, xml);
     }
 
-    private static void CheckHeader(XElement root, string page)
+    private static void CheckHeader(XElement root, string page, string footer)
     {
         var document = root.Element(Rsm + "ExchangedDocument")!;
         var date = DateOnly.ParseExact(document.Descendants(Udt + "DateTimeString").Single().Value, "yyyyMMdd", CultureInfo.InvariantCulture);
@@ -87,12 +92,23 @@ public sealed class EInvoiceGateTests
             {
                 party.Element(Ram + "Name")!.Value, Text(party, "LineOne"), $"{Text(party, "PostcodeCode")} {Text(party, "CityName")}",
             }),
-            Text(buyer, "PersonName"),
+            $"z. Hd. {Text(buyer, "PersonName")}",
             $"USt-IdNr. {Text(seller, "ID")} ",
         ];
 
         Assert.All(printed, value => Assert.Contains(value, page, StringComparison.Ordinal));
-        Assert.Contains($"·IBAN{Text(root, "IBANID")}·", page.Replace(" ", "", StringComparison.Ordinal), StringComparison.Ordinal);
+        Assert.Contains($"·IBAN{Text(root, "IBANID")}·", Packed(page), StringComparison.Ordinal);
+
+        // Nothing but the addresses stands above the items. The seller's telephone number isn't in the XML.
+        Assert.Equal(
+            [
+                "AbsenderRechnungsempfänger",
+                Packed(seller.Element(Ram + "Name")!.Value + buyer.Element(Ram + "Name")!.Value),
+                Packed(Text(seller, "LineOne") + Text(buyer, "LineOne")),
+                Text(seller, "PostcodeCode") + Text(seller, "CityName") + Text(buyer, "PostcodeCode") + Text(buyer, "CityName"),
+                Packed("Tel. 0221 4711-0z. Hd. " + Text(buyer, "PersonName")),
+            ],
+            OtherLines(page, footer));
     }
 
     // Every line of the XML is printed, in its order, and no other one is.
@@ -109,53 +125,55 @@ public sealed class EInvoiceGateTests
         var lines = root.Descendants(Ram + "IncludedSupplyChainTradeLineItem").Select(line => (
             Position: Text(line, "LineID"),
             Name: Text(line, "Name"),
-            Quantity: InvoiceAmounts.Quantity(Number(line, "BilledQuantity")),
+            Quantity: Text(line, "BilledQuantity").Replace('.', ','),
             Unit: (string)line.Descendants(Ram + "BilledQuantity").Single().Attribute("unitCode")!,
-            Price: InvoiceAmounts.Format(Number(line, "ChargeAmount")),
+            Price: Money(line, "ChargeAmount"),
             Rate: Text(line, "RateApplicablePercent"),
-            Amount: InvoiceAmounts.Format(Number(line, "LineTotalAmount")))).ToList();
+            Amount: Money(line, "LineTotalAmount"))).ToList();
 
         Assert.Equal(385, lines.Count);
         Assert.Equal(lines, printed);
     }
 
-    private static void CheckTotals(XElement root, string page)
+    // The totals are printed, in their order, and no other line is beside them.
+    private static void CheckTotals(XElement root, string page, string footer)
     {
         var settlement = root.Descendants(Ram + "ApplicableHeaderTradeSettlement").Single();
         var taxes = settlement.Elements(Ram + "ApplicableTradeTax").ToList();
         var sums = settlement.Element(Ram + "SpecifiedTradeSettlementHeaderMonetarySummation")!;
         (string Label, string Amount)[] totals =
         [
-            ("Nettobetrag", InvoiceAmounts.Format(Number(sums, "TaxBasisTotalAmount"))),
-            .. taxes.Select(tax => ($"Umsatzsteuer {Text(tax, "RateApplicablePercent")} %", InvoiceAmounts.Format(Number(tax, "CalculatedAmount")))),
-            ("Gesamtbetrag", InvoiceAmounts.Format(Number(sums, "GrandTotalAmount"))),
+            ("Nettobetrag", Money(sums, "TaxBasisTotalAmount")),
+            .. taxes.Select(tax => ($"Umsatzsteuer {Text(tax, "RateApplicablePercent")} %", Money(tax, "CalculatedAmount"))),
+            ("Gesamtbetrag", Money(sums, "GrandTotalAmount")),
         ];
 
         Assert.Equal(
             [("Nettobetrag", "122.279,80 €"), ("Umsatzsteuer 19 %", "22.291,39 €"), ("Umsatzsteuer 7 %", "346,97 €"), ("Gesamtbetrag", "144.918,16 €")],
             totals);
-        Assert.All(totals, total => Assert.Matches($@"(?m)^ *{Regex.Escape(total.Label)} +{Regex.Escape(total.Amount)} *\r?$", page));
+        Assert.Equal(totals.Select(total => Packed(total.Label + total.Amount)), OtherLines(page, footer));
         Assert.Equal(Number(sums, "GrandTotalAmount"), Number(sums, "DuePayableAmount"));
         Assert.Equal(Number(sums, "GrandTotalAmount"), Number(sums, "TaxBasisTotalAmount") + Number(sums, "TaxTotalAmount"));
     }
 
-    private static void CheckPages(string path, byte[] bytes, InvoiceData invoice)
+    // What stands between the headings and the footer and isn't an item, without its spaces, which the layout mode may drop.
+    private static IEnumerable<string> OtherLines(string page, string footer)
     {
-        var plain = InvoiceDocument.Create(invoice, new FontRegistry().RegisterNotoSans()).ToBytes();
-        var plainPath = GeneratedFiles.Save(plain, name: "PlainInvoice");
+        var lines = page.Split('\n').Select(line => line.Trim()).ToList();
+        var first = lines.FindIndex(line => line.StartsWith("Pos.", StringComparison.Ordinal)) + 1;
+        var last = lines.FindIndex(line => line.StartsWith(footer, StringComparison.Ordinal));
+        Assert.True(first > 0 && last > first, "The page has no headings or no footer.");
+        return lines[first..last].Where(line => line.Length > 0 && !ItemLine.IsMatch(line)).Select(Packed);
+    }
 
-        // The plain one is another file, without the XML.
-        Assert.NotEqual(path, plainPath);
-        Assert.NotEqual(bytes, plain);
-        Assert.Empty(EmbeddedFile.ReadAll(plainPath));
+    private static string Packed(string line) => line.Replace(" ", "", StringComparison.Ordinal);
 
-        var (expected, actual) = (Poppler.Render(plainPath), Poppler.Render(path));
-        Assert.Equal((10, 10), (expected.Count, actual.Count));
-        for (var n = 0; n < 10; n++)
-        {
-            Assert.True(actual[n].IsSameAs(expected[n]), $"Page {n + 1} isn't the plain invoice's.");
-            Assert.False(actual[n].IsSameAs(expected[(n + 1) % 10]), $"Page {n + 1} can't be told from the next one.");
-        }
+    // An amount as it is printed. One with more decimals would be printed rounded, and wouldn't be the same.
+    private static string Money(XElement element, string name)
+    {
+        var amount = Number(element, name);
+        Assert.Equal(Math.Round(amount, 2), amount);
+        return InvoiceAmounts.Format(amount);
     }
 
     private static decimal Number(XElement element, string name) => decimal.Parse(Text(element, name), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture);

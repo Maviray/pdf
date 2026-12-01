@@ -35,6 +35,8 @@ internal static class InvoiceCii
                 Rsm + "SupplyChainTradeTransaction",
                 invoice.Items.Select(Line),
                 Agreement(invoice),
+
+                // The pages don't print a delivery date. EN 16931 asks for one, and the issue date is it.
                 Element(
                     "ApplicableHeaderTradeDelivery",
                     Element("ActualDeliverySupplyChainEvent", Element("OccurrenceDateTime", Date(invoice.IssueDate)))),
@@ -69,7 +71,7 @@ internal static class InvoiceCii
         Element(
             "BuyerTradeParty",
             Element("Name", invoice.Buyer.Name),
-            Element("DefinedTradeContact", Element("PersonName", invoice.Buyer.Contact)),
+            Element("DefinedTradeContact", Element("PersonName", invoice.Buyer.Contact.Replace("z. Hd. ", "", StringComparison.Ordinal))),
             Address(invoice.Buyer)));
 
     private static XElement Address(InvoiceParty party) => Element(
@@ -93,6 +95,8 @@ internal static class InvoiceCii
             Element("BasisAmount", Amount(invoice.Items.Where(item => item.VatRate == rate).Sum(item => item.Net))),
             Element("CategoryCode", "S"),
             Element("RateApplicablePercent", Quantity(rate)))),
+
+        // The pages don't print the terms either. EN 16931 asks for them, or for a due date (BR-CO-25).
         Element("SpecifiedTradePaymentTerms", Element("Description", "Zahlbar innerhalb von 14 Tagen ohne Abzug.")),
         Element(
             "SpecifiedTradeSettlementHeaderMonetarySummation",

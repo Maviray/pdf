@@ -45,6 +45,18 @@ public sealed class EInvoiceValidatorTests
         Assert.Equal(Convert.ToHexString(xml), files["factur-x.xml"]);
     }
 
+    // As an XmlWriter on Windows writes it to a file: a byte-order mark, indented, and lines that end with CR and LF.
+    [Fact]
+    public void AnEInvoiceOfAnotherFormPasses()
+    {
+        var text = InvoiceXmlSample.Text(InvoiceXmlSample.En16931).Replace("><", ">\r\n  <", StringComparison.Ordinal);
+        byte[] xml = [.. Encoding.UTF8.Preamble, .. Encoding.UTF8.GetBytes($"<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n{text}\r\n\r\n")];
+
+        var path = Check(xml, CompressionLevel.Optimal, "", document => document.EInvoice(xml));
+
+        Assert.Equal([("factur-x.xml", Convert.ToHexString(xml))], Files(path));
+    }
+
     private static string Check(byte[] xml, CompressionLevel level, string suffix, Action<DocumentBuilder> attach, [CallerMemberName] string name = "")
     {
         var path = GeneratedFiles.SaveAs(Invoice(level, attach).ToBytes(), suffix + ".pdf", name: name);

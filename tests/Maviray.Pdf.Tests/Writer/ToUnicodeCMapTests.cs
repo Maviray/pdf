@@ -43,6 +43,26 @@ public sealed class ToUnicodeCMapTests
             text);
     }
 
+    // Readers such as pdftotext make the spaces from the gaps between the characters, so only this shows that a space has a
+    // character of its own, and which.
+    [Fact]
+    public void SpacesAreMapped()
+    {
+        var text = Encoding.ASCII.GetString(ToUnicodeCMap.Build([0, 0x20, 0xA0, 0x202F, 0x2009, 'A']));
+
+        Assert.Equal(
+            Header
+            + "5 beginbfchar\n"
+            + "<0001> <0020>\n"
+            + "<0002> <00A0>\n"
+            + "<0003> <202F>\n"
+            + "<0004> <2009>\n"
+            + "<0005> <0041>\n"
+            + "endbfchar\n"
+            + Footer,
+            text);
+    }
+
     [Fact]
     public void SplitsIntoBlocksOf100()
     {

@@ -115,7 +115,7 @@ Ten A4 pages in portrait, white, in Noto Sans. Nothing reaches into the 2 cm mar
 
 Its ten pages are the invoice's, as the section above describes them. The file is also PDF/A-3b and carries the invoice as XML, and only Acrobat shows that for certain:
 - **A bar above the page** says that the file claims compliance with the PDF/A standard and was opened read-only. It belongs to the file and isn't an error. If it's missing, look at *Preferences › Documents › View Documents in PDF/A Mode*, which must be "Only for PDF/A documents".
-- **The attachments panel** (the paperclip) lists exactly one file, `factur-x.xml`.
+- **The attachments panel** lists exactly one file, `factur-x.xml`. It's behind the paperclip, or under *View › Show/Hide*, whose submenu is called *Side Panels* or *Navigation Panes* in different versions.
 
 Chrome and Firefox show the ten pages and no message. Whether they list the attachment is recorded in the notes, and doesn't count.
 
@@ -153,9 +153,9 @@ Chrome and Firefox show the ten pages and no message. Whether they list the atta
    - For the fonts file and the text file, the expected lines come from the file's `.txt`, so no character needs typing. Put the path of that `.txt` in the first line: `FontsGatePassesEveryValidator.txt` for the fonts file, and `TextGatePassesEveryCheck.txt` for the text file:
 
      ```powershell
-     $expected = @(Get-Content -Encoding UTF8 '<path>\<name>.txt')
+     $expected = @(Get-Content -Encoding UTF8 -LiteralPath '<path>\<name>.txt')
      $actual = @(Get-Clipboard | ForEach-Object TrimEnd | Where-Object { $_ })
-     if ([string]::Equals(($actual -join "`n"), ($expected -join "`n"), [StringComparison]::Ordinal)) { 'Exact' }
+     if ($expected.Count -gt 0 -and [string]::Equals(($actual -join "`n"), ($expected -join "`n"), [StringComparison]::Ordinal)) { 'Exact' }
      else { 0..([Math]::Max($expected.Count, $actual.Count) - 1) | Where-Object { -not [string]::Equals($expected[$_], $actual[$_], [StringComparison]::Ordinal) } | ForEach-Object { "Line $($_ + 1): $($actual[$_])"; (([string]$actual[$_]).ToCharArray() | ForEach-Object { 'U+{0:X4}' -f [int]$_ }) -join ' ' } }
      ```
 
@@ -164,7 +164,7 @@ Chrome and Firefox show the ten pages and no message. Whether they list the atta
    - For the invoice file, select the text of page 1, or all the text, and copy it. Viewers paste the cells of a row in different orders and with different separators, so this snippet doesn't compare lines. It checks that each line of `InvoiceGatePassesEveryCheck.txt` occurs somewhere in the copied text, exactly. Put that file's path in the first line:
 
      ```powershell
-     $expected = @(Get-Content -Encoding UTF8 '<path>\InvoiceGatePassesEveryCheck.txt')
+     $expected = @(Get-Content -Encoding UTF8 -LiteralPath '<path>\InvoiceGatePassesEveryCheck.txt')
      $actual = (Get-Clipboard) -join "`n"
      $missing = @($expected | Where-Object { $actual.IndexOf($_, [StringComparison]::Ordinal) -lt 0 })
      if ($expected.Count -gt 0 -and $missing.Count -eq 0) { 'Exact' } else { $missing | ForEach-Object { "Missing: $_"; ($_.ToCharArray() | ForEach-Object { 'U+{0:X4}' -f [int]$_ }) -join ' ' } }
@@ -175,18 +175,19 @@ Chrome and Firefox show the ten pages and no message. Whether they list the atta
    - Line breaks, blank lines and spaces at the end of a line don't count, because viewers paste them differently. Every character within each line must match.
 4. **Acrobat only: no repair.** Close the file. Acrobat must not ask whether to save changes, because asking means it repaired the file.
 5. **Acrobat and the e-invoice file only: the PDF/A bar and the attachment.**
-   - The bar is there, and the attachments panel lists `factur-x.xml` and nothing else.
-   - Save the attachment from the panel (right-click, *Save Attachment*), and compare it with the XML beside the PDF. Put both paths in the first two lines:
+   - If Acrobat opened the file in Protected View, with a yellow bar, choose *Enable All Features* first.
+   - The PDF/A bar is there, and the attachments panel lists `factur-x.xml` and nothing else.
+   - Delete any `factur-x.xml` left from an earlier run. Then save the attachment from the panel (right-click, *Save Attachment*), and compare it with the XML beside the PDF. Put both paths in the first two lines:
 
      ```powershell
      $saved = '<path>\factur-x.xml'
      $expected = '<path>\EInvoiceGatePassesEveryCheck.xml'
      $hashes = @($saved, $expected | ForEach-Object { (Get-FileHash -LiteralPath $_ -Algorithm SHA256).Hash } | Where-Object { $_ })
-     if ($hashes.Count -eq 2 -and $hashes[0] -eq $hashes[1]) { 'Exact' } else { 'Different' }
+     if ($saved -ne $expected -and $hashes.Count -eq 2 -and $hashes[0] -eq $hashes[1]) { 'Exact' } else { 'Different' }
      ```
 
      It prints `Exact` when every byte is the same. `Different`, or an error, fails the file.
-   - Open the attachment from the panel. Acrobat may ask a security question first, and hands the file to the program that opens `.xml` files. It shows an XML that starts with `rsm:CrossIndustryInvoice`. If Acrobat's settings or the machine's don't allow opening it, record that in the notes. It doesn't fail the file, because the saved bytes were compared.
+   - Open the attachment from the panel. Acrobat may ask a security question first, and hands the file to the program that opens `.xml` files. It shows an XML whose first element is `rsm:CrossIndustryInvoice`. If Acrobat's settings or the machine's don't allow opening it, record that in the notes. It doesn't fail the file, because the saved bytes were compared.
 
 A viewer passes when all its checks pass. A viewer that can't be checked, such as Preview without a Mac, is recorded as "not checked", with the reason.
 
