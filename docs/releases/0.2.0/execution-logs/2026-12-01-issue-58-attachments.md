@@ -48,3 +48,4 @@ The branch `feature/58-attachments` is cut from `develop` at `84b3eb0`, the merg
     - the wording of `Supplement` follows how e-invoices use it.
 - **Spec:** E-05 takes the plan's rulings 1 to 5, the copied list and the empty stream. E-04 loses the row about names, which a check at the call replaces, and gains the one about dates. E-07 points to it.
 - **Full suite** after the fixes: Release 1,546 of 1,546; Debug 1,545 passed and 1 skipped; the text tests without ICU 306 of 306. It takes about 22 seconds, where it took 14.
+- **CI** on `5c78975`, [run 46613392793](https://github.com/Maviray/pdf/actions/runs/46613392793): 1,546 of 1,546 tests passed, and without ICU the text tests passed 306 of 306. The PR is [#63](https://github.com/Maviray/pdf/pull/63).
