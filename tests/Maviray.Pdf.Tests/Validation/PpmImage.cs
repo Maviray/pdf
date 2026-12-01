@@ -32,6 +32,10 @@ internal sealed class PpmImage
         return (_pixels[index], _pixels[index + 1], _pixels[index + 2]);
     }
 
+    /// <summary>Whether the other image has the same size and the same pixels.</summary>
+    public bool IsSameAs(PpmImage other) =>
+        Width == other.Width && Height == other.Height && _pixels.AsSpan().SequenceEqual(other._pixels);
+
     /// <exception cref="FormatException">The bytes aren't a binary PPM with a maximum value of 255.</exception>
     public static PpmImage Parse(byte[] bytes)
     {

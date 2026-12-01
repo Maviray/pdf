@@ -246,10 +246,10 @@ The test project gets two helpers, in the manner of P0 D-11:
 | Helper | Runs | Passes when |
 | --- | --- | --- |
 | `VeraPdf.Check(path, flavour)` | veraPDF 1.28.2, `--flavour 2b` or `3b`, with its XML report | The report says compliant, with no failed rule and at least one passed check |
-| `Mustang.Check(path)` | Mustang-CLI 2.26.0, `--action validate --no-notices --disable-file-logging` | Its report has exactly three `summary` elements, the PDF's, the XML's and the whole, and each is `valid`. With a file whose XML it can't take out there are two. Its exit code isn't looked at: it was 0 for a file whose PDF part it called invalid |
+| `Mustang.Check(path, xml)` | Mustang-CLI 2.26.0, `--action validate --no-notices --disable-file-logging`, then `--action extract` | Its report has exactly three `summary` elements, the PDF's, the XML's and the whole, and each is `valid`; and the XML it extracts is the caller's, byte for byte. With a second invoice of the same profile in the file, all three are `valid` and the profile is right, while Mustang read the other invoice: only the extraction shows it. Its exit code isn't looked at: it was 0 for a file whose PDF part it called invalid |
 
 - **Finding them.** Both are Java programs. `MAVIRAY_PDF_VERAPDF` and `MAVIRAY_PDF_MUSTANG` name their jars, and `java` comes from `JAVA_HOME` or the path. What is missing skips the check, or fails it when `MAVIRAY_PDF_REQUIRE_VALIDATORS` is `true`.
-- **Self-tests** prove that each helper fails a broken file: no XMP metadata, no output intent, a missing `/AFRelationship`; a wrong total in the XML, a `ConformanceLevel` that isn't one, no Factur-X metadata, no XML.
+- **Self-tests** prove that each helper fails a broken file: no XMP metadata, no output intent, a missing `/AFRelationship`; a wrong total in the XML, a `ConformanceLevel` that isn't one, no Factur-X metadata, no XML, the XML of another invoice.
 - **CI.** Before the tests, `build.yml` and `publish-nuget.yml` run the composite action `.github/actions/install-java-validators`, which downloads both jars from Maven Central and checks their SHA-256. The pins are there once. They run on the Java 21 the runner image has (`JAVA_HOME_21_X64`).
   - `greenfield-apps-1.28.2.jar`: `687d4d8bcfec48c9f7e931cf78ed061f1eeccfba55d4cdc000ba9b4d8aa46ce6`
   - `Mustang-CLI-2.26.0.jar`: `42d7868cb68264874a7b8cab4c3587b03b23ccc7cd72373da917f66758bb9736`
@@ -266,12 +266,14 @@ A second gate test writes the driving invoice as an e-invoice: the document of L
 - veraPDF accepts it as PDF/A-3b, and Mustang accepts it;
 - `qpdf --check` reports no errors;
 - `pdfdetach` lists one file, `factur-x.xml`, and the bytes it saves are the caller's;
-- the XML's totals are the printed ones: 122.279,80 € net and 144.918,16 € gross;
+- that XML says what the pages print: number, date, parties, VAT number and IBAN; each of the 385 lines, by its position, description, quantity, unit, price, rate and amount; and the totals, 122.279,80 € net and 144.918,16 € gross. Between the headings and the footer the pages print nothing else. The delivery date and the payment terms are in the XML only;
 - it has 10 pages, and each page's render is pixel for pixel the plain invoice's;
+- everything in the file up to the metadata is byte for byte the plain invoice's, and the Info dictionary, the metadata, the catalog and the trailer differ only by what an e-invoice adds. A render doesn't show a crop box, a text that isn't drawn or a lost property;
+- each font maps a space to U+0020. `pdftotext` makes the spaces from the gaps, so no check of the text shows it;
 - every check of L-17 on the text holds;
 - in deterministic mode, writing it twice gives identical bytes.
 
-**The viewer checklist** gains the e-invoice file. In Acrobat: it opens without a message, shows the PDF/A notice, lists `factur-x.xml` among its attachments and opens it. In Chrome and Firefox: it opens without a message and looks like the plain invoice. Its check by hand joins the 0.2.0 release check.
+**The viewer checklist** gains the e-invoice file. In Acrobat: it opens without a message, shows the PDF/A notice, and lists `factur-x.xml` among its attachments. Saved from there, it has the bytes of the XML beside the file. Whether Acrobat opens it depends on its settings, and is recorded. In Chrome and Firefox: it opens without a message and looks like the plain invoice. Its check by hand joins the 0.2.0 release check.
 
 ### E-11 Documentation and delivery
 

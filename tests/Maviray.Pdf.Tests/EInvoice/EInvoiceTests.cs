@@ -282,6 +282,33 @@ public sealed class EInvoiceTests
         Assert.Equal(expected, Assert.Single(EmbeddedFile.ReadAll(path)).Content);
     }
 
+    // The forms real writers give their XML: what a library would tidy up must come out of the file as it went in.
+    [Theory]
+    [InlineData("\uFEFF", "", "")]
+    [InlineData("", "\r\n  ", "")]
+    [InlineData("", "\n\t", "\n")]
+    [InlineData("", "", "\r\n")]
+    [InlineData("", "", "\n\n")]
+    [InlineData("", "", " \t ")]
+    [InlineData("", "\r", "\r")]
+    [InlineData("", "", "<!-- ä -->")]
+    [InlineData("\uFEFF", "\r\n\t", "\r\n\r\n<?a b?>  \r\n")]
+    public void TheXmlIsByteForByteTheCallers(string before, string between, string after)
+    {
+        foreach (var declaration in new[] { "", "<?xml version='1.0'  encoding=\"utf-8\"  ?>" + between })
+        {
+            var xml = Encoding.UTF8.GetBytes(before + declaration + InvoiceXmlSample.Text(Level).Replace("><", ">" + between + "<", StringComparison.Ordinal) + after);
+            foreach (var level in new[] { CompressionLevel.NoCompression, CompressionLevel.Optimal })
+            {
+                var path = GeneratedFiles.Save(Make(document => document
+                    .EInvoice(xml)
+                    .Settings(settings => settings.Compression(level))).ToBytes());
+
+                Assert.Equal(xml, Assert.Single(EmbeddedFile.ReadAll(path)).Content);
+            }
+        }
+    }
+
     [Fact]
     public void SavesAreIdentical()
     {

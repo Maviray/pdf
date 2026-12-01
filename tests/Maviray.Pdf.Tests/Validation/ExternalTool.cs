@@ -11,7 +11,8 @@ internal static class ExternalTool
 {
     private const string RequireVariable = "MAVIRAY_PDF_REQUIRE_VALIDATORS";
 
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
+    // Mustang takes four seconds for the driving invoice, and many times that on a busy machine.
+    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(180);
 
     /// <summary>Returns the full path of <paramref name="tool"/>, or skips or fails the test when it isn't installed.</summary>
     public static string Locate(string tool) => Locate(tool, "Install qpdf and poppler-utils to run this check.");
@@ -40,10 +41,10 @@ internal static class ExternalTool
         Assert.Skip(message);
     }
 
-    /// <summary>Runs <paramref name="tool"/> and waits for it, for at most 60 seconds.</summary>
+    /// <summary>Runs <paramref name="tool"/> and waits for it, for at most three minutes.</summary>
     public static ToolResult Run(string tool, params string[] arguments) => RunFile(Locate(tool), arguments);
 
-    /// <summary>Runs the executable at <paramref name="path"/> and waits for it, for at most 60 seconds.</summary>
+    /// <summary>Runs the executable at <paramref name="path"/> and waits for it, for at most three minutes.</summary>
     public static ToolResult RunFile(string path, params string[] arguments)
     {
         var tool = Path.GetFileName(path);

@@ -16,6 +16,24 @@ public sealed class PpmImageTests
     }
 
     [Fact]
+    public void ComparesSizesAndPixels()
+    {
+        static PpmImage Image(string size, params byte[] pixels) =>
+            PpmImage.Parse([.. System.Text.Encoding.ASCII.GetBytes($"P6\n{size}\n255\n"), .. pixels]);
+
+        var image = Image("2 1", 1, 2, 3, 4, 5, 6);
+
+        Assert.True(image.IsSameAs(image));
+        Assert.True(image.IsSameAs(Image("2 1", 1, 2, 3, 4, 5, 6)));
+        Assert.True(image.IsSameAs(Image("2  1", 1, 2, 3, 4, 5, 6, 7))); // another header, and a byte behind the pixels
+        Assert.False(image.IsSameAs(Image("1 2", 1, 2, 3, 4, 5, 6)));
+        Assert.False(image.IsSameAs(Image("1 1", 1, 2, 3)));
+        Assert.False(Image("1 1", 1, 2, 3).IsSameAs(image));
+        Assert.False(image.IsSameAs(Image("2 1", 0, 2, 3, 4, 5, 6)));
+        Assert.False(image.IsSameAs(Image("2 1", 1, 2, 3, 4, 5, 7)));
+    }
+
+    [Fact]
     public void RefusesOtherFormats()
     {
         Assert.Throws<FormatException>(() => PpmImage.Parse("P3\n1 1\n255\n0 0 0\n"u8.ToArray()));

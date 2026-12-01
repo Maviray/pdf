@@ -11,7 +11,8 @@ internal static class Poppler
     /// <summary>
     /// Renders every page at 72 dpi, so one point is one pixel, next to the PDF as <c>&lt;name&gt;-&lt;page&gt;.ppm</c>.
     /// Fails on a nonzero exit code or any of <see cref="Diagnostics"/>, because poppler reports syntax errors on
-    /// stderr but may still exit with 0.
+    /// stderr but may still exit with 0. Blind spots: it draws the whole media box, whatever the crop box is, it ignores
+    /// <c>/UserUnit</c>, and it doesn't show what isn't drawn, such as invisible text and white on white.
     /// </summary>
     public static IReadOnlyList<PpmImage> Render(string path)
     {
