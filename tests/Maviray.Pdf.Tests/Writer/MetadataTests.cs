@@ -9,7 +9,7 @@ namespace Maviray.Pdf.Tests.Writer;
 // The Info dictionary, the catalog's language and title display (L-12), and deterministic mode's hashed ID (L-13).
 public sealed class MetadataTests
 {
-    private static readonly PdfDocumentInfo Full = new(
+    internal static readonly PdfDocumentInfo Full = new(
         "Fatura – Счёт № 42",
         "Ayşe Yılmaz",
         "Rechnung",
