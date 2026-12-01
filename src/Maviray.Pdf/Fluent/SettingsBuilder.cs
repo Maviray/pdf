@@ -46,8 +46,9 @@ public sealed class SettingsBuilder
     }
 
     /// <summary>
-    /// The PDF/A standard the file conforms to; <see cref="PdfConformance.None"/> unless set. A conforming file says which
-    /// standard it conforms to, and carries an sRGB profile for its colours. Saving refuses what PDF/A forbids:
+    /// The PDF/A standard the file conforms to; <see cref="PdfConformance.None"/> unless set, and
+    /// <see cref="PdfConformance.PdfA3b"/> for an e-invoice. A conforming file says which standard it conforms to, and carries
+    /// an sRGB profile for its colours. Saving refuses what PDF/A forbids:
     /// <list type="bullet">
     /// <item><description>a character its font doesn't have, with a <see cref="LayoutException"/>;</description></item>
     /// <item><description>a page side under 3 or over 14,400 points, a text of the metadata, a language tag or an

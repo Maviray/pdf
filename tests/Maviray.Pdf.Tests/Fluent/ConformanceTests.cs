@@ -228,6 +228,15 @@ public sealed class ConformanceTests
             "PDF/A-3b needs a date for the attachment 'b.xml'. Set its ModificationDate, or the metadata's CreationDate.",
             error.Message);
         Assert.Equal(0, stream.Length);
+        Assert.StartsWith(
+            "PDF/A-3b needs a date for the attachment 'only.xml'.",
+            Assert.Throws<InvalidOperationException>(Document.Create(document =>
+            {
+                document.Settings(settings => settings.Conformance(PdfConformance.PdfA3b).Deterministic());
+                document.Attachment("only.xml", "<a/>"u8.ToArray());
+                document.Page(_ => { });
+            }).ToBytes).Message,
+            StringComparison.Ordinal);
         Assert.NotEmpty(Make(PdfConformance.PdfA3b, deterministic: true, created: true, modified: false).ToBytes());
         Assert.NotEmpty(Make(PdfConformance.PdfA3b, deterministic: true, created: false, modified: true).ToBytes());
         Assert.NotEmpty(Make(PdfConformance.PdfA3b, deterministic: false, created: false, modified: false).ToBytes());

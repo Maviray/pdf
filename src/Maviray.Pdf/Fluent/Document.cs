@@ -120,13 +120,14 @@ public sealed class Document
             metadata.KeywordsText,
             metadata.CreatorText,
             metadata.Date ?? (settings.IsDeterministic ? null : started));
-        var conformance = settings.ConformanceLevel;
-
-        // As they are now: a diagnostic's handler could attach another file while the document is written, unchecked.
+        // As they are now: a diagnostic's handler could attach another file, or make the document an e-invoice, while it is
+        // written, unchecked.
         PdfAttachment[] attachments = [.. builder.Attachments];
+        var invoice = builder.InvoiceProfile;
 
         // Everything that can be refused without laying out is, before the writer touches the output (spec E-08).
-        ConformanceRules.Check(conformance, sets, info, metadata.LanguageTag, attachments);
+        var conformance = ConformanceRules.Resolve(settings.ConformanceLevel, invoice);
+        ConformanceRules.Check(conformance, sets, info, metadata.LanguageTag, attachments, invoice);
         var options = new PdfWriterOptions
         {
             CompressionLevel = settings.CompressionLevel,
@@ -135,6 +136,7 @@ public sealed class Document
             Info = info,
             Conformance = conformance,
             Attachments = attachments,
+            FacturX = invoice,
         };
 
         using var writer = new PdfDocumentWriter(output, options);

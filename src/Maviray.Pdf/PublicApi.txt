@@ -98,6 +98,7 @@ sealed class Maviray.Pdf.Document
 sealed class Maviray.Pdf.DocumentBuilder
   Maviray.Pdf.DocumentBuilder Attachment(string fileName, byte[] content)
   Maviray.Pdf.DocumentBuilder Attachment(string fileName, byte[] content, System.Action<Maviray.Pdf.AttachmentBuilder> configure)
+  Maviray.Pdf.DocumentBuilder EInvoice(byte[] xml)
   Maviray.Pdf.DocumentBuilder Metadata(System.Action<Maviray.Pdf.MetadataBuilder> configure)
   Maviray.Pdf.DocumentBuilder Page(System.Action<Maviray.Pdf.PageBuilder> compose)
   Maviray.Pdf.DocumentBuilder Settings(System.Action<Maviray.Pdf.SettingsBuilder> configure)

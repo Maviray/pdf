@@ -14,6 +14,21 @@ internal static class ConformanceRules
     private const double MaxSide = 14_400;
     private const int MaxStringBytes = 32_767;
 
+    /// <summary>The conformance of the file: the one that is set, or PDF/A-3b for an e-invoice without one (spec E-06).</summary>
+    /// <exception cref="InvalidOperationException">An e-invoice is set to PDF/A-2b.</exception>
+    public static PdfConformance Resolve(PdfConformance conformance, FacturXProfile? invoice)
+    {
+        if (invoice is null)
+        {
+            return conformance;
+        }
+
+        return conformance != PdfConformance.PdfA2b
+            ? PdfConformance.PdfA3b
+            : throw new InvalidOperationException(
+                "An e-invoice is PDF/A-3b, and the document's conformance is PDF/A-2b. Leave it unset, or set PdfConformance.PdfA3b.");
+    }
+
     /// <exception cref="InvalidOperationException">A page side, a text of the metadata or an attachment is one PDF/A
     /// doesn't allow.</exception>
     public static void Check(
@@ -21,7 +36,8 @@ internal static class ConformanceRules
         IReadOnlyList<PageSet> sets,
         PdfDocumentInfo info,
         string? language,
-        IReadOnlyList<PdfAttachment> attachments)
+        IReadOnlyList<PdfAttachment> attachments,
+        FacturXProfile? invoice)
     {
         ArgumentNullException.ThrowIfNull(sets);
         ArgumentNullException.ThrowIfNull(info);
@@ -58,8 +74,11 @@ internal static class ConformanceRules
             // ISO 32000-2 asks for the date of a file that is associated with the document. veraPDF doesn't look at it.
             if ((attachment.ModificationDate ?? info.CreationDate) is null)
             {
+                // An e-invoice is the first attachment, and has no date of its own to set.
                 throw new InvalidOperationException(
-                    $"PDF/A-3b needs a date for the attachment '{attachment.FileName}'. Set its ModificationDate, or the metadata's CreationDate.");
+                    invoice is not null && ReferenceEquals(attachment, attachments[0])
+                        ? "PDF/A-3b needs a date for the e-invoice. Set the metadata's CreationDate."
+                        : $"PDF/A-3b needs a date for the attachment '{attachment.FileName}'. Set its ModificationDate, or the metadata's CreationDate.");
             }
         }
     }
