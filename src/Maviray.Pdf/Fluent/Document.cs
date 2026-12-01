@@ -131,6 +131,7 @@ public sealed class Document
             Language = metadata.LanguageTag,
             Info = info,
             Conformance = conformance,
+            Attachments = builder.Attachments,
         };
 
         using var writer = new PdfDocumentWriter(output, options);
