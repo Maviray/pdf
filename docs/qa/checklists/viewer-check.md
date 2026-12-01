@@ -1,12 +1,13 @@
 # Viewer check
 
-Status: 2026-11-30
+Status: 2026-12-01
 
 A check by hand that the gate files open cleanly and read correctly in the viewers CI can't run. It is repeated for each release (design document, Testing and validation).
 - **The hello-world file** is the P0 gate.
 - **The fonts file**, the P1 fonts gate (fonts spec F-15), joins the 0.1.0 release check. It can be checked as soon as the fonts work merges, but it isn't a merge condition.
 - **The text file**, the P1 text gate (text spec T-15), joins the 0.1.0 release check the same way.
 - **The invoice file**, the P1 layout gate (layout spec L-17), joins it too.
+- **The e-invoice file**, the P2 e-invoice gate (e-invoices spec E-10), joins the 0.2.0 release check.
 
 This checklist is never ticked. For each run, copy the report template at the end to `docs/qa/reports/YYYY-MM-DD-viewer-check-run.md`, record the verdicts there, and commit it.
 
@@ -19,6 +20,7 @@ This checklist is never ticked. For each run, copy the report template at the en
    - The fonts file: `FontsGateTests/FontsGatePassesEveryValidator.pdf`. Its expected text, `FontsGatePassesEveryValidator.txt`, is beside it.
    - The text file: `TextGateTests/TextGatePassesEveryCheck.pdf`. Its expected text, `TextGatePassesEveryCheck.txt`, is beside it.
    - The invoice file: `InvoiceGateTests/InvoiceGatePassesEveryCheck.pdf`. The strings its first page must copy out, `InvoiceGatePassesEveryCheck.txt`, are beside it.
+   - The e-invoice file: `EInvoiceGateTests/EInvoiceGatePassesEveryCheck.pdf`. Beside it are the strings its first page must copy out, `EInvoiceGatePassesEveryCheck.txt`, and the XML it carries, `EInvoiceGatePassesEveryCheck.xml`.
 4. Note each PDF's SHA-256 for the report: `Get-FileHash <path> -Algorithm SHA256` in PowerShell. The writer's output is deterministic, so a later commit that produces the same hash is covered by the same verdicts.
 
 The other files in the artifact belong to other tests. Some are broken on purpose, to prove that the validators catch errors, so don't use them for this check.
@@ -109,6 +111,14 @@ Ten A4 pages in portrait, white, in Noto Sans. Nothing reaches into the 2 cm mar
     - the two dots of `ё` in `Ковалёва` and `Соловьёв`, and the breve of `й` in `Юрий`.
   - The guillemets « and » stand around `Сети и связь`.
 
+## What the e-invoice should look like
+
+Its ten pages are the invoice's, as the section above describes them. The file is also PDF/A-3b and carries the invoice as XML, and only Acrobat shows that for certain:
+- **A bar above the page** says that the file claims compliance with the PDF/A standard and was opened read-only. It belongs to the file and isn't an error. If it's missing, look at *Preferences › Documents › View Documents in PDF/A Mode*, which must be "Only for PDF/A documents".
+- **The attachments panel** (the paperclip) lists exactly one file, `factur-x.xml`.
+
+Chrome and Firefox show the ten pages and no message. Whether they list the attachment is recorded in the notes, and doesn't count.
+
 ## Viewers
 
 | Viewer | Engine | Make sure that |
@@ -120,9 +130,9 @@ Ten A4 pages in portrait, white, in Noto Sans. Nothing reaches into the 2 cm mar
 
 ## Checks, for each viewer and each file
 
-1. **Opens cleanly.** The file opens with no error, warning or "repaired" message.
+1. **Opens cleanly.** The file opens with no error, warning or "repaired" message. Acrobat's PDF/A bar on the e-invoice file is neither.
 2. **Looks right.**
-   - The page matches its description above. For the hello-world file, that's the four elements, their sizes, positions and colours, and nothing else. For the fonts file, it's the 24 lines in their styles, with every character and accent drawn. For the text file, it's the six paragraphs, their alignment and their decorations. For the invoice, it's the ten pages, with the header and footer on each and the totals on the last.
+   - The page matches its description above. For the hello-world file, that's the four elements, their sizes, positions and colours, and nothing else. For the fonts file, it's the 24 lines in their styles, with every character and accent drawn. For the text file, it's the six paragraphs, their alignment and their decorations. For the invoice, it's the ten pages, with the header and footer on each and the totals on the last. For the e-invoice, it's the same ten pages.
    - Check the page size in the viewer's document properties:
      - Acrobat: *File › Properties › Page Size*;
      - Chrome: *⋮ › Document properties*;
@@ -157,12 +167,26 @@ Ten A4 pages in portrait, white, in Noto Sans. Nothing reaches into the 2 cm mar
      $expected = @(Get-Content -Encoding UTF8 '<path>\InvoiceGatePassesEveryCheck.txt')
      $actual = (Get-Clipboard) -join "`n"
      $missing = @($expected | Where-Object { $actual.IndexOf($_, [StringComparison]::Ordinal) -lt 0 })
-     if ($missing.Count -eq 0) { 'Exact' } else { $missing | ForEach-Object { "Missing: $_"; ($_.ToCharArray() | ForEach-Object { 'U+{0:X4}' -f [int]$_ }) -join ' ' } }
+     if ($expected.Count -gt 0 -and $missing.Count -eq 0) { 'Exact' } else { $missing | ForEach-Object { "Missing: $_"; ($_.ToCharArray() | ForEach-Object { 'U+{0:X4}' -f [int]$_ }) -join ' ' } }
      ```
 
      It prints `Exact` when all 18 strings occur. Otherwise it prints each missing string with its character codes.
+   - For the e-invoice file, use the invoice file's snippet with the path of `EInvoiceGatePassesEveryCheck.txt`. It holds the same 18 strings.
    - Line breaks, blank lines and spaces at the end of a line don't count, because viewers paste them differently. Every character within each line must match.
 4. **Acrobat only: no repair.** Close the file. Acrobat must not ask whether to save changes, because asking means it repaired the file.
+5. **Acrobat and the e-invoice file only: the PDF/A bar and the attachment.**
+   - The bar is there, and the attachments panel lists `factur-x.xml` and nothing else.
+   - Save the attachment from the panel (right-click, *Save Attachment*), and compare it with the XML beside the PDF. Put both paths in the first two lines:
+
+     ```powershell
+     $saved = '<path>\factur-x.xml'
+     $expected = '<path>\EInvoiceGatePassesEveryCheck.xml'
+     $hashes = @($saved, $expected | ForEach-Object { (Get-FileHash -LiteralPath $_ -Algorithm SHA256).Hash } | Where-Object { $_ })
+     if ($hashes.Count -eq 2 -and $hashes[0] -eq $hashes[1]) { 'Exact' } else { 'Different' }
+     ```
+
+     It prints `Exact` when every byte is the same. `Different`, or an error, fails the file.
+   - Open the attachment from the panel. Acrobat may ask a security question first, and hands the file to the program that opens `.xml` files. It shows an XML that starts with `rsm:CrossIndustryInvoice`. If Acrobat's settings or the machine's don't allow opening it, record that in the notes. It doesn't fail the file, because the saved bytes were compared.
 
 A viewer passes when all its checks pass. A viewer that can't be checked, such as Preview without a Mac, is recorded as "not checked", with the reason.
 
@@ -217,6 +241,17 @@ Checklist: [viewer-check.md](../checklists/viewer-check.md). Files from the `gen
 | Google Chrome | | | | | n/a | |
 | Mozilla Firefox | | | | | n/a | |
 | macOS Preview | | | | | n/a | |
+
+## E-invoice file
+
+`EInvoiceGateTests/EInvoiceGatePassesEveryCheck.pdf`, SHA-256 `<hash>`. Its XML, `EInvoiceGatePassesEveryCheck.xml`, SHA-256 `<hash>`.
+
+| Viewer | Version | Opens cleanly | Looks right | Text copies exactly | No repair (Acrobat) | PDF/A bar (Acrobat) | Attachment: listed, saved exactly, opened (Acrobat) | Verdict |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Adobe Acrobat Reader | | | | | | | | |
+| Google Chrome | | | | | n/a | n/a | n/a | |
+| Mozilla Firefox | | | | | n/a | n/a | n/a | |
+| macOS Preview | | | | | n/a | n/a | n/a | |
 
 **Gate:** pass or fail, for each file. A file passes when Acrobat Reader, Chrome and Firefox all pass it.
 
