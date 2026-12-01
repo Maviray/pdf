@@ -164,6 +164,7 @@ sealed class Maviray.Pdf.RowBuilder
   Maviray.Pdf.RowBuilder Spacing(double spacing, Maviray.Pdf.Unit unit)
 sealed class Maviray.Pdf.SettingsBuilder
   Maviray.Pdf.SettingsBuilder Compression(System.IO.Compression.CompressionLevel level)
+  Maviray.Pdf.SettingsBuilder Conformance(Maviray.Pdf.PdfConformance conformance)
   Maviray.Pdf.SettingsBuilder Deterministic(bool value = true)
   Maviray.Pdf.SettingsBuilder Fonts(Maviray.Pdf.FontRegistry registry)
   Maviray.Pdf.SettingsBuilder OnDiagnostic(System.Action<Maviray.Pdf.Diagnostic> handler)

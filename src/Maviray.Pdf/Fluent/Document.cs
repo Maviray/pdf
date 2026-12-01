@@ -104,22 +104,29 @@ public sealed class Document
         var settings = builder.SettingsBuilder;
         var metadata = builder.MetadataBuilder;
         var sets = builder.Pages.Select(page => page.Build(settings.Registry)).ToList();
+        var info = new PdfDocumentInfo(
+            metadata.TitleText,
+            metadata.AuthorText,
+            metadata.SubjectText,
+            metadata.KeywordsText,
+            metadata.CreatorText,
+            metadata.Date ?? (settings.IsDeterministic ? null : started));
+        var conformance = settings.ConformanceLevel;
+
+        // Everything that can be refused without laying out is, before the writer touches the output (spec E-08).
+        ConformanceRules.Check(conformance, sets, info, metadata.LanguageTag);
         var options = new PdfWriterOptions
         {
             CompressionLevel = settings.CompressionLevel,
             HashedFileId = settings.IsDeterministic,
             Language = metadata.LanguageTag,
-            Info = new PdfDocumentInfo(
-                metadata.TitleText,
-                metadata.AuthorText,
-                metadata.SubjectText,
-                metadata.KeywordsText,
-                metadata.CreatorText,
-                metadata.Date ?? (settings.IsDeterministic ? null : started)),
+            Info = info,
+            Conformance = conformance,
         };
 
         using var writer = new PdfDocumentWriter(output, options);
-        LayoutEngine.Generate(sets, new PdfCanvas(writer), new DiagnosticSink(settings.Handler));
+        var diagnostics = new DiagnosticSink(settings.Handler, refusesMissingGlyphs: conformance != PdfConformance.None);
+        LayoutEngine.Generate(sets, new PdfCanvas(writer), diagnostics);
         writer.Close();
     }
 }

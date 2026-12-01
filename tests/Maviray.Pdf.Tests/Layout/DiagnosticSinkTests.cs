@@ -49,6 +49,20 @@ public sealed class DiagnosticSinkTests
         sink.Substituted("Noto Sans", 300, true, "a", 1, "s");
     }
 
+    // PDF/A: the element that would draw the glyph throws, so nothing is reported (E-04). A substituted face still is.
+    [Fact]
+    public void ARefusingSinkReportsNoMissingGlyph()
+    {
+        var seen = new List<Diagnostic>();
+        var sink = new DiagnosticSink(seen.Add, refusesMissingGlyphs: true);
+
+        sink.MissingGlyph(TestFonts.NotoSans("Regular"), 0x4E00, "a", 1, "m");
+        sink.Substituted("Noto Sans", 300, true, "a", 1, "s");
+
+        Assert.True(sink.RefusesMissingGlyphs);
+        Assert.Equal(DiagnosticKind.FontFaceSubstituted, Assert.Single(seen).Kind);
+    }
+
     [Fact]
     public void OnlyTheRenderPassCarriesTheSink()
     {
