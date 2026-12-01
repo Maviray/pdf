@@ -43,7 +43,13 @@ The tests check every PDF they generate with tools we didn't write: `qpdf --chec
 - macOS: `brew install qpdf poppler`, and `pip install fonttools`
 - Windows: install qpdf and poppler, put their `bin` folders on `PATH`, and run `pip install fonttools`.
 
-A check whose tool isn't installed is skipped, with a message naming the tool. CI installs all three and sets `MAVIRAY_PDF_REQUIRE_VALIDATORS=true`, which turns a missing tool into a failure. Set it yourself to make sure nothing was skipped.
+They check PDF/A files with [veraPDF](https://verapdf.org), a Java program:
+
+- Download [`greenfield-apps-1.28.2.jar`](https://repo1.maven.org/maven2/org/verapdf/apps/greenfield-apps/1.28.2/greenfield-apps-1.28.2.jar) from Maven Central. Its SHA-256 is `687d4d8bcfec48c9f7e931cf78ed061f1eeccfba55d4cdc000ba9b4d8aa46ce6`.
+- Set `MAVIRAY_PDF_VERAPDF` to its path, and have Java 21 in `JAVA_HOME` or on `PATH`.
+- veraPDF is under the GPL 3 or the MPL 2. The tests run it as a program, and it is part of no package.
+
+A check whose tool isn't installed is skipped, with a message naming the tool. CI installs all four and sets `MAVIRAY_PDF_REQUIRE_VALIDATORS=true`, which turns a missing tool into a failure. Set it yourself to make sure nothing was skipped.
 
 The generated PDFs and their renders are saved under the test output folder, in `generated/`, and CI uploads them as the `generated-pdfs` artifact of each pull request.
 
