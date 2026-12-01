@@ -227,6 +227,19 @@ public sealed class InvoiceXmlTests
         RefuseStarts(Bytes("<?xml version='1.1'?>" + Invoice()), "The XML can't be read: ");
     }
 
+    // .NET takes any version that starts with 1.0.
+    [Theory]
+    [InlineData("1.0x")]
+    [InlineData("1.0 ")]
+    [InlineData("1.00")]
+    [InlineData("1.0.1")]
+    [InlineData(" 1.0")]
+    [InlineData("1")]
+    [InlineData("2.0")]
+    [InlineData("")]
+    public void AnotherVersionIsRefused(string version) =>
+        RefuseStarts(Bytes($"<?xml version='{version}' encoding='UTF-8'?>" + Invoice()), "The XML can't be read: ");
+
     [Fact]
     public void HostileXmlIsRefusedAtOnce()
     {

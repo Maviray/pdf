@@ -85,6 +85,7 @@ internal static class InvoiceXml
             switch (reader.NodeType)
             {
                 case XmlNodeType.XmlDeclaration:
+                    CheckVersion(reader.GetAttribute("version"));
                     CheckEncoding(reader.GetAttribute("encoding"), xml);
                     break;
                 case XmlNodeType.Element when reader.Depth == 0 && !IsOnPath(reader, 0):
@@ -126,6 +127,15 @@ internal static class InvoiceXml
 
     private static bool IsOnPath(XmlReader reader, int depth) =>
         depth < Path.Length && reader.LocalName == Path[depth].Name && reader.NamespaceURI == Path[depth].Namespace;
+
+    // .NET takes any version that starts with 1.0, and other readers don't.
+    private static void CheckVersion(string? version)
+    {
+        if (version != "1.0")
+        {
+            throw new XmlException($"Its version is '{version}', and not '1.0'.");
+        }
+    }
 
     private static void CheckEncoding(string? name, byte[] xml)
     {
