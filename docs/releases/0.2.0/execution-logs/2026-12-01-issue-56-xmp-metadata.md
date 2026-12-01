@@ -52,3 +52,4 @@ The branch `feature/56-xmp-metadata` is cut from `develop` at `9e49cc2`, the mer
   - **For P2.3's plan:** write the metadata stream before the attachments. An attached PDF can carry a packet of its own, and a tool that scans the file forwards must find the document's first.
 - **Spec:** marked approved. E-02 now names U+0000 to U+001F where it said "control characters", and has the rule about `<?xpacket`.
 - **Full suite** after the fixes: Release 1,192 of 1,192; Debug 1,191 passed and 1 skipped; the text tests without ICU 306 of 306. The fixes leave the invoice as it was, byte for byte.
+- **CI** on `842944a`, [run 46584121861](https://github.com/Maviray/pdf/actions/runs/46584121861): 1,192 of 1,192 tests passed, and without ICU the text tests passed 306 of 306. The PR is [#61](https://github.com/Maviray/pdf/pull/61).
