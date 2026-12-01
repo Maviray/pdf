@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 namespace Maviray.Pdf.Tests.Validation;
 
 /// <summary>Runs <c>qpdf --check</c>, the structure check every generated file has to pass (spec D-11).</summary>
@@ -26,5 +28,23 @@ internal static class Qpdf
         }
 
         return result.StandardOutput;
+    }
+
+    /// <summary>
+    /// The names of the attached files, each from its file specification's <c>/UF</c>, in the order of the name tree's
+    /// keys. Fails unless qpdf finds no errors and no warnings.
+    /// </summary>
+    public static IReadOnlyList<string> AttachmentNames(string path)
+    {
+        var result = ExternalTool.Run("qpdf", "--json", "--json-key=attachments", path);
+        if (result.ExitCode != 0)
+        {
+            Assert.Fail($"qpdf --json exited with {result.ExitCode} for {path}:\n{result.StandardError}");
+        }
+
+        using var json = JsonDocument.Parse(result.StandardOutput);
+        return [.. json.RootElement.GetProperty("attachments").EnumerateObject()
+            .OrderBy(attachment => attachment.Name, StringComparer.Ordinal)
+            .Select(attachment => attachment.Value.GetProperty("names").GetProperty("/UF").GetString()!)];
     }
 }

@@ -161,9 +161,9 @@ With a conformance set, `Save` refuses what the standard forbids:
 | A character its font doesn't have | `LayoutException` that names the page, the element path, the font and the code point |
 | A page side under 3 or over 14,400 points | `InvalidOperationException` that names the page set and the side, before anything is written |
 | A metadata or attachment text whose PDF string is longer than 32,767 bytes | `InvalidOperationException` that names the property, before anything is written |
-| A name of more than 127 bytes | `InvalidOperationException` that names it. Only a MIME type's can be that long, so P2.3 brings this check: a font's is cut to 63 characters (F-09), and the tag adds 7 |
 | A damaged font: a glyph that is used, or one of its components, whose outline is cut short, whose components form a cycle or aren't in the font; and, in a font embedded whole (F-11), a `post` table that is cut short or a `cmap` record that points outside its table | `InvalidDataException` that names the font, from the writer |
 | An attachment in PDF/A-2b | `InvalidOperationException` before anything is written. PDF/A-2 allows only attachments that are PDF/A themselves, which the library can't check |
+| An attachment in PDF/A-3b with neither a date of its own nor a creation date of the document | `InvalidOperationException` that names it, before anything is written. ISO 32000-2 (tables 44 and 45) asks for the date of a file that is associated with the document. veraPDF has no rule for it |
 | More than 8,388,607 objects | `InvalidOperationException` from the writer |
 
 The missing-character error is thrown where the render pass finds it, so `Save(Stream)` may have written part of the file by then, as L-11 says. It looks at the lines a page is about to draw, so it names the page the character is on, and it replaces the diagnostic. A substituted face stays a diagnostic, because it draws every character.
@@ -177,7 +177,7 @@ A font is checked when its objects are written, at the end, so `Save(Stream)` ha
 
 ### E-05 Attachments
 
-An attachment works in any document, and in PDF/A-3b. Its objects are written at the end, after the fonts and before the catalog, in the order of the calls, an e-invoice's XML first.
+An attachment works in any document, and in PDF/A-3b. Its objects are written at the end, after the metadata and the output intent and before the catalog, in the order of the calls, an e-invoice's XML first. The metadata comes first because an attached PDF can carry an XMP packet of its own, and a tool that scans the file from its start must find the document's.
 
 ```text
 file:  <</Type /EmbeddedFile /Subtype /text#2Fxml /Params <</Size 381375 /ModDate (D:…)>> …>> stream
@@ -186,12 +186,13 @@ spec:  <</Type /Filespec /F (factur-x.xml) /UF (factur-x.xml) /Desc (…)
 catalog: /Names <</EmbeddedFiles <</Names [(factur-x.xml) spec]>>>>  /AF [spec]
 ```
 
-- **File name.** It is a name, not a path. 1 to 255 characters, with none of `/ \ : * ? " < > |` and no control characters, and it isn't `.` or `..`. Two attachments of one document can't have the same name, compared ordinally without case. `/UF` is the name as a text string. `/F` is the same, with each character outside printable ASCII replaced by `_`.
-- **Content** is written as given, compressed like other streams. It can be empty.
-- **MIME type.** `application/octet-stream` unless set. It must be two tokens of RFC 9110 joined by a slash.
+- **File name.** It is a name, not a path. 1 to 255 characters, with none of `/ \ : * ? " < > |`, no control character and no half of a surrogate pair, and it isn't `.` or `..`. Two attachments of one document can't have the same name, compared ordinally without case. `/UF` is the name as a text string. `/F` is the same, with each character (Unicode code point) outside printable ASCII replaced by `_`.
+- **Content** is copied at the call, so a caller can use one buffer for several files, and written as given, compressed like other streams. It can be empty, and then has no filter: .NET compresses nothing to nothing, which isn't zlib data.
+- **MIME type.** `application/octet-stream` unless set. It is two names joined by a slash, each of ASCII letters, digits and `. + - _`, with at most 127 characters in all, in every document. RFC 9110 allows more characters, which veraPDF refuses and no type in use has, and a PDF name ends at 127 bytes.
 - **Relationship.** `Unspecified` unless set.
-- **Modification date.** The one set, or else the document's creation date, or else none (deterministic mode without a creation date).
-- **The name tree** is one node, sorted by the bytes of its keys.
+- **Modification date.** The one set, or else the document's creation date, or else none (deterministic mode without a creation date). PDF/A-3b needs one (E-04).
+- **The name tree** is one node, and its keys are ASCII. ISO 32000 sorts them by their bytes and qpdf by the text they stand for, and only in ASCII both are the same. A name in printable ASCII is its own key, so tools that look up `factur-x.xml` find it. Any other name's key is its `/F`, with `-2`, `-3` and so on if that is taken. Viewers show `/UF`.
+- **The list is taken once,** when the compose callback has returned. A file that is attached later, such as by a diagnostic's handler, isn't written.
 
 A wrong argument throws `ArgumentException` at the call.
 
@@ -223,7 +224,7 @@ MINIMUM and BASIC WL don't count as e-invoices in Germany: the finance ministry'
 
 ### E-07 Deterministic mode
 
-Nothing new depends on time, platform or order: the XMP packet, the profile and the attachments are functions of the document and its settings. Without a creation date, deterministic mode writes no `xmp:CreateDate` and no `/ModDate` of its own.
+Nothing new depends on time, platform or order: the XMP packet, the profile and the attachments are functions of the document and its settings. Without a creation date, deterministic mode writes no `xmp:CreateDate` and no `/ModDate` of its own, so PDF/A-3b then refuses an attachment without a date (E-04).
 
 ### E-08 Order of checks
 
@@ -275,7 +276,7 @@ They run in order, because each builds on the one before.
 | --- | --- | --- | --- |
 | **P2.1** XMP metadata | E-02, E-07 | Each property, when it is written and that it equals the Info dictionary's; characters XML can't hold; the packet's frame; no compression; deterministic bytes | Every generated file carries the packet, and qpdf and poppler read it |
 | **P2.2** PDF/A-2b | E-03, E-04, E-08, E-09's veraPDF part. `PdfA3b` ships with it, because without attachments it differs in one digit | The output intent; the profile's bytes; each refusal of E-04; the helper's self-tests | A document with Conformance set passes veraPDF as PDF/A-2b, in CI |
-| **P2.3** Attachments and PDF/A-3b | E-05, E-01's attachment names, E-04's check of names | Each argument check; the objects; names outside ASCII; the sorted name tree; dates | A PDF/A-3b file with two attachments passes veraPDF, and `pdfdetach` returns their bytes |
+| **P2.3** Attachments and PDF/A-3b | E-05, E-01's attachment names, E-04's rows about attachments | Each argument check; the objects; names outside ASCII; the sorted name tree; dates | A PDF/A-3b file with two attachments passes veraPDF, and `pdfdetach` returns their bytes |
 | **P2.4** E-invoices | E-06, E-09's Mustang part | Each profile; each refused XML; the XMP properties and schema; the conformance rules; untouched bytes | An EN 16931 e-invoice passes veraPDF and Mustang |
 | **P2.5** E-invoice gate | E-10 | The gate test with every check | The gate test passes in CI, and the checklist describes the file |
 

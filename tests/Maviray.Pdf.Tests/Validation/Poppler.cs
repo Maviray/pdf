@@ -131,6 +131,35 @@ internal static class Poppler
     }
 
     /// <summary>
+    /// The bytes of the attached files, in the order of the file's name tree, as <c>pdfdetach -save</c> writes them. Blind
+    /// spot: <c>pdfdetach -list</c> prints the two halves of a surrogate pair as two characters, so the names come from
+    /// <see cref="Qpdf.AttachmentNames"/>.
+    /// </summary>
+    public static IReadOnlyList<byte[]> EmbeddedFiles(string path)
+    {
+        // The first line is the count, such as "2 embedded files". The files go to a short path, which pdfdetach needs.
+        var list = Detach(path, "-list").StandardOutput;
+        var count = int.Parse(list[..list.IndexOf(' ', StringComparison.Ordinal)], CultureInfo.InvariantCulture);
+        var directory = Directory.CreateTempSubdirectory("maviray-");
+        try
+        {
+            var files = new List<byte[]>(count);
+            for (var number = 1; number <= count; number++)
+            {
+                var saved = Path.Combine(directory.FullName, number.ToString(CultureInfo.InvariantCulture));
+                Detach(path, "-save", number.ToString(CultureInfo.InvariantCulture), "-o", saved);
+                files.Add(File.ReadAllBytes(saved));
+            }
+
+            return files;
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    /// <summary>
     /// The lines of poppler's <paramref name="standardError"/> that report a problem with the file. Poppler's Windows
     /// build also writes <c>Syntax Error: No display font for '&lt;name&gt;'</c> for a substitute font the machine
     /// lacks, such as Symbol or Arial Unicode, whenever a file has a font that isn't embedded. That line is about the
@@ -141,6 +170,17 @@ internal static class Poppler
         .Select(line => line.TrimEnd('\r'))
         .Where(line => line.Length > 0 && !MissingDisplayFont.IsMatch(line))
         .ToList();
+
+    private static ToolResult Detach(string path, params string[] arguments)
+    {
+        var result = ExternalTool.Run("pdfdetach", [.. arguments, path]);
+        if (result.ExitCode != 0 || Diagnostics(result.StandardError).Count > 0)
+        {
+            Assert.Fail($"pdfdetach {string.Join(' ', arguments)} exited with {result.ExitCode} for {path}:\n{result.StandardError}");
+        }
+
+        return result;
+    }
 
     private static PdfFontReport Report(string row, Dictionary<string, (int Start, int Length)> columns)
     {

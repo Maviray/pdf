@@ -104,8 +104,9 @@ internal sealed class PdfDocumentWriter : IDisposable
     }
 
     /// <summary>
-    /// Writes the fonts, the page tree, the XMP metadata, the output intent of a conforming file, the catalog, the document
-    /// information, the cross-reference table and the trailer.
+    /// Writes the fonts, the page tree, the XMP metadata, the output intent of a conforming file, the attachments, the
+    /// catalog, the document information, the cross-reference table and the trailer. The metadata comes before the
+    /// attachments, because an attached PDF can carry an XMP packet of its own (spec E-05).
     /// </summary>
     /// <exception cref="InvalidOperationException">A page is still open, there are no pages, or the document is closed.</exception>
     public void Close()
@@ -141,6 +142,8 @@ internal sealed class PdfDocumentWriter : IDisposable
             var profile = _file.Write(new PdfStream(new PdfDictionary().Set(new PdfName("N"), new PdfInteger(3)), SrgbProfile.Data));
             catalogDictionary.Set(new PdfName("OutputIntents"), new PdfArray(_file.Write(OutputIntent(profile))));
         }
+
+        AttachmentWriter.Write(_file, _options.Attachments, information.CreationDate, catalogDictionary);
         if (_options.Language is { } language)
         {
             catalogDictionary.Set(new PdfName("Lang"), PdfString.FromText(language));

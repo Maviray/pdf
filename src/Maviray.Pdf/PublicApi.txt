@@ -1,3 +1,14 @@
+sealed class Maviray.Pdf.AttachmentBuilder
+  Maviray.Pdf.AttachmentBuilder Description(string description)
+  Maviray.Pdf.AttachmentBuilder MimeType(string mimeType)
+  Maviray.Pdf.AttachmentBuilder ModificationDate(System.DateTimeOffset date)
+  Maviray.Pdf.AttachmentBuilder Relationship(Maviray.Pdf.AttachmentRelationship relationship)
+enum Maviray.Pdf.AttachmentRelationship : int
+  Alternative = 3
+  Data = 2
+  Source = 1
+  Supplement = 4
+  Unspecified = 0
 readonly struct Maviray.Pdf.Color : System.IEquatable<Maviray.Pdf.Color>
   bool Equals(Maviray.Pdf.Color other)
   byte B { get; }
@@ -85,6 +96,8 @@ sealed class Maviray.Pdf.Document
   void Save(System.IO.Stream output)
   void Save(string path)
 sealed class Maviray.Pdf.DocumentBuilder
+  Maviray.Pdf.DocumentBuilder Attachment(string fileName, byte[] content)
+  Maviray.Pdf.DocumentBuilder Attachment(string fileName, byte[] content, System.Action<Maviray.Pdf.AttachmentBuilder> configure)
   Maviray.Pdf.DocumentBuilder Metadata(System.Action<Maviray.Pdf.MetadataBuilder> configure)
   Maviray.Pdf.DocumentBuilder Page(System.Action<Maviray.Pdf.PageBuilder> compose)
   Maviray.Pdf.DocumentBuilder Settings(System.Action<Maviray.Pdf.SettingsBuilder> configure)

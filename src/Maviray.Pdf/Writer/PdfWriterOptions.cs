@@ -31,6 +31,9 @@ internal sealed class PdfWriterOptions
     /// checked, or null for none.</summary>
     public string? Language { get; init; }
 
+    /// <summary>The attached files, in the order of <c>/AF</c> (E-05).</summary>
+    public IReadOnlyList<PdfAttachment> Attachments { get; init; } = [];
+
     /// <summary>The standard the file conforms to (E-03). It adds the PDF/A identification and the output intent, and
     /// limits the number of objects (E-04).</summary>
     public PdfConformance Conformance { get; init; }

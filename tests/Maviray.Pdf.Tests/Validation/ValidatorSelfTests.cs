@@ -138,6 +138,21 @@ public sealed class ValidatorSelfTests
         Assert.ThrowsAny<XunitException>(() => VeraPdf.Check(path, "2b"));
     }
 
+    // What makes an attachment valid in PDF/A-3: its relationship, its link from the document, and its MIME type.
+    [Theory]
+    [InlineData("/AFRelationship ", "/AFRelationshix ", "6.8-3")]
+    [InlineData("/AF [", "/AX [", "6.8-4")]
+    [InlineData("/Subtype /text#2Fxml", "/Subtypx /text#2Fxml", "6.8-1")]
+    public void VeraPdfRejectsAnIncompleteAttachment(string old, string changed, string rule)
+    {
+        VeraPdf.Locate();
+        var attachment = new PdfAttachment("a.xml", "<a/>"u8.ToArray(), "text/xml", null, AttachmentRelationship.Data, null);
+        var path = GeneratedFiles.Save(Replaced(ConformingPage(PdfConformance.PdfA3b, attachment), old, changed));
+
+        Assert.Equal([rule], VeraPdf.Validate(path, "3b").FailedRules);
+        Assert.ThrowsAny<XunitException>(() => VeraPdf.Check(path, "3b"));
+    }
+
     [Fact]
     public void VeraPdfRejectsTheOtherPart()
     {
@@ -157,10 +172,15 @@ public sealed class ValidatorSelfTests
     }
 
     // A line of Noto Sans in a colour, uncompressed, so its dictionaries can be changed as text.
-    private static byte[] ConformingPage(PdfConformance conformance)
+    private static byte[] ConformingPage(PdfConformance conformance, params PdfAttachment[] attachments)
     {
         var destination = new MemoryStream();
-        var options = new PdfWriterOptions { CompressionLevel = CompressionLevel.NoCompression, Conformance = conformance };
+        var options = new PdfWriterOptions
+        {
+            CompressionLevel = CompressionLevel.NoCompression,
+            Conformance = conformance,
+            Attachments = attachments,
+        };
         using (var document = new PdfDocumentWriter(destination, options))
         {
             var font = document.EmbedFont(TestFonts.NotoSans("Regular"));

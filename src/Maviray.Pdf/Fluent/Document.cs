@@ -122,8 +122,11 @@ public sealed class Document
             metadata.Date ?? (settings.IsDeterministic ? null : started));
         var conformance = settings.ConformanceLevel;
 
+        // As they are now: a diagnostic's handler could attach another file while the document is written, unchecked.
+        PdfAttachment[] attachments = [.. builder.Attachments];
+
         // Everything that can be refused without laying out is, before the writer touches the output (spec E-08).
-        ConformanceRules.Check(conformance, sets, info, metadata.LanguageTag);
+        ConformanceRules.Check(conformance, sets, info, metadata.LanguageTag, attachments);
         var options = new PdfWriterOptions
         {
             CompressionLevel = settings.CompressionLevel,
@@ -131,6 +134,7 @@ public sealed class Document
             Language = metadata.LanguageTag,
             Info = info,
             Conformance = conformance,
+            Attachments = attachments,
         };
 
         using var writer = new PdfDocumentWriter(output, options);

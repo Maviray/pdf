@@ -147,6 +147,119 @@ public sealed class ConformanceTests
             "The metadata's Language is 35999 bytes long as a PDF string, and PDF/A allows 32,767.");
     }
 
+    // PDF/A-2 allows only attachments that are PDF/A themselves, which the library can't check.
+    [Fact]
+    public void AnAttachmentInPdfA2bThrows()
+    {
+        static Document Make(PdfConformance conformance) => Document.Create(document =>
+        {
+            document.Settings(settings => settings.Conformance(conformance));
+            document.Attachment("a.xml", "<a/>"u8.ToArray()).Attachment("b.xml", "<b/>"u8.ToArray());
+            document.Page(_ => { });
+        });
+        using var stream = new MemoryStream();
+
+        var error = Assert.Throws<InvalidOperationException>(() => Make(PdfConformance.PdfA2b).Save(stream));
+
+        Assert.Equal(
+            "PDF/A-2b doesn't allow the attachment 'a.xml'. Make the document PDF/A-3b, or leave the attachment out.",
+            error.Message);
+        Assert.Equal(0, stream.Length);
+        Assert.NotEmpty(Make(PdfConformance.PdfA3b).ToBytes());
+        Assert.NotEmpty(Make(PdfConformance.None).ToBytes());
+    }
+
+    [Fact]
+    public void ASingleAttachmentInPdfA2bThrows()
+    {
+        var document = Document.Create(builder =>
+        {
+            builder.Settings(settings => settings.Conformance(PdfConformance.PdfA2b));
+            builder.Attachment("a.xml", "<a/>"u8.ToArray());
+            builder.Page(_ => { });
+        });
+
+        Assert.StartsWith("PDF/A-2b doesn't allow the attachment 'a.xml'.", Assert.Throws<InvalidOperationException>(document.ToBytes).Message, StringComparison.Ordinal);
+    }
+
+    // A diagnostic's handler runs while the document is written, after everything was checked. What it attaches then must
+    // not reach the file.
+    [Theory]
+    [InlineData(PdfConformance.None)]
+    [InlineData(PdfConformance.PdfA2b)]
+    [InlineData(PdfConformance.PdfA3b)]
+    public void AnAttachmentAddedWhileSavingIsntWritten(PdfConformance conformance)
+    {
+        var late = 0;
+
+        var bytes = Document.Create(document =>
+        {
+            document.Settings(settings => settings.Fonts(Fonts).Conformance(conformance).OnDiagnostic(_ =>
+            {
+                late++;
+                document.Attachment($"late{late}.txt", "late"u8.ToArray());
+            }));
+            document.Page(page => page.Content().Text("Hallo").Bold());
+        }).ToBytes();
+
+        Assert.Equal(1, late);
+        Assert.DoesNotContain("/Filespec", Latin1(bytes), StringComparison.Ordinal);
+    }
+
+    // ISO 32000-2 asks for the date of a file that is associated with the document. veraPDF doesn't look at it.
+    [Fact]
+    public void AnAttachmentWithoutADateThrowsInPdfA3b()
+    {
+        static Document Make(PdfConformance conformance, bool deterministic, bool created, bool modified) => Document.Create(document =>
+        {
+            var date = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
+            document.Settings(settings => settings.Conformance(conformance).Deterministic(deterministic));
+            document.Metadata(metadata => _ = created ? metadata.CreationDate(date) : metadata);
+            document.Attachment("a.xml", "<a/>"u8.ToArray(), file => file.ModificationDate(date));
+            document.Attachment("b.xml", "<b/>"u8.ToArray(), file => _ = modified ? file.ModificationDate(date) : file);
+            document.Page(_ => { });
+        });
+        using var stream = new MemoryStream();
+
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            Make(PdfConformance.PdfA3b, deterministic: true, created: false, modified: false).Save(stream));
+
+        Assert.Equal(
+            "PDF/A-3b needs a date for the attachment 'b.xml'. Set its ModificationDate, or the metadata's CreationDate.",
+            error.Message);
+        Assert.Equal(0, stream.Length);
+        Assert.NotEmpty(Make(PdfConformance.PdfA3b, deterministic: true, created: true, modified: false).ToBytes());
+        Assert.NotEmpty(Make(PdfConformance.PdfA3b, deterministic: true, created: false, modified: true).ToBytes());
+        Assert.NotEmpty(Make(PdfConformance.PdfA3b, deterministic: false, created: false, modified: false).ToBytes());
+        Assert.NotEmpty(Make(PdfConformance.None, deterministic: true, created: false, modified: false).ToBytes());
+    }
+
+    [Fact]
+    public void ADescriptionLongerThanAPdfStringThrows()
+    {
+        static Document Make(string description, PdfConformance conformance) => Document.Create(document =>
+        {
+            document.Settings(settings => settings.Conformance(conformance));
+            document.Attachment("a.xml", "<a/>"u8.ToArray());
+            document.Attachment("b.xml", "<b/>"u8.ToArray(), file => file.Description(description));
+            document.Page(_ => { });
+        });
+
+        foreach (var description in new[] { new string('a', 32768), new string('a', 16382) + "é" })
+        {
+            using var stream = new MemoryStream();
+            var error = Assert.Throws<InvalidOperationException>(() => Make(description, PdfConformance.PdfA3b).Save(stream));
+            Assert.Equal(
+                "The description of the attachment 'b.xml' is 32768 bytes long as a PDF string, and PDF/A allows 32,767.",
+                error.Message);
+            Assert.Equal(0, stream.Length);
+            Assert.NotEmpty(Make(description, PdfConformance.None).ToBytes());
+        }
+
+        Assert.NotEmpty(Make(new string('a', 32767), PdfConformance.PdfA3b).ToBytes());
+        Assert.NotEmpty(Make(new string('a', 16381) + "é", PdfConformance.PdfA3b).ToBytes());
+    }
+
     [Theory]
     [MemberData(nameof(Conforming))]
     public void AMissingCharacterThrows(PdfConformance conformance)
