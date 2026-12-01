@@ -173,7 +173,7 @@ internal sealed class PdfDocumentWriter : IDisposable
         var dictionary = new PdfDictionary()
             .Set(PdfName.Type, new PdfName("Metadata"))
             .Set(PdfName.Subtype, new PdfName("XML"));
-        return new PdfStream(dictionary, XmpPacket.Write(info, _options.Language, _options.Conformance)) { Compress = false };
+        return new PdfStream(dictionary, XmpPacket.Write(info, _options.Language, _options.Conformance, _options.FacturX)) { Compress = false };
     }
 
     /// <summary>The document information dictionary: each value that is set, as a text string, and always <c>/Producer</c> (L-12).</summary>
