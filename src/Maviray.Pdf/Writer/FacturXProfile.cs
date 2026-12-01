@@ -12,6 +12,9 @@ internal sealed record FacturXProfile(string Guideline, string ConformanceLevel,
     /// <summary>The name of the attached XML.</summary>
     public const string FileName = "factur-x.xml";
 
+    // Mustang looks for the XML by all of these names and takes the last one it finds, whatever the metadata says.
+    private static readonly string[] InvoiceNames = [FileName, "zugferd-invoice.xml", "xrechnung.xml", "order-x.xml"];
+
     /// <summary>Every profile, from the one with the fewest data to the one with the most.</summary>
     public static IReadOnlyList<FacturXProfile> All { get; } =
     [
@@ -21,6 +24,9 @@ internal sealed record FacturXProfile(string Guideline, string ConformanceLevel,
         new("urn:cen.eu:en16931:2017", "EN 16931", AttachmentRelationship.Alternative),
         new("urn:cen.eu:en16931:2017#conformant#urn:factur-x.eu:1p0:extended", "EXTENDED", AttachmentRelationship.Alternative),
     ];
+
+    /// <summary>Whether readers look for an e-invoice's XML by this name.</summary>
+    public static bool IsInvoiceName(string fileName) => InvoiceNames.Contains(fileName, StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The profile of <paramref name="guideline"/>, or null.</summary>
     public static FacturXProfile? Find(string guideline) =>

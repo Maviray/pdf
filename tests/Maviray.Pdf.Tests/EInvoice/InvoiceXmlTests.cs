@@ -30,8 +30,8 @@ public sealed class InvoiceXmlTests
     [InlineData("<a:X xmlns:a='RSM' xmlns:b='RAM'><a:ExchangedDocumentContext><b:GuidelineSpecifiedDocumentContextParameter><b:ID>EN</b:ID></b:GuidelineSpecifiedDocumentContextParameter></a:ExchangedDocumentContext></a:X>")]
     [InlineData("<X xmlns='RSM'><ExchangedDocumentContext><GuidelineSpecifiedDocumentContextParameter xmlns='RAM'><ID>EN</ID></GuidelineSpecifiedDocumentContextParameter></ExchangedDocumentContext></X>")]
     [InlineData("<rsm:X xmlns:rsm='RSM' xmlns:ram='RAM' a='1'><rsm:ExchangedDocumentContext b='2'><ram:GuidelineSpecifiedDocumentContextParameter c='3'><ram:ID schemeID='x'>EN</ram:ID></ram:GuidelineSpecifiedDocumentContextParameter></rsm:ExchangedDocumentContext></rsm:X>")]
-    [InlineData("<!-- a --><?b c?><rsm:X xmlns:rsm='RSM' xmlns:ram='RAM'><!-- a --><rsm:ExchangedDocumentContext><?b?><ram:GuidelineSpecifiedDocumentContextParameter><!-- a --><ram:ID><!-- a -->EN<?b c?></ram:ID><!-- a --></ram:GuidelineSpecifiedDocumentContextParameter></rsm:ExchangedDocumentContext></rsm:X><!-- a --><?b?>\n")]
-    [InlineData("<rsm:X xmlns:rsm='RSM' xmlns:ram='RAM'><rsm:ExchangedDocumentContext><ram:GuidelineSpecifiedDocumentContextParameter><ram:ID><![CDATA[urn:cen.eu]]>:en16931:2017</ram:ID></ram:GuidelineSpecifiedDocumentContextParameter></rsm:ExchangedDocumentContext></rsm:X>")]
+    [InlineData("<!-- a --><?b c?><rsm:X xmlns:rsm='RSM' xmlns:ram='RAM'><!-- a --><rsm:ExchangedDocumentContext><?b?><ram:GuidelineSpecifiedDocumentContextParameter><!-- a --><ram:ID>EN</ram:ID><?b c?><!-- a --></ram:GuidelineSpecifiedDocumentContextParameter></rsm:ExchangedDocumentContext></rsm:X><!-- a --><?b?>\n")]
+    [InlineData("<rsm:X xmlns:rsm='RSM' xmlns:ram='RAM'><rsm:ExchangedDocumentContext><ram:GuidelineSpecifiedDocumentContextParameter><ram:ID><![CDATA[urn:cen.eu:en16931:2017]]></ram:ID></ram:GuidelineSpecifiedDocumentContextParameter></rsm:ExchangedDocumentContext></rsm:X>")]
     [InlineData("<rsm:X xmlns:rsm='RSM' xmlns:ram='RAM'><rsm:ExchangedDocumentContext><ram:GuidelineSpecifiedDocumentContextParameter><ram:ID>urn&#58;cen.eu:en16931&#x3A;2017</ram:ID></ram:GuidelineSpecifiedDocumentContextParameter></rsm:ExchangedDocumentContext></rsm:X>")]
     [InlineData("<rsm:X xmlns:rsm='RSM' xmlns:ram='RAM'>\n  <rsm:ExchangedDocumentContext>\n    <ram:TestIndicator/>\n    <ram:BusinessProcessSpecifiedDocumentContextParameter><ram:ID>A1</ram:ID></ram:BusinessProcessSpecifiedDocumentContextParameter>\n    <ram:GuidelineSpecifiedDocumentContextParameter>\n      <ram:ID>EN</ram:ID>\n    </ram:GuidelineSpecifiedDocumentContextParameter>\n  </rsm:ExchangedDocumentContext>\n  <rsm:ExchangedDocument><ram:ID>RE-1</ram:ID></rsm:ExchangedDocument>\n</rsm:X>\n")]
     [InlineData("<rsm:X xmlns:rsm='RSM' xmlns:ram='RAM'><rsm:ExchangedDocument/>CTX</rsm:X>")]
@@ -51,6 +51,9 @@ public sealed class InvoiceXmlTests
             Read([.. Encoding.UTF8.Preamble, .. Encoding.UTF8.GetBytes(Declared(name) + xml)]);
         }
 
+        // A name that isn't ASCII in the first thing of the XML.
+        Read(Encoding.UTF8.GetBytes(Expand("<ö:X xmlns:ö='RSM' xmlns:rsm='RSM' xmlns:ram='RAM'>CTX</ö:X>")));
+        Read(Encoding.UTF8.GetBytes("<?ö ö?>" + xml));
         Read(Encoding.UTF8.GetBytes("<?xml version='1.0'?>" + xml));
         Read(Encoding.UTF8.GetBytes("<?xml version='1.0' standalone='yes'?>" + xml));
     }
@@ -95,7 +98,21 @@ public sealed class InvoiceXmlTests
     [InlineData("x-unknown")]
     [InlineData("UTF-7")]
     [InlineData("ISO-8859-15")]
-    public void ADeclarationOfAnotherEncodingIsRefused(string name) => RefuseAny(Encoding.ASCII.GetBytes(Declared(name) + Invoice()));
+    [InlineData("utf8")]
+    [InlineData("latin1")]
+    public void ADeclarationOfAnotherEncodingIsRefused(string name)
+    {
+        var xml = Encoding.ASCII.GetBytes(Declared(name) + Invoice());
+
+        Refuse(xml, AnotherEncoding(name));
+        Refuse([.. Encoding.UTF8.Preamble, .. xml], AnotherEncoding(name));
+    }
+
+    // What an XmlSerializer with a StringWriter gives: it declares utf-16, whatever the text is written in then.
+    [Fact]
+    public void AStringWritersDeclarationIsNamed() => Refuse(
+        Encoding.UTF8.GetBytes("<?xml version=\"1.0\" encoding=\"utf-16\"?>\r\n" + Expand("<rsm:X xmlns:rsm='RSM' xmlns:ram='RAM'>CTX<a>ö</a></rsm:X>")),
+        "The XML declares the encoding utf-16. Write it in UTF-8 and declare that, because not every reader of e-invoices reads other encodings.");
 
     // What .NET can read must not depend on what the application has registered. The registration can't be undone, and
     // no other test cares.
@@ -108,9 +125,7 @@ public sealed class InvoiceXmlTests
     {
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
 
-        Refuse(
-            Encoding.ASCII.GetBytes(Declared(name) + Invoice()),
-            $"The XML is in {name}. Write it in UTF-8, because not every reader of e-invoices reads other encodings.");
+        Refuse(Encoding.ASCII.GetBytes(Declared(name) + Invoice()), AnotherEncoding(name));
     }
 
     [Fact]
@@ -122,8 +137,55 @@ public sealed class InvoiceXmlTests
         RefuseStarts(invalid, "The XML can't be read: ");
 
         // .NET would read the byte as a question mark.
-        var ascii = Encoding.Latin1.GetBytes(Declared("US-ASCII") + Expand("<rsm:X xmlns:rsm='RSM' xmlns:ram='RAM'>CTX<a>ö</a></rsm:X>"));
-        RefuseStarts(ascii, "The XML can't be read: ");
+        var ascii = Expand("<rsm:X xmlns:rsm='RSM' xmlns:ram='RAM'>CTX<a>?</a></rsm:X>");
+        foreach (var other in new byte[] { 0x80, 0x9F, 0xA0, 0xF5, 0xF6, 0xFF })
+        {
+            RefuseStarts(
+                Encoding.Latin1.GetBytes(Declared("US-ASCII") + ascii.Replace('?', (char)other)),
+                "The XML can't be read: It says that it is in US-ASCII, and holds other bytes.");
+        }
+
+        Read(Encoding.ASCII.GetBytes(Declared("US-ASCII") + ascii.Replace('?', (char)0x7F)));
+    }
+
+    // .NET reads a character that is cut at the end as if it weren't there.
+    [Theory]
+    [InlineData(new byte[] { 0xC3 })]
+    [InlineData(new byte[] { 0xE2 })]
+    [InlineData(new byte[] { 0xE2, 0x82 })]
+    [InlineData(new byte[] { 0xF0 })]
+    [InlineData(new byte[] { 0xF0, 0x9F })]
+    [InlineData(new byte[] { 0xF0, 0x9F, 0x98 })]
+    public void ACharacterCutAtTheEndIsRefused(byte[] tail)
+    {
+        foreach (var xml in new[] { Invoice(), Invoice() + "\n", Declared("UTF-8") + Invoice(), "<?xml version='1.0'?>" + Invoice() + "<!-- a -->" })
+        {
+            RefuseStarts([.. Encoding.ASCII.GetBytes(xml), .. tail], "The XML can't be read: ");
+            RefuseStarts([.. Encoding.UTF8.Preamble, .. Encoding.ASCII.GetBytes(xml), .. tail], "The XML can't be read: ");
+        }
+
+        RefuseStarts([.. Encoding.ASCII.GetBytes(Declared("ISO-8859-1") + Invoice()), .. tail], "The XML can't be read: ");
+    }
+
+    // Characters XML can't have, as themselves and by their number.
+    [Theory]
+    [InlineData("&#0;")]
+    [InlineData("&#1;")]
+    [InlineData("&#x1F;")]
+    [InlineData("&#xD800;")]
+    [InlineData("&#xFFFE;")]
+    [InlineData("&#x110000;")]
+    [InlineData(1)]
+    [InlineData(0x0B)]
+    [InlineData(0x1F)]
+    [InlineData(0xFFFE)]
+    [InlineData(0xFFFF)]
+    public void ACharacterXmlCantHaveIsRefused(object character)
+    {
+        var text = character is int code ? ((char)code).ToString() : (string)character;
+
+        RefuseStarts(Bytes(Expand($"<rsm:X xmlns:rsm='RSM' xmlns:ram='RAM'>CTX<a>{text}</a></rsm:X>")), "The XML can't be read: ");
+        RefuseStarts(Bytes(Expand($"<rsm:X xmlns:rsm='RSM' xmlns:ram='RAM'>CTX<a b='{text}'/></rsm:X>")), "The XML can't be read: ");
     }
 
     [Theory]
@@ -190,21 +252,38 @@ public sealed class InvoiceXmlTests
     public void TwoContextsAreRefused() =>
         Refuse(Bytes(Expand("<rsm:X xmlns:rsm='RSM' xmlns:ram='RAM'>CTXCTX</rsm:X>")), TwoGuidelines);
 
-    // An empty ID and one with an element in it name no profile, and the message shows what there is.
     [Theory]
-    [InlineData("<ram:ID/>", "")]
-    [InlineData("<ram:ID></ram:ID>", "")]
-    [InlineData("<ram:ID><!-- EN --></ram:ID>", "")]
-    [InlineData("<ram:ID><ram:ID>EN</ram:ID></ram:ID>", "<ID>")]
-    [InlineData("<ram:ID>urn:cen.eu:<b/>en16931:2016</ram:ID>", "urn:cen.eu:<b>en16931:2016")]
-    public void AnIdWithoutAProfileIsRefused(string id, string found) => Refuse(
+    [InlineData("<ram:ID/>")]
+    [InlineData("<ram:ID></ram:ID>")]
+    [InlineData("<ram:ID><![CDATA[]]></ram:ID>")]
+    public void AnEmptyIdIsRefused(string id) => Refuse(
         Bytes(Expand($"<rsm:X xmlns:rsm='RSM' xmlns:ram='RAM'><rsm:ExchangedDocumentContext><ram:GuidelineSpecifiedDocumentContextParameter>{id}</ram:GuidelineSpecifiedDocumentContextParameter></rsm:ExchangedDocumentContext></rsm:X>")),
-        $"The guideline '{found}' isn't one of Factur-X's profiles MINIMUM, BASIC WL, BASIC, EN 16931 and EXTENDED.");
+        "The guideline '' isn't one of Factur-X's profiles MINIMUM, BASIC WL, BASIC, EN 16931 and EXTENDED.");
 
-    // A guideline with an element in it, even one whose text adds up to a profile's: validators don't read it as one.
-    [Fact]
-    public void AnElementInTheIdIsRefused() => RefuseAny(Bytes(Expand(
-        "<rsm:X xmlns:rsm='RSM' xmlns:ram='RAM'><rsm:ExchangedDocumentContext><ram:GuidelineSpecifiedDocumentContextParameter><ram:ID>urn:cen.eu:<b/>en16931:2017</ram:ID></ram:GuidelineSpecifiedDocumentContextParameter></rsm:ExchangedDocumentContext></rsm:X>")));
+    // Readers don't agree on what such a guideline is: factur-x takes the first piece, and Mustang the last.
+    [Theory]
+    [InlineData("EN<!-- -->#conformant#urn:factur-x.eu:1p0:extended")]
+    [InlineData("EN<?a b?>#conformant#urn:factur-x.eu:1p0:extended")]
+    [InlineData("EN<![CDATA[#]]>conformant#urn:factur-x.eu:1p0:extended")]
+    [InlineData("<!-- a -->EN")]
+    [InlineData("EN<!-- a -->")]
+    [InlineData("<!-- EN -->")]
+    [InlineData("<?a b?>EN")]
+    [InlineData("EN<?a b?>")]
+    [InlineData("<![CDATA[urn:cen.eu]]>:en16931:2017")]
+    [InlineData("urn:cen.eu<![CDATA[:en16931:2017]]>")]
+    [InlineData("<![CDATA[EN]]><![CDATA[]]>")]
+    [InlineData("<![CDATA[urn:cen.eu:]]><![CDATA[en16931:2017]]>")]
+    [InlineData("\n<![CDATA[EN]]>")]
+    [InlineData("<![CDATA[EN]]>\n")]
+    [InlineData("<b/>EN")]
+    [InlineData("EN<b/>")]
+    [InlineData("urn:cen.eu:<b/>en16931:2017")]
+    [InlineData("<b>EN</b>")]
+    [InlineData("<ram:ID>EN</ram:ID>")]
+    public void AGuidelineInPiecesIsRefused(string id) => Refuse(
+        Bytes(Invoice(id.Replace("EN", En16931, StringComparison.Ordinal))),
+        "The XML's guideline is in pieces. Write it as one text without a comment, a processing instruction or an element in it, because readers of e-invoices don't agree on what it is.");
 
     [Fact]
     public void TheWholeXmlMustBeWellFormed()
@@ -222,6 +301,10 @@ public sealed class InvoiceXmlTests
         }
 
         RefuseStarts(Bytes(Expand("<rsm:X xmlns:rsm='RSM' xmlns:ram='RAM'>CTX<b:a/></rsm:X>")), "The XML can't be read: ");
+
+        // .NET takes the prefix of the declarations for an element's, and other readers don't.
+        RefuseStarts(Bytes(Expand("<rsm:X xmlns:rsm='RSM' xmlns:ram='RAM'>CTX<xmlns:a/></rsm:X>")), "The XML can't be read: ");
+        RefuseStarts(Bytes(Expand("<rsm:X xmlns:rsm='RSM' xmlns:ram='RAM'>CTX<a><xmlns:a>b</xmlns:a></a></rsm:X>")), "The XML can't be read: ");
         RefuseStarts(Bytes(" \n"), "The XML can't be read: ");
         RefuseStarts(Bytes(" " + Declared("UTF-8") + Invoice()), "The XML can't be read: ");
         RefuseStarts(Bytes("<?xml version='1.1'?>" + Invoice()), "The XML can't be read: ");
@@ -254,7 +337,7 @@ public sealed class InvoiceXmlTests
                 $"<!DOCTYPE a [<!ENTITY g '{En16931}'>]>" + Invoice("&g;"),
                 $"<!DOCTYPE a [<!ENTITY g SYSTEM '{uri}'>]>" + Invoice("&g;"),
                 $"<!DOCTYPE a SYSTEM '{uri}'>" + Invoice(),
-                "<!DOCTYPE a [<!ENTITY a 'ha'>" + string.Concat(Enumerable.Range(1, 30).Select(i => $"<!ENTITY a{i} '&a{i - 1};&a{i - 1};'>")) + "]>" + Invoice("&a30;"),
+                "<!DOCTYPE a [<!ENTITY a0 'ha'>" + string.Concat(Enumerable.Range(1, 30).Select(i => $"<!ENTITY a{i} '&a{i - 1};&a{i - 1};'>")) + "]>" + Invoice("&a30;"),
                 Invoice("&unknown;"),
             })
             {
@@ -293,6 +376,7 @@ public sealed class InvoiceXmlTests
             Bytes($"<{text} xmlns='{text}'/>"),
             $"The XML isn't a Cross Industry Invoice: its root is '{new string('x', 200)}…', in the namespace '{new string('x', 200)}…'."));
         InTime(() => RefuseStarts(Bytes(Expand("<rsm:X xmlns:rsm='RSM' xmlns:ram='RAM'>CTX") + $"<{text}></b>"), "The XML can't be read: "));
+        InTime(() => Refuse(Encoding.ASCII.GetBytes(Declared(text) + Invoice()), AnotherEncoding(new string('x', 200) + "…")));
         Refuse(
             Bytes(Invoice(new string('x', 200))),
             $"The guideline '{new string('x', 200)}' isn't one of Factur-X's profiles MINIMUM, BASIC WL, BASIC, EN 16931 and EXTENDED.");
@@ -319,6 +403,9 @@ public sealed class InvoiceXmlTests
 
     private static string Declared(string encoding) => $"<?xml version='1.0' encoding='{encoding}'?>";
 
+    private static string AnotherEncoding(string name) =>
+        $"The XML declares the encoding {name}. Write it in UTF-8 and declare that, because not every reader of e-invoices reads other encodings.";
+
     private static byte[] Bytes(string text) => Encoding.UTF8.GetBytes(text);
 
     private static void Read(byte[] xml) => Assert.Equal("EN 16931", InvoiceXml.ReadProfile(xml).ConformanceLevel);
@@ -336,6 +423,7 @@ public sealed class InvoiceXmlTests
         var error = Assert.Throws<ArgumentException>(() => InvoiceXml.ReadProfile(xml));
         Assert.Equal("xml", error.ParamName);
         Assert.True(error.Message.Length < 1000, error.Message);
+        Assert.Null(error.InnerException); // It would hold all of what the XML says, and loggers write it out.
         return error;
     }
 

@@ -41,12 +41,13 @@ public sealed class MustangReportTests
         MustangReport.Parse(Report(
             "valid", "invalid", "invalid", "<error type=\"4\">one</error><exception type=\"18\">two</exception><warning type=\"7\">three</warning><notice>four</notice>")).Errors);
 
-    // Without an XML it can take out, or a PDF it can read, Mustang writes fewer summaries.
+    // Without an XML it can take out, or a PDF it can read, Mustang writes fewer summaries. It never writes more.
     [Theory]
+    [InlineData("<validation><pdf><summary status=\"valid\"/></pdf><xml><summary status=\"valid\"/></xml><xml><summary status=\"valid\"/></xml><summary status=\"valid\"/></validation>")]
     [InlineData("<validation><pdf><summary status=\"valid\"/></pdf><messages><error type=\"17\">XML could not be extracted</error></messages><summary status=\"valid\"/></validation>")]
     [InlineData("<validation><messages><error type=\"5\">File too small</error></messages><summary status=\"valid\"/></validation>")]
     [InlineData("<validation></validation>")]
-    public void FewerSummariesFail(string xml) => Assert.False(MustangReport.Parse(xml).Passes);
+    public void AnyOtherNumberOfSummariesFails(string xml) => Assert.False(MustangReport.Parse(xml).Passes);
 
     [Theory]
     [InlineData("")]

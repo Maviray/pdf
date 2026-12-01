@@ -120,6 +120,7 @@ public sealed class Document
             metadata.KeywordsText,
             metadata.CreatorText,
             metadata.Date ?? (settings.IsDeterministic ? null : started));
+
         // As they are now: a diagnostic's handler could attach another file, or make the document an e-invoice, while it is
         // written, unchecked.
         PdfAttachment[] attachments = [.. builder.Attachments];

@@ -1,4 +1,4 @@
-using System.Text;
+using System.Text.Unicode;
 using System.Xml;
 using Maviray.Pdf.Writer;
 
@@ -14,6 +14,9 @@ internal static class InvoiceXml
     private const string RootNamespace = "urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100";
     private const string AggregateNamespace = "urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100";
     private const string Ascii = "us-ascii";
+    private const string Latin1 = "iso-8859-1";
+    private const string Pieces =
+        "The XML's guideline is in pieces. Write it as one text without a comment, a processing instruction or an element in it, because readers of e-invoices don't agree on what it is.";
     private const int MaxQuotedLength = 200;
 
     // The way to the guideline: an element for each depth.
@@ -27,7 +30,7 @@ internal static class InvoiceXml
 
     // ASCII, and the two encodings every reader of XML knows besides. .NET would read others, and more of them when the
     // application has registered them.
-    private static readonly string[] Encodings = ["utf-8", Ascii, "iso-8859-1"];
+    private static readonly string[] Encodings = ["utf-8", Ascii, Latin1];
 
     private static readonly XmlReaderSettings Settings = new()
     {
@@ -42,17 +45,28 @@ internal static class InvoiceXml
         ArgumentNullException.ThrowIfNull(xml);
         if (WideEncoding(xml) is { } wide)
         {
-            throw new ArgumentException(UnsupportedEncoding(wide), nameof(xml));
+            throw new ArgumentException(
+                $"The XML is in {wide}. Write it in UTF-8, because not every reader of e-invoices reads other encodings.",
+                nameof(xml));
         }
 
         List<string> guidelines;
         try
         {
+            var encoding = DeclaredEncoding(xml);
+            CheckEncoding(encoding, xml);
             guidelines = ReadGuidelines(xml);
+
+            // .NET drops a character that is cut at the end.
+            if (!string.Equals(encoding, Latin1, StringComparison.OrdinalIgnoreCase) && !Utf8.IsValid(xml))
+            {
+                throw new XmlException("It holds bytes that aren't UTF-8.");
+            }
         }
         catch (XmlException error)
         {
-            throw new ArgumentException($"The XML can't be read: {Quoted(error.Message)}", nameof(xml), error);
+            // Without the exception itself, whose message can be as long as the XML.
+            throw new ArgumentException($"The XML can't be read: {Quoted(error.Message)}", nameof(xml));
         }
 
         if (guidelines.Count != 1)
@@ -75,8 +89,8 @@ internal static class InvoiceXml
         using var reader = XmlReader.Create(new MemoryStream(xml), Settings);
         var guidelines = new List<string>();
 
-        // Of every guideline together, which only matters when there is one.
-        var text = new StringBuilder();
+        // The guideline that is open, or null when nothing of it has been read.
+        string? text = null;
 
         // How many elements of the path are open, one inside the other from the root.
         var matched = 0;
@@ -84,18 +98,20 @@ internal static class InvoiceXml
         {
             switch (reader.NodeType)
             {
-                case XmlNodeType.XmlDeclaration:
-                    CheckVersion(reader.GetAttribute("version"));
-                    CheckEncoding(reader.GetAttribute("encoding"), xml);
-                    break;
+                case XmlNodeType.Element when reader.Prefix == "xmlns":
+                    // .NET allows it, and other readers don't.
+                    throw new XmlException($"The element '{reader.Name}' has the prefix 'xmlns'.");
                 case XmlNodeType.Element when reader.Depth == 0 && !IsOnPath(reader, 0):
                     throw new ArgumentException(
                         $"The XML isn't a Cross Industry Invoice: its root is '{Quoted(reader.LocalName)}', in the namespace '{Quoted(reader.NamespaceURI)}'.",
                         nameof(xml));
-                case XmlNodeType.Element when matched == Path.Length:
-                    // An element inside the identifier: whatever text is around it, no reader takes it for a profile's.
-                    text.Append('<').Append(reader.LocalName).Append('>');
+                case XmlNodeType.Text or XmlNodeType.CDATA or XmlNodeType.Whitespace or XmlNodeType.SignificantWhitespace
+                    when matched == Path.Length && text is null:
+                    text = reader.Value;
                     break;
+                case not XmlNodeType.EndElement when matched == Path.Length:
+                    // Whatever the pieces are together: factur-x takes the first of them for the guideline, and Mustang the last.
+                    throw new ArgumentException(Pieces, nameof(xml));
                 case XmlNodeType.Element when reader.Depth == matched && IsOnPath(reader, matched):
                     if (!reader.IsEmptyElement)
                     {
@@ -107,14 +123,11 @@ internal static class InvoiceXml
                     }
 
                     break;
-                case XmlNodeType.Text or XmlNodeType.CDATA or XmlNodeType.Whitespace or XmlNodeType.SignificantWhitespace
-                    when matched == Path.Length && reader.Depth == matched:
-                    text.Append(reader.Value);
-                    break;
                 case XmlNodeType.EndElement when reader.Depth < matched:
                     if (matched == Path.Length)
                     {
-                        guidelines.Add(text.ToString());
+                        guidelines.Add(text ?? string.Empty);
+                        text = null;
                     }
 
                     matched = reader.Depth;
@@ -128,13 +141,24 @@ internal static class InvoiceXml
     private static bool IsOnPath(XmlReader reader, int depth) =>
         depth < Path.Length && reader.LocalName == Path[depth].Name && reader.NamespaceURI == Path[depth].Namespace;
 
-    // .NET takes any version that starts with 1.0, and other readers don't.
-    private static void CheckVersion(string? version)
+    /// <summary>
+    /// The encoding the XML declares, or null. It is read from text, because from bytes .NET switches to that encoding at
+    /// once, and throws when the bytes aren't in it.
+    /// </summary>
+    private static string? DeclaredEncoding(byte[] xml)
     {
-        if (version != "1.0")
+        using var reader = XmlReader.Create(new StreamReader(new MemoryStream(xml)), Settings);
+        reader.Read();
+        if (reader.NodeType != XmlNodeType.XmlDeclaration)
         {
-            throw new XmlException($"Its version is '{version}', and not '1.0'.");
+            return null;
         }
+
+        // .NET takes any version that starts with 1.0, and other readers don't.
+        var version = reader.GetAttribute("version");
+        return version == "1.0"
+            ? reader.GetAttribute("encoding")
+            : throw new XmlException($"Its version is '{version}', and not '1.0'.");
     }
 
     private static void CheckEncoding(string? name, byte[] xml)
@@ -146,7 +170,9 @@ internal static class InvoiceXml
 
         if (!Encodings.Contains(name, StringComparer.OrdinalIgnoreCase))
         {
-            throw new ArgumentException(UnsupportedEncoding(name), nameof(xml));
+            throw new ArgumentException(
+                $"The XML declares the encoding {Quoted(name)}. Write it in UTF-8 and declare that, because not every reader of e-invoices reads other encodings.",
+                nameof(xml));
         }
 
         // .NET reads a byte that isn't ASCII as a question mark.
@@ -176,9 +202,6 @@ internal static class InvoiceXml
             _ => "UTF-16",
         };
     }
-
-    private static string UnsupportedEncoding(string name) =>
-        $"The XML is in {Quoted(name)}. Write it in UTF-8, because not every reader of e-invoices reads other encodings.";
 
     // What the XML says, in a message that stays readable whatever it says.
     private static string Quoted(string text) => text.Length <= MaxQuotedLength ? text : text[..MaxQuotedLength] + "…";

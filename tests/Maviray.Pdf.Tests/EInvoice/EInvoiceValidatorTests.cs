@@ -37,10 +37,11 @@ public sealed class EInvoiceValidatorTests
         var path = Check(CompressionLevel.NoCompression, "", document => document
             .Attachment("Ağrı – Счёт.txt", "hello"u8.ToArray(), file => file.MimeType("text/plain").Relationship(AttachmentRelationship.Supplement))
             .EInvoice(xml)
+            .Attachment("Positionen.xml", "<Positionen/>"u8.ToArray(), file => file.MimeType("text/xml").Relationship(AttachmentRelationship.Supplement))
             .Attachment("Leistungsnachweis.pdf", Inner(), file => file.MimeType("application/pdf").Relationship(AttachmentRelationship.Supplement)));
 
         var files = Files(path).ToDictionary(file => file.Name, file => file.Content, StringComparer.Ordinal);
-        Assert.Equal(3, files.Count);
+        Assert.Equal(4, files.Count);
         Assert.Equal(Convert.ToHexString(xml), files["factur-x.xml"]);
     }
 

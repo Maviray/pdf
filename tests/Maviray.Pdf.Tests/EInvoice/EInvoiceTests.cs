@@ -164,39 +164,57 @@ public sealed class EInvoiceTests
         document => document.EInvoice(InvoiceXmlSample.Utf8(Level)),
         document => document.EInvoice(InvoiceXmlSample.Utf8(InvoiceXmlSample.Basic)));
 
+    // Mustang looks for the invoice by all of these names, and takes the last one it finds.
+    public static TheoryData<string> InvoiceNames =>
+    [
+        "factur-x.xml", "FACTUR-X.XML", "Factur-X.xml", "zugferd-invoice.xml", "ZUGFeRD-invoice.xml", "xrechnung.xml", "XRechnung.XML",
+        "order-x.xml", "Order-X.xml",
+    ];
+
     [Theory]
-    [InlineData("factur-x.xml")]
-    [InlineData("FACTUR-X.XML")]
-    [InlineData("Factur-X.xml")]
-    public void AnAttachmentOfItsNameBeforeItThrows(string name) => RefuseAtTheCall(
-        $"The document already has an attachment named '{name}', which is the name of an e-invoice's XML.",
+    [MemberData(nameof(InvoiceNames))]
+    public void AnAttachmentOfAnInvoicesNameBeforeItThrows(string name) => RefuseAtTheCall(
+        $"The document has an attachment named '{name}', and readers look for an e-invoice's XML by that name.",
         document => document.Attachment("a.txt", Hello).Attachment(name, Hello),
         document => document.EInvoice(InvoiceXmlSample.Utf8(Level)));
 
     [Theory]
-    [InlineData("factur-x.xml")]
-    [InlineData("FACTUR-X.XML")]
-    [InlineData("Factur-X.xml")]
-    public void AnAttachmentOfItsNameAfterItThrows(string name)
+    [MemberData(nameof(InvoiceNames))]
+    public void AnAttachmentOfAnInvoicesNameAfterItThrows(string name)
     {
-        var message = $"'{name}' is the name of the document's e-invoice, so no other attachment can have it.";
+        var message = Taken(name);
 
         RefuseAtTheCall(message, document => document.EInvoice(InvoiceXmlSample.Utf8(Level)), document => document.Attachment(name, Hello));
         RefuseAtTheCall(message, document => document.EInvoice(InvoiceXmlSample.Utf8(Level)), document => document.Attachment(name, Hello, _ => { }));
     }
 
-    [Fact]
-    public void AnAttachmentOfItsNameWhoseCallbackAddsItThrows() => RefuseAtTheCall(
-        "'factur-x.xml' is the name of the document's e-invoice, so no other attachment can have it.",
+    [Theory]
+    [MemberData(nameof(InvoiceNames))]
+    public void AnAttachmentOfAnInvoicesNameWhoseCallbackAddsItThrows(string name) => RefuseAtTheCall(
+        Taken(name),
         _ => { },
-        document => document.Attachment("factur-x.xml", Hello, _ => document.EInvoice(InvoiceXmlSample.Utf8(Level))));
+        document => document.Attachment(name, Hello, _ => document.EInvoice(InvoiceXmlSample.Utf8(Level))));
 
-    [Fact]
-    public void WithoutAnEInvoiceTheNameIsFree()
+    [Theory]
+    [InlineData("factur-x.pdf")]
+    [InlineData("factur-x.xml.txt")]
+    [InlineData("RE-1-xrechnung.xml")]
+    [InlineData("order.xml")]
+    [InlineData("invoice.xml")]
+    public void OtherNamesAreFreeBesideAnEInvoice(string name)
     {
-        var text = Latin1(Make(document => document.Attachment("factur-x.xml", Hello)).ToBytes());
+        var text = Latin1(Make(document => document.EInvoice(InvoiceXmlSample.Utf8(Level)).Attachment(name, Hello)).ToBytes());
 
-        Assert.Contains("/UF (factur-x.xml)", text, StringComparison.Ordinal);
+        Assert.Contains($"/UF ({name})", text, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [MemberData(nameof(InvoiceNames))]
+    public void WithoutAnEInvoiceTheNamesAreFree(string name)
+    {
+        var text = Latin1(Make(document => document.Attachment(name, Hello)).ToBytes());
+
+        Assert.Contains($"/UF ({name})", text, StringComparison.Ordinal);
         Assert.DoesNotContain("fx:", text, StringComparison.Ordinal);
         Assert.DoesNotContain("pdfaid", text, StringComparison.Ordinal);
     }
@@ -348,6 +366,9 @@ public sealed class EInvoiceTests
         Assert.Equal(message, error.Message);
         Assert.Equal(0, stream.Length);
     }
+
+    private static string Taken(string name) =>
+        $"The document has an e-invoice, so no attachment can be named '{name}': readers look for an e-invoice's XML by that name.";
 
     private static void RefuseAtTheCall(string message, Action<DocumentBuilder> before, Action<DocumentBuilder> call)
     {

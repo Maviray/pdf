@@ -50,7 +50,8 @@ public sealed class DocumentBuilder
     /// <param name="content">The file's bytes, which are stored exactly as they are.</param>
     /// <exception cref="ArgumentNullException">An argument is null.</exception>
     /// <exception cref="ArgumentException"><paramref name="fileName"/> isn't a file name, or an attachment has it.</exception>
-    /// <exception cref="InvalidOperationException"><paramref name="fileName"/> is the name of the document's e-invoice.</exception>
+    /// <exception cref="InvalidOperationException">The document has an e-invoice, and readers look for its XML by
+    /// <paramref name="fileName"/>: see <see cref="EInvoice"/>.</exception>
     public DocumentBuilder Attachment(string fileName, byte[] content) => Attachment(fileName, content, _ => { });
 
     /// <summary>
@@ -64,7 +65,8 @@ public sealed class DocumentBuilder
     /// <param name="configure">Sets the file's type, description, relationship and date.</param>
     /// <exception cref="ArgumentNullException">An argument is null.</exception>
     /// <exception cref="ArgumentException"><paramref name="fileName"/> isn't a file name, or an attachment has it.</exception>
-    /// <exception cref="InvalidOperationException"><paramref name="fileName"/> is the name of the document's e-invoice.</exception>
+    /// <exception cref="InvalidOperationException">The document has an e-invoice, and readers look for its XML by
+    /// <paramref name="fileName"/>: see <see cref="EInvoice"/>.</exception>
     public DocumentBuilder Attachment(string fileName, byte[] content, Action<AttachmentBuilder> configure)
     {
         ArgumentNullException.ThrowIfNull(fileName);
@@ -102,6 +104,11 @@ public sealed class DocumentBuilder
     /// <item><description>The file conforms to PDF/A-3b also when no conformance is set, so saving refuses what
     /// <see cref="SettingsBuilder.Conformance"/> lists. It throws when PDF/A-2b is set.</description></item>
     /// <item><description>A deterministic document needs a creation date in its metadata.</description></item>
+    /// <item><description>The guideline (BT-24) names the profile, and must be exactly the profile's: one text, with no white
+    /// space around it.</description></item>
+    /// <item><description>Readers look for the XML by its name, so beside an e-invoice no attachment can be named
+    /// <c>factur-x.xml</c>, <c>zugferd-invoice.xml</c>, <c>xrechnung.xml</c> or <c>order-x.xml</c>. Don't attach another
+    /// invoice's XML under any other name either: some readers take the first one they find for the e-invoice.</description></item>
     /// </list>
     /// </remarks>
     /// <param name="xml">The invoice as a UN/CEFACT Cross Industry Invoice, well-formed, in UTF-8, US-ASCII or ISO-8859-1,
@@ -109,8 +116,8 @@ public sealed class DocumentBuilder
     /// <exception cref="ArgumentNullException"><paramref name="xml"/> is null.</exception>
     /// <exception cref="ArgumentException"><paramref name="xml"/> can't be read, or isn't an invoice in one of the
     /// profiles.</exception>
-    /// <exception cref="InvalidOperationException">The document already has an e-invoice, or an attachment named
-    /// <c>factur-x.xml</c>.</exception>
+    /// <exception cref="InvalidOperationException">The document already has an e-invoice, or an attachment with a name that
+    /// readers look for an e-invoice's XML by.</exception>
     public DocumentBuilder EInvoice(byte[] xml)
     {
         ArgumentNullException.ThrowIfNull(xml);
@@ -119,10 +126,10 @@ public sealed class DocumentBuilder
             throw new InvalidOperationException("The document already has an e-invoice.");
         }
 
-        if (Attachments.Find(attachment => IsInvoiceName(attachment.FileName)) is { } taken)
+        if (Attachments.Find(attachment => FacturXProfile.IsInvoiceName(attachment.FileName)) is { } taken)
         {
             throw new InvalidOperationException(
-                $"The document already has an attachment named '{taken.FileName}', which is the name of an e-invoice's XML.");
+                $"The document has an attachment named '{taken.FileName}', and readers look for an e-invoice's XML by that name.");
         }
 
         // The profile of the copy, so it can't be another one's, whatever happens to the array.
@@ -146,16 +153,14 @@ public sealed class DocumentBuilder
         return this;
     }
 
-    private static bool IsInvoiceName(string fileName) =>
-        string.Equals(fileName, FacturXProfile.FileName, StringComparison.OrdinalIgnoreCase);
-
     private void ThrowIfAttached(string fileName)
     {
-        if (InvoiceProfile is not null && IsInvoiceName(fileName))
+        if (InvoiceProfile is not null && FacturXProfile.IsInvoiceName(fileName))
         {
             throw new InvalidOperationException(
-                $"'{fileName}' is the name of the document's e-invoice, so no other attachment can have it.");
+                $"The document has an e-invoice, so no attachment can be named '{fileName}': readers look for an e-invoice's XML by that name.");
         }
+
         if (_attachmentNames.Contains(fileName))
         {
             throw new ArgumentException(
