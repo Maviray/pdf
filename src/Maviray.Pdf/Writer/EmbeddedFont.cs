@@ -77,7 +77,8 @@ internal sealed class EmbeddedFont : PdfFont
     public bool IsAssigned(ushort cid) => cid >= 1 && cid < _glyphs.Count;
 
     /// <exception cref="InvalidOperationException">The subset would pass 65,535 glyphs (F-07).</exception>
-    /// <exception cref="InvalidDataException">A glyph the subset needs is damaged.</exception>
+    /// <exception cref="InvalidDataException">A glyph the subset needs is damaged. In PDF/A, also one a whole font needs,
+    /// one whose outline is cut short, and a whole font whose tables can't be read (E-04).</exception>
     public override void Write(PdfFileWriter file, PdfReference reference)
     {
         ArgumentNullException.ThrowIfNull(file);
@@ -85,6 +86,11 @@ internal sealed class EmbeddedFont : PdfFont
         _written = true;
 
         // Everything that can throw runs before the first object is written.
+        if (file.Conforms)
+        {
+            ConformingFont.Check(Font, _glyphs);
+        }
+
         var whole = Font.Embedding == FontEmbedding.Whole;
         var program = whole ? Font.FileData : FontSubsetter.Build(Font, _glyphs).Data;
         var name = whole ? EmbeddedFontName.BaseName(Font) : EmbeddedFontName.Tagged(Font, _glyphs);

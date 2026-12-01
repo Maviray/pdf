@@ -7,7 +7,7 @@ internal sealed class PdfWriterOptions
 {
     /// <summary>
     /// How streams are compressed (spec D-08). <see cref="CompressionLevel.NoCompression"/> writes stream data as it is,
-    /// with no filter, so a content stream can be read in the file.
+    /// with no filter, so a content stream can be read in the file. The XMP metadata is never compressed (E-02).
     /// </summary>
     public CompressionLevel CompressionLevel { get; init; } = CompressionLevel.Optimal;
 
@@ -23,9 +23,15 @@ internal sealed class PdfWriterOptions
     /// </summary>
     public bool HashedFileId { get; init; }
 
-    /// <summary>The document information dictionary's values (L-12), or null for <c>/Producer</c> alone.</summary>
+    /// <summary>The values of the document information dictionary (L-12) and the XMP metadata (E-02), or null for the
+    /// producer alone.</summary>
     public PdfDocumentInfo? Info { get; init; }
 
-    /// <summary>The catalog's <c>/Lang</c>, a BCP 47 tag the caller checked, or null for none (L-12).</summary>
+    /// <summary>The language of the catalog's <c>/Lang</c> (L-12) and the XMP metadata (E-02), a BCP 47 tag the caller
+    /// checked, or null for none.</summary>
     public string? Language { get; init; }
+
+    /// <summary>The standard the file conforms to (E-03). It adds the PDF/A identification and the output intent, and
+    /// limits the number of objects (E-04).</summary>
+    public PdfConformance Conformance { get; init; }
 }

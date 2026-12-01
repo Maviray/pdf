@@ -4,7 +4,8 @@ namespace Maviray.Pdf.Writer;
 
 /// <summary>
 /// Formats real numbers the one way the writer emits them (spec D-03): invariant culture, at most four decimals with
-/// decimal midpoints rounded away from zero, no exponent, no trailing zeros, and never <c>-0</c>.
+/// decimal midpoints rounded away from zero, no exponent, no trailing zeros, and never <c>-0</c>. A whole number that a
+/// 32-bit integer can't hold ends in <c>.0</c> (E-04).
 /// </summary>
 /// <remarks>
 /// The custom format string does the rounding: .NET takes the value's 15-significant-digit decimal form and rounds it
@@ -35,6 +36,13 @@ internal static class PdfNumberFormat
         {
             destination[0] = (byte)'0';
             written = 1;
+        }
+
+        // A number without a point is an integer, and PDF/A holds an integer to 32 bits.
+        if (Math.Round(value) is > int.MaxValue or < int.MinValue && !destination[..written].Contains((byte)'.'))
+        {
+            ".0"u8.CopyTo(destination[written..]);
+            written += 2;
         }
 
         return written;

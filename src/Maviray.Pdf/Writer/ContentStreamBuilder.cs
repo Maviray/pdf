@@ -7,6 +7,11 @@ namespace Maviray.Pdf.Writer;
 /// </summary>
 internal sealed class ContentStreamBuilder : IDisposable
 {
+    /// <summary>
+    /// The most CIDs one string holds. PDF/A holds a string to 32,767 bytes, and a CID is two of them (spec E-04).
+    /// </summary>
+    internal const int MaxStringGlyphs = 16_383;
+
     private readonly MemoryStream _buffer = new();
     private readonly PdfOutput _output;
     private readonly FontResources? _fonts;
@@ -233,7 +238,8 @@ internal sealed class ContentStreamBuilder : IDisposable
 
     /// <summary>
     /// Writes <c>Tj</c>: shows <paramref name="cids"/> in the current embedded font, as one hex string of four uppercase
-    /// digits per CID (spec F-10).
+    /// digits per CID (spec F-10). More than <see cref="MaxStringGlyphs"/> are several strings, each with its own
+    /// <c>Tj</c>, which draws the same.
     /// </summary>
     /// <exception cref="InvalidOperationException">No text object is open, no font is set, or the font is a standard
     /// one, which <see cref="ShowText"/> draws.</exception>
@@ -242,22 +248,31 @@ internal sealed class ContentStreamBuilder : IDisposable
     {
         CheckGlyphs("ShowGlyphs (Tj)", cids);
 
-        _output.WriteByte((byte)'<');
-        foreach (var cid in cids)
+        do
         {
-            WriteCid(cid);
-        }
+            var count = Math.Min(cids.Length, MaxStringGlyphs);
+            _output.WriteByte((byte)'<');
+            foreach (var cid in cids[..count])
+            {
+                WriteCid(cid);
+            }
 
-        _output.WriteByte((byte)'>');
-        _output.WriteByte((byte)' ');
-        return Operator("Tj"u8);
+            _output.WriteByte((byte)'>');
+            _output.WriteByte((byte)' ');
+            _ = Operator("Tj"u8);
+            cids = cids[count..];
+        }
+        while (cids.Length > 0);
+
+        return this;
     }
 
     /// <summary>
     /// Writes <c>TJ</c>: shows <paramref name="cids"/> in the current embedded font, with an extra advance in points
-    /// after each one (spec T-13). Each run of CIDs with no extra advance between them is one hex string, and an extra
-    /// advance d is written after its CID as -d * 1000 / the font size; an advance of 0 writes nothing. This is how
-    /// letter spacing is drawn, because <c>Tw</c> doesn't apply to two-byte codes.
+    /// after each one (spec T-13). Each run of CIDs with no extra advance between them is one hex string, or several of
+    /// at most <see cref="MaxStringGlyphs"/>, and an extra advance d is written after its CID as -d * 1000 / the font
+    /// size; an advance of 0 writes nothing. This is how letter spacing is drawn, because <c>Tw</c> doesn't apply to
+    /// two-byte codes.
     /// </summary>
     /// <exception cref="InvalidOperationException">No text object is open, no font is set, the font is a standard one,
     /// or an advance isn't 0 at font size 0.</exception>
@@ -294,34 +309,34 @@ internal sealed class ContentStreamBuilder : IDisposable
         }
 
         _output.WriteByte((byte)'[');
-        var inString = false;
+        var inString = 0;
         for (var i = 0; i < cids.Length; i++)
         {
-            if (!inString)
+            if (inString == 0)
             {
                 _output.WriteByte((byte)'<');
-                inString = true;
             }
 
             WriteCid(cids[i]);
-            if (extraAdvances[i] == 0)
+            inString++;
+            var isLast = i == cids.Length - 1;
+            if (extraAdvances[i] == 0 && inString < MaxStringGlyphs && !isLast)
             {
                 continue;
             }
 
             _output.WriteByte((byte)'>');
-            inString = false;
-            _output.WriteByte((byte)' ');
-            _output.WriteNumber(-extraAdvances[i] * 1000 / size);
-            if (i < cids.Length - 1)
+            inString = 0;
+            if (extraAdvances[i] != 0)
+            {
+                _output.WriteByte((byte)' ');
+                _output.WriteNumber(-extraAdvances[i] * 1000 / size);
+            }
+
+            if (!isLast)
             {
                 _output.WriteByte((byte)' ');
             }
-        }
-
-        if (inString)
-        {
-            _output.WriteByte((byte)'>');
         }
 
         _output.WriteByte((byte)']');

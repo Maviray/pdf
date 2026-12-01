@@ -8,6 +8,9 @@
 # NUL bytes for text, which is why the type is pinned here.
 *.pdf   binary
 
+# ICC profiles. A test compares the committed one byte for byte.
+*.icc   binary
+
 # Fonts
 *.ttf   binary
 *.otf   binary

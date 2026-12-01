@@ -7,8 +7,8 @@ Release 0.2.0 carries the first part of phase P2 of the [design document](../../
 | Work item | Scope | Status |
 | --- | --- | --- |
 | P2 e-invoices spec | Design of P2 E-invoices and its five work items | Approved, 2026-12-01, merged in [#55](https://github.com/Maviray/pdf/pull/55). Design: [P2 E-invoices](specs/2026-11-30-p2-e-invoices-design.md) |
-| [#56](https://github.com/Maviray/pdf/issues/56) P2.1 | XMP metadata | In review, 2026-12-01, in [#61](https://github.com/Maviray/pdf/pull/61). Plan: [issue 56](plans/2026-12-01-issue-56-xmp-metadata.md). Log: [issue 56](execution-logs/2026-12-01-issue-56-xmp-metadata.md) |
-| [#57](https://github.com/Maviray/pdf/issues/57) P2.2 | PDF/A-2b | Not started |
+| [#56](https://github.com/Maviray/pdf/issues/56) P2.1 | XMP metadata | Merged 2026-12-01 in [#61](https://github.com/Maviray/pdf/pull/61). Plan: [issue 56](plans/2026-12-01-issue-56-xmp-metadata.md). Log: [issue 56](execution-logs/2026-12-01-issue-56-xmp-metadata.md) |
+| [#57](https://github.com/Maviray/pdf/issues/57) P2.2 | PDF/A-2b | In review, 2026-12-01, in [#62](https://github.com/Maviray/pdf/pull/62). Plan: [issue 57](plans/2026-12-01-issue-57-pdfa-2b.md). Log: [issue 57](execution-logs/2026-12-01-issue-57-pdfa-2b.md) |
 | [#58](https://github.com/Maviray/pdf/issues/58) P2.3 | Attachments and PDF/A-3b | Not started |
 | [#59](https://github.com/Maviray/pdf/issues/59) P2.4 | E-invoices | Not started |
 | [#60](https://github.com/Maviray/pdf/issues/60) P2.5 | E-invoice gate | Not started |

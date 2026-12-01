@@ -18,7 +18,8 @@ namespace Maviray.Pdf.Elements;
 /// <see cref="Fit.Partial"/>, none <see cref="Fit.None"/>. Its width is the widest of them, its height their sum. A line
 /// among them that is wider than the space holds one cluster that can never fit, and throws.</item>
 /// <item><b>Drawing.</b> Those lines, each at its own top less the first one's, and the cursor moves past them. Its
-/// first draw in the render pass reports its missing glyphs and substituted faces (L-14).</item>
+/// first draw in the render pass reports its missing glyphs and substituted faces (L-14). In PDF/A, a missing glyph in
+/// the lines it would draw throws instead (E-04).</item>
 /// </list>
 /// The cursor is a position in the text, the start of the first line not yet drawn, so each page part wraps at the
 /// width it is drawn at: an Align or a Row draws a Text at another width than the content's (P1.11 review, which
@@ -92,6 +93,12 @@ internal sealed class TextElement : Element
     public override bool Draw(Size available, ICanvas canvas, PageContext page)
     {
         var layout = Layout(available, page);
+        // Only the render pass carries the sink, so a layout pass never throws here.
+        if (page.Diagnostics is { RefusesMissingGlyphs: true } && _prepared!.Paragraph.Missing.Count > 0)
+        {
+            ThrowIfMissing(layout, Count(layout, available, page).Count, available, page);
+        }
+
         if (page.IsRenderPass && !_reported)
         {
             _reported = true;
@@ -268,6 +275,32 @@ internal sealed class TextElement : Element
         return string.Equals(family, ResolvedTextStyle.BuiltIn.Family, StringComparison.OrdinalIgnoreCase)
             ? message + " Reference Maviray.Pdf.Fonts.Default and call RegisterNotoSans(), or register a font and make it the default style's family."
             : message;
+    }
+
+    /// <summary>
+    /// Throws for the first character without a glyph in the lines this page draws. Only what is drawn counts: the text
+    /// may hold characters of other pages, and page numbers that were drawn as another page's.
+    /// </summary>
+    private void ThrowIfMissing(TextLayout layout, int count, Size available, PageContext page)
+    {
+        for (var i = 0; i < count; i++)
+        {
+            foreach (var run in layout.Lines[i].Runs)
+            {
+                foreach (var glyph in run.Glyphs)
+                {
+                    if (glyph.GlyphId == 0)
+                    {
+                        var font = layout.Source.Source.Spans[run.SpanIndex].Style.Font;
+                        throw LayoutErrors.Error(
+                            page,
+                            this,
+                            $"{FontName(font)} has no glyph for U+{glyph.CodePoint:X4}, and PDF/A doesn't allow .notdef in its place. Use a font that has it.",
+                            available);
+                    }
+                }
+            }
+        }
     }
 
     private void Report(PageContext page)

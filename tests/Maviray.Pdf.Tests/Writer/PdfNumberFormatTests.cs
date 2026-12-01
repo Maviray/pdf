@@ -21,12 +21,23 @@ public sealed class PdfNumberFormatTests
     [InlineData(50.00005, "50.0001")] // half of 100.0001: layout produces midpoints like this
     [InlineData(0.000025, "0")]
     [InlineData(-0.00004, "0")]
-    [InlineData(1e15, "1000000000000000")]
     [InlineData(123456789012.3456, "123456789012.346")] // 15 significant digits: .NET's precision for custom formats
     public void FormatsToAtMostFourDecimals(double value, string expected)
     {
         Assert.Equal(expected, Format(value));
     }
+
+    // PDF/A holds an integer to 32 bits, and a number without a point is an integer (E-04).
+    [Theory]
+    [InlineData(2147483647.0, "2147483647")]
+    [InlineData(2147483648.0, "2147483648.0")]
+    [InlineData(-2147483648.0, "-2147483648")]
+    [InlineData(-2147483649.0, "-2147483649.0")]
+    [InlineData(2147483647.99999, "2147483648.0")] // rounds up to a whole number
+    [InlineData(-2147483648.00001, "-2147483648")] // rounds back into range
+    [InlineData(2147483648.5, "2147483648.5")]
+    [InlineData(1e15, "1000000000000000.0")]
+    public void WholeNumbersPast32BitsAreReals(double value, string expected) => Assert.Equal(expected, Format(value));
 
     // Its own test: xUnit treats InlineData(0.0) and InlineData(-0.0) as duplicates.
     [Fact]
@@ -46,7 +57,7 @@ public sealed class PdfNumberFormatTests
         var result = Format(value);
 
         Assert.DoesNotContain("E", result, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal(39, result.Length);
+        Assert.Equal(39 + ".0".Length, result.Length);
         var parsed = double.Parse(result, CultureInfo.InvariantCulture);
         Assert.True(Math.Abs(parsed - value) / value < 1e-14, $"{result} is too far from {value:R}");
     }

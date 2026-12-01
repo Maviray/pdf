@@ -11,6 +11,7 @@ namespace Maviray.Pdf.Writer;
 internal static class XmpPacket
 {
     private const string RdfNamespace = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
+    private const string IdentificationNamespace = "http://www.aiim.org/pdfa/ns/id/";
     private const string DublinCoreNamespace = "http://purl.org/dc/elements/1.1/";
     private const string PdfNamespace = "http://ns.adobe.com/pdf/1.3/";
     private const string XmpNamespace = "http://ns.adobe.com/xap/1.0/";
@@ -26,8 +27,9 @@ internal static class XmpPacket
 
     /// <param name="info">The values, already cleaned: see <see cref="PdfDocumentInfo.Cleaned"/>.</param>
     /// <param name="language">A BCP 47 tag, or null for none.</param>
+    /// <param name="conformance">The standard the packet says the file conforms to.</param>
     /// <exception cref="ArgumentException">A text has a character XML can't hold.</exception>
-    public static byte[] Write(PdfDocumentInfo info, string? language)
+    public static byte[] Write(PdfDocumentInfo info, string? language, PdfConformance conformance = PdfConformance.None)
     {
         ArgumentNullException.ThrowIfNull(info);
 
@@ -37,6 +39,7 @@ internal static class XmpPacket
             xml.WriteProcessingInstruction("xpacket", "begin=\"\uFEFF\" id=\"W5M0MpCehiHzreSzNTczkc9d\"");
             xml.WriteStartElement("x", "xmpmeta", "adobe:ns:meta/");
             xml.WriteStartElement("rdf", "RDF", RdfNamespace);
+            WriteIdentification(xml, conformance);
             WriteDublinCore(xml, info, language);
             WritePdf(xml, info);
             WriteXmp(xml, info);
@@ -46,6 +49,19 @@ internal static class XmpPacket
         }
 
         return stream.ToArray();
+    }
+
+    private static void WriteIdentification(XmlWriter xml, PdfConformance conformance)
+    {
+        if (conformance == PdfConformance.None)
+        {
+            return;
+        }
+
+        WriteStartDescription(xml, "pdfaid", IdentificationNamespace);
+        WriteText(xml, "pdfaid", "part", IdentificationNamespace, conformance == PdfConformance.PdfA2b ? "2" : "3");
+        WriteText(xml, "pdfaid", "conformance", IdentificationNamespace, "B");
+        xml.WriteEndElement();
     }
 
     private static void WriteDublinCore(XmlWriter xml, PdfDocumentInfo info, string? language)
