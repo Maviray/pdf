@@ -22,7 +22,7 @@ public sealed class EInvoiceValidatorTests
     {
         var xml = InvoiceXmlSample.Utf8(level);
 
-        var path = Check(CompressionLevel.Optimal, $"-{level.Replace(' ', '-')}", document => document.EInvoice(xml));
+        var path = Check(xml, CompressionLevel.Optimal, $"-{level.Replace(' ', '-')}", document => document.EInvoice(xml));
 
         Assert.Equal([("factur-x.xml", Convert.ToHexString(xml))], Files(path));
     }
@@ -34,7 +34,7 @@ public sealed class EInvoiceValidatorTests
             "<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?>" + InvoiceXmlSample.Text(InvoiceXmlSample.En16931));
         Assert.Contains((byte)0xF6, xml); // the ö of Köln, as one byte
 
-        var path = Check(CompressionLevel.NoCompression, "", document => document
+        var path = Check(xml, CompressionLevel.NoCompression, "", document => document
             .Attachment("Ağrı – Счёт.txt", "hello"u8.ToArray(), file => file.MimeType("text/plain").Relationship(AttachmentRelationship.Supplement))
             .EInvoice(xml)
             .Attachment("Positionen.xml", "<Positionen/>"u8.ToArray(), file => file.MimeType("text/xml").Relationship(AttachmentRelationship.Supplement))
@@ -45,12 +45,12 @@ public sealed class EInvoiceValidatorTests
         Assert.Equal(Convert.ToHexString(xml), files["factur-x.xml"]);
     }
 
-    private static string Check(CompressionLevel level, string suffix, Action<DocumentBuilder> attach, [CallerMemberName] string name = "")
+    private static string Check(byte[] xml, CompressionLevel level, string suffix, Action<DocumentBuilder> attach, [CallerMemberName] string name = "")
     {
         var path = GeneratedFiles.SaveAs(Invoice(level, attach).ToBytes(), suffix + ".pdf", name: name);
         Qpdf.Check(path);
         VeraPdf.Check(path, "3b");
-        Mustang.Check(path);
+        Mustang.Check(path, xml);
         return path;
     }
 
