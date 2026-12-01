@@ -6,7 +6,8 @@ using Maviray.Pdf.Writer;
 
 namespace Maviray.Pdf.Tests.Writer;
 
-// The Info dictionary, the catalog's language and title display (L-12), and deterministic mode's hashed ID (L-13).
+// The Info dictionary, the catalog's language and title display (L-12), deterministic mode's hashed ID (L-13), and the
+// metadata stream (E-02).
 public sealed class MetadataTests
 {
     internal static readonly PdfDocumentInfo Full = new(
@@ -114,6 +115,65 @@ public sealed class MetadataTests
     [Fact]
     public void AHashedIdAndAGivenIdCantBeCombined() =>
         Assert.Throws<ArgumentException>(() => new PdfDocumentWriter(new MemoryStream(), new PdfWriterOptions { HashedFileId = true, FileId = new byte[16] }));
+
+    [Theory]
+    [InlineData(CompressionLevel.NoCompression)]
+    [InlineData(CompressionLevel.Fastest)]
+    [InlineData(CompressionLevel.Optimal)]
+    [InlineData(CompressionLevel.SmallestSize)]
+    public void ThePacketIsReadableAtEveryCompressionLevel(CompressionLevel level)
+    {
+        var file = Write(Full, language: "tr-TR", compression: level);
+
+        Assert.Equal(Encoding.UTF8.GetString(XmpPacket.Write(Full, "tr-TR")), Packet(file));
+    }
+
+    [Fact]
+    public void QpdfAndPopplerReadThePacket()
+    {
+        var path = GeneratedFiles.Save(Write(Full, language: "tr-TR", compression: CompressionLevel.Optimal));
+        var packet = Packet(File.ReadAllBytes(path));
+
+        Qpdf.Check(path);
+        Assert.Equal(packet, Qpdf.StreamData(path, 3));
+        Assert.Equal(packet, Poppler.Metadata(path));
+    }
+
+    // The caller's text, in the Info dictionary and in the packet. Control characters and half a pair become U+FFFD in both.
+    [Fact]
+    public void TheInfoDictionaryAndThePacketSayTheSame()
+    {
+        (string Text, string Expected)[] texts =
+        [
+            ("Rechnung", "Rechnung"),
+            ("a\r\nb\rc\nd", "a\r\nb\rc\nd"),
+            ("<&]]>", "<&]]>"),
+            ("", ""),
+            ("a\0b", "a\uFFFDb"),
+            ("cut " + (char)0xD83D, "cut \uFFFD"),
+            ("\U0001F600", "\U0001F600"),
+            ("(x\\y)", "(x\\y)"),
+        ];
+        foreach (var (text, expected) in texts)
+        {
+            var file = Write(new PdfDocumentInfo(text, text, text, text, text, null));
+
+            foreach (var (key, name) in new[] { ("Title", "title"), ("Author", "creator"), ("Subject", "description"), ("Keywords", "Keywords"), ("Creator", "CreatorTool") })
+            {
+                Assert.Contains($"/{key} {Serialized.Of(PdfString.FromText(expected))}", Text(file), StringComparison.Ordinal);
+                Assert.Equal(expected, XmpPacketTests.Value(Encoding.UTF8.GetBytes(Packet(file)), name));
+            }
+        }
+    }
+
+    /// <summary>The XMP packet as it stands in the file, which its tools find by its first and last line.</summary>
+    internal static string Packet(byte[] file)
+    {
+        var begin = file.AsSpan().IndexOf("<?xpacket begin"u8);
+        var end = file.AsSpan().IndexOf("<?xpacket end=\"w\"?>"u8) + "<?xpacket end=\"w\"?>".Length;
+        Assert.True(begin >= 0 && end > begin, "The file has no XMP packet.");
+        return Encoding.UTF8.GetString(file, begin, end - begin);
+    }
 
     private static byte[] Write(PdfDocumentInfo? info, string? language = null, bool hashed = false, CompressionLevel compression = CompressionLevel.NoCompression)
     {

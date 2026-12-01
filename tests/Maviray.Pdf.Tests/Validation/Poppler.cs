@@ -116,6 +116,21 @@ internal static class Poppler
     }
 
     /// <summary>
+    /// The XMP metadata packet that <c>pdfinfo -meta</c> reads. On Windows it prints every line feed as a carriage return
+    /// and a line feed, which are turned back, and the line end it adds after the packet is removed.
+    /// </summary>
+    public static string Metadata(string path)
+    {
+        var result = ExternalTool.Run("pdfinfo", "-meta", path);
+        if (result.ExitCode != 0 || Diagnostics(result.StandardError).Count > 0)
+        {
+            Assert.Fail($"pdfinfo -meta exited with {result.ExitCode} for {path}:\n{result.StandardError}");
+        }
+
+        return result.StandardOutput.Replace("\r\n", "\n", StringComparison.Ordinal).TrimEnd('\n');
+    }
+
+    /// <summary>
     /// The lines of poppler's <paramref name="standardError"/> that report a problem with the file. Poppler's Windows
     /// build also writes <c>Syntax Error: No display font for '&lt;name&gt;'</c> for a substitute font the machine
     /// lacks, such as Symbol or Arial Unicode, whenever a file has a font that isn't embedded. That line is about the

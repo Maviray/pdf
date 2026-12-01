@@ -83,6 +83,7 @@ public sealed class InvoiceGateTests
 
         // 5. qpdf accepts the file, and every font is embedded, subset and mapped to Unicode.
         Qpdf.Check(path);
+        Assert.Contains("<?xpacket end=\"w\"?>", Poppler.Metadata(path), StringComparison.Ordinal);
         Assert.All(Poppler.ListFonts(path), font => Assert.True(font.Embedded && font.Subset && font.Unicode, font.ToString()));
 
         // 6. No ink outside the margins, at 72 dpi, where a pixel is a point.

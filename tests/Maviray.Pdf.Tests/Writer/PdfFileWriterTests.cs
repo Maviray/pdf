@@ -139,6 +139,15 @@ public sealed class PdfFileWriterTests
     }
 
     [Fact]
+    public void AStreamThatIsntCompressedIsWrittenAsItIs()
+    {
+        var file = PdfFileStructure.Parse(WriteFile(writer =>
+            writer.Write(new PdfStream(new PdfDictionary(), "0 0 m\n"u8.ToArray()) { Compress = false })));
+
+        Assert.Equal("1 0 obj\n<</Length 6>>\nstream\n0 0 m\n\nendstream\nendobj\n", file.ObjectText(1));
+    }
+
+    [Fact]
     public void AFailedWriteFaultsTheWriter()
     {
         using var writer = new PdfFileWriter(new MemoryStream(), new PdfWriterOptions());

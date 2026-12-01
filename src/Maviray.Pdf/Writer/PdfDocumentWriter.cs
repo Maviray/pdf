@@ -103,7 +103,10 @@ internal sealed class PdfDocumentWriter : IDisposable
         _openPage = null;
     }
 
-    /// <summary>Writes the page tree, the catalog, the cross-reference table and the trailer.</summary>
+    /// <summary>
+    /// Writes the fonts, the page tree, the XMP metadata, the catalog, the document information, the cross-reference table
+    /// and the trailer.
+    /// </summary>
     /// <exception cref="InvalidOperationException">A page is still open, there are no pages, or the document is closed.</exception>
     public void Close()
     {
@@ -126,10 +129,13 @@ internal sealed class PdfDocumentWriter : IDisposable
             .Set(PdfName.Kids, _kids)
             .Set(PdfName.Count, new PdfInteger(_kids.Count)));
 
+        // One cleaned copy for both the Info dictionary and the XMP metadata, so they say the same (spec E-02).
         var information = (_options.Info ?? PdfDocumentInfo.None).Cleaned();
+        var metadata = _file.Write(MetadataStream(information, _options.Language));
         var catalogDictionary = new PdfDictionary()
             .Set(PdfName.Type, PdfName.Catalog)
-            .Set(PdfName.Pages, _pageTree);
+            .Set(PdfName.Pages, _pageTree)
+            .Set(new PdfName("Metadata"), metadata);
         if (_options.Language is { } language)
         {
             catalogDictionary.Set(new PdfName("Lang"), PdfString.FromText(language));
@@ -144,6 +150,14 @@ internal sealed class PdfDocumentWriter : IDisposable
         var info = _file.Write(InfoDictionary(information));
         _file.Close(catalog, info);
         _closed = true;
+    }
+
+    private static PdfStream MetadataStream(PdfDocumentInfo info, string? language)
+    {
+        var dictionary = new PdfDictionary()
+            .Set(PdfName.Type, new PdfName("Metadata"))
+            .Set(PdfName.Subtype, new PdfName("XML"));
+        return new PdfStream(dictionary, XmpPacket.Write(info, language)) { Compress = false };
     }
 
     /// <summary>The document information dictionary: each value that is set, as a text string, and always <c>/Producer</c> (L-12).</summary>

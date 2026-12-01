@@ -100,7 +100,7 @@ internal sealed class PdfFileWriter : IDisposable
             _offsets[number] = _output.Position;
             _output.WriteInteger(number);
             _output.Write(" 0 obj\n"u8);
-            if (value is PdfStream stream && _options.CompressionLevel != CompressionLevel.NoCompression)
+            if (value is PdfStream { Compress: true } stream && _options.CompressionLevel != CompressionLevel.NoCompression)
             {
                 WriteCompressed(stream);
             }
