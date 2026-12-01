@@ -4,6 +4,7 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using Maviray.Pdf.Tests.Fonts;
 using Maviray.Pdf.Tests.Validation;
+using Maviray.Pdf.Writer;
 
 namespace Maviray.Pdf.Tests.Fluent;
 
@@ -15,6 +16,11 @@ public sealed class ConformanceVeraPdfTests
         .Register("Noto Sans", File.ReadAllBytes(TestFonts.NotoSansPath("Regular")))
         .Register("Noto Sans", File.ReadAllBytes(TestFonts.NotoSansPath("Bold")))
         .Register("Noto Sans", File.ReadAllBytes(TestFonts.NotoSansPath("Italic")));
+
+    private static readonly DateTimeOffset Date = new(2026, 11, 24, 9, 0, 0, TimeSpan.FromHours(1));
+
+    private static readonly byte[] EveryByte =
+        [.. Enumerable.Range(0, 256).Select(value => (byte)value), .. "\r\nendstream\nendobj\n%%EOF\r"u8];
 
     [Theory]
     [InlineData(PdfConformance.PdfA2b, "2b")]
@@ -148,6 +154,95 @@ public sealed class ConformanceVeraPdfTests
             document.Page(_ => { });
         }),
         "2b");
+
+    [Fact]
+    public void AttachmentsPass() => CheckAttachments(
+        CompressionLevel.Optimal,
+        [
+            new("factur-x.xml", "<a>\r\n</a>"u8.ToArray(), "text/xml", "Factur-X invoice", AttachmentRelationship.Alternative, Date),
+            new("Ağrı – Счёт.pdf", InnerPdf(), "application/pdf", null, AttachmentRelationship.Supplement, null),
+        ]);
+
+    [Fact]
+    public void UncompressedAttachmentsPass() => CheckAttachments(
+        CompressionLevel.NoCompression,
+        [
+            new("factur-x.xml", "<a>\r\n</a>"u8.ToArray(), "text/xml", "Factur-X invoice", AttachmentRelationship.Alternative, Date),
+            new("Ağrı – Счёт.pdf", InnerPdf(), "application/pdf", null, AttachmentRelationship.Supplement, null),
+            new("alle.bin", EveryByte, "a/b", null, AttachmentRelationship.Data, null),
+        ]);
+
+    // Deterministic and without a creation date, so a file without a date of its own has none.
+    [Fact]
+    public void AwkwardAttachmentsPass() => CheckAttachments(
+        CompressionLevel.SmallestSize,
+        [
+            new("leer.bin", Array.Empty<byte>(), "application/octet-stream", "", AttachmentRelationship.Unspecified, null),
+            new(new string('ğ', 255), "1"u8.ToArray(), "text/" + new string('a', 122), new string('d', 32767), AttachmentRelationship.Source, null),
+            new(char.ConvertFromUtf32(0x1F600) + ".txt", "2"u8.ToArray(), "a/b", "<?xpacket end=\"w\"?>", AttachmentRelationship.Data, null),
+            new("ä.txt", "3"u8.ToArray(), "a/b", "é" + (char)0xD83D, AttachmentRelationship.Alternative, null),
+            new("ö.txt", "4"u8.ToArray(), "A.+-_/9", null, AttachmentRelationship.Supplement, null),
+            new("_.txt", "5"u8.ToArray(), "a/b", null, AttachmentRelationship.Unspecified, DateTimeOffset.MinValue),
+            new(" a (1) [b] {c} #%.txt ", "6"u8.ToArray(), "a/b", "\\(", AttachmentRelationship.Unspecified, DateTimeOffset.MaxValue),
+        ]);
+
+    // Their bytes aren't read back, because pdfdetach takes a process for each file. The other tests do it.
+    [Fact]
+    public void ManyAttachmentsPass()
+    {
+        var names = Enumerable.Range(0, 300).Select(i => $"{i}.txt").ToList();
+
+        var path = Check(
+            Document.Create(document =>
+            {
+                document.Settings(settings => settings.Conformance(PdfConformance.PdfA3b));
+                document.Page(_ => { });
+                names.ForEach(name => document.Attachment(name, Encoding.ASCII.GetBytes(name)));
+            }),
+            "3b");
+
+        Assert.Equal(names.Order(StringComparer.Ordinal), Qpdf.AttachmentNames(path));
+    }
+
+    // Attached through the public API, checked as PDF/A-3b and by qpdf, and taken out again by qpdf and poppler.
+    private static void CheckAttachments(CompressionLevel level, PdfAttachment[] attachments, [CallerMemberName] string name = "")
+    {
+        var path = Check(
+            Document.Create(document =>
+            {
+                document.Settings(settings => settings.Fonts(Fonts).Conformance(PdfConformance.PdfA3b).Deterministic().Compression(level));
+                document.Page(page => page.Content().Text("Anlagen"));
+                foreach (var attachment in attachments)
+                {
+                    document.Attachment(attachment.FileName, attachment.Content.ToArray(), file =>
+                    {
+                        file.MimeType(attachment.MimeType).Relationship(attachment.Relationship);
+                        if (attachment.Description is { } description)
+                        {
+                            file.Description(description);
+                        }
+
+                        if (attachment.ModificationDate is { } date)
+                        {
+                            file.ModificationDate(date);
+                        }
+                    });
+                }
+            }),
+            "3b",
+            name);
+
+        var files = EmbeddedFile.ReadAll(path).ToDictionary(file => file.Name, file => file.Content, StringComparer.Ordinal);
+        Assert.Equal(attachments.Length, files.Count);
+        Assert.All(attachments, attachment => Assert.Equal(attachment.Content.ToArray(), files[attachment.FileName]));
+    }
+
+    private static byte[] InnerPdf() => Document.Create(document =>
+    {
+        document.Settings(settings => settings.Fonts(Fonts).Deterministic().Compression(CompressionLevel.NoCompression));
+        document.Metadata(metadata => metadata.Title("Innen"));
+        document.Page(page => page.Content().Text("Innen"));
+    }).ToBytes();
 
     private static void CheckPage(Action<PageBuilder> compose, [CallerMemberName] string name = "") => Check(
         Document.Create(document =>

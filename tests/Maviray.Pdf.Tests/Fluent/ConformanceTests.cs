@@ -147,6 +147,54 @@ public sealed class ConformanceTests
             "The metadata's Language is 35999 bytes long as a PDF string, and PDF/A allows 32,767.");
     }
 
+    // PDF/A-2 allows only attachments that are PDF/A themselves, which the library can't check.
+    [Fact]
+    public void AnAttachmentInPdfA2bThrows()
+    {
+        static Document Make(PdfConformance conformance) => Document.Create(document =>
+        {
+            document.Settings(settings => settings.Conformance(conformance));
+            document.Attachment("a.xml", "<a/>"u8.ToArray()).Attachment("b.xml", "<b/>"u8.ToArray());
+            document.Page(_ => { });
+        });
+        using var stream = new MemoryStream();
+
+        var error = Assert.Throws<InvalidOperationException>(() => Make(PdfConformance.PdfA2b).Save(stream));
+
+        Assert.Equal(
+            "PDF/A-2b doesn't allow the attachment 'a.xml'. Make the document PDF/A-3b, or leave the attachment out.",
+            error.Message);
+        Assert.Equal(0, stream.Length);
+        Assert.NotEmpty(Make(PdfConformance.PdfA3b).ToBytes());
+        Assert.NotEmpty(Make(PdfConformance.None).ToBytes());
+    }
+
+    [Fact]
+    public void ADescriptionLongerThanAPdfStringThrows()
+    {
+        static Document Make(string description, PdfConformance conformance) => Document.Create(document =>
+        {
+            document.Settings(settings => settings.Conformance(conformance));
+            document.Attachment("a.xml", "<a/>"u8.ToArray());
+            document.Attachment("b.xml", "<b/>"u8.ToArray(), file => file.Description(description));
+            document.Page(_ => { });
+        });
+
+        foreach (var description in new[] { new string('a', 32768), new string('a', 16382) + "é" })
+        {
+            using var stream = new MemoryStream();
+            var error = Assert.Throws<InvalidOperationException>(() => Make(description, PdfConformance.PdfA3b).Save(stream));
+            Assert.Equal(
+                "The description of the attachment 'b.xml' is 32768 bytes long as a PDF string, and PDF/A allows 32,767.",
+                error.Message);
+            Assert.Equal(0, stream.Length);
+            Assert.NotEmpty(Make(description, PdfConformance.None).ToBytes());
+        }
+
+        Assert.NotEmpty(Make(new string('a', 32767), PdfConformance.PdfA3b).ToBytes());
+        Assert.NotEmpty(Make(new string('a', 16381) + "é", PdfConformance.PdfA3b).ToBytes());
+    }
+
     [Theory]
     [MemberData(nameof(Conforming))]
     public void AMissingCharacterThrows(PdfConformance conformance)

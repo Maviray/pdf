@@ -49,9 +49,9 @@ public sealed class SettingsBuilder
     /// standard it conforms to, and carries an sRGB profile for its colours. Saving refuses what PDF/A forbids:
     /// <list type="bullet">
     /// <item><description>a character its font doesn't have, with a <see cref="LayoutException"/>;</description></item>
-    /// <item><description>a page side under 3 or over 14,400 points, and a text of the metadata or a language tag longer
-    /// than 32,767 bytes as a PDF string, with an <see cref="InvalidOperationException"/> before anything is
-    /// written;</description></item>
+    /// <item><description>a page side under 3 or over 14,400 points, a text of the metadata, a language tag or an
+    /// attachment's description longer than 32,767 bytes as a PDF string, and, in PDF/A-2b, any attachment, with an
+    /// <see cref="InvalidOperationException"/> before anything is written;</description></item>
     /// <item><description>a font that is damaged where the document uses it, with an
     /// <see cref="InvalidDataException"/>;</description></item>
     /// <item><description>more than 8,388,607 PDF objects, with an <see cref="InvalidOperationException"/>.</description></item>

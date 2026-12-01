@@ -123,7 +123,7 @@ public sealed class Document
         var conformance = settings.ConformanceLevel;
 
         // Everything that can be refused without laying out is, before the writer touches the output (spec E-08).
-        ConformanceRules.Check(conformance, sets, info, metadata.LanguageTag);
+        ConformanceRules.Check(conformance, sets, info, metadata.LanguageTag, builder.Attachments);
         var options = new PdfWriterOptions
         {
             CompressionLevel = settings.CompressionLevel,

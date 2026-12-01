@@ -14,11 +14,18 @@ internal static class ConformanceRules
     private const double MaxSide = 14_400;
     private const int MaxStringBytes = 32_767;
 
-    /// <exception cref="InvalidOperationException">A page side or a text of the metadata is one PDF/A doesn't allow.</exception>
-    public static void Check(PdfConformance conformance, IReadOnlyList<PageSet> sets, PdfDocumentInfo info, string? language)
+    /// <exception cref="InvalidOperationException">A page side, a text of the metadata or an attachment is one PDF/A
+    /// doesn't allow.</exception>
+    public static void Check(
+        PdfConformance conformance,
+        IReadOnlyList<PageSet> sets,
+        PdfDocumentInfo info,
+        string? language,
+        IReadOnlyList<PdfAttachment> attachments)
     {
         ArgumentNullException.ThrowIfNull(sets);
         ArgumentNullException.ThrowIfNull(info);
+        ArgumentNullException.ThrowIfNull(attachments);
         if (conformance == PdfConformance.None)
         {
             return;
@@ -31,12 +38,23 @@ internal static class ConformanceRules
         }
 
         var cleaned = info.Cleaned();
-        CheckText("Title", cleaned.Title);
-        CheckText("Author", cleaned.Author);
-        CheckText("Subject", cleaned.Subject);
-        CheckText("Keywords", cleaned.Keywords);
-        CheckText("Creator", cleaned.Creator);
-        CheckText("Language", language);
+        CheckText("metadata's Title", cleaned.Title);
+        CheckText("metadata's Author", cleaned.Author);
+        CheckText("metadata's Subject", cleaned.Subject);
+        CheckText("metadata's Keywords", cleaned.Keywords);
+        CheckText("metadata's Creator", cleaned.Creator);
+        CheckText("metadata's Language", language);
+        if (conformance == PdfConformance.PdfA2b && attachments.Count > 0)
+        {
+            // PDF/A-2 allows only attachments that are PDF/A themselves, which the library can't check.
+            throw new InvalidOperationException(
+                $"PDF/A-2b doesn't allow the attachment '{attachments[0].FileName}'. Make the document PDF/A-3b, or leave the attachment out.");
+        }
+
+        foreach (var attachment in attachments)
+        {
+            CheckText($"description of the attachment '{attachment.FileName}'", attachment.Description);
+        }
     }
 
     // The side as it was given: 2.99999 would be written as 3, and the message must still say what is wrong with it.
@@ -50,13 +68,13 @@ internal static class ConformanceRules
         }
     }
 
-    private static void CheckText(string property, string? text)
+    private static void CheckText(string what, string? text)
     {
         if (text is not null && PdfString.FromText(text).Bytes.Length is var length and > MaxStringBytes)
         {
             throw new InvalidOperationException(string.Create(
                 CultureInfo.InvariantCulture,
-                $"The metadata's {property} is {length} bytes long as a PDF string, and PDF/A allows 32,767."));
+                $"The {what} is {length} bytes long as a PDF string, and PDF/A allows 32,767."));
         }
     }
 }
