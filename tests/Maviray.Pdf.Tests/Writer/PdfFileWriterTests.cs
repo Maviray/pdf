@@ -138,6 +138,22 @@ public sealed class PdfFileWriterTests
         Assert.Equal("1 0 obj\n<</Length 6>>\nstream\n0 0 m\n\nendstream\nendobj\n", file.ObjectText(1));
     }
 
+    // .NET compresses nothing to nothing, which is no zlib data, so /FlateDecode would be wrong.
+    [Theory]
+    [InlineData(System.IO.Compression.CompressionLevel.Optimal)]
+    [InlineData(System.IO.Compression.CompressionLevel.Fastest)]
+    [InlineData(System.IO.Compression.CompressionLevel.SmallestSize)]
+    [InlineData(System.IO.Compression.CompressionLevel.NoCompression)]
+    public void AnEmptyStreamHasNoFilter(System.IO.Compression.CompressionLevel level)
+    {
+        var options = new PdfWriterOptions { CompressionLevel = level };
+
+        var file = PdfFileStructure.Parse(
+            WriteFile(writer => writer.Write(new PdfStream(new PdfDictionary(), ReadOnlyMemory<byte>.Empty)), options: options));
+
+        Assert.Equal("1 0 obj\n<</Length 0>>\nstream\n\nendstream\nendobj\n", file.ObjectText(1));
+    }
+
     [Fact]
     public void AStreamThatIsntCompressedIsWrittenAsItIs()
     {

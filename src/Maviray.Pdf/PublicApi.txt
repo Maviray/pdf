@@ -1,3 +1,9 @@
+enum Maviray.Pdf.AttachmentRelationship : int
+  Alternative = 3
+  Data = 2
+  Source = 1
+  Supplement = 4
+  Unspecified = 0
 readonly struct Maviray.Pdf.Color : System.IEquatable<Maviray.Pdf.Color>
   bool Equals(Maviray.Pdf.Color other)
   byte B { get; }
