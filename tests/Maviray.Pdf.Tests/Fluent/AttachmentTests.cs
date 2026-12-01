@@ -100,6 +100,7 @@ public sealed class AttachmentTests
     [Theory]
     [InlineData("I.txt", "ı.txt")]
     [InlineData("a.txt", "a.txt ")]
+    [InlineData("\u00E9.txt", "e\u0301.txt")] // the same é, composed and decomposed
     public void OtherNamesAreNoDuplicates(string first, string second) => InCulture("tr-TR", () =>
         Assert.Equal(2, Regex.Count(Latin1(Make(document => document.Attachment(first, Hello).Attachment(second, Hello)).ToBytes()), "/Type /Filespec")));
 
@@ -308,6 +309,7 @@ public sealed class AttachmentTests
         var path = GeneratedFiles.Save(Make(document => document.Attachment("gross.bin", content)).ToBytes());
 
         Qpdf.Check(path);
+        Assert.Contains("/Params <</Size 20000000>>", Latin1(File.ReadAllBytes(path)), StringComparison.Ordinal);
         Assert.True(content.AsSpan().SequenceEqual(Assert.Single(EmbeddedFile.ReadAll(path)).Content), "The bytes differ.");
     }
 

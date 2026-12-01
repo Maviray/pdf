@@ -172,7 +172,7 @@ public sealed class ConformanceVeraPdfTests
             new("alle.bin", EveryByte, "a/b", null, AttachmentRelationship.Data, null),
         ]);
 
-    // Deterministic and without a creation date, so a file without a date of its own has none.
+    // Each one closest to some limit. A file without a date of its own gets the document's.
     [Fact]
     public void AwkwardAttachmentsPass() => CheckAttachments(
         CompressionLevel.SmallestSize,
@@ -211,6 +211,7 @@ public sealed class ConformanceVeraPdfTests
             Document.Create(document =>
             {
                 document.Settings(settings => settings.Fonts(Fonts).Conformance(PdfConformance.PdfA3b).Deterministic().Compression(level));
+                document.Metadata(metadata => metadata.CreationDate(Date));
                 document.Page(page => page.Content().Text("Anlagen"));
                 foreach (var attachment in attachments)
                 {

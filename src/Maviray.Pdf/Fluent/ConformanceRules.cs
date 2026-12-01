@@ -54,6 +54,13 @@ internal static class ConformanceRules
         foreach (var attachment in attachments)
         {
             CheckText($"description of the attachment '{attachment.FileName}'", attachment.Description);
+
+            // ISO 32000-2 asks for the date of a file that is associated with the document. veraPDF doesn't look at it.
+            if ((attachment.ModificationDate ?? info.CreationDate) is null)
+            {
+                throw new InvalidOperationException(
+                    $"PDF/A-3b needs a date for the attachment '{attachment.FileName}'. Set its ModificationDate, or the metadata's CreationDate.");
+            }
         }
     }
 

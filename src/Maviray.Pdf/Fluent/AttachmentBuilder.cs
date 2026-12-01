@@ -58,7 +58,10 @@ public sealed class AttachmentBuilder
         return this;
     }
 
-    /// <summary>When the file was last changed. Unless set, it is the document's creation date, if it has one.</summary>
+    /// <summary>
+    /// When the file was last changed. Unless set, it is the document's creation date, if it has one. PDF/A-3b needs one of
+    /// the two, and a deterministic document has a creation date only when its metadata sets one.
+    /// </summary>
     /// <param name="date">The date and time, with its offset.</param>
     public AttachmentBuilder ModificationDate(DateTimeOffset date)
     {

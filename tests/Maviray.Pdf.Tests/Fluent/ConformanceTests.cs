@@ -170,6 +170,71 @@ public sealed class ConformanceTests
     }
 
     [Fact]
+    public void ASingleAttachmentInPdfA2bThrows()
+    {
+        var document = Document.Create(builder =>
+        {
+            builder.Settings(settings => settings.Conformance(PdfConformance.PdfA2b));
+            builder.Attachment("a.xml", "<a/>"u8.ToArray());
+            builder.Page(_ => { });
+        });
+
+        Assert.StartsWith("PDF/A-2b doesn't allow the attachment 'a.xml'.", Assert.Throws<InvalidOperationException>(document.ToBytes).Message, StringComparison.Ordinal);
+    }
+
+    // A diagnostic's handler runs while the document is written, after everything was checked. What it attaches then must
+    // not reach the file.
+    [Theory]
+    [InlineData(PdfConformance.None)]
+    [InlineData(PdfConformance.PdfA2b)]
+    [InlineData(PdfConformance.PdfA3b)]
+    public void AnAttachmentAddedWhileSavingIsntWritten(PdfConformance conformance)
+    {
+        var late = 0;
+
+        var bytes = Document.Create(document =>
+        {
+            document.Settings(settings => settings.Fonts(Fonts).Conformance(conformance).OnDiagnostic(_ =>
+            {
+                late++;
+                document.Attachment($"late{late}.txt", "late"u8.ToArray());
+            }));
+            document.Page(page => page.Content().Text("Hallo").Bold());
+        }).ToBytes();
+
+        Assert.Equal(1, late);
+        Assert.DoesNotContain("/Filespec", Latin1(bytes), StringComparison.Ordinal);
+    }
+
+    // ISO 32000-2 asks for the date of a file that is associated with the document. veraPDF doesn't look at it.
+    [Fact]
+    public void AnAttachmentWithoutADateThrowsInPdfA3b()
+    {
+        static Document Make(PdfConformance conformance, bool deterministic, bool created, bool modified) => Document.Create(document =>
+        {
+            var date = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
+            document.Settings(settings => settings.Conformance(conformance).Deterministic(deterministic));
+            document.Metadata(metadata => _ = created ? metadata.CreationDate(date) : metadata);
+            document.Attachment("a.xml", "<a/>"u8.ToArray(), file => file.ModificationDate(date));
+            document.Attachment("b.xml", "<b/>"u8.ToArray(), file => _ = modified ? file.ModificationDate(date) : file);
+            document.Page(_ => { });
+        });
+        using var stream = new MemoryStream();
+
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            Make(PdfConformance.PdfA3b, deterministic: true, created: false, modified: false).Save(stream));
+
+        Assert.Equal(
+            "PDF/A-3b needs a date for the attachment 'b.xml'. Set its ModificationDate, or the metadata's CreationDate.",
+            error.Message);
+        Assert.Equal(0, stream.Length);
+        Assert.NotEmpty(Make(PdfConformance.PdfA3b, deterministic: true, created: true, modified: false).ToBytes());
+        Assert.NotEmpty(Make(PdfConformance.PdfA3b, deterministic: true, created: false, modified: true).ToBytes());
+        Assert.NotEmpty(Make(PdfConformance.PdfA3b, deterministic: false, created: false, modified: false).ToBytes());
+        Assert.NotEmpty(Make(PdfConformance.None, deterministic: true, created: false, modified: false).ToBytes());
+    }
+
+    [Fact]
     public void ADescriptionLongerThanAPdfStringThrows()
     {
         static Document Make(string description, PdfConformance conformance) => Document.Create(document =>

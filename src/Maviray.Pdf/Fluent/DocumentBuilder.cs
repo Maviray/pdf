@@ -39,7 +39,7 @@ public sealed class DocumentBuilder
 
     /// <summary>
     /// Attaches a file to the document. Viewers list it among the document's attachments. The content is copied, so the
-    /// array can be used again.
+    /// array can be used again. A PDF/A-2b document can't have attachments, and a PDF/A-3b one can.
     /// </summary>
     /// <param name="fileName">The file's name, which isn't a path: 1 to 255 characters, without <c>/ \ : * ? " &lt; &gt; |</c>,
     /// control characters or half a surrogate pair, and neither <c>.</c> nor <c>..</c>. Two attachments of a document can't
@@ -51,7 +51,7 @@ public sealed class DocumentBuilder
 
     /// <summary>
     /// Attaches a file to the document, and describes it. Viewers list it among the document's attachments. The content is
-    /// copied, so the array can be used again.
+    /// copied, so the array can be used again. A PDF/A-2b document can't have attachments, and a PDF/A-3b one can.
     /// </summary>
     /// <param name="fileName">The file's name, which isn't a path: 1 to 255 characters, without <c>/ \ : * ? " &lt; &gt; |</c>,
     /// control characters or half a surrogate pair, and neither <c>.</c> nor <c>..</c>. Two attachments of a document can't

@@ -138,6 +138,22 @@ public sealed class AttachmentWriterTests
         Assert.Contains(">Innen<", Latin1(outer), StringComparison.Ordinal);
     }
 
+    // The order of a conforming file: metadata, profile, output intent, then the attachments, then the catalog.
+    [Fact]
+    public void TheyComeAfterTheOutputIntent()
+    {
+        var file = PdfFileStructure.Parse(Write([Text("a.txt")], Date, PdfConformance.PdfA3b));
+
+        Assert.Contains("/Type /Metadata", file.ObjectText(3), StringComparison.Ordinal);
+        Assert.Contains("/Type /OutputIntent", file.ObjectText(5), StringComparison.Ordinal);
+        Assert.Contains("/Type /EmbeddedFile", file.ObjectText(6), StringComparison.Ordinal);
+        Assert.Contains("/Type /Filespec", file.ObjectText(7), StringComparison.Ordinal);
+        Assert.EndsWith(
+            "/OutputIntents [5 0 R] /Names <</EmbeddedFiles <</Names [(a.txt) 7 0 R]>>>> /AF [7 0 R]>>\nendobj\n",
+            file.ObjectText(8),
+            StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData(CompressionLevel.NoCompression)]
     [InlineData(CompressionLevel.Fastest)]

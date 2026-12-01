@@ -9,8 +9,9 @@ internal static class AttachmentRules
     private const string MimeTypePunctuation = ".+-_";
 
     /// <summary>
-    /// Whether it is a name every system can store, and not a path. Half a surrogate pair is refused, because two such
-    /// names could become the same text in the file.
+    /// Whether it is a name and not a path, without the characters that Windows, Linux and macOS don't all store. A name
+    /// only Windows can't store, such as <c>CON</c> or <c>a.</c>, is allowed. Half a surrogate pair is refused, because two
+    /// such names could become the same text in the file.
     /// </summary>
     public static bool IsFileName(string name)
     {

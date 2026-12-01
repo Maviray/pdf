@@ -77,9 +77,10 @@ internal static class AttachmentWriter
     }
 
     /// <summary>
-    /// The keys of the name tree, which no reader shows. They are ASCII, because ISO 32000 sorts them by their bytes and
-    /// qpdf by the text they stand for, and only in ASCII both are the same. An ASCII name is its own key, so tools that
-    /// look up <c>factur-x.xml</c> find it. Another name's key is its ASCII form, with a number if that is taken.
+    /// The keys of the name tree. Viewers show a file's own name and not its key. They are ASCII, because ISO 32000 sorts
+    /// them by their bytes and qpdf by the text they stand for, and only in ASCII both are the same. An ASCII name is its
+    /// own key, so tools that look up <c>factur-x.xml</c> find it. Another name's key is its ASCII form, with a number if
+    /// that is taken.
     /// </summary>
     private static string[] Keys(IReadOnlyList<PdfAttachment> attachments)
     {
