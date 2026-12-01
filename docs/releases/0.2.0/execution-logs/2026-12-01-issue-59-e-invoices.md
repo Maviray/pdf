@@ -56,3 +56,4 @@ The branch `feature/59-e-invoices` is cut from `develop` at `abedeb0`, the merge
     - the values against the text of ZUGFeRD 2.5.2: planned before the release (E-06).
 - **Spec:** E-06 takes the plan's rulings 1 to 7, the version, the single piece, the end of the XML and the reserved names. E-09 says how Mustang is run, what it must report, and which action installs it.
 - **Full suite** after the fixes: Release 1,782 of 1,782; Debug 1,781 passed and 1 skipped; the text tests without ICU 306 of 306. It takes about 34 seconds, where it took 20, mostly because of Mustang.
+- **CI** on `b03d3a9`, [run 46627048603](https://github.com/Maviray/pdf/actions/runs/46627048603): 1,782 of 1,782 tests passed with none skipped, and without ICU the text tests passed 306 of 306. The composite action ran there for the first time, and both jars matched their checksums. The PR is [#64](https://github.com/Maviray/pdf/pull/64).
