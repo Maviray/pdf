@@ -24,6 +24,47 @@ public sealed class InvoiceDocumentTests
         Assert.Equal((231.50m, 38.00m, 2.21m, 271.71m), (invoice.Net, invoice.Vat(19), invoice.Vat(7), invoice.Gross));
     }
 
+    // The e-invoice needs more data than the pages print, and the pages must not change for it (E-10).
+    [Fact]
+    public void ThePrintedStringsAreAsBefore()
+    {
+        var invoice = InvoiceSample.Create();
+
+        Assert.Equal(
+            ["Maviray GmbH", "Hohenzollernring 72", "50672 Köln", "Tel. 0221 4711-0", "Yıldız Lojistik GmbH", "İnönü-Straße 14", "40210 Düsseldorf", "z. Hd. Ayşe Kılıç"],
+            new[] { invoice.Seller, invoice.Buyer }.SelectMany(party => new[] { party.Name, party.Street, party.City, party.Contact }));
+        Assert.Equal(("RE-2026-0042", "24.11.2026"), (invoice.Number, invoice.Date));
+        Assert.Equal("Sparkasse KölnBonn · IBAN DE89 3704 0044 0532 0130 00 · BIC COLSDE33", invoice.Bank);
+        Assert.Equal("Amtsgericht Köln HRB 99999 · USt-IdNr. DE999999999 · Geschäftsführung: Erika Mustermann", invoice.Registration);
+    }
+
+    [Fact]
+    public void TheBankLineAndTheRegistrationAgreeWithTheXmlsData()
+    {
+        var invoice = InvoiceSample.Create();
+
+        Assert.Equal(("DE89370400440532013000", "DE999999999"), (invoice.Iban, invoice.SellerVatId));
+        Assert.Contains($"·IBAN{invoice.Iban}·", invoice.Bank.Replace(" ", "", StringComparison.Ordinal), StringComparison.Ordinal);
+        Assert.Contains($" USt-IdNr. {invoice.SellerVatId} ", invoice.Registration, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("Std.", "HUR")]
+    [InlineData("Stk.", "H87")]
+    [InlineData("Tag", "DAY")]
+    [InlineData("Seite", "ZP")]
+    [InlineData("Heft", "H87")]
+    [InlineData("km", "KMT")]
+    public void EveryUnitHasACode(string unit, string code)
+    {
+        Assert.Equal(code, new InvoiceItem(1, "A", 1, unit, 1, 19).UnitCode);
+        Assert.Contains(InvoiceSample.Create().Items, item => item.Unit == unit);
+    }
+
+    [Fact]
+    public void AnotherUnitThrows() =>
+        Assert.Throws<InvalidOperationException>(() => new InvoiceItem(1, "A", 1, "Pfund", 1, 19).UnitCode);
+
     [Fact]
     public void TheDescriptionsAreUniqueAndNoneHoldsAnother()
     {
