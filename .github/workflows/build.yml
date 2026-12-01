@@ -52,19 +52,8 @@ jobs:
           pdftoppm -v
           python3 -c "import fontTools; print('fontTools', fontTools.version)"
 
-      # veraPDF checks every PDF/A file the tests write (spec E-09). It is a Java program from Maven Central, pinned by its
-      # checksum, and part of no package.
-      - name: Install veraPDF
-        env:
-          VERAPDF_VERSION: 1.28.2
-          VERAPDF_SHA256: 687d4d8bcfec48c9f7e931cf78ed061f1eeccfba55d4cdc000ba9b4d8aa46ce6
-        run: |
-          jar="$RUNNER_TEMP/verapdf.jar"
-          curl -fsSL --retry 3 -o "$jar" "https://repo1.maven.org/maven2/org/verapdf/apps/greenfield-apps/$VERAPDF_VERSION/greenfield-apps-$VERAPDF_VERSION.jar"
-          echo "$VERAPDF_SHA256  $jar" | sha256sum --check
-          "$JAVA_HOME_21_X64/bin/java" -cp "$jar" org.verapdf.apps.GreenfieldCliWrapper --version
-          echo "MAVIRAY_PDF_VERAPDF=$jar" >> "$GITHUB_ENV"
-          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+      - name: Install veraPDF and Mustang
+        uses: ./.github/actions/install-java-validators
 
       - name: Test
         env:
