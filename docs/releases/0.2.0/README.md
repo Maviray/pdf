@@ -11,7 +11,7 @@ Release 0.2.0 carries the first part of phase P2 of the [design document](../../
 | [#57](https://github.com/Maviray/pdf/issues/57) P2.2 | PDF/A-2b | Merged 2026-12-01 in [#62](https://github.com/Maviray/pdf/pull/62). Plan: [issue 57](plans/2026-12-01-issue-57-pdfa-2b.md). Log: [issue 57](execution-logs/2026-12-01-issue-57-pdfa-2b.md) |
 | [#58](https://github.com/Maviray/pdf/issues/58) P2.3 | Attachments and PDF/A-3b | Merged 2026-12-01 in [#63](https://github.com/Maviray/pdf/pull/63). Plan: [issue 58](plans/2026-12-01-issue-58-attachments.md). Log: [issue 58](execution-logs/2026-12-01-issue-58-attachments.md) |
 | [#59](https://github.com/Maviray/pdf/issues/59) P2.4 | E-invoices | Merged 2026-12-01 in [#64](https://github.com/Maviray/pdf/pull/64). Plan: [issue 59](plans/2026-12-01-issue-59-e-invoices.md). Log: [issue 59](execution-logs/2026-12-01-issue-59-e-invoices.md) |
-| [#60](https://github.com/Maviray/pdf/issues/60) P2.5 | E-invoice gate | In review, 2026-12-01. Plan: [issue 60](plans/2026-12-01-issue-60-e-invoice-gate.md). Log: [issue 60](execution-logs/2026-12-01-issue-60-e-invoice-gate.md) |
+| [#60](https://github.com/Maviray/pdf/issues/60) P2.5 | E-invoice gate | In review, 2026-12-01, in [#65](https://github.com/Maviray/pdf/pull/65). Plan: [issue 60](plans/2026-12-01-issue-60-e-invoice-gate.md). Log: [issue 60](execution-logs/2026-12-01-issue-60-e-invoice-gate.md) |
 
 Before the release:
 
