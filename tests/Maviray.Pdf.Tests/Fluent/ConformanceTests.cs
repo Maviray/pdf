@@ -276,6 +276,64 @@ public sealed class ConformanceTests
         }
     }
 
+    // A digit that appears on page 2 only, in the header and in the footer: both draw again on every page.
+    [Theory]
+    [InlineData("Header")]
+    [InlineData("Footer")]
+    public void AMissingDigitOnALaterPageOfAHeaderOrFooterThrows(string slot)
+    {
+        var error = Assert.Throws<LayoutException>(TwoPages((page, text) =>
+        {
+            var container = slot == "Header" ? page.Header() : page.Footer();
+            container.Text(text);
+        }, text => text.PageNumber()).ToBytes);
+
+        Assert.StartsWith($"Page 2 > {slot} > Text: TestFont-Regular has no glyph for U+0032,", error.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("Header")]
+    [InlineData("Footer")]
+    public void AMissingDigitOfThePageCountThrows(string slot)
+    {
+        var error = Assert.Throws<LayoutException>(TwoPages((page, text) =>
+        {
+            var container = slot == "Header" ? page.Header() : page.Footer();
+            container.Text(text);
+        }, text => text.PageCount()).ToBytes);
+
+        Assert.StartsWith($"Page 1 > {slot} > Text: TestFont-Regular has no glyph for U+0032,", error.Message, StringComparison.Ordinal);
+    }
+
+    // The outline of C is cut short: a viewer would draw nothing for it. Outside PDF/A that is the font's own problem.
+    [Theory]
+    [InlineData(0x0000)]
+    [InlineData(0x0100)]
+    public void ADamagedGlyphThrows(ushort fsType)
+    {
+        var font = new TestFontBuilder().FsType(fsType).RawGlyph(500, [0, 5, 0, 0, 0, 0, 0, 0, 0, 0]).Map('C', 4).Build();
+        var fonts = new FontRegistry().Register("Test Font", font);
+        Document Make(string text, PdfConformance conformance) => Document.Create(document =>
+        {
+            document.Settings(settings => settings.Fonts(fonts).Conformance(conformance));
+            document.Page(page =>
+            {
+                page.DefaultTextStyle(style => style.FontFamily("Test Font"));
+                page.Content().Text(text);
+            });
+        });
+
+        foreach (var conformance in new[] { PdfConformance.PdfA2b, PdfConformance.PdfA3b })
+        {
+            var error = Assert.Throws<InvalidDataException>(Make("ABC", conformance).ToBytes);
+            Assert.StartsWith("TestFont-Regular: The 'glyf' table holds glyph 4 ", error.Message, StringComparison.Ordinal);
+            Assert.EndsWith(" PDF/A needs an undamaged font.", error.Message, StringComparison.Ordinal);
+            Assert.NotEmpty(Make("AB", conformance).ToBytes());
+        }
+
+        Assert.NotEmpty(Make("ABC", PdfConformance.None).ToBytes());
+    }
+
     [Fact]
     public void ASubstitutedFaceIsStillADiagnostic()
     {
@@ -395,6 +453,20 @@ public sealed class ConformanceTests
             }
         });
     });
+
+    // Two pages of text in the font with the one digit, and a header or footer.
+    private static Document TwoPages(Action<PageBuilder, Action<TextBuilder>> slot, Action<TextBuilder> number) =>
+        Conforming2b(OneDigit, page =>
+        {
+            page.Size(200, 120);
+            page.DefaultTextStyle(style => style.FontFamily("Test Font").FontSize(10).LineHeight(1));
+            page.Content().Text(string.Concat(Enumerable.Repeat("A\n", 15)));
+            slot(page, text =>
+            {
+                text.Span("B ");
+                number(text);
+            });
+        });
 
     private static Document Metadata(string property, string value, PdfConformance conformance) => Document.Create(document =>
     {

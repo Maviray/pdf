@@ -52,6 +52,8 @@ public sealed class SettingsBuilder
     /// <item><description>a page side under 3 or over 14,400 points, and a text of the metadata or a language tag longer
     /// than 32,767 bytes as a PDF string, with an <see cref="InvalidOperationException"/> before anything is
     /// written;</description></item>
+    /// <item><description>a font that is damaged where the document uses it, with an
+    /// <see cref="InvalidDataException"/>;</description></item>
     /// <item><description>more than 8,388,607 PDF objects, with an <see cref="InvalidOperationException"/>.</description></item>
     /// </list>
     /// </summary>

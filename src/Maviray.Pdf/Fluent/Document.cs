@@ -26,8 +26,11 @@ public sealed class Document
     /// <summary>Writes the document to <paramref name="output"/>, which stays open.</summary>
     /// <param name="output">A writable stream; it needn't seek.</param>
     /// <exception cref="ArgumentNullException"><paramref name="output"/> is null.</exception>
-    /// <exception cref="InvalidOperationException">The document has no page sets, or a builder was misused.</exception>
-    /// <exception cref="LayoutException">Content can't be laid out. Whatever was written before stays in the stream.</exception>
+    /// <exception cref="InvalidOperationException">The document has no page sets, a builder was misused, or the document
+    /// holds what the standard it conforms to forbids: see <see cref="SettingsBuilder.Conformance"/>.</exception>
+    /// <exception cref="LayoutException">Content can't be laid out, or a character isn't in its font and the document
+    /// conforms to PDF/A. Whatever was written before stays in the stream.</exception>
+    /// <exception cref="InvalidDataException">A font is damaged. Whatever was written before stays in the stream.</exception>
     public void Save(Stream output)
     {
         ArgumentNullException.ThrowIfNull(output);
@@ -41,8 +44,11 @@ public sealed class Document
     /// </summary>
     /// <param name="path">The file's path.</param>
     /// <exception cref="ArgumentException"><paramref name="path"/> is null or empty.</exception>
-    /// <exception cref="InvalidOperationException">The document has no page sets, or a builder was misused.</exception>
-    /// <exception cref="LayoutException">Content can't be laid out.</exception>
+    /// <exception cref="InvalidOperationException">The document has no page sets, a builder was misused, or the document
+    /// holds what the standard it conforms to forbids: see <see cref="SettingsBuilder.Conformance"/>.</exception>
+    /// <exception cref="LayoutException">Content can't be laid out, or a character isn't in its font and the document
+    /// conforms to PDF/A.</exception>
+    /// <exception cref="InvalidDataException">A font is damaged.</exception>
     /// <exception cref="IOException">The file can't be written or moved.</exception>
     public void Save(string path)
     {
@@ -66,8 +72,11 @@ public sealed class Document
     }
 
     /// <summary>The document as the bytes of a PDF file.</summary>
-    /// <exception cref="InvalidOperationException">The document has no page sets, or a builder was misused.</exception>
-    /// <exception cref="LayoutException">Content can't be laid out.</exception>
+    /// <exception cref="InvalidOperationException">The document has no page sets, a builder was misused, or the document
+    /// holds what the standard it conforms to forbids: see <see cref="SettingsBuilder.Conformance"/>.</exception>
+    /// <exception cref="LayoutException">Content can't be laid out, or a character isn't in its font and the document
+    /// conforms to PDF/A.</exception>
+    /// <exception cref="InvalidDataException">A font is damaged.</exception>
     public byte[] ToBytes()
     {
         using var stream = new MemoryStream();

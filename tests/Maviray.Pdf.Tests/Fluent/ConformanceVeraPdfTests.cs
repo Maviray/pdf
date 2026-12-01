@@ -103,7 +103,21 @@ public sealed class ConformanceVeraPdfTests
             Document.Create(document =>
             {
                 document.Settings(settings => settings.Fonts(fonts).Conformance(PdfConformance.PdfA2b));
-                document.Page(page => page.Content().Text("Ganz eingebettet: Ğğ Ёё"));
+                document.Page(page =>
+                {
+                    page.Content().Column(column =>
+                    {
+                        column.Item().Text("Ganz eingebettet: Ğğ Ёё");
+                        column.Item().PageBreak();
+                        column.Item().Text("Zweite Seite");
+                    });
+                    page.Footer().Text(text =>
+                    {
+                        text.PageNumber();
+                        text.Span(" / ");
+                        text.PageCount();
+                    });
+                });
             }),
             "2b");
 

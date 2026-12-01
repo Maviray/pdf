@@ -65,6 +65,9 @@ internal sealed class PdfFileWriter : IDisposable
         _output.Write([0xE2, 0xE3, 0xCF, 0xD3, (byte)'\n']);
     }
 
+    /// <summary>Whether the file conforms to PDF/A, so what it holds must too (spec E-04).</summary>
+    public bool Conforms => _options.Conformance != PdfConformance.None;
+
     /// <summary>The number of bytes written so far.</summary>
     public long Position => _output.Position;
 
@@ -74,7 +77,7 @@ internal sealed class PdfFileWriter : IDisposable
     public PdfReference Reserve()
     {
         ThrowIfClosed();
-        if (_options.Conformance != PdfConformance.None && _offsets.Count > MaxConformingObjects)
+        if (Conforms && _offsets.Count > MaxConformingObjects)
         {
             throw new InvalidOperationException("A PDF/A file holds at most 8,388,607 objects, and this document needs more.");
         }
