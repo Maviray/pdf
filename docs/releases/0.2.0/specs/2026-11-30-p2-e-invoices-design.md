@@ -150,7 +150,7 @@ With a conformance set, the catalog gets `/OutputIntents` with one entry:
 
 It is 2,524 bytes, committed as a resource of the core assembly. A test calculates it again and compares, with the same write switch as the API listing has (L-16). The prototype's profile was compared with LittleCMS's own sRGB profile on 5,832 colours in all four rendering intents: no channel differs by more than 1 of 255. The plan repeats that comparison once on the committed bytes, and its log records it.
 
-Nothing else in the file changes: colours stay `DeviceRGB`, fonts are already embedded, the trailer has its `/ID`, and no encryption exists.
+Nothing else in the file changes, apart from what E-04 refuses: colours stay `DeviceRGB`, fonts are already embedded, the trailer has its `/ID`, and no encryption exists.
 
 ### E-04 What PDF/A refuses
 
@@ -161,11 +161,19 @@ With a conformance set, `Save` refuses what the standard forbids:
 | A character its font doesn't have | `LayoutException` that names the page, the element path, the font and the code point |
 | A page side under 3 or over 14,400 points | `InvalidOperationException` that names the page set and the side, before anything is written |
 | A metadata or attachment text whose PDF string is longer than 32,767 bytes | `InvalidOperationException` that names the property, before anything is written |
-| A name of more than 127 bytes | `InvalidOperationException` that names it. Only a font's or a MIME type's name can be that long |
+| A name of more than 127 bytes | `InvalidOperationException` that names it. Only a MIME type's can be that long, so P2.3 brings this check: a font's is cut to 63 characters (F-09), and the tag adds 7 |
+| A damaged font: a glyph that is used, or one of its components, whose outline is cut short, whose components form a cycle or aren't in the font; and, in a font embedded whole (F-11), a `post` table that is cut short or a `cmap` record that points outside its table | `InvalidDataException` that names the font, from the writer |
 | An attachment in PDF/A-2b | `InvalidOperationException` before anything is written. PDF/A-2 allows only attachments that are PDF/A themselves, which the library can't check |
 | More than 8,388,607 objects | `InvalidOperationException` from the writer |
 
-The missing-character error is thrown where the render pass finds it, so `Save(Stream)` may have written part of the file by then, as L-11 says. A substituted face stays a diagnostic, because it draws every character.
+The missing-character error is thrown where the render pass finds it, so `Save(Stream)` may have written part of the file by then, as L-11 says. It looks at the lines a page is about to draw, so it names the page the character is on, and it replaces the diagnostic. A substituted face stays a diagnostic, because it draws every character.
+
+A font is checked when its objects are written, at the end, so `Save(Stream)` has written the pages by then. Without a conformance, a damaged font is written as before. An outline is checked for its length only: its coordinates are still not interpreted (F-05). veraPDF doesn't notice a damaged outline.
+
+**Two limits of PDF/A that nothing has to be refused for.** Every document, conforming or not, keeps them:
+
+- **A string holds at most 32,767 bytes.** A run of more than 16,383 glyphs is written as several strings, which draw the same.
+- **An integer holds 32 bits.** A whole number past them is written as a real, with `.0`.
 
 ### E-05 Attachments
 
@@ -266,8 +274,8 @@ They run in order, because each builds on the one before.
 | Item | Scope | Tests pin | Done when |
 | --- | --- | --- | --- |
 | **P2.1** XMP metadata | E-02, E-07 | Each property, when it is written and that it equals the Info dictionary's; characters XML can't hold; the packet's frame; no compression; deterministic bytes | Every generated file carries the packet, and qpdf and poppler read it |
-| **P2.2** PDF/A-2b | E-03, E-04, E-08, E-09's veraPDF part | The output intent; the profile's bytes; each refusal of E-04; the helper's self-tests | A document with Conformance set passes veraPDF as PDF/A-2b, in CI |
-| **P2.3** Attachments and PDF/A-3b | E-05, E-01's attachment names | Each argument check; the objects; names outside ASCII; the sorted name tree; dates | A PDF/A-3b file with two attachments passes veraPDF, and `pdfdetach` returns their bytes |
+| **P2.2** PDF/A-2b | E-03, E-04, E-08, E-09's veraPDF part. `PdfA3b` ships with it, because without attachments it differs in one digit | The output intent; the profile's bytes; each refusal of E-04; the helper's self-tests | A document with Conformance set passes veraPDF as PDF/A-2b, in CI |
+| **P2.3** Attachments and PDF/A-3b | E-05, E-01's attachment names, E-04's check of names | Each argument check; the objects; names outside ASCII; the sorted name tree; dates | A PDF/A-3b file with two attachments passes veraPDF, and `pdfdetach` returns their bytes |
 | **P2.4** E-invoices | E-06, E-09's Mustang part | Each profile; each refused XML; the XMP properties and schema; the conformance rules; untouched bytes | An EN 16931 e-invoice passes veraPDF and Mustang |
 | **P2.5** E-invoice gate | E-10 | The gate test with every check | The gate test passes in CI, and the checklist describes the file |
 
