@@ -67,6 +67,14 @@ The text engine's Unicode tables are generated from the Unicode Character Databa
 
 - **Allocations** are measured only in an optimized build, so run `dotnet test -c Release` to include that test.
 
+## The sRGB profile
+
+A PDF/A file carries an ICC profile, `src/Maviray.Pdf/Writer/sRGB.icc`, which the library holds as a resource. It is our own: `tests/Maviray.Pdf.Tests/Writer/SrgbProfileCalculator.cs` calculates it, and a test fails if the committed file differs. To rewrite it after changing the calculation, run the test with the variable set, then build and test again without it:
+
+```bash
+MAVIRAY_PDF_WRITE_ICC_PROFILE=true dotnet test --project tests/Maviray.Pdf.Tests --filter-class "Maviray.Pdf.Tests.Writer.SrgbProfileTests"
+```
+
 ## Test data and fonts
 
 - Test data is synthetic. Never commit real customer documents.
