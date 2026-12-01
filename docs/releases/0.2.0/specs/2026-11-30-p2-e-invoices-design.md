@@ -200,7 +200,14 @@ A wrong argument throws `ArgumentException` at the call.
 
 `EInvoice(xml)` reads the profile from the XML, attaches the XML and adds the Factur-X metadata.
 
-**Reading the profile.** It parses the XML far enough to find `rsm:CrossIndustryInvoice / rsm:ExchangedDocumentContext / ram:GuidelineSpecifiedDocumentContextParameter / ram:ID`, in the UN/CEFACT `:100` namespaces, and compares its trimmed text with this table. Anything else, XML that isn't well-formed up to there, and a DTD throw `ArgumentException` at the call, with the guideline found or the reason.
+**Reading the profile.** It reads `rsm:CrossIndustryInvoice / rsm:ExchangedDocumentContext / ram:GuidelineSpecifiedDocumentContextParameter / ram:ID`, in the UN/CEFACT `:100` namespaces, and compares its text with the table below. Everything else throws `ArgumentException` at the call, with the guideline found or the reason. The file may only name a profile that every reader of it finds, so this is strict:
+
+- **The guideline is exact,** without white space around it. Mustang refuses such an identifier.
+- **It is one piece:** a text, or one CDATA section. Readers don't agree on an identifier with a comment, a processing instruction or an element in it, or with text beside a CDATA section: factur-x takes the first piece, and Mustang the last.
+- **There is one.** With two, one of them would contradict the file.
+- **The whole XML is well-formed,** and not only up to the guideline. XML that is cut short would be embedded without an error otherwise. Where .NET's reader is more lenient than others, the library isn't: a version other than exactly `1.0`, a UTF-8 character cut at the end, and an element with the prefix `xmlns` are refused.
+- **The encoding is UTF-8, US-ASCII or ISO-8859-1,** and without a declaration UTF-8. Mustang can't read UTF-16, and which other encodings .NET reads depends on what the application has registered.
+- **No DTD,** nothing is resolved, and messages are cut after 200 characters of what the XML says. The exception has no inner exception, whose message could be as long as the XML.
 
 | Guideline identifier | `fx:ConformanceLevel` | `/AFRelationship` |
 | --- | --- | --- |
@@ -216,9 +223,11 @@ MINIMUM and BASIC WL don't count as e-invoices in Germany: the finance ministry'
 
 **The XMP properties,** in the namespace `urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#` with the prefix `fx`: `DocumentType` is `INVOICE`, `DocumentFileName` is `factur-x.xml`, `Version` is `1.0`, and `ConformanceLevel` is the table's. The PDF/A extension schema that describes the four follows them, as PDF/A requires.
 
-**Conformance.** An e-invoice is PDF/A-3b. With the conformance at `None`, its default, the file becomes `PdfA3b`. With `PdfA2b`, `Save` throws `InvalidOperationException` before anything is written.
+**Conformance.** An e-invoice is PDF/A-3b. With the conformance at `None`, its default, the file becomes `PdfA3b`. With `PdfA2b`, `Save` throws `InvalidOperationException` before anything is written. An e-invoice has no date of its own, so without a creation date of the document the rule of E-04 refuses it, with a message that names the e-invoice.
 
-**One per document.** A second `EInvoice` call throws `InvalidOperationException`, and so does an attachment named `factur-x.xml` beside an e-invoice, whichever call comes second.
+**One per document.** A second `EInvoice` call throws `InvalidOperationException`. So does an attachment named `factur-x.xml`, `zugferd-invoice.xml`, `xrechnung.xml` or `order-x.xml` beside an e-invoice, without case and whichever call comes second: Mustang looks for the XML by all four names and takes the last it finds. Without an e-invoice the names are free. The documentation of `EInvoice` advises against attaching a second invoice's XML under any name, because factur-x takes the first it finds. A call that throws changes nothing, and can be repeated.
+
+**Taken once.** The profile is read from the copy of the bytes that is attached. Profile and attachments are taken when the compose callback has returned, so a diagnostic's handler can't add an e-invoice while the document is written.
 
 **Where these values come from.** ZUGFeRD 2.5.2 / Factur-X 1.09.2, in force since 1 September 2026, is published behind a download form, so the values were taken from two independent implementations that agree: `factur-x` 7.10 (19 November 2026) and Mustang 2.26.0 (25 August 2026). Before 0.2.0 is released, they are compared with the specification itself, and the release index records it.
 
@@ -237,14 +246,14 @@ The test project gets two helpers, in the manner of P0 D-11:
 | Helper | Runs | Passes when |
 | --- | --- | --- |
 | `VeraPdf.Check(path, flavour)` | veraPDF 1.28.2, `--flavour 2b` or `3b`, with its XML report | The report says compliant, with no failed rule and at least one passed check |
-| `Mustang.Check(path)` | Mustang-CLI 2.26.0, `--action validate` | Every `summary` in its report is `valid`, the PDF's, the XML's and the whole. Its exit code isn't enough: it was 0 for a file whose PDF part it called invalid |
+| `Mustang.Check(path)` | Mustang-CLI 2.26.0, `--action validate --no-notices --disable-file-logging` | Its report has exactly three `summary` elements, the PDF's, the XML's and the whole, and each is `valid`. With a file whose XML it can't take out there are two. Its exit code isn't looked at: it was 0 for a file whose PDF part it called invalid |
 
 - **Finding them.** Both are Java programs. `MAVIRAY_PDF_VERAPDF` and `MAVIRAY_PDF_MUSTANG` name their jars, and `java` comes from `JAVA_HOME` or the path. What is missing skips the check, or fails it when `MAVIRAY_PDF_REQUIRE_VALIDATORS` is `true`.
-- **Self-tests** prove that each helper fails a broken file: no XMP metadata, no output intent, a missing `/AFRelationship`; a wrong total in the XML, a wrong `ConformanceLevel`.
-- **CI.** `build.yml` and `publish-nuget.yml` download both jars from Maven Central and check their SHA-256 before the tests. They run on the Java 21 the runner image has (`JAVA_HOME_21_X64`).
+- **Self-tests** prove that each helper fails a broken file: no XMP metadata, no output intent, a missing `/AFRelationship`; a wrong total in the XML, a `ConformanceLevel` that isn't one, no Factur-X metadata, no XML.
+- **CI.** Before the tests, `build.yml` and `publish-nuget.yml` run the composite action `.github/actions/install-java-validators`, which downloads both jars from Maven Central and checks their SHA-256. The pins are there once. They run on the Java 21 the runner image has (`JAVA_HOME_21_X64`).
   - `greenfield-apps-1.28.2.jar`: `687d4d8bcfec48c9f7e931cf78ed061f1eeccfba55d4cdc000ba9b4d8aa46ce6`
   - `Mustang-CLI-2.26.0.jar`: `42d7868cb68264874a7b8cab4c3587b03b23ccc7cd72373da917f66758bb9736`
-- **What no tool checks,** so our own tests do: XMP against the Info dictionary; the profile in the XMP against the XML; a character drawn as `.notdef`.
+- **What no tool checks,** so our own tests do: XMP against the Info dictionary; the profile in the XMP against the XML, and its relationship; a character drawn as `.notdef`.
 - `CONTRIBUTING.md` says how to get the two jars. veraPDF is under GPL 3 or MPL 2, and Mustang under Apache 2.0. Neither is part of a package.
 
 On the prototype, veraPDF takes 1.3 seconds a file and Mustang 4.
