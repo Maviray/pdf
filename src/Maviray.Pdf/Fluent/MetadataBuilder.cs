@@ -1,6 +1,9 @@
 namespace Maviray.Pdf;
 
-/// <summary>The document information a viewer shows: title, author, subject, keywords, creator, language and date.</summary>
+/// <summary>
+/// The document information a viewer shows: title, author, subject, keywords, creator, language and date. A character XML
+/// can't hold, such as a control character, is written as U+FFFD.
+/// </summary>
 public sealed class MetadataBuilder
 {
     internal MetadataBuilder()

@@ -57,6 +57,17 @@ public sealed class MetadataTests
     }
 
     [Fact]
+    public void TheInfoDictionaryReplacesWhatXmlCantHold()
+    {
+        var text = Text(Write(new PdfDocumentInfo("a\u0000", "b\u0001", "c\u0002", "d\u0003", "e\u0004", null)));
+
+        foreach (var (key, value) in new[] { ("Title", "a"), ("Author", "b"), ("Subject", "c"), ("Keywords", "d"), ("Creator", "e") })
+        {
+            Assert.Contains($"/{key} {Serialized.Of(PdfString.FromText(value + "\uFFFD"))}", text, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
     public void LangAndDisplayDocTitleOnlyWhenSet()
     {
         var with = Text(Write(Full, language: "de-DE"));

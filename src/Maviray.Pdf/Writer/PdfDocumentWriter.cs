@@ -126,6 +126,7 @@ internal sealed class PdfDocumentWriter : IDisposable
             .Set(PdfName.Kids, _kids)
             .Set(PdfName.Count, new PdfInteger(_kids.Count)));
 
+        var information = (_options.Info ?? PdfDocumentInfo.None).Cleaned();
         var catalogDictionary = new PdfDictionary()
             .Set(PdfName.Type, PdfName.Catalog)
             .Set(PdfName.Pages, _pageTree);
@@ -134,19 +135,19 @@ internal sealed class PdfDocumentWriter : IDisposable
             catalogDictionary.Set(new PdfName("Lang"), PdfString.FromText(language));
         }
 
-        if (_options.Info?.Title is not null)
+        if (information.Title is not null)
         {
             catalogDictionary.Set(new PdfName("ViewerPreferences"), new PdfDictionary().Set(new PdfName("DisplayDocTitle"), PdfBoolean.True));
         }
 
         var catalog = _file.Write(catalogDictionary);
-        var info = _file.Write(InfoDictionary(_options.Info));
+        var info = _file.Write(InfoDictionary(information));
         _file.Close(catalog, info);
         _closed = true;
     }
 
     /// <summary>The document information dictionary: each value that is set, as a text string, and always <c>/Producer</c> (L-12).</summary>
-    private static PdfDictionary InfoDictionary(PdfDocumentInfo? info)
+    private static PdfDictionary InfoDictionary(PdfDocumentInfo info)
     {
         var dictionary = new PdfDictionary();
         void Text(string key, string? value)
@@ -157,13 +158,13 @@ internal sealed class PdfDocumentWriter : IDisposable
             }
         }
 
-        Text("Title", info?.Title);
-        Text("Author", info?.Author);
-        Text("Subject", info?.Subject);
-        Text("Keywords", info?.Keywords);
-        Text("Creator", info?.Creator);
-        Text("Producer", "Maviray.Pdf " + PackageVersion.Value);
-        if (info?.CreationDate is { } date)
+        Text("Title", info.Title);
+        Text("Author", info.Author);
+        Text("Subject", info.Subject);
+        Text("Keywords", info.Keywords);
+        Text("Creator", info.Creator);
+        Text("Producer", PdfDocumentInfo.Producer);
+        if (info.CreationDate is { } date)
         {
             dictionary.Set(new PdfName("CreationDate"), PdfString.FromText(PdfDate.Format(date)));
         }
