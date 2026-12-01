@@ -78,6 +78,18 @@ public sealed class XmpPacketTests
         Assert.DoesNotContain((byte)'\r', packet);
     }
 
+    // The PDF/A identification comes first, before dc (E-02).
+    [Theory]
+    [InlineData(PdfConformance.PdfA2b, "2")]
+    [InlineData(PdfConformance.PdfA3b, "3")]
+    public void AConformanceIsIdentifiedFirst(PdfConformance conformance, string part) => Assert.Contains(
+        "<rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">"
+        + "<rdf:Description rdf:about=\"\" xmlns:pdfaid=\"http://www.aiim.org/pdfa/ns/id/\">"
+        + $"<pdfaid:part>{part}</pdfaid:part><pdfaid:conformance>B</pdfaid:conformance></rdf:Description>"
+        + "<rdf:Description rdf:about=\"\" xmlns:dc=",
+        Text(XmpPacket.Write(Full, "tr-TR", conformance)),
+        StringComparison.Ordinal);
+
     // The caller cleans the values. One that wasn't must stop the save, rather than give a packet nothing can read.
     [Fact]
     public void ATextXmlCantHoldThrows()

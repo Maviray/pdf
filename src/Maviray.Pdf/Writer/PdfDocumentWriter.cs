@@ -104,8 +104,8 @@ internal sealed class PdfDocumentWriter : IDisposable
     }
 
     /// <summary>
-    /// Writes the fonts, the page tree, the XMP metadata, the catalog, the document information, the cross-reference table
-    /// and the trailer.
+    /// Writes the fonts, the page tree, the XMP metadata, the output intent of a conforming file, the catalog, the document
+    /// information, the cross-reference table and the trailer.
     /// </summary>
     /// <exception cref="InvalidOperationException">A page is still open, there are no pages, or the document is closed.</exception>
     public void Close()
@@ -131,11 +131,16 @@ internal sealed class PdfDocumentWriter : IDisposable
 
         // One cleaned copy for both the Info dictionary and the XMP metadata, so they say the same (spec E-02).
         var information = (_options.Info ?? PdfDocumentInfo.None).Cleaned();
-        var metadata = _file.Write(MetadataStream(information, _options.Language));
+        var metadata = _file.Write(MetadataStream(information));
         var catalogDictionary = new PdfDictionary()
             .Set(PdfName.Type, PdfName.Catalog)
             .Set(PdfName.Pages, _pageTree)
             .Set(new PdfName("Metadata"), metadata);
+        if (_options.Conformance != PdfConformance.None)
+        {
+            var profile = _file.Write(new PdfStream(new PdfDictionary().Set(new PdfName("N"), new PdfInteger(3)), SrgbProfile.Data));
+            catalogDictionary.Set(new PdfName("OutputIntents"), new PdfArray(_file.Write(OutputIntent(profile))));
+        }
         if (_options.Language is { } language)
         {
             catalogDictionary.Set(new PdfName("Lang"), PdfString.FromText(language));
@@ -147,17 +152,25 @@ internal sealed class PdfDocumentWriter : IDisposable
         }
 
         var catalog = _file.Write(catalogDictionary);
-        var info = _file.Write(InfoDictionary(information));
-        _file.Close(catalog, info);
+        var infoReference = _file.Write(InfoDictionary(information));
+        _file.Close(catalog, infoReference);
         _closed = true;
     }
 
-    private static PdfStream MetadataStream(PdfDocumentInfo info, string? language)
+    /// <summary>What the RGB colours of the file mean: sRGB, by its ICC <paramref name="profile"/> (spec E-03).</summary>
+    private static PdfDictionary OutputIntent(PdfReference profile) => new PdfDictionary()
+        .Set(PdfName.Type, new PdfName("OutputIntent"))
+        .Set(new PdfName("S"), new PdfName("GTS_PDFA1"))
+        .Set(new PdfName("OutputConditionIdentifier"), PdfString.FromText("sRGB IEC61966-2.1"))
+        .Set(new PdfName("Info"), PdfString.FromText("sRGB IEC61966-2.1"))
+        .Set(new PdfName("DestOutputProfile"), profile);
+
+    private PdfStream MetadataStream(PdfDocumentInfo info)
     {
         var dictionary = new PdfDictionary()
             .Set(PdfName.Type, new PdfName("Metadata"))
             .Set(PdfName.Subtype, new PdfName("XML"));
-        return new PdfStream(dictionary, XmpPacket.Write(info, language)) { Compress = false };
+        return new PdfStream(dictionary, XmpPacket.Write(info, _options.Language, _options.Conformance)) { Compress = false };
     }
 
     /// <summary>The document information dictionary: each value that is set, as a text string, and always <c>/Producer</c> (L-12).</summary>

@@ -151,6 +151,10 @@ readonly struct Maviray.Pdf.PageSize
   static Maviray.Pdf.PageSize A5 { get; }
   static Maviray.Pdf.PageSize Legal { get; }
   static Maviray.Pdf.PageSize Letter { get; }
+enum Maviray.Pdf.PdfConformance : int
+  None = 0
+  PdfA2b = 1
+  PdfA3b = 2
 sealed class Maviray.Pdf.RowBuilder
   Maviray.Pdf.IContainer Auto()
   Maviray.Pdf.IContainer Fixed(double width)
