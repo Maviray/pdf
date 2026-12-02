@@ -100,3 +100,23 @@
   - the hello-world, fonts and text hashes against the 0.2.0 index, locally and in CI;
   - the review.
 - [ ] Commit `#73 add the P2.9 plan and execution log`. Open the pull request into `develop`, and record its CI run, where both invoice gates must pass (#73's done-when).
+
+### Task 3: Room above the addresses
+
+*Added 2026-12-02, at the maintainer's request, after the review:* on page 1 the address labels touch the date line, at 90.74 pt both, where the old heading block stood between them.
+
+**Ruling 5:** the addresses' 10 pt of padding moves from below them to above them. Their block keeps its height, so every item stays where ruling 1 put it. Between the addresses and the headings on page 1 there are 13 pt, the Column's 3 and the header row's 10, where there were 23.
+
+**Files:**
+- Create: `tests/Maviray.Pdf.Tests/Validation/PdfWord.cs`, `PdftotextBboxParsingTests.cs`
+- Modify: `tests/Maviray.Pdf.Tests/Validation/Poppler.cs`, `tests/Maviray.Pdf.Tests/Invoice/InvoiceDocument.cs`, `InvoiceDocumentTests.cs`
+
+**Interfaces, produced:** `Poppler.Words(string path, int page)` runs `pdftotext -bbox` on one page, and `Poppler.ReadWords(string xhtml)` parses its output into `PdfWord(string Text, double XMin, double YMin, double XMax, double YMax)`, in points from the page's top left. The split follows `ListFonts` and `ReadFonts`.
+
+- [ ] **Step 1: the failing tests.**
+  - **`PdftotextBboxParsingTests`:** a fixed sample of two words on one page, with its DOCTYPE, parses to their texts and boxes; a word with `&amp;` comes out as `&`.
+  - **`InvoiceDocumentTests.OnPage1TheAddressesStandClearOfTheDate`:** on page 1 of the invoice, the top of `Absender` is at least 10 pt below the bottom of `Rechnungsdatum:`, within 0.001 pt. Expected today: 0.
+- [ ] **Step 2:** `content.Item().PaddingTop(10).Row(...)` for the addresses, where it was `PaddingBottom(10)`. The tests pass.
+- [ ] **Step 3: check once that nothing else moves:** with `pdftotext -bbox`, every word of pages 1 to 10 but the addresses' has the box it had at `1d5cadb`. The log records the count.
+- [ ] **Step 4:** the suite, in Release with every validator required. Commit `#73 leave room above the addresses`.
+- [ ] **Step 5: the records.** The log's deferred minor becomes fixed, with the new invoice hashes from CI. The PR's description says so. Commit `#73 record the room above the addresses`.

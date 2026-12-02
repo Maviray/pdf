@@ -51,3 +51,12 @@ The branch `feature/73-invoice-tables` is cut from `develop` at `32cf22b`, the m
   - `EInvoiceGatePassesEveryCheck.pdf` is `cdd1a5b663a4e66720d945dd0f1df1df17b1a3787e1e20c9e5859ebba4ec1866`.
 
   The PR is [#77](https://github.com/Maviray/pdf/pull/77).
+- **Task 3, room above the addresses** (`e506780`), added to the plan at the maintainer's request after the review. It fixes the review's first deferred minor.
+  - **Ruling 5:** the addresses' 10 pt of padding moves from below them to above them. Their block keeps its height, so every item stays where ruling 1 put it.
+  - **Red as planned:** `OnPage1TheAddressesStandClearOfTheDate` found `Absender` 0 pt below the date. Green at 10 pt.
+  - **A helper:** `Poppler.Words` reads each word's box with `pdftotext -bbox`. Its parser has a test of its own, as `pdffonts`' has.
+  - **Checked once: nothing else moves.** Of the 5,836 words on the 10 pages, 22 have another box than in `1d5cadb`'s file. They are the addresses' words, 10 pt lower, at the same x.
+  - **Full suite** on `e506780`, Release, with every validator required: 1,997 of 1,997.
+  - **CI**, [run 46920207708](https://github.com/Maviray/pdf/actions/runs/46920207708): 1,997 of 1,997, and the text tests without ICU 306 of 306. In its `generated-pdfs` artifact, the hello-world, fonts and text gate files keep the SHA-256 values of the 0.2.0 index, and the invoices change:
+    - `InvoiceGatePassesEveryCheck.pdf` is `37a74f25d7adcaf2d1f7a3d55b1ef0229890fd0ed949de034126f85c4952b093`;
+    - `EInvoiceGatePassesEveryCheck.pdf` is `003716e2fb1e884b2777b8c95a4f6ca6731352594205ba98be7bd59d02b817ad`.
