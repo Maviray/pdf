@@ -231,6 +231,10 @@ The driving invoice (L-17) changes in three ways. Its data doesn't, so the e-inv
 
 Its layout is adjusted, if need be, so that it still runs to 10 pages.
 
+How it is built (P2.9 plan):
+- **Every item stays on its page, at its height** (ruling 1). Each row has above it the 3 pt the Column of Rows put between items, and the header row is the old heading block less those 3 pt. A Column adds no spacing at the top of a page, and a row's padding comes on every page, so both layouts put each item at the same height.
+- **The columns** (ruling 2) are 24, flexible, 38, 38, 66, 38 and 70 pt wide. Every cell but the first has 4 pt on its left, the Row's spacing.
+
 **It passes when:**
 - every check of L-17 and E-10 holds, with the headings now the table's;
 - `pdftotext` of each page shows the headings once, before the page's first line item, and on page 1 after the addresses;
