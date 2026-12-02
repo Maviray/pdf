@@ -37,6 +37,31 @@ public sealed class RequireSpaceTests
         Assert.Equal((Fit.Full, new Size(100, 100)), (measurement.Fit, measurement.Size));
     }
 
+    // 209 pt meet the 205 it requires, and 20 lines fit. Reporting their 200 would make it None at its own measured
+    // size (L-03), so a child that splits short of the height still takes it, as MinHeight does (P2.8 review).
+    [Fact]
+    public void AChildThatSplitsShortOfItsHeightStillTakesIt()
+    {
+        var element = new RequireSpace(205, Lines(30));
+
+        var strict = element.Measure(new Size(495, 209), Strict);
+        var relaxed = element.Measure(new Size(495, 209), Relaxed);
+        var atSize = element.Measure(strict.Size, Strict);
+
+        Assert.Equal((Fit.Partial, new Size(100, 205)), (strict.Fit, strict.Size));
+        Assert.Equal((Fit.Partial, new Size(100, 205)), (relaxed.Fit, relaxed.Size));
+        Assert.Equal((Fit.Partial, new Size(100, 205)), (atSize.Fit, atSize.Size));
+    }
+
+    // A height a little over the space is met within the tolerance of L-03, and the size it takes stays within the space.
+    [Fact]
+    public void TheHeightItTakesStaysWithinTheSpace()
+    {
+        var measurement = new RequireSpace(100.0000005, Lines(30)).Measure(new Size(495, 100), Strict);
+
+        Assert.Equal((Fit.Partial, new Size(100, 100)), (measurement.Fit, measurement.Size));
+    }
+
     [Fact]
     public void AHeightOfZeroNeverMovesIt()
     {
@@ -95,6 +120,28 @@ public sealed class RequireSpaceTests
         Assert.Equal([1 + 14, 16], met.Select(page => page.Count));
     }
 
+    // 108 pt are left on page 1: 105 are met, and 10 lines fit. A Row and a table row draw their items at the height
+    // they measured, so the lines must fit there too (P2.8 review). The table's header repeats, so each of its pages
+    // has room for 10 lines.
+    [Fact]
+    public void InARowOrATableCellItDrawsWhatItMeasured()
+    {
+        var row = new Row(
+            [new RowItem(RowItemKind.Flex, 1, new RequireSpace(105, Lines(30))), new RowItem(RowItemKind.Flex, 1, new FixedBlock("Side", 10, 50, Blue))],
+            0);
+        var table = new Table(
+            [new TableColumn(RowItemKind.Fixed, 100)],
+            [new TableCell(new FixedBlock("Head", 10, 634, Blue))],
+            [new TableCell(new RequireSpace(105, Lines(30)))],
+            []);
+
+        var inRow = Generate(new Column([new FixedBlock("Top", 495, 634, Blue), row], 0));
+        var inTable = Generate(table);
+
+        Assert.Equal([1 + 10 + 1, 20], inRow.Select(page => page.Count));
+        Assert.Equal([1 + 10, 1 + 10, 1 + 10], inTable.Select(page => page.Count));
+    }
+
     [Theory]
     [InlineData(-1)]
     [InlineData(double.NaN)]
@@ -105,10 +152,10 @@ public sealed class RequireSpaceTests
     [Fact]
     public void ItSatisfiesTheElementContract()
     {
-        Size[] sizes = [new(495, 742), new(200, 95), new(495, 15)];
+        Size[] sizes = [new(495, 742), new(200, 95), new(495, 15), new(495, 209)];
 
-        ElementContract.Check(() => new RequireSpace(200, Lines(30)), Strict, sizes);
-        ElementContract.Check(() => new RequireSpace(200, Lines(30)), Relaxed, sizes);
+        ElementContract.Check(() => new RequireSpace(205, Lines(30)), Strict, sizes);
+        ElementContract.Check(() => new RequireSpace(205, Lines(30)), Relaxed, sizes);
     }
 
     /// <summary>Each page's calls, with <paramref name="content"/> on pages of 595 × 842 with margins of 50.</summary>

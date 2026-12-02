@@ -61,6 +61,39 @@ public sealed class KeepTogetherDocumentTests
             (diagnostic.Kind, diagnostic.ElementPath, diagnostic.PageNumber));
     }
 
+    // 52 lines leave 104.5 pt: the 100 required are met, and 8 of the paragraph's lines fit beside the side note
+    // (P2.8 review).
+    [Fact]
+    public void AMetRequireSpaceKeepsTheLinesItMeasured()
+    {
+        var seen = new List<Diagnostic>();
+        var path = GeneratedFiles.Save(Sample(seen, content => content.Column(column =>
+        {
+            for (var line = 1; line <= 52; line++)
+            {
+                column.Item().Text($"Line {line:00}");
+            }
+
+            column.Item().Row(row =>
+            {
+                row.Flex().RequireSpace(100).Column(paragraph =>
+                {
+                    for (var line = 1; line <= 30; line++)
+                    {
+                        paragraph.Item().Text($"Para {line:00}");
+                    }
+                });
+                row.Flex().Text("Side");
+            });
+        })).ToBytes());
+
+        var pages = Poppler.ExtractText(path).Split('\f');
+
+        Assert.Contains("Para 08", pages[0], StringComparison.Ordinal);
+        Assert.DoesNotContain("Para 09", pages[0], StringComparison.Ordinal);
+        Assert.Contains("Para 09", pages[1], StringComparison.Ordinal);
+    }
+
     private static Document Sample(List<Diagnostic> seen, Action<IContainer> content) => Document.Create(document =>
     {
         document.Settings(settings => settings.Fonts(Fonts).OnDiagnostic(seen.Add));

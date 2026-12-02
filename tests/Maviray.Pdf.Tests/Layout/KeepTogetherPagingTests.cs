@@ -81,6 +81,19 @@ public sealed class KeepTogetherPagingTests
         Assert.Equal("Page 1 > Content > Row > Flex 1 > KeepTogether", Assert.Single(diagnostics).Path);
     }
 
+    // The RequireSpace has 402 pt and requires 300, but its blocks stop at 250. It takes its 300 on the relaxed page, so
+    // it isn't reported as short (P2.8 review).
+    [Fact]
+    public void AMetRequireSpaceWhoseChildStopsShortIsNotReported()
+    {
+        var blocks = new Column([new FixedBlock("A", 10, 250, Blue), new FixedBlock("B", 10, 250, Blue)], 0);
+        var content = new KeepTogether(new Column([Lines(34), new RequireSpace(300, blocks)], 0));
+
+        var diagnostics = Generate(content).Diagnostics;
+
+        Assert.Equal("Page 1 > Content > KeepTogether", Assert.Single(diagnostics).Path);
+    }
+
     // After its first draw, each acts as its child, so another draw on a relaxed page reports nothing more.
     [Fact]
     public void EachReportsOnce()
