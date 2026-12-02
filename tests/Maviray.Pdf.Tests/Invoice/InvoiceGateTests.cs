@@ -15,11 +15,15 @@ public sealed class InvoiceGateTests
     public void InvoiceGatePassesEveryCheck()
     {
         var invoice = InvoiceSample.Create();
-        var bytes = InvoiceDocument.Create(invoice, new FontRegistry().RegisterNotoSans()).ToBytes();
+        var seen = new List<Diagnostic>();
+        var bytes = InvoiceDocument.Create(invoice, new FontRegistry().RegisterNotoSans(), onDiagnostic: seen.Add).ToBytes();
         var path = GeneratedFiles.Save(bytes);
         GeneratedFiles.SaveAs(Encoding.UTF8.GetBytes(string.Join('\n', InvoiceChecks.PageOneStrings(invoice)) + "\n"), ".txt");
 
         InvoiceChecks.Check(path, invoice);
+
+        // The totals were kept together (TB-10).
+        Assert.DoesNotContain(seen, diagnostic => diagnostic.Kind == DiagnosticKind.KeepTogetherBroken);
 
         // Deterministic: fresh data and a fresh registry give the same bytes.
         Assert.Equal(bytes, InvoiceDocument.Create(InvoiceSample.Create(), new FontRegistry().RegisterNotoSans()).ToBytes());
