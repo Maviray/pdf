@@ -164,19 +164,20 @@ static void SaveInvoice(string path)
             {
                 column.Spacing(6);
                 column.Item().Text("Maviray GmbH · Musterstraße 1 · 10115 Berlin").FontColor(Color.FromHex("#666666"));
-                column.Item().PaddingTop(12).BorderBottom(1, Color.Black).Row(row =>
+                column.Item().PaddingTop(12).Table(table =>
                 {
-                    row.Flex().Text("Item").Bold();
-                    row.Fixed(100).AlignRight().Text("Amount").Bold();
-                });
-                foreach (var (item, amount) in lines)
-                {
-                    column.Item().Row(row =>
+                    table.Columns(columns => columns.Flex().Fixed(100));
+                    table.Header(header =>
                     {
-                        row.Flex().Text(item);
-                        row.Fixed(100).AlignRight().Text(amount);
+                        header.Cell().BorderBottom(1, Color.Black).Text("Item").Bold();
+                        header.Cell().BorderBottom(1, Color.Black).AlignRight().Text("Amount").Bold();
                     });
-                }
+                    foreach (var (item, amount) in lines)
+                    {
+                        table.Cell().PaddingTop(6).Text(item);
+                        table.Cell().PaddingTop(6).AlignRight().Text(amount);
+                    }
+                });
 
                 column.Item().BorderTop(1, Color.Black).AlignRight().Text("Total: €1,850.00").Bold();
             });
