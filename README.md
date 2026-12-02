@@ -2,7 +2,7 @@
 
 A fully managed .NET library for generating PDF documents from C# code. You compose documents through a fluent layout API, and every layer is written in C#: the PDF writer, the font parser and subsetter, text layout, image handling and the layout engine.
 
-> **Status: early development.** The published version is [0.1.0](docs/releases/0.1.0/README.md), the first with a public API. It brings the PDF writer, embedded TrueType fonts, text layout and the fluent layout API that [A first document](#a-first-document) shows. Before 1.0, any release may change the API. The [design document](docs/design/Maviray.Pdf-Design-Document.md) is a draft (v0.6).
+> **Status: early development.** The published version is [0.2.0](docs/releases/0.2.0/README.md). It adds PDF/A-2b and PDF/A-3b, attached files and e-invoices in the Factur-X / ZUGFeRD format, which [An e-invoice](#an-e-invoice) shows. [0.1.0](docs/releases/0.1.0/README.md), the first with a public API, brought the PDF writer, embedded TrueType fonts, text layout and the fluent layout API that [A first document](#a-first-document) shows. Before 1.0, any release may change the API. The [design document](docs/design/Maviray.Pdf-Design-Document.md) is a draft (v0.7).
 
 ## Why fully managed
 
@@ -35,7 +35,7 @@ Version 1 targets data-driven business documents in European languages: invoices
 
 ## Planned API
 
-This is the v1 API as the design document (draft v0.6) describes it. Release 0.1.0 has pages, containers, text and fonts; tables and images come in P2, so the table below doesn't work yet.
+This is the v1 API as the design document (draft v0.7) describes it. Release 0.2.0 has pages, containers, text, fonts, PDF/A and e-invoices. Tables and images come later in P2, so the table below doesn't work yet.
 
 ```csharp
 FontRegistry.Default.Register("Inter", File.OpenRead("Inter-Regular.ttf"));
@@ -110,14 +110,14 @@ The [design document](docs/design/Maviray.Pdf-Design-Document.md) covers the det
 | P4 · Output and colour | Cross-reference streams and object streams, ICC profiles from images, CMYK colour |
 | P5 · Advanced | Tagged PDF and PDF/UA, AES-256 encryption, SVG subset, right-to-left and complex scripts |
 
-Each phase ends at a gate with a testable criterion; the design document lists them. Phases have no dates yet.
+Each phase ends at a gate with a testable criterion; the design document lists them. Phases have no dates yet. P2 ships in several releases, and the first of them, 0.2.0, brought PDF/A-2b and PDF/A-3b with embedded e-invoice XML.
 
 ## Dependency policy
 
 - **The core package ships with nothing else.** It references no NuGet packages and no native libraries, and makes no P/Invoke calls.
 - **Trimming and Native AOT stay safe.** No runtime reflection and no dynamic code generation.
 - **Tooling is allowed, because it never ships.** Test, benchmark and fuzzing tools are fine in test projects.
-- **External validators check our output in CI.** These are qpdf and poppler (`pdftoppm`, `pdftotext`, `pdffonts`), and fontTools for the font parser. veraPDF joins with PDF/A in P2.
+- **External validators check our output in CI.** These are qpdf and poppler (`pdftoppm`, `pdftotext`, `pdffonts`), fontTools for the font parser, veraPDF for PDF/A, and Mustang for e-invoices.
 - **Optional features go in add-on packages,** such as `Maviray.Pdf.Fonts.System` for system font discovery. This keeps the core small.
 
 ## Getting started
@@ -193,6 +193,18 @@ static void SaveInvoice(string path)
 }
 ```
 
+### An e-invoice
+
+To make the invoice an e-invoice in the Factur-X / ZUGFeRD format, give the document its XML, in the callback of `Document.Create`:
+
+```csharp
+document.EInvoice(File.ReadAllBytes("factur-x.xml"));
+```
+
+The library attaches the XML as `factur-x.xml`, names its profile in the metadata and makes the file PDF/A-3b. Creating and checking the XML is yours: it is a UN/CEFACT Cross Industry Invoice in the profile MINIMUM, BASIC WL, BASIC, EN 16931 or EXTENDED, and it agrees with what the pages print. The library reads only the profile from it. In Germany, MINIMUM and BASIC WL don't count as e-invoices.
+
+For PDF/A without an e-invoice, set `Conformance(PdfConformance.PdfA2b)` or `PdfA3b` in `document.Settings`. `document.Attachment` attaches other files.
+
 ## Repository layout
 
 | Path | Contents |
@@ -200,8 +212,8 @@ static void SaveInvoice(string path)
 | `src/Maviray.Pdf/` | The library |
 | `src/Maviray.Pdf.Fonts.Default/` | The default fonts package: Noto Sans and `RegisterNotoSans()` |
 | `tests/Maviray.Pdf.Tests/` | Its tests |
-| `docs/` | The design document (draft v0.6), the release records, the QA material, and how versions and packages work |
-| `.github/workflows/` | The build check for pull requests, and package publishing |
+| `docs/` | The design document (draft v0.7), the release records, the QA material, and how versions and packages work |
+| `.github/` | The build check for pull requests, package publishing, and the action that installs veraPDF and Mustang |
 | `GitVersion.yml` | The version rules |
 | `global.json`, `nuget.config`, `Directory.Packages.props` | The SDK version, the package source and the package versions |
 | `CONTRIBUTING.md` | How to report issues and contribute |
