@@ -6,8 +6,8 @@ namespace Maviray.Pdf.Elements;
 /// <summary>
 /// Keeps its child together (spec TB-07), named <c>KeepTogether</c>. It is measured as its child, except that a split is
 /// <see cref="Fit.None"/>, so the child moves to the next page whole. Once the child has drawn part of itself, and on a
-/// page with keep-together relaxed (TB-08), it is its child. It draws as its child. Its first draw on a relaxed page
-/// reports <c>KeepTogetherBroken</c> when its child splits there (P2.8 plan, ruling 3).
+/// page that relaxes it (TB-08 and TB-12), it is its child. It draws as its child. Its first draw on a page that relaxes
+/// it reports <c>KeepTogetherBroken</c> when its child splits there (P2.8 plan, ruling 3).
 /// </summary>
 internal sealed class KeepTogether : Element
 {
@@ -22,17 +22,19 @@ internal sealed class KeepTogether : Element
 
     public override bool ShowsPageCount => _child.ShowsPageCount;
 
+    public override bool KeepsTogether => true;
+
     public override Measurement Measure(Size available, PageContext page)
     {
         var measurement = _child.Measure(available, page);
-        return measurement.Fit == Fit.Partial && !_started && !page.KeepTogetherRelaxed
+        return measurement.Fit == Fit.Partial && !_started && !page.Relaxes(this)
             ? Measurement.None(this, available)
             : measurement;
     }
 
     public override bool Draw(Size available, ICanvas canvas, PageContext page)
     {
-        if (!_started && page.KeepTogetherRelaxed && _child.Measure(available, page).Fit == Fit.Partial)
+        if (!_started && page.Relaxes(this) && _child.Measure(available, page).Fit == Fit.Partial)
         {
             page.Diagnostics?.KeepTogetherBroken(
                 $"Page {page.PageNumber} > {Path}",

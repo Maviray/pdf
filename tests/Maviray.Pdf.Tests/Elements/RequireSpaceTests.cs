@@ -82,9 +82,22 @@ public sealed class RequireSpaceTests
     [Fact]
     public void RelaxedItIsItsChild()
     {
-        var measurement = new RequireSpace(200, Lines(30)).Measure(Short, Relaxed);
+        var element = new RequireSpace(200, Lines(30));
 
-        Assert.Equal((Fit.Partial, new Size(100, 150), "RequireSpace > Lines"), (measurement.Fit, measurement.Size, measurement.Source.Path));
+        foreach (var page in new[] { Relaxed, Strict.Relaxed(element) })
+        {
+            var measurement = element.Measure(Short, page);
+            Assert.Equal((Fit.Partial, new Size(100, 150), "RequireSpace > Lines"), (measurement.Fit, measurement.Size, measurement.Source.Path));
+        }
+    }
+
+    // A page relaxes the RequireSpace it names, and no other (TB-12).
+    [Fact]
+    public void RelaxedForAnotherElementItStillKeepsTogether()
+    {
+        var measurement = new RequireSpace(200, Lines(30)).Measure(Short, Strict.Relaxed(Lines(1)));
+
+        Assert.Equal((Fit.None, "RequireSpace"), (measurement.Fit, measurement.Source.Path));
     }
 
     [Fact]

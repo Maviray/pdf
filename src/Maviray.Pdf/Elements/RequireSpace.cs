@@ -6,8 +6,8 @@ namespace Maviray.Pdf.Elements;
 /// <summary>
 /// Requires a height before its child starts (spec TB-07), named <c>RequireSpace</c>. With less than that height, and a
 /// child that doesn't fit fully in it, it is <see cref="Fit.None"/>, so the child starts on the next page. Otherwise, once
-/// the child has drawn part of itself, and on a page with keep-together relaxed (TB-08), it is its child. It draws as its
-/// child. Its first draw on a relaxed page reports <c>KeepTogetherBroken</c> where it would have been
+/// the child has drawn part of itself, and on a page that relaxes it (TB-08 and TB-12), it is its child. It draws as its
+/// child. Its first draw on a page that relaxes it reports <c>KeepTogetherBroken</c> where it would have been
 /// <see cref="Fit.None"/>, judged at the size it is drawn at (P2.8 plan, rulings 3 and 4).
 /// <para>
 /// Before the child has drawn anything, a child that splits short of the height it has still takes that height, up to
@@ -38,6 +38,8 @@ internal sealed class RequireSpace : Element
 
     public override bool ShowsPageCount => _child.ShowsPageCount;
 
+    public override bool KeepsTogether => true;
+
     public override Measurement Measure(Size available, PageContext page)
     {
         var measurement = _child.Measure(available, page);
@@ -48,7 +50,7 @@ internal sealed class RequireSpace : Element
 
         if (Short(measurement, available))
         {
-            return page.KeepTogetherRelaxed ? measurement : Measurement.None(this, available);
+            return page.Relaxes(this) ? measurement : Measurement.None(this, available);
         }
 
         return measurement.Fit == Fit.Partial
@@ -58,7 +60,7 @@ internal sealed class RequireSpace : Element
 
     public override bool Draw(Size available, ICanvas canvas, PageContext page)
     {
-        if (!_started && page.KeepTogetherRelaxed && Short(_child.Measure(available, page), available))
+        if (!_started && page.Relaxes(this) && Short(_child.Measure(available, page), available))
         {
             page.Diagnostics?.KeepTogetherBroken(
                 $"Page {page.PageNumber} > {Path}",

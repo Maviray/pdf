@@ -281,12 +281,16 @@ internal sealed class Table : Element
     /// <summary>
     /// The table's measurement when the first row on the page can't place anything below the header and above the
     /// footer: an error naming them when the row places something at the table's full height, and otherwise the row's
-    /// own, because they aren't why (P2.7 plan, ruling 3).
+    /// own, because they aren't why (P2.7 plan, ruling 3). A row's own is also passed up when what can't fit is a
+    /// <c>KeepTogether</c> or <c>RequireSpace</c> the page doesn't relax yet, so the paging loop can relax it there
+    /// (TB-12; P2.10 review).
     /// </summary>
     private Measurement NoRoom(TableBand band, double width, Size available, double sections, PageContext page, Measurement real)
     {
         var row = _body.Rows[band.First];
-        if ((_header is null && _footer is null) || row.Measure(new Size(width, available.Height), page).Fit == Fit.None)
+        if ((_header is null && _footer is null)
+            || (real.Source.KeepsTogether && !page.Relaxes(real.Source))
+            || row.Measure(new Size(width, available.Height), page).Fit == Fit.None)
         {
             return real;
         }

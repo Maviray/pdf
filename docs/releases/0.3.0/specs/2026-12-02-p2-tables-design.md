@@ -92,7 +92,7 @@ Tables come before images because every business document has them, while images
 
 ## Design
 
-Decisions carry ids TB-01 to TB-11. Others are cited as "E-nn" (e-invoices), "L-nn" (layout), "T-nn" (text) and "F-nn" (fonts). Internal type names are working names; each plan fixes them. Public names are fixed by TB-01.
+Decisions carry ids TB-01 to TB-12. Others are cited as "E-nn" (e-invoices), "L-nn" (layout), "T-nn" (text) and "F-nn" (fonts). Internal type names are working names; each plan fixes them. Public names are fixed by TB-01.
 
 ### TB-01 Public names
 
@@ -217,6 +217,8 @@ How it is built (P2.8 plan and review):
 
 This makes the design document's "falls back to splitting and logs a warning" exact. It relaxes only where the alternative is an error, and at every level of nesting at once. It needs no state in the elements, so `Measure` stays free of side effects (L-03).
 
+*Amended 2026-12-02, by TB-12:* a page relaxes one element at a time, the one that can't fit first, and every one only when that can't place the content.
+
 ### TB-09 What doesn't change
 
 - A document without a table, `KeepTogether` or `RequireSpace` is written as in 0.2.0, byte for byte. The hello-world, fonts and text gate files keep the SHA-256 that the [0.2.0 index](../../0.2.0/README.md) lists, and each work item's log records the comparison.
@@ -255,8 +257,28 @@ As E-11. When 0.3.0 is released, the repository's `README.md` builds the lines o
 This spec, the release index and the design document's amendments (draft v0.8) ship in one docs pull request. The amendments:
 - `KeepTogether` and `RequireSpace` replace the working names ShowEntire and EnsureSpace, in FR-13 and in the element catalog;
 - the Table's row in the element catalog says that rows a row span holds together move whole;
-- the fallback for content taller than a page is TB-08's;
+- the fallback for content taller than a page is TB-08's, one element at a time (TB-12);
 - the roadmap gives 0.3.0 tables and keep-together, and 0.4.0 images.
+
+### TB-12 Relaxing one at a time
+
+*Added 2026-12-02, after P2.8, by the maintainer's decision.* It replaces TB-08's "every `KeepTogether` and `RequireSpace` on it acts as its child". The rest of TB-08 stands: relaxing happens only where the content is `None` on a page where it has drawn nothing, lasts one page, and raises the same diagnostics.
+
+When the content is `None` there, keep-together is relaxed one element at a time. The source of the `None` (L-05) is the innermost element that can't fit: for a `KeepTogether` or `RequireSpace` that can't, the element itself (TB-07).
+- While the source is a `KeepTogether` or `RequireSpace` not yet relaxed, it acts as its child, and the page is measured again.
+- A table whose header or footer leaves its first row no room says so (P2.7 plan, ruling 3), except where what can't fit is a `KeepTogether` or `RequireSpace` not yet relaxed. That one stays the source, so it is relaxed below the header (P2.10 review).
+- If the content is still `None`, every one on the page is relaxed, as TB-08 had it. This is a safety net for an element that names itself as the source of a `None` inside it. No element of 0.3.0 does that where relaxing would help: a table's bands that a row span holds together, and its header and footer, never split.
+- If the content is still `None` then, it can never fit, and L-04's error stands.
+
+So a `KeepTogether` or `RequireSpace` inside or beside one that no page can hold still moves to the next page whole when it fits there, and only the elements that split raise `KeepTogetherBroken`. On pages of 74 lines, `KeepTogether(Column[70 lines, KeepTogether(10 lines)])` takes 70 lines and then 10, with one diagnostic. TB-08 gave 74 and 6, with two.
+
+| Approach | Trade-off | Outcome |
+| --- | --- | --- |
+| A. Every one at once (TB-08) | A page is measured once more. But it splits groups that would fit on the next page, and reports them | Replaced |
+| **B. The one that can't fit, then the next** | Exact, and never worse than A: where it can't go on, it does what A does. A page is measured once more for each element it relaxes | **Chosen** |
+| C. The outermost first, then deeper ones | It still relaxes neighbours at the same depth, such as a Row's items, and it needs every element's depth | Rejected |
+
+How it is built (P2.10 plan): the page holds the elements it relaxes, or all of them, and each element asks whether it is relaxed (ruling 1). An element says whether it keeps together, so the loop knows which sources it may relax (ruling 3).
 
 ## Work items
 
@@ -268,6 +290,7 @@ They run in order, because each builds on the one before.
 | **P2.7** Spans, header and footer | TB-01 for the spans, `Header` and `Footer`; TB-03; TB-04 and TB-05 for bands | Placement around row spans; a span cut at the last row; a span too wide; band heights; a band moving whole, and one too tall; header and footer on every page, and never alone; a table without body rows | The table sampler passes its checks |
 | **P2.8** Keep-together | TB-01 for `KeepTogether`, `RequireSpace` and the diagnostic; TB-07 to TB-09 | Each element at its edges; each nested in a Column, a Row and a table cell; a relaxed page and its diagnostic; relaxing for one page only | Content taller than a page splits with a diagnostic, and the hello-world, fonts and text gate files keep their 0.2.0 hashes |
 | **P2.9** Invoice gate on tables | TB-10 | The gate tests with every check | Both invoice gates pass in CI, and the viewer checklist describes the new invoice |
+| **P2.10** Relax one at a time | TB-12 | A group inside, and one beside, one that no page can hold; a heading inside one; a table's header as the source; nested ones that both can't fit | A `KeepTogether` that fits on a page, inside one that doesn't, moves to the next page whole, and only the one that doesn't fit raises `KeepTogetherBroken` |
 
 ## Left to the builder
 
