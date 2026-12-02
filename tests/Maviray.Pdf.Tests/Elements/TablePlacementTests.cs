@@ -53,6 +53,33 @@ public sealed class TablePlacementTests
         Assert.Equal([At(0, 0, 1, 2), At(0, 1), At(1, 1)], TablePlacement.Place(2, [(1, 3), (1, 1), (1, 1)]));
     }
 
+    // A row span as long as it can be reads as "to the end of the table". From row 1, row + span overflows an int.
+    [Fact]
+    public void ARowSpanAsLongAsItCanBeEndsAtTheLastRow()
+    {
+        var places = TablePlacement.Place(2, [(1, 1), (1, 1), (1, int.MaxValue), (1, 1), (1, 1), (1, 1)]);
+
+        Assert.Equal([At(0, 0), At(0, 1), At(1, 0, 1, 3), At(1, 1), At(2, 1), At(3, 1)], places);
+    }
+
+    // Marking each place a span takes would take 2^31 steps for each column.
+    [Fact]
+    public void ARowSpanAsLongAsItCanBeAcrossEveryColumnTakesNoTime()
+    {
+        Assert.Equal([At(0, 0, 4)], TablePlacement.Place(4, [(4, int.MaxValue)]));
+        Assert.Equal([At(0, 0), At(1, 0, 4)], TablePlacement.Place(4, [(1, 1), (4, int.MaxValue)]));
+    }
+
+    [Fact]
+    public void ACellWithNoPlaceLeftThrows()
+    {
+        var everyColumn = Assert.Throws<InvalidOperationException>(() => TablePlacement.Place(4, [(4, int.MaxValue), (1, 1)]));
+        var tooWide = Assert.Throws<InvalidOperationException>(() => TablePlacement.Place(2, [(1, int.MaxValue), (1, 1), (2, 1)]));
+
+        Assert.Equal("A table cell has no free place: row spans that reach the end of the table take the columns it needs.", everyColumn.Message);
+        Assert.Equal(everyColumn.Message, tooWide.Message);
+    }
+
     [Fact]
     public void BadSpansThrow()
     {

@@ -56,6 +56,21 @@ public sealed class TableErrorTests
             Error(big).Message);
     }
 
+    // The band would fit below a page's top, and the header and footer are why it doesn't (P2.7 review).
+    [Fact]
+    public void TheHeaderAndFooterLeaveABandNoRoom()
+    {
+        var table = new Table(
+            [Fixed(100), Fixed(100)],
+            [Cell(Probe(10, 700))],
+            [Cell(Probe(10, 50), 1, 2), Cell(Probe(10, 10)), Cell(Probe(10, 10))],
+            [Cell(Probe(10, 30))]);
+
+        Assert.Equal(
+            "Page 1 > Content > Table > Header: the header and footer rows need 730 pt of the 742 pt, and rows 1 to 2 are held together by a row span and need 50 pt in the 12 pt left.",
+            Error(table).Message);
+    }
+
     [Fact]
     public void ACellThatCanNeverFitInAHeaderIsNamed()
     {

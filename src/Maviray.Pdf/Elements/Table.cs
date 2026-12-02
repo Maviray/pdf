@@ -149,7 +149,7 @@ internal sealed class Table : Element
             if (!single && measurement.Fit != Fit.Full)
             {
                 // Rows that a row span holds together never split.
-                result = Unsplit(band, widths, width, room, available, page, measurement);
+                result = Unsplit(band, widths, width, available, headerHeight + footerHeight, page, measurement);
                 break;
             }
 
@@ -245,23 +245,37 @@ internal sealed class Table : Element
     }
 
     /// <summary>
-    /// The table's measurement when the first band on the page, rows that a row span holds together, doesn't fit in
-    /// <paramref name="room"/>: <see cref="Fit.None"/>, because they never split. They are measured again at a height no
-    /// page has, to say why (P2.7 plan, ruling 2).
+    /// The table's measurement when the first band on the page, rows that a row span holds together, doesn't fit below
+    /// the header and above the footer: <see cref="Fit.None"/>, because they never split. They are measured again at a
+    /// height no page has, to say why (P2.7 plan, ruling 2). When they would fit in the table's full height, the header
+    /// and footer are why, and the error names them, as for a single row (ruling 3; P2.7 review).
     /// </summary>
-    private Measurement Unsplit(TableBand band, double[] widths, double width, double room, Size available, PageContext page, Measurement real)
+    private Measurement Unsplit(TableBand band, double[] widths, double width, Size available, double sections, PageContext page, Measurement real)
     {
         var tall = _body.Measure(band, widths, new Size(width, NeedsHeight), page, new double[_body.Rows.Count]);
-        var rows = $"rows {band.First + 1} to {band.Last + 1}";
-        return tall.Fit switch
+        var rows = $"rows {band.First + 1} to {band.Last + 1} are held together by a row span";
+        var room = Math.Max(0, available.Height - sections);
+        if (tall.Fit == Fit.None)
         {
-            Fit.None => real.Fit == Fit.None ? real : tall,
-            Fit.Partial => Measurement.None(tall.Source, available, reason: $"it splits, and {rows} are held together by a row span."),
-            _ => Measurement.None(
+            return real.Fit == Fit.None ? real : tall;
+        }
+
+        if (tall.Fit == Fit.Partial)
+        {
+            return Measurement.None(tall.Source, available, reason: $"it splits, and {rows}.");
+        }
+
+        var need = LayoutErrors.Length(tall.Size.Height);
+        return (_header is not null || _footer is not null) && LayoutTolerance.Fits(tall.Size.Height, available.Height)
+            ? Measurement.None(
+                (_header ?? _footer)!,
+                available,
+                reason: $"the {Sections} rows need {LayoutErrors.Length(sections)} of the {LayoutErrors.Length(available.Height)}, "
+                    + $"and {rows} and need {need} in the {LayoutErrors.Length(room)} left.")
+            : Measurement.None(
                 _body.Rows[band.First],
                 new Size(width, room),
-                reason: $"{rows} are held together by a row span and need {LayoutErrors.Length(tall.Size.Height)}, and the space is {LayoutErrors.Length(room)}."),
-        };
+                reason: $"{rows} and need {need}, and the space is {LayoutErrors.Length(room)}.");
     }
 
     /// <summary>
