@@ -89,10 +89,10 @@ public sealed class KeepTogetherPagingTests
         Assert.Equal("Page 1 > Content > Row > Flex 1 > KeepTogether", Assert.Single(diagnostics).Path);
     }
 
-    // The row's 720 pt fit a page, but not below the header, so the table names its header as the source. Nothing it
-    // names can be relaxed, so every element is, as TB-08 had it.
+    // The row's 720 pt fit a page, but not below the header. The table still passes the group's None up, so the group
+    // is relaxed, and splits below the header (P2.10 review).
     [Fact]
-    public void WhenATablesHeaderIsWhyEveryElementIsRelaxed()
+    public void InATableAGroupThatFitsOnlyWithoutTheHeaderSplitsBelowIt()
     {
         var table = new Table(
             [new TableColumn(RowItemKind.Fixed, 100)],
@@ -104,6 +104,34 @@ public sealed class KeepTogetherPagingTests
 
         Assert.Equal([1 + 70, 1 + 2], pages.Select(page => page.Count));
         Assert.Equal("Page 1 > Content > Table > Row 1 > Cell 1 > KeepTogether", Assert.Single(diagnostics).Path);
+    }
+
+    // As in a Column: the inner 12 lines don't fit below the 60, but they fit on page 2, below the header or above the
+    // footer, so they move there whole (P2.10 review).
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void InATableWithAHeaderOrFooterAGroupInsideMovesOnWhole(bool header)
+    {
+        TableCell[] section = [new TableCell(new SpaceProbe(header ? "Head" : "Foot", 10, 40, Red))];
+        var group = new KeepTogether(new Column([Lines(60), new KeepTogether(Lines(12))], 0));
+        var table = new Table([new TableColumn(RowItemKind.Fixed, 100)], header ? section : [], [new TableCell(group)], header ? [] : section);
+
+        var (pages, diagnostics) = Generate(table);
+
+        Assert.Equal([1 + 60, 1 + 12], pages.Select(page => page.Count));
+        Assert.Equal("Page 1 > Content > Table > Row 1 > Cell 1 > KeepTogether", Assert.Single(diagnostics).Path);
+    }
+
+    // An element that names itself as the source of its child's None hides the KeepTogether inside, which the loop then
+    // can't find. Every element is relaxed, as TB-08 had it, so the content still splits rather than fail (TB-12).
+    [Fact]
+    public void WhenTheSourceCantBeRelaxedEveryElementIs()
+    {
+        var (pages, diagnostics) = Generate(new SourceHider(new KeepTogether(Lines(100))));
+
+        Assert.Equal([74, 26], pages.Select(page => page.Count));
+        Assert.Equal("Page 1 > Content > SourceHider > KeepTogether", Assert.Single(diagnostics).Path);
     }
 
     [Fact]
