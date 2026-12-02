@@ -5,7 +5,8 @@ namespace Maviray.Pdf.Layout;
 /// <summary>
 /// Lays page sets out on pages and draws them (spec L-04). Every loop stops: content that can never fit, a header or
 /// footer that doesn't fit in full, and an element that splits without drawing anything each throw a
-/// <see cref="LayoutException"/> on the page where it happens, naming the element.
+/// <see cref="LayoutException"/> on the page where it happens, naming the element. Content that can never fit gives
+/// the reason its measurement carries, when it carries one (P2.7 plan, ruling 1).
 /// </summary>
 internal static class LayoutEngine
 {
@@ -97,7 +98,7 @@ internal static class LayoutEngine
         var content = set.Content.Measure(space, page);
         if (content.Fit == Fit.None)
         {
-            throw Error(page, content, "it can never fit. The space is " + LayoutErrors.Size(content.Space) + Needs(content) + ".");
+            throw Error(page, content, content.Reason ?? "it can never fit. The space is " + LayoutErrors.Size(content.Space) + Needs(content) + ".");
         }
 
         // The header goes first, so a page's content stream reads header, content, footer: tools that read it in order,

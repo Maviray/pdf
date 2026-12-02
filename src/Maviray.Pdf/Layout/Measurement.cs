@@ -6,7 +6,7 @@ namespace Maviray.Pdf.Layout;
 /// </summary>
 internal readonly struct Measurement
 {
-    private Measurement(Fit fit, Size size, Element source, Size space, Size? needed)
+    private Measurement(Fit fit, Size size, Element source, Size space, Size? needed, string? reason)
     {
         ArgumentNullException.ThrowIfNull(source);
         Fit = fit;
@@ -14,6 +14,7 @@ internal readonly struct Measurement
         Source = source;
         Space = space;
         Needed = needed;
+        Reason = reason;
     }
 
     public Fit Fit { get; }
@@ -33,14 +34,21 @@ internal readonly struct Measurement
     /// <summary>For <see cref="Fit.None"/>, the size the source needs, when it is known.</summary>
     public Size? Needed { get; }
 
-    public static Measurement Full(Size size, Element source) => new(Fit.Full, size, source, default, null);
+    /// <summary>
+    /// For <see cref="Fit.None"/>, why the source can't fit, when an element knows better than "it can never fit": a
+    /// table whose header leaves its first row no room, say (P2.7 plan, ruling 1). The paging loop's error gives it.
+    /// </summary>
+    public string? Reason { get; }
+
+    public static Measurement Full(Size size, Element source) => new(Fit.Full, size, source, default, null, null);
 
     /// <summary>Part of <paramref name="source"/> fits in <paramref name="space"/>, taking <paramref name="size"/>.</summary>
-    public static Measurement Partial(Size size, Element source, Size space) => new(Fit.Partial, size, source, space, null);
+    public static Measurement Partial(Size size, Element source, Size space) => new(Fit.Partial, size, source, space, null, null);
 
-    /// <summary>Nothing of <paramref name="source"/> fits in <paramref name="space"/>.</summary>
-    public static Measurement None(Element source, Size space, Size? needed = null) => new(Fit.None, default, source, space, needed);
+    /// <summary>Nothing of <paramref name="source"/> fits in <paramref name="space"/>, for <paramref name="reason"/> if it is given.</summary>
+    public static Measurement None(Element source, Size space, Size? needed = null, string? reason = null) =>
+        new(Fit.None, default, source, space, needed, reason);
 
     /// <summary>The same answer with another size, for a container that passes a child's split up with its own size.</summary>
-    public Measurement WithSize(Size size) => new(Fit, Fit == Fit.None ? default : size, Source, Space, Needed);
+    public Measurement WithSize(Size size) => new(Fit, Fit == Fit.None ? default : size, Source, Space, Needed, Reason);
 }

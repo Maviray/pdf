@@ -96,7 +96,10 @@ public sealed class TableSpanTests
     {
         var table = Tables.Of([Fixed(100), Fixed(100)], [Cell(Probe(10, 120), 1, 2), Cell(Probe(10, 10)), Cell(Probe(10, 10))]);
 
-        Assert.Equal(Fit.None, table.Measure(new Size(200, 100), Page()).Fit);
+        var measurement = table.Measure(new Size(200, 100), Page());
+
+        Assert.Equal((Fit.None, "Table > Row 1"), (measurement.Fit, measurement.Source.Path));
+        Assert.Equal("rows 1 to 2 are held together by a row span and need 120 pt, and the space is 100 pt.", measurement.Reason);
     }
 
     [Fact]

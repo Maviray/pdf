@@ -10,5 +10,5 @@ internal static class Tables
     public static Table Of(IEnumerable<TableColumn> columns, IEnumerable<Element> cells) =>
         Of(columns, cells.Select(cell => new TableCell(cell)));
 
-    public static Table Of(IEnumerable<TableColumn> columns, IEnumerable<TableCell> cells) => new(columns, cells);
+    public static Table Of(IEnumerable<TableColumn> columns, IEnumerable<TableCell> cells) => new(columns, [], cells, []);
 }

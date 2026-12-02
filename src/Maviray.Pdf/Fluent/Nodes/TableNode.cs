@@ -13,5 +13,7 @@ internal sealed class TableNode : Node
     public override Element Build(BuildContext context) =>
         new Table(
             Columns ?? throw new InvalidOperationException("A table needs its columns."),
-            [.. Cells.Select(cell => new TableCell(cell.Build(context)))]);
+            [],
+            [.. Cells.Select(cell => new TableCell(cell.Build(context)))],
+            []);
 }
