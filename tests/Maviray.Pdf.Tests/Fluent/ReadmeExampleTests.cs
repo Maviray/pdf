@@ -3,8 +3,9 @@ using Maviray.Pdf.Tests.Validation;
 
 namespace Maviray.Pdf.Tests.Fluent;
 
-// The README's example under "Getting started" lives here, between the markers, so it compiles and runs. The test checks
-// that the README shows exactly these lines, and that the document they write passes qpdf.
+// The README's example under "Getting started" lives here, between the markers, so it compiles and runs. Its lines are a
+// table (P2 tables spec, TB-11). The test checks that the README shows exactly these lines, and that the document they
+// write passes qpdf and holds its text.
 public sealed class ReadmeExampleTests
 {
     private const string ThisFile = "tests/Maviray.Pdf.Tests/Fluent/ReadmeExampleTests.cs";
@@ -26,7 +27,10 @@ public sealed class ReadmeExampleTests
         SaveInvoice(path);
 
         Qpdf.Check(path);
-        Assert.Contains("Invoice 2026-0042", Poppler.ExtractText(path), StringComparison.Ordinal);
+        var text = Poppler.ExtractText(path);
+        Assert.All(
+            ["Invoice 2026-0042", "Item", "Amount", "Server maintenance, November", "€1,200.00", "Support, 6 hours × €95.00", "Total: €1,850.00"],
+            expected => Assert.Contains(expected, text, StringComparison.Ordinal));
     }
 
     // README begin
@@ -56,19 +60,20 @@ public sealed class ReadmeExampleTests
                 {
                     column.Spacing(6);
                     column.Item().Text("Maviray GmbH · Musterstraße 1 · 10115 Berlin").FontColor(Color.FromHex("#666666"));
-                    column.Item().PaddingTop(12).BorderBottom(1, Color.Black).Row(row =>
+                    column.Item().PaddingTop(12).Table(table =>
                     {
-                        row.Flex().Text("Item").Bold();
-                        row.Fixed(100).AlignRight().Text("Amount").Bold();
-                    });
-                    foreach (var (item, amount) in lines)
-                    {
-                        column.Item().Row(row =>
+                        table.Columns(columns => columns.Flex().Fixed(100));
+                        table.Header(header =>
                         {
-                            row.Flex().Text(item);
-                            row.Fixed(100).AlignRight().Text(amount);
+                            header.Cell().BorderBottom(1, Color.Black).Text("Item").Bold();
+                            header.Cell().BorderBottom(1, Color.Black).AlignRight().Text("Amount").Bold();
                         });
-                    }
+                        foreach (var (item, amount) in lines)
+                        {
+                            table.Cell().PaddingTop(6).Text(item);
+                            table.Cell().PaddingTop(6).AlignRight().Text(amount);
+                        }
+                    });
 
                     column.Item().BorderTop(1, Color.Black).AlignRight().Text("Total: €1,850.00").Bold();
                 });
