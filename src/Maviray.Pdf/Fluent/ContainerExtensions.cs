@@ -32,6 +32,25 @@ public static class ContainerExtensions
         compose(new RowBuilder(node));
     }
 
+    /// <summary>
+    /// A table: columns of fixed and flexible widths, and cells in reading order. A row that doesn't fit on a page moves
+    /// to the next one, and a row taller than a page splits.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="compose">Sets the columns, then adds the cells.</param>
+    /// <exception cref="InvalidOperationException"><paramref name="compose"/> doesn't set the columns.</exception>
+    public static void Table(this IContainer container, Action<TableBuilder> compose)
+    {
+        ArgumentNullException.ThrowIfNull(compose);
+        var node = new TableNode();
+        ContainerSlot.Of(container).Set(node);
+        compose(new TableBuilder(node));
+        if (node.Columns is null)
+        {
+            throw new InvalidOperationException("A table needs its columns: call Columns in the Table callback.");
+        }
+    }
+
     /// <summary>Space on all four sides.</summary>
     /// <param name="container">The container to fill.</param>
     /// <param name="all">The padding in points.</param>
