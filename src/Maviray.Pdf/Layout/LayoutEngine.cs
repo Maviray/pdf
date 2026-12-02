@@ -6,7 +6,8 @@ namespace Maviray.Pdf.Layout;
 /// Lays page sets out on pages and draws them (spec L-04). Every loop stops: content that can never fit, a header or
 /// footer that doesn't fit in full, and an element that splits without drawing anything each throw a
 /// <see cref="LayoutException"/> on the page where it happens, naming the element. Content that can never fit gives
-/// the reason its measurement carries, when it carries one (P2.7 plan, ruling 1).
+/// the reason its measurement carries, when it carries one (P2.7 plan, ruling 1). Before that, a page whose content is
+/// <see cref="Fit.None"/> is measured again with keep-together relaxed, and drawn so if the content then fits (TB-08).
 /// </summary>
 internal static class LayoutEngine
 {
@@ -95,7 +96,16 @@ internal static class LayoutEngine
         var footerHeight = MeasureRepeating(set.Footer, new Size(inner.Width, Math.Max(0, inner.Height - headerHeight)), page, "footer");
 
         var space = new Size(inner.Width, Math.Max(0, inner.Height - headerHeight - footerHeight));
-        var content = set.Content.Measure(space, page);
+        var contentPage = page;
+        var content = set.Content.Measure(space, contentPage);
+        if (content.Fit == Fit.None)
+        {
+            // Content that can't be kept together splits instead, on this page only. Only the content is relaxed: the
+            // header and footer fit in full, and relaxing changes nothing for what fits in full (P2.8 plan, ruling 2).
+            contentPage = page.Relaxed();
+            content = set.Content.Measure(space, contentPage);
+        }
+
         if (content.Fit == Fit.None)
         {
             throw Error(page, content, content.Reason ?? "it can never fit. The space is " + LayoutErrors.Size(content.Space) + Needs(content) + ".");
@@ -105,7 +115,7 @@ internal static class LayoutEngine
         // such as screen readers on untagged files, meet them in that order.
         DrawRepeating(set.Header, canvas, page, margins.Left, margins.Top, new Size(inner.Width, headerHeight));
         canvas.PushOffset(margins.Left, margins.Top + headerHeight);
-        var advanced = set.Content.Draw(space, canvas, page);
+        var advanced = set.Content.Draw(space, canvas, contentPage);
         canvas.PopOffset();
         if (content.Fit == Fit.Partial && !advanced)
         {

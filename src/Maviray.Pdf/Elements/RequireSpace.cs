@@ -7,7 +7,8 @@ namespace Maviray.Pdf.Elements;
 /// Requires a height before its child starts (spec TB-07), named <c>RequireSpace</c>. With less than that height, and a
 /// child that doesn't fit fully in it, it is <see cref="Fit.None"/>, so the child starts on the next page. Otherwise, once
 /// the child has drawn part of itself, and on a page with keep-together relaxed (TB-08), it is its child. It draws as its
-/// child.
+/// child. Its first draw on a relaxed page reports <c>KeepTogetherBroken</c> where it would have been
+/// <see cref="Fit.None"/>, judged at the size it is drawn at (P2.8 plan, rulings 3 and 4).
 /// </summary>
 internal sealed class RequireSpace : Element
 {
@@ -35,13 +36,21 @@ internal sealed class RequireSpace : Element
     public override Measurement Measure(Size available, PageContext page)
     {
         var measurement = _child.Measure(available, page);
-        return measurement.Fit != Fit.Full && !_started && !page.KeepTogetherRelaxed && !LayoutTolerance.Fits(_height, available.Height)
+        return !_started && !page.KeepTogetherRelaxed && Short(measurement, available)
             ? Measurement.None(this, available)
             : measurement;
     }
 
     public override bool Draw(Size available, ICanvas canvas, PageContext page)
     {
+        if (!_started && page.KeepTogetherRelaxed && Short(_child.Measure(available, page), available))
+        {
+            page.Diagnostics?.KeepTogetherBroken(
+                $"Page {page.PageNumber} > {Path}",
+                page.PageNumber,
+                $"it requires {LayoutErrors.Length(_height)}, more than the page has for it, so its content starts here anyway.");
+        }
+
         var advanced = _child.Draw(available, canvas, page);
         _started = true;
         return advanced;
@@ -52,4 +61,7 @@ internal sealed class RequireSpace : Element
         _started = false;
         _child.Reset();
     }
+
+    /// <summary>Whether it has less than its height, and a child that doesn't fit fully in what it has.</summary>
+    private bool Short(Measurement child, Size available) => child.Fit != Fit.Full && !LayoutTolerance.Fits(_height, available.Height);
 }

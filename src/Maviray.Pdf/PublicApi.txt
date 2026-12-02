@@ -90,6 +90,7 @@ sealed class Maviray.Pdf.Diagnostic
   string Message { get; }
 enum Maviray.Pdf.DiagnosticKind : int
   FontFaceSubstituted = 1
+  KeepTogetherBroken = 2
   MissingGlyph = 0
 sealed class Maviray.Pdf.Document
   byte[] ToBytes()
