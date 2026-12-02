@@ -4,8 +4,8 @@ namespace Maviray.Pdf;
 
 /// <summary>
 /// Builds a table: its columns first, then its cells in reading order, each in the next place of a row, from left to
-/// right. A row is as tall as its tallest cell. A row that doesn't fit on a page moves to the next one, and a row taller
-/// than a page splits.
+/// right. A row is as tall as its tallest cell. A row that doesn't fit below the rows before it moves to the next page
+/// whole. The first row on a page splits instead, and continues on the next.
 /// </summary>
 public sealed class TableBuilder
 {

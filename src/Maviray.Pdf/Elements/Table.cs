@@ -8,8 +8,9 @@ namespace Maviray.Pdf.Elements;
 /// place of a row, from left to right.
 /// <list type="bullet">
 /// <item>The widths are resolved as a Row's are, without spacing (TB-02). Fixed columns wider than the space throw.</item>
-/// <item>At an infinite width, each flexible column needs the width of its widest cell, measured at an infinite width,
-/// and the table reports the narrowest width at which every one gets it.</item>
+/// <item>At an infinite width, each flexible column needs the width of its widest cell, measured at an infinite width
+/// and a height no page has, and the table reports the narrowest width at which every one gets it. Every cell counts,
+/// wherever the table is on its page (P2.6 review).</item>
 /// <item>Rows follow one another without spacing, each as tall as its tallest cell (TB-04).</item>
 /// <item>From its cursor, rows follow while each fits fully. A row that doesn't fit moves to the next page, and the table
 /// is <see cref="Fit.Partial"/>. The first row on a page splits inside instead, and its cells continue on the next page
@@ -21,6 +22,13 @@ namespace Maviray.Pdf.Elements;
 /// </summary>
 internal sealed class Table : Element
 {
+    /// <summary>
+    /// The height cells are measured at for their widths: more than any page has. At the height left on a page, a cell
+    /// that doesn't fit there wouldn't count, and a Row draws its Auto items at a smaller height than it measures them at,
+    /// so the widths would depend on where the table is (P2.6 review).
+    /// </summary>
+    private const double NeedsHeight = 1e9;
+
     private readonly TableColumns _columns;
     private readonly TableRow[] _rows;
     private int _cursor;
@@ -76,7 +84,7 @@ internal sealed class Table : Element
         }
 
         var width = double.IsPositiveInfinity(available.Width)
-            ? _drawnWidth ?? _columns.NeededWidth(Needs(available.Height, page))
+            ? _drawnWidth ?? _columns.NeededWidth(Needs(page))
             : available.Width;
         if (!LayoutTolerance.Fits(_columns.FixedWidth, width))
         {
@@ -145,13 +153,13 @@ internal sealed class Table : Element
         return result;
     }
 
-    /// <summary>Each column's need at an infinite width: the width of its widest cell there.</summary>
-    private double[] Needs(double height, PageContext page)
+    /// <summary>Each column's need at an infinite width: the width of its widest cell there, at <see cref="NeedsHeight"/>.</summary>
+    private double[] Needs(PageContext page)
     {
         var needs = new double[_columns.Count];
         foreach (var row in _rows)
         {
-            row.AddNeeds(needs, height, page);
+            row.AddNeeds(needs, NeedsHeight, page);
         }
 
         return needs;

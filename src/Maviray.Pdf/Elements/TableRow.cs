@@ -126,8 +126,8 @@ internal sealed class TableRow : Element
 
     /// <summary>
     /// Raises each cell's column in <paramref name="needs"/> to the width the cell measures at an infinite width and
-    /// <paramref name="height"/>. A cell that fits nothing there doesn't count: its width isn't known (P2.6 plan,
-    /// ruling 2).
+    /// <paramref name="height"/>, which the table makes larger than any page. A cell that fits nothing even there has no
+    /// size, and doesn't count.
     /// </summary>
     public void AddNeeds(double[] needs, double height, PageContext page)
     {

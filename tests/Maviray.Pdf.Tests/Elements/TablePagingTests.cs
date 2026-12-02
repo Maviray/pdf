@@ -67,6 +67,18 @@ public sealed class TablePagingTests
         Assert.Equal((Fit.Partial, new Size(100, 700), "Table"), (measurement.Fit, measurement.Size, measurement.Source.Path));
     }
 
+    // TB-05, as the API's docs say: the first row on a page splits, even when it is shorter than a page (P2.6 review).
+    [Fact]
+    public void AFirstRowShorterThanAPageSplitsAtTheFoot()
+    {
+        var table = new Table([Fixed(100)], [new SplittingBlock("Lines", 100, 10, 10, Blue)]);
+        var content = new Column([new FixedBlock("Top", 495, 700, Blue), table], 0);
+
+        var pages = Generate(content);
+
+        Assert.Equal([1 + 4, 6], pages.Select(calls => calls.Count));
+    }
+
     [Fact]
     public void AFirstRowThatPlacesNothingIsNone()
     {
@@ -101,15 +113,31 @@ public sealed class TablePagingTests
         Assert.Equal("Page 2 > Content > Table > Row 3 > Cell 1 > Big: it can never fit. The space is 165 × 742 pt, and it needs 10 × 800 pt.", error.Message);
     }
 
-    // The tall cell fits nothing at the available height, so its width isn't known and doesn't count.
+    // The widths don't depend on where the table is: the tall cell counts though it doesn't fit on this page (P2.6 review).
     [Fact]
-    public void AtAnInfiniteWidthACellThatFitsNothingDoesntCount()
+    public void AtAnInfiniteWidthACellTallerThanTheSpaceCounts()
     {
         var table = new Table([Flex(1)], [new FixedBlock("Small", 100, 10, Blue), new FixedBlock("Tall", 300, 800, Blue)]);
 
         var measurement = table.Measure(new Size(double.PositiveInfinity, 742), Page());
 
-        Assert.Equal((Fit.Partial, new Size(100, 10)), (measurement.Fit, measurement.Size));
+        Assert.Equal((Fit.Partial, new Size(300, 10)), (measurement.Fit, measurement.Size));
+    }
+
+    // 35 pt are left beside the notes at the foot of page 1, and the Row draws at its height of 10. Counting only the cells
+    // that fit there made the table 50 wide, so Wide couldn't fit on page 2 (P2.6 review).
+    [Fact]
+    public void InAnAutoItemAtThePageFootEveryCellCounts()
+    {
+        var table = new Table([Flex(1)], [new FixedBlock("Narrow", 50, 10, Blue), new FixedBlock("Wide", 200, 30, Blue)]);
+        var row = new Row([new RowItem(RowItemKind.Auto, 0, table), new RowItem(RowItemKind.Flex, 1, Probe(10, 10))], 0);
+        var content = new Column([new FixedBlock("Top", 495, 707, Blue), row], 0);
+
+        var pages = Generate(content);
+
+        Assert.Equal(2, pages.Count);
+        Assert.Equal((250.0, 295.0), (pages[0][^1].X, pages[0][^1].Width));
+        Assert.Equal(new CanvasCall("Rectangle", 50, 50, 200, 30, Blue), Assert.Single(pages[1]));
     }
 
     [Fact]

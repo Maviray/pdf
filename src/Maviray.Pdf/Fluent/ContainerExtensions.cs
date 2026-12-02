@@ -33,8 +33,8 @@ public static class ContainerExtensions
     }
 
     /// <summary>
-    /// A table: columns of fixed and flexible widths, and cells in reading order. A row that doesn't fit on a page moves
-    /// to the next one, and a row taller than a page splits.
+    /// A table: columns of fixed and flexible widths, and cells in reading order. A row that doesn't fit below the rows
+    /// before it moves to the next page whole. The first row on a page splits instead, and continues on the next.
     /// </summary>
     /// <param name="container">The container to fill.</param>
     /// <param name="compose">Sets the columns, then adds the cells.</param>
