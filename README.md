@@ -2,7 +2,7 @@
 
 A fully managed .NET library for generating PDF documents from C# code. You compose documents through a fluent layout API, and every layer is written in C#: the PDF writer, the font parser and subsetter, text layout, image handling and the layout engine.
 
-> **Status: early development.** The published version is [0.2.0](docs/releases/0.2.0/README.md). It adds PDF/A-2b and PDF/A-3b, attached files and e-invoices in the Factur-X / ZUGFeRD format, which [An e-invoice](#an-e-invoice) shows. [0.1.0](docs/releases/0.1.0/README.md), the first with a public API, brought the PDF writer, embedded TrueType fonts, text layout and the fluent layout API that [A first document](#a-first-document) shows. Before 1.0, any release may change the API. The [design document](docs/design/Maviray.Pdf-Design-Document.md) is a draft (v0.7).
+> **Status: early development.** The published version is [0.3.0](docs/releases/0.3.0/README.md). It adds tables, which [A first document](#a-first-document) shows: fixed and flexible columns, header and footer rows on every page, cells that span columns and rows, and rows that split across pages. `KeepTogether` and `RequireSpace` keep content on one page. [0.2.0](docs/releases/0.2.0/README.md) added PDF/A-2b and PDF/A-3b, attached files and e-invoices in the Factur-X / ZUGFeRD format, which [An e-invoice](#an-e-invoice) shows. [0.1.0](docs/releases/0.1.0/README.md), the first with a public API, brought the PDF writer, embedded TrueType fonts, text layout and the fluent layout API. Before 1.0, any release may change the API. The [design document](docs/design/Maviray.Pdf-Design-Document.md) is a draft (v0.8).
 
 ## Why fully managed
 
@@ -35,7 +35,7 @@ Version 1 targets data-driven business documents in European languages: invoices
 
 ## Planned API
 
-This is the v1 API as the design document (draft v0.7) describes it. Release 0.2.0 has pages, containers, text, fonts, PDF/A and e-invoices. Tables and images come later in P2, so the table below doesn't work yet.
+This is the v1 API as the design document (draft v0.8) describes it. Release 0.3.0 has pages, containers, text, fonts, tables, keep-together, PDF/A and e-invoices, which is all the example below uses. Images come in 0.4.0.
 
 ```csharp
 FontRegistry.Default.Register("Inter", File.OpenRead("Inter-Regular.ttf"));
@@ -110,7 +110,7 @@ The [design document](docs/design/Maviray.Pdf-Design-Document.md) covers the det
 | P4 · Output and colour | Cross-reference streams and object streams, ICC profiles from images, CMYK colour |
 | P5 · Advanced | Tagged PDF and PDF/UA, AES-256 encryption, SVG subset, right-to-left and complex scripts |
 
-Each phase ends at a gate with a testable criterion; the design document lists them. Phases have no dates yet. P2 ships in several releases, and the first of them, 0.2.0, brought PDF/A-2b and PDF/A-3b with embedded e-invoice XML.
+Each phase ends at a gate with a testable criterion; the design document lists them. Phases have no dates yet. P2 ships in several releases: 0.2.0 brought PDF/A-2b and PDF/A-3b with embedded e-invoice XML, and 0.3.0 tables and keep-together. Images come in 0.4.0.
 
 ## Dependency policy
 
@@ -213,7 +213,7 @@ For PDF/A without an e-invoice, set `Conformance(PdfConformance.PdfA2b)` or `Pdf
 | `src/Maviray.Pdf/` | The library |
 | `src/Maviray.Pdf.Fonts.Default/` | The default fonts package: Noto Sans and `RegisterNotoSans()` |
 | `tests/Maviray.Pdf.Tests/` | Its tests |
-| `docs/` | The design document (draft v0.7), the release records, the QA material, and how versions and packages work |
+| `docs/` | The design document (draft v0.8), the release records, the QA material, and how versions and packages work |
 | `.github/` | The build check for pull requests, package publishing, and the action that installs veraPDF and Mustang |
 | `GitVersion.yml` | The version rules |
 | `global.json`, `nuget.config`, `Directory.Packages.props` | The SDK version, the package source and the package versions |
