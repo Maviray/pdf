@@ -3,9 +3,10 @@ using Maviray.Pdf.Fluent.Nodes;
 namespace Maviray.Pdf;
 
 /// <summary>
-/// Builds a table: its columns first, then its cells in reading order, each in the next place of a row, from left to
-/// right. A row is as tall as its tallest cell. A row that doesn't fit below the rows before it moves to the next page
-/// whole. The first row on a page splits instead, and continues on the next.
+/// Builds a table: columns first, then the header rows, the footer rows and the cells, each in reading order. On every
+/// page the table is on, the header rows head its rows and the footer rows follow them directly. A row that doesn't fit
+/// below the rows before it moves to the next page whole, with the rows a row span holds it to. The first row on a page
+/// splits instead, unless a row span holds it to others: rows held together that are taller than a page fail.
 /// </summary>
 public sealed class TableBuilder
 {
@@ -36,20 +37,63 @@ public sealed class TableBuilder
         _node.Columns = columns;
     }
 
-    /// <summary>The next cell: the next place in the row, or the first of the next row when the row is full.</summary>
-    /// <returns>The cell's container, which takes its content.</returns>
-    /// <exception cref="InvalidOperationException">The columns aren't set yet.</exception>
-    public IContainer Cell()
+    /// <summary>The header rows, drawn whole above the table's rows on every page it is on. After <c>Columns</c>, and once.</summary>
+    /// <param name="compose">Adds the header's cells, in reading order.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="compose"/> is null.</exception>
+    /// <exception cref="InvalidOperationException">The columns aren't set yet, or the header is already set.</exception>
+    public void Header(Action<TableSectionBuilder> compose)
     {
-        if (_node.Columns is null)
+        ArgumentNullException.ThrowIfNull(compose);
+        var columnCount = ColumnCount(nameof(Header));
+        if (_node.Header is not null)
         {
-            throw new InvalidOperationException("A table's columns come first: call Columns before Cell.");
+            throw new InvalidOperationException("A table's header is set once.");
         }
 
-        var slot = new ContainerSlot();
-        _node.Cells.Add(slot);
-        return slot;
+        // Set before the callback runs, so a Header call inside it throws.
+        _node.Header = [];
+        compose(new TableSectionBuilder(_node.Header, columnCount));
     }
+
+    /// <summary>
+    /// The footer rows, drawn whole directly below the table's rows on every page it is on. After <c>Columns</c>, and
+    /// once.
+    /// </summary>
+    /// <param name="compose">Adds the footer's cells, in reading order.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="compose"/> is null.</exception>
+    /// <exception cref="InvalidOperationException">The columns aren't set yet, or the footer is already set.</exception>
+    public void Footer(Action<TableSectionBuilder> compose)
+    {
+        ArgumentNullException.ThrowIfNull(compose);
+        var columnCount = ColumnCount(nameof(Footer));
+        if (_node.Footer is not null)
+        {
+            throw new InvalidOperationException("A table's footer is set once.");
+        }
+
+        // Set before the callback runs, so a Footer call inside it throws.
+        _node.Footer = [];
+        compose(new TableSectionBuilder(_node.Footer, columnCount));
+    }
+
+    /// <summary>
+    /// The next cell: the first place after the cell before it with <paramref name="columnSpan"/> free columns side by
+    /// side, in its row or a later one. A place a row span above has taken isn't free. A row span ends at the last row a
+    /// cell starts in.
+    /// </summary>
+    /// <param name="columnSpan">The columns the cell takes side by side: from 1 to the table's columns.</param>
+    /// <param name="rowSpan">The rows the cell takes: 1 or more.</param>
+    /// <returns>The cell's container, which takes its content.</returns>
+    /// <exception cref="InvalidOperationException">The columns aren't set yet.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="columnSpan"/> or <paramref name="rowSpan"/> is out
+    /// of its range.</exception>
+    public IContainer Cell(int columnSpan = 1, int rowSpan = 1) =>
+        TableSectionBuilder.Add(_node.Cells, ColumnCount(nameof(Cell)), columnSpan, rowSpan);
+
+    /// <summary>The number of columns, which <paramref name="call"/> needs set first.</summary>
+    /// <exception cref="InvalidOperationException">The columns aren't set yet.</exception>
+    private int ColumnCount(string call) => _node.Columns?.Count
+        ?? throw new InvalidOperationException($"A table's columns come first: call Columns before {call}.");
 
     private void ThrowIfSet()
     {

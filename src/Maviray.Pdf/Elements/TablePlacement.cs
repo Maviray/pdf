@@ -22,7 +22,7 @@ internal static class TablePlacement
         for (var i = 0; i < spans.Count; i++)
         {
             var (columnSpan, rowSpan) = spans[i];
-            CheckSpans(columnCount, columnSpan, rowSpan, nameof(spans));
+            CheckSpans(columnCount, columnSpan, rowSpan, nameof(spans), nameof(spans));
             while (!Free(taken, row, column, columnSpan, columnCount))
             {
                 (row, column) = column + 1 + columnSpan > columnCount ? (row + 1, 0) : (row, column + 1);
@@ -44,19 +44,19 @@ internal static class TablePlacement
         return [.. places.Select(place => place with { RowSpan = Math.Min(place.RowSpan, rows - place.Row) })];
     }
 
-    /// <summary>Checks a cell's spans, for <paramref name="parameter"/>.</summary>
+    /// <summary>Checks a cell's spans, which the caller passed as <paramref name="columnParameter"/> and <paramref name="rowParameter"/>.</summary>
     /// <exception cref="ArgumentOutOfRangeException">A span is out of its range.</exception>
-    public static void CheckSpans(int columnCount, int columnSpan, int rowSpan, string parameter)
+    public static void CheckSpans(int columnCount, int columnSpan, int rowSpan, string columnParameter, string rowParameter)
     {
         if (columnSpan < 1 || columnSpan > columnCount)
         {
             var columns = columnCount == 1 ? "1 column" : $"{columnCount} columns";
-            throw new ArgumentOutOfRangeException(parameter, columnSpan, $"A cell's column span is from 1 to the table's {columns}.");
+            throw new ArgumentOutOfRangeException(columnParameter, columnSpan, $"A cell's column span is from 1 to the table's {columns}.");
         }
 
         if (rowSpan < 1)
         {
-            throw new ArgumentOutOfRangeException(parameter, rowSpan, "A cell's row span is 1 or more.");
+            throw new ArgumentOutOfRangeException(rowParameter, rowSpan, "A cell's row span is 1 or more.");
         }
     }
 

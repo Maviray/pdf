@@ -33,11 +33,14 @@ public static class ContainerExtensions
     }
 
     /// <summary>
-    /// A table: columns of fixed and flexible widths, and cells in reading order. A row that doesn't fit below the rows
-    /// before it moves to the next page whole. The first row on a page splits instead, and continues on the next.
+    /// A table: columns of fixed and flexible widths, then the header rows, the footer rows and the cells, each in
+    /// reading order. On every page the table is on, the header rows head its rows and the footer rows follow them
+    /// directly. A row that doesn't fit below the rows before it moves to the next page whole, with the rows a row span
+    /// holds it to. The first row on a page splits instead, unless a row span holds it to others: rows held together that
+    /// are taller than a page fail.
     /// </summary>
     /// <param name="container">The container to fill.</param>
-    /// <param name="compose">Sets the columns, then adds the cells.</param>
+    /// <param name="compose">Sets the columns, then adds the header, the footer and the cells.</param>
     /// <exception cref="InvalidOperationException"><paramref name="compose"/> doesn't set the columns.</exception>
     public static void Table(this IContainer container, Action<TableBuilder> compose)
     {

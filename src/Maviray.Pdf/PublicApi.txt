@@ -184,12 +184,16 @@ sealed class Maviray.Pdf.SettingsBuilder
   Maviray.Pdf.SettingsBuilder Fonts(Maviray.Pdf.FontRegistry registry)
   Maviray.Pdf.SettingsBuilder OnDiagnostic(System.Action<Maviray.Pdf.Diagnostic> handler)
 sealed class Maviray.Pdf.TableBuilder
-  Maviray.Pdf.IContainer Cell()
+  Maviray.Pdf.IContainer Cell(int columnSpan = 1, int rowSpan = 1)
   void Columns(System.Action<Maviray.Pdf.TableColumnsBuilder> compose)
+  void Footer(System.Action<Maviray.Pdf.TableSectionBuilder> compose)
+  void Header(System.Action<Maviray.Pdf.TableSectionBuilder> compose)
 sealed class Maviray.Pdf.TableColumnsBuilder
   Maviray.Pdf.TableColumnsBuilder Fixed(double width)
   Maviray.Pdf.TableColumnsBuilder Fixed(double width, Maviray.Pdf.Unit unit)
   Maviray.Pdf.TableColumnsBuilder Flex(double weight = 1)
+sealed class Maviray.Pdf.TableSectionBuilder
+  Maviray.Pdf.IContainer Cell(int columnSpan = 1, int rowSpan = 1)
 sealed class Maviray.Pdf.TextBuilder
   Maviray.Pdf.TextBuilder AlignCenter()
   Maviray.Pdf.TextBuilder AlignLeft()
