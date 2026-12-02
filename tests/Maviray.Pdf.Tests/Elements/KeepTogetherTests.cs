@@ -35,9 +35,22 @@ public sealed class KeepTogetherTests
     [Fact]
     public void RelaxedItIsItsChild()
     {
-        var measurement = new KeepTogether(Lines(100)).Measure(Space, Relaxed);
+        var element = new KeepTogether(Lines(100));
 
-        Assert.Equal((Fit.Partial, new Size(100, 740), "KeepTogether > Lines"), (measurement.Fit, measurement.Size, measurement.Source.Path));
+        foreach (var page in new[] { Relaxed, Strict.Relaxed(element) })
+        {
+            var measurement = element.Measure(Space, page);
+            Assert.Equal((Fit.Partial, new Size(100, 740), "KeepTogether > Lines"), (measurement.Fit, measurement.Size, measurement.Source.Path));
+        }
+    }
+
+    // A page relaxes the KeepTogether it names, and no other (TB-12).
+    [Fact]
+    public void RelaxedForAnotherElementItStillKeepsTogether()
+    {
+        var measurement = new KeepTogether(Lines(100)).Measure(Space, Strict.Relaxed(Lines(1)));
+
+        Assert.Equal((Fit.None, "KeepTogether"), (measurement.Fit, measurement.Source.Path));
     }
 
     [Fact]

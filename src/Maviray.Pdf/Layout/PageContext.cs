@@ -1,29 +1,57 @@
+using System.Collections.Immutable;
+
 namespace Maviray.Pdf.Layout;
 
-/// <summary>What an element may need to know about the page it is measured or drawn on (spec L-04).</summary>
-/// <param name="pageNumber">The page's number, counted from 1 through the whole document.</param>
-/// <param name="pageCount">What a page-count span shows on this page: the page number in the first layout pass, and
-/// the count the pass before ended with in every later one.</param>
-/// <param name="isRenderPass">Whether this is the pass that draws on the output, not a layout pass.</param>
-/// <param name="diagnostics">Where diagnostics go, which only the render pass carries (L-14), or null.</param>
-/// <param name="keepTogetherRelaxed">Whether every <c>KeepTogether</c> and <c>RequireSpace</c> acts as its child on this
-/// page, because its content could be placed no other way (TB-08).</param>
-internal sealed class PageContext(int pageNumber, int pageCount, bool isRenderPass, DiagnosticSink? diagnostics = null, bool keepTogetherRelaxed = false)
+/// <summary>
+/// What an element may need to know about the page it is measured or drawn on (spec L-04), and which elements it relaxes
+/// keep-together for: none, the ones it names, or every one (TB-08 and TB-12). That is a property of the page rather than
+/// state in the elements, so <c>Measure</c> stays free of side effects (P2.8 plan, ruling 1; P2.10 plan, ruling 1).
+/// </summary>
+internal sealed class PageContext
 {
-    public int PageNumber { get; } = pageNumber;
+    private static readonly ImmutableHashSet<Element> None = ImmutableHashSet.Create<Element>(ReferenceEqualityComparer.Instance);
 
-    public int PageCount { get; } = pageCount;
+    private readonly ImmutableHashSet<Element> _relaxed;
+    private readonly bool _relaxesEvery;
 
-    public bool IsRenderPass { get; } = isRenderPass;
+    /// <param name="pageNumber">The page's number, counted from 1 through the whole document.</param>
+    /// <param name="pageCount">What a page-count span shows on this page: the page number in the first layout pass, and
+    /// the count the pass before ended with in every later one.</param>
+    /// <param name="isRenderPass">Whether this is the pass that draws on the output, not a layout pass.</param>
+    /// <param name="diagnostics">Where diagnostics go, which only the render pass carries (L-14), or null.</param>
+    public PageContext(int pageNumber, int pageCount, bool isRenderPass, DiagnosticSink? diagnostics = null)
+        : this(pageNumber, pageCount, isRenderPass, diagnostics, None, relaxesEvery: false)
+    {
+    }
 
-    public DiagnosticSink? Diagnostics { get; } = diagnostics;
+    private PageContext(int pageNumber, int pageCount, bool isRenderPass, DiagnosticSink? diagnostics, ImmutableHashSet<Element> relaxed, bool relaxesEvery)
+    {
+        PageNumber = pageNumber;
+        PageCount = pageCount;
+        IsRenderPass = isRenderPass;
+        Diagnostics = diagnostics;
+        _relaxed = relaxed;
+        _relaxesEvery = relaxesEvery;
+    }
+
+    public int PageNumber { get; }
+
+    public int PageCount { get; }
+
+    public bool IsRenderPass { get; }
+
+    public DiagnosticSink? Diagnostics { get; }
 
     /// <summary>
-    /// Whether keep-together is relaxed on this page (TB-08). It is a property of the page rather than state in the
-    /// elements, so <c>Measure</c> stays free of side effects (P2.8 plan, ruling 1).
+    /// Whether keep-together is relaxed for <paramref name="element"/> on this page: whether a <c>KeepTogether</c> or
+    /// <c>RequireSpace</c> acts as its child, because the page's content could be placed no other way.
     /// </summary>
-    public bool KeepTogetherRelaxed { get; } = keepTogetherRelaxed;
+    public bool Relaxes(Element element) => _relaxesEvery || _relaxed.Contains(element);
 
-    /// <summary>The same page, with keep-together relaxed.</summary>
-    public PageContext Relaxed() => new(PageNumber, PageCount, IsRenderPass, Diagnostics, keepTogetherRelaxed: true);
+    /// <summary>The same page, with keep-together relaxed for every element (TB-08).</summary>
+    public PageContext Relaxed() => new(PageNumber, PageCount, IsRenderPass, Diagnostics, _relaxed, relaxesEvery: true);
+
+    /// <summary>The same page, with keep-together relaxed for <paramref name="element"/> too (TB-12).</summary>
+    public PageContext Relaxed(Element element) =>
+        new(PageNumber, PageCount, IsRenderPass, Diagnostics, _relaxed.Add(element), _relaxesEvery);
 }
