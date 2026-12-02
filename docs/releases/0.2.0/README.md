@@ -1,6 +1,6 @@
 # Release 0.2.0: E-invoices
 
-**Status:** being released from `release/v0.2.0`, updated 2026-12-02.
+**Status:** released 2026-12-02 as [v0.2.0](https://github.com/Maviray/pdf/releases/tag/v0.2.0) from [#66](https://github.com/Maviray/pdf/pull/66), updated 2026-12-02.
 
 Release 0.2.0 carries the first part of phase P2 of the [design document](../../design/Maviray.Pdf-Design-Document.md): PDF/A and e-invoices. Work items are GitHub issues in the milestone [v0.2.0](https://github.com/Maviray/pdf/milestone/2).
 
