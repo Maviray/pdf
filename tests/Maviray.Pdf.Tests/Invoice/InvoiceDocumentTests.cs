@@ -26,6 +26,20 @@ public sealed class InvoiceDocumentTests
         Assert.Empty(seen);
     }
 
+    // The headings used to stand between the date and the addresses. Now that they are the table's header row, the
+    // addresses keep 10 pt above them (P2.9 plan, ruling 5).
+    [Fact]
+    public void OnPage1TheAddressesStandClearOfTheDate()
+    {
+        var bytes = InvoiceDocument.Create(InvoiceSample.Create(), new FontRegistry().RegisterNotoSans()).ToBytes();
+        var words = Poppler.Words(GeneratedFiles.Save(bytes), page: 1);
+
+        var date = words.Single(word => word.Text == "Rechnungsdatum:");
+        var label = words.Single(word => word.Text == "Absender");
+
+        Assert.True(label.YMin - date.YMax >= 10 - 0.001, $"Absender starts {label.YMin - date.YMax:0.###} pt below the date.");
+    }
+
     [Theory]
     [InlineData("1234.5", "1.234,50 €")]
     [InlineData("0", "0,00 €")]

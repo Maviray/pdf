@@ -68,7 +68,7 @@ internal static class InvoiceDocument
     private static void Content(ColumnBuilder content, InvoiceData invoice)
     {
         content.Spacing(3);
-        content.Item().PaddingBottom(10).Row(row =>
+        content.Item().PaddingTop(10).Row(row =>
         {
             row.Spacing(20);
             row.Flex().Column(column => Address(column, "Absender", invoice.Seller));
