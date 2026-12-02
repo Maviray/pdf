@@ -6,8 +6,9 @@ using Maviray.Pdf.Tests.Validation;
 namespace Maviray.Pdf.Tests.Invoice;
 
 /// <summary>
-/// What L-17 checks on the driving invoice's file. The plain invoice's gate and the e-invoice's (E-10) both do. Keep it in
-/// step with <c>docs/qa/checklists/viewer-check.md</c>: it pins the items on each page and the totals the checklist states.
+/// What L-17 checks on the driving invoice's file, with TB-10's checks of the table's headings. The plain invoice's gate
+/// and the e-invoice's (E-10) both do. Keep it in step with <c>docs/qa/checklists/viewer-check.md</c>: it pins the items
+/// on each page and the totals the checklist states.
 /// </summary>
 internal static class InvoiceChecks
 {
@@ -43,7 +44,14 @@ internal static class InvoiceChecks
             Assert.Contains(invoice.Seller.Name, page, StringComparison.Ordinal);
             Assert.Contains($"Rechnung {invoice.Number}", page, StringComparison.Ordinal);
             Assert.Contains($"Rechnungsdatum: {invoice.Date}", page, StringComparison.Ordinal);
-            Assert.Matches(HeadingLine, page);
+            // The headings once, as the table's header row: before the page's first item, and on page 1 after the
+            // addresses (TB-10).
+            var headings = HeadingLine.Matches(page);
+            Assert.True(headings.Count == 1, $"Page {n} shows the headings {headings.Count} times.");
+            Assert.True(headings[0].Index < page.IndexOf(", Los ", StringComparison.Ordinal), $"Page {n} shows the headings after its first item.");
+            Assert.True(
+                n > 1 || headings[0].Index > page.IndexOf(invoice.Buyer.Contact, StringComparison.Ordinal),
+                "Page 1 shows the headings before the addresses.");
             Assert.Contains($"Seite {n} von {Pages}", page, StringComparison.Ordinal);
             Assert.Contains(invoice.Bank, page, StringComparison.Ordinal);
             Assert.Contains(invoice.Registration, page, StringComparison.Ordinal);
