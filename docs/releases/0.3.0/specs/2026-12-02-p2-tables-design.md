@@ -128,9 +128,10 @@ column.Item().KeepTogether().Column(totals => Totals(totals, invoice));
 
 **Checks at the call,** as L-02:
 - `Columns` comes first, and once. A `Cell`, `Header` or `Footer` before it throws `InvalidOperationException`, and so does a second `Columns`, `Header` or `Footer`.
+- `Header` and `Footer` come before or after the body's cells. A `Header` or `Footer` callback that adds no cell gives the table no header or footer, and still counts as the one call. A `TableSectionBuilder` kept after its callback still takes cells, as a kept `TableBuilder` does (P2.7 plan, ruling 8).
 - A table has at least one column. A `Columns` callback that adds none throws `ArgumentException`, and a `Table` callback that never calls `Columns` throws `InvalidOperationException` when it returns.
 - A `TableColumnsBuilder` used after its callback returned throws `InvalidOperationException`, so the number of columns can't change once the cells are placed (P2.6 plan, ruling 7).
-- `columnSpan` is from 1 to the number of columns, and `rowSpan` is 1 or more. Otherwise each throws `ArgumentOutOfRangeException`.
+- `columnSpan` is from 1 to the number of columns, and `rowSpan` is 1 or more. Otherwise each throws `ArgumentOutOfRangeException`, naming its parameter: `A cell's column span is from 1 to the table's 3 columns.` or `A cell's row span is 1 or more.`
 - `Fixed` and `Flex` take what a Row's take. `RequireSpace` takes a height of zero or more, and finite.
 
 ### TB-02 Columns and widths
@@ -144,13 +145,13 @@ column.Item().KeepTogether().Column(totals => Totals(totals, invoice));
 
 - The header, the body and the footer are each a grid of the table's columns. A span stays in its grid.
 - A cell takes the first free place after the cell before it, in reading order, with `columnSpan` free columns side by side in one row. When the rest of the row has no such place, it looks in the next row, from its first column. A place that a row span from above has taken isn't free.
-- A row span takes its columns in the rows below, too. It ends at its grid's last row, the last row a cell starts in, so a span that reaches past the end is cut there.
+- A row span takes its columns in the rows below, too. It ends at its grid's last row, the last row a cell starts in, so a span that reaches past the end is cut there, and a row span of `int.MaxValue` reaches the end. A cell that row spans to the end leave no place for makes the document throw `InvalidOperationException` when it is generated (P2.7 review).
 - A place no cell takes stays empty, and draws nothing.
 
 ### TB-04 Row heights and bands
 
 - A row is as tall as its tallest cell that starts and ends in it, measured at its width. Each row is an element of its own, named as TB-06 says, so an error about a row has one to name (P2.6 plan, ruling 1).
-- A cell that spans rows is measured at its width too. When it needs more than its rows together, its last row grows by the difference.
+- A cell that spans rows is measured at its width too. When it needs more than its rows together, its last row grows by the difference. Spans grow rows in the order they end, so a later span counts what an earlier one grew, and the rows grow the least (P2.7 plan, ruling 4).
 - Each cell is drawn at the full height of the rows it takes, so backgrounds and borders line up, as in a Row (L-06, amended 2026-11-24).
 - **A band** is the rows that row spans hold together. A span over rows r to s joins them, and bands that share a row merge. A row that no span crosses is a band of its own.
 
@@ -166,17 +167,20 @@ A table measures from its cursor, which is at a band of its body, or inside a ro
    - as the first band on this page, makes the table `None` if it is several rows, or if its one row can't place anything.
 4. With every band drawn, the table is `Full`.
 
-On each page, the table draws its header rows, then its rows, then its footer rows directly below them. The header and footer are drawn whole on every page, like a page's own header and footer (L-04). A table that is `None` moves to the next page whole, header and all.
+On each page, the table draws its header rows, then its rows, then its footer rows directly below them. The header and footer are drawn whole on every page, like a page's own header and footer (L-04), and the table resets them after each draw, as L-04 does a page's (P2.7 plan, ruling 6). A table that is `None` moves to the next page whole, header and all.
 
-On a page where the content has drawn nothing, `None` means the table can never fit, and L-04's error names why:
-- `Table > Row 4: rows 4 to 6 are held together by a row span and need 812 pt, and the space is 700 pt.`
-- `Table > Header: the header and footer rows need 210 pt with the first row, and the space is 180 pt.`
+On a page where the content has drawn nothing, `None` means the table can never fit, and L-04's error names why. A `None` measurement can carry a reason, which L-04's error then gives in place of "it can never fit" (P2.7 plan, ruling 1). Rows that never split and don't fit are measured once more at a height no page has, to find what they need (ruling 2):
+- `Table > Header: the header and footer rows need 750 pt, and the space is 742 pt.` A table with only one of them says `the header rows` or `the footer rows`.
+- `Table > Row 4: rows 4 to 6 are held together by a row span and need 812 pt, and the space is 700 pt.` When rows held together would fit in the table's full height, the header and footer are why: `Table > Header: the header and footer rows need 730 pt of the 742 pt, and rows 1 to 2 are held together by a row span and need 50 pt in the 12 pt left.` (P2.7 review).
+- `Table > Header: the header and footer rows need 730 pt of the 742 pt, and row 1 can't place anything in the 12 pt left.` This applies only when the row places something at the table's full height. Otherwise the row's own error stands, because the header and footer aren't why (ruling 3).
+- An element that splits, such as a page break, in rows that never split: `Table > Footer > Row 1 > Cell 1 > PageBreak: it splits, and a table's footer rows never split.`, or `it splits, and rows 1 to 2 are held together by a row span.`
+- A cell that can't fit at any height gives its own error, as in a table without a header.
 
 A table without body rows draws its header and footer once. A table without cells is `Full`, with no size, whatever its columns: it takes no space, so its fixed columns can't be too wide, and it fits wherever a Row's `Auto` item puts it (P2.6 log).
 
 ### TB-06 Paths and errors
 
-Paths run through the table's grids. Rows count from 1 in each grid, and a cell is named by the column it starts in:
+Paths run through the table's grids. The header and footer are elements named `Header` and `Footer` that hold their rows, and the body's rows are directly under the table (P2.7 plan, ruling 5). Rows count from 1 in each grid, and a cell is named by the column it starts in:
 - `Table > Row 14 > Cell 3` in the body;
 - `Table > Header > Row 1 > Cell 2` and `Table > Footer > Row 1 > Cell 1`.
 
@@ -221,10 +225,10 @@ Its layout is adjusted, if need be, so that it still runs to 10 pages.
 - the totals are all on the last page;
 - no `KeepTogetherBroken` diagnostic is raised.
 
-**The table sampler,** a second test document, covers what the invoice doesn't: two header rows, the first with a cell that spans columns; cells that span rows, and a band that moves to the next page whole; a row that splits across a page; and footer rows. It passes when:
-- `qpdf --check` reports no errors;
-- each cell's text comes out of `pdftotext` once, in reading order;
-- each page's render shows the grid's vertical rules unbroken from the header to the footer.
+**The table sampler,** a second test document, covers what the invoice doesn't: two header rows, the first with cells that span columns; cells that span rows, and a band that moves to the next page whole; a row that splits across a page, all of whose cells continue; and a footer row whose cells span columns. Its pages, text and rows are sized so that its layout is known in advance and its rules fall on whole pixels (P2.7 plan, ruling 10). It passes when:
+- `qpdf --check` reports no errors, and it has the pages its layout predicts;
+- each body cell's text comes out of `pdftotext` once, in reading order, on the page its layout predicts, and the header's and footer's text once on each page, before the page's first row and after its last;
+- each page's render shows the table from the header's top to the footer's bottom where its layout predicts, the column edges unbroken over that height, and the edges that the header's first row and the footer span unbroken between them.
 
 The viewer checklist's description of the invoice changes with it. The sampler doesn't join the viewer check: its render test checks what a viewer would show.
 

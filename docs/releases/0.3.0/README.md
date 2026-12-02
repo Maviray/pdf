@@ -7,8 +7,8 @@ Release 0.3.0 carries the second part of phase P2 of the [design document](../..
 | Work item | Scope | Status |
 | --- | --- | --- |
 | P2 tables spec | Design of P2 Tables and its four work items | Approved, 2026-12-02, merged in [#69](https://github.com/Maviray/pdf/pull/69). Design: [P2 Tables](specs/2026-12-02-p2-tables-design.md) |
-| [#70](https://github.com/Maviray/pdf/issues/70) P2.6 | Table | In review, 2026-12-02. Plan: [issue 70](plans/2026-12-02-issue-70-table.md). Log: [issue 70](execution-logs/2026-12-02-issue-70-table.md) |
-| [#71](https://github.com/Maviray/pdf/issues/71) P2.7 | Spans, header and footer | Not started |
+| [#70](https://github.com/Maviray/pdf/issues/70) P2.6 | Table | Merged, 2026-12-02, in [#74](https://github.com/Maviray/pdf/pull/74). Plan: [issue 70](plans/2026-12-02-issue-70-table.md). Log: [issue 70](execution-logs/2026-12-02-issue-70-table.md) |
+| [#71](https://github.com/Maviray/pdf/issues/71) P2.7 | Spans, header and footer | In review, 2026-12-02. Plan: [issue 71](plans/2026-12-02-issue-71-spans-header-footer.md). Log: [issue 71](execution-logs/2026-12-02-issue-71-spans-header-footer.md) |
 | [#72](https://github.com/Maviray/pdf/issues/72) P2.8 | Keep-together | Not started |
 | [#73](https://github.com/Maviray/pdf/issues/73) P2.9 | Invoice gate on tables | Not started |
 
