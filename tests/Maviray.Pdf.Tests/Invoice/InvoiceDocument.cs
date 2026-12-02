@@ -3,23 +3,37 @@ using System.Globalization;
 namespace Maviray.Pdf.Tests.Invoice;
 
 /// <summary>
-/// The driving invoice (L-17), built only through the public API: a header with the seller, the number, the date and
-/// the column headings on every page; the two addresses side by side; the items as a Column of Rows; the totals; and a
-/// footer with the bank details, the registration and "Seite X von Y".
+/// The driving invoice (L-17), built only through the public API: a header with the seller, the number and the date on
+/// every page; the two addresses side by side; the items as a table, whose header row holds the column headings on every
+/// page; the totals, kept together; and a footer with the bank details, the registration and "Seite X von Y" (TB-10).
 /// </summary>
 internal static class InvoiceDocument
 {
     /// <summary>The page margin on every side, in centimetres.</summary>
     public const double MarginCentimetres = 2;
 
-    public static IReadOnlyList<string> Headings { get; } = ["Pos.", "Beschreibung", "Menge", "Einzelpreis", "USt.", "Betrag"];
+    public static IReadOnlyList<string> Headings { get; } = ["Pos.", "Beschreibung", "Menge", "Einheit", "Einzelpreis", "USt.", "Betrag"];
 
     private static readonly Color Grey = Color.FromHex("#666666");
 
-    /// <summary>The invoice, as an e-invoice when <paramref name="xml"/> is given. Its pages are the same either way.</summary>
-    public static Document Create(InvoiceData invoice, FontRegistry fonts, byte[]? xml = null) => Document.Create(document =>
+    // Which of the seven columns are flush right: the quantity, the unit price, the VAT rate and the amount.
+    private static readonly bool[] FlushRight = [false, false, true, false, true, true, true];
+
+    /// <summary>
+    /// The invoice, as an e-invoice when <paramref name="xml"/> is given. Its pages are the same either way. Diagnostics go
+    /// to <paramref name="onDiagnostic"/>, when it is given.
+    /// </summary>
+    public static Document Create(InvoiceData invoice, FontRegistry fonts, byte[]? xml = null, Action<Diagnostic>? onDiagnostic = null) =>
+        Document.Create(document =>
     {
-        document.Settings(settings => settings.Fonts(fonts).Deterministic());
+        document.Settings(settings =>
+        {
+            _ = settings.Fonts(fonts).Deterministic();
+            if (onDiagnostic is not null)
+            {
+                _ = settings.OnDiagnostic(onDiagnostic);
+            }
+        });
         document.Metadata(metadata => metadata
             .Title($"Rechnung {invoice.Number}")
             .Author(invoice.Seller.Name)
@@ -49,35 +63,20 @@ internal static class InvoiceDocument
             row.Auto().AlignRight().Text($"Rechnung {invoice.Number}").Bold().FontSize(12);
         });
         header.Item().AlignRight().Text($"Rechnungsdatum: {invoice.Date}");
-        header.Item().PaddingTop(10).PaddingBottom(6).BorderBottom(0.75, Color.Black).PaddingBottom(3)
-            .Row(row => Cells(row, Headings, bold: true));
     }
 
     private static void Content(ColumnBuilder content, InvoiceData invoice)
     {
         content.Spacing(3);
-        content.Item().PaddingBottom(10).Row(row =>
+        content.Item().PaddingTop(10).Row(row =>
         {
             row.Spacing(20);
             row.Flex().Column(column => Address(column, "Absender", invoice.Seller));
             row.Flex().Column(column => Address(column, "Rechnungsempfänger", invoice.Buyer));
         });
 
-        foreach (var item in invoice.Items)
-        {
-            string[] cells =
-            [
-                item.Position.ToString(CultureInfo.InvariantCulture),
-                item.Description,
-                $"{InvoiceAmounts.Quantity(item.Quantity)} {item.Unit}",
-                InvoiceAmounts.Format(item.UnitPrice),
-                $"{item.VatRate} %",
-                InvoiceAmounts.Format(item.Net),
-            ];
-            content.Item().Row(row => Cells(row, cells, bold: false));
-        }
-
-        content.Item().PaddingTop(6).BorderTop(0.75, Color.Black).PaddingTop(4).Column(totals =>
+        content.Item().Table(table => Items(table, invoice));
+        content.Item().KeepTogether().PaddingTop(6).BorderTop(0.75, Color.Black).PaddingTop(4).Column(totals =>
         {
             totals.Spacing(2);
             Total(totals, "Nettobetrag", invoice.Net, bold: false);
@@ -103,16 +102,51 @@ internal static class InvoiceDocument
         });
     }
 
-    // The six columns: position, description, quantity, unit price, VAT rate and amount. Only the description grows.
-    private static void Cells(RowBuilder row, IReadOnlyList<string> cells, bool bold)
+    /// <summary>
+    /// The items' table: position, description, quantity, unit, unit price, VAT rate and amount. Only the description
+    /// grows. The headings are its header row, over a rule. Every item stays where the Column of Rows of P1 put it:
+    /// each row has the 3 pt above it that the Column put between items, and the header row is the old heading block less
+    /// those 3 pt (P2.9 plan, ruling 1).
+    /// </summary>
+    private static void Items(TableBuilder table, InvoiceData invoice)
     {
-        row.Spacing(4);
-        Cell(row.Fixed(24), cells[0], bold);
-        Cell(row.Flex(), cells[1], bold);
-        Cell(row.Fixed(50).AlignRight(), cells[2], bold);
-        Cell(row.Fixed(62).AlignRight(), cells[3], bold);
-        Cell(row.Fixed(34).AlignRight(), cells[4], bold);
-        Cell(row.Fixed(66).AlignRight(), cells[5], bold);
+        table.Columns(columns => columns.Fixed(24).Flex().Fixed(38).Fixed(38).Fixed(66).Fixed(38).Fixed(70));
+        table.Header(header =>
+        {
+            for (var column = 0; column < Headings.Count; column++)
+            {
+                ItemCell(header.Cell().PaddingTop(10).PaddingBottom(3).BorderBottom(0.75, Color.Black).PaddingBottom(3), column, Headings[column], bold: true);
+            }
+        });
+        foreach (var item in invoice.Items)
+        {
+            string[] cells =
+            [
+                item.Position.ToString(CultureInfo.InvariantCulture),
+                item.Description,
+                InvoiceAmounts.Quantity(item.Quantity),
+                item.Unit,
+                InvoiceAmounts.Format(item.UnitPrice),
+                $"{item.VatRate} %",
+                InvoiceAmounts.Format(item.Net),
+            ];
+            for (var column = 0; column < cells.Length; column++)
+            {
+                ItemCell(table.Cell().PaddingTop(3), column, cells[column], bold: false);
+            }
+        }
+    }
+
+    // A table has no spacing, so every cell but the first has the 4 pt on its left that the Row had between its cells
+    // (P2.9 plan, ruling 2).
+    private static void ItemCell(IContainer cell, int column, string text, bool bold)
+    {
+        if (column > 0)
+        {
+            cell = cell.PaddingLeft(4);
+        }
+
+        Cell(FlushRight[column] ? cell.AlignRight() : cell, text, bold);
     }
 
     private static void Cell(IContainer container, string text, bool bold)

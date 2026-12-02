@@ -1,11 +1,15 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using System.Xml;
+using System.Xml.Linq;
 
 namespace Maviray.Pdf.Tests.Validation;
 
 /// <summary>Renders and reads generated PDFs with poppler, a PDF reader we didn't write (spec D-11).</summary>
 internal static class Poppler
 {
+    private static readonly XNamespace XhtmlNamespace = "http://www.w3.org/1999/xhtml";
+
     private static readonly Regex MissingDisplayFont = new("^Syntax Error: No display font for '[^']*'$", RegexOptions.CultureInvariant);
 
     /// <summary>
@@ -57,6 +61,33 @@ internal static class Poppler
         }
 
         return result.StandardOutput.TrimEnd(' ', '\t', '\r', '\n', '\f');
+    }
+
+    /// <summary>
+    /// The words of one page, with their boxes, as <c>pdftotext -bbox</c> reports them. A box spans its line's height,
+    /// so two lines set one under the other share an edge.
+    /// </summary>
+    public static IReadOnlyList<PdfWord> Words(string path, int page)
+    {
+        var number = page.ToString(CultureInfo.InvariantCulture);
+        var result = ExternalTool.Run("pdftotext", "-enc", "UTF-8", "-bbox", "-f", number, "-l", number, path, "-");
+        if (result.ExitCode != 0)
+        {
+            Assert.Fail($"pdftotext -bbox exited with {result.ExitCode} for {path}:\n{result.StandardError}");
+        }
+
+        return ReadWords(result.StandardOutput);
+    }
+
+    /// <summary>Reads <c>pdftotext -bbox</c>'s XHTML, as <see cref="Words"/> does: every page's words, in order.</summary>
+    public static IReadOnlyList<PdfWord> ReadWords(string xhtml)
+    {
+        var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Ignore, XmlResolver = null };
+        using var reader = XmlReader.Create(new StringReader(xhtml), settings);
+        return XDocument.Load(reader)
+            .Descendants(XhtmlNamespace + "word")
+            .Select(word => new PdfWord(word.Value, Coordinate(word, "xMin"), Coordinate(word, "yMin"), Coordinate(word, "xMax"), Coordinate(word, "yMax")))
+            .ToList();
     }
 
     /// <summary>
@@ -206,6 +237,9 @@ internal static class Poppler
 
     private static string Cell(string row, int start, int length) =>
         start >= row.Length ? string.Empty : row.Substring(start, Math.Min(length, row.Length - start)).Trim();
+
+    private static double Coordinate(XElement word, string name) =>
+        double.Parse((string?)word.Attribute(name) ?? throw new FormatException($"A word has no {name}."), CultureInfo.InvariantCulture);
 
     private static int PageNumber(string file, string stem) =>
         int.Parse(Path.GetFileNameWithoutExtension(file)[(stem.Length + 1)..], CultureInfo.InvariantCulture);

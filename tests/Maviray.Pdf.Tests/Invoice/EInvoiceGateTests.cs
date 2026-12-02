@@ -35,13 +35,15 @@ public sealed class EInvoiceGateTests
     {
         var invoice = InvoiceSample.Create();
         var xml = InvoiceCii.Write(invoice);
-        var bytes = InvoiceDocument.Create(invoice, new FontRegistry().RegisterNotoSans(), xml).ToBytes();
+        var seen = new List<Diagnostic>();
+        var bytes = InvoiceDocument.Create(invoice, new FontRegistry().RegisterNotoSans(), xml, seen.Add).ToBytes();
         var path = GeneratedFiles.Save(bytes);
         GeneratedFiles.SaveAs(Encoding.UTF8.GetBytes(string.Join('\n', InvoiceChecks.PageOneStrings(invoice)) + "\n"), ".txt");
         GeneratedFiles.SaveAs(xml, ".xml");
 
         // 1. Everything the plain invoice's gate checks.
         var pages = InvoiceChecks.Check(path, invoice);
+        Assert.DoesNotContain(seen, diagnostic => diagnostic.Kind == DiagnosticKind.KeepTogetherBroken);
 
         // 2. One file is attached, the XML, byte for byte.
         var file = Assert.Single(EmbeddedFile.ReadAll(path));
@@ -99,7 +101,8 @@ public sealed class EInvoiceGateTests
         Assert.All(printed, value => Assert.Contains(value, page, StringComparison.Ordinal));
         Assert.Contains($"·IBAN{Text(root, "IBANID")}·", Packed(page), StringComparison.Ordinal);
 
-        // Nothing but the addresses stands above the items. The seller's telephone number isn't in the XML.
+        // Nothing but the addresses stands between the header and the items. The seller's telephone number isn't in the
+        // XML.
         Assert.Equal(
             [
                 "AbsenderRechnungsempfänger",
@@ -156,14 +159,18 @@ public sealed class EInvoiceGateTests
         Assert.Equal(Number(sums, "GrandTotalAmount"), Number(sums, "TaxBasisTotalAmount") + Number(sums, "TaxTotalAmount"));
     }
 
-    // What stands between the headings and the footer and isn't an item, without its spaces, which the layout mode may drop.
+    // What stands between the header's date and the footer and is neither the items' headings nor an item, without its
+    // spaces, which the layout mode may drop. The headings are the table's header row, below the addresses on page 1
+    // (TB-10).
     private static IEnumerable<string> OtherLines(string page, string footer)
     {
         var lines = page.Split('\n').Select(line => line.Trim()).ToList();
-        var first = lines.FindIndex(line => line.StartsWith("Pos.", StringComparison.Ordinal)) + 1;
+        var first = lines.FindIndex(line => line.StartsWith("Rechnungsdatum:", StringComparison.Ordinal)) + 1;
         var last = lines.FindIndex(line => line.StartsWith(footer, StringComparison.Ordinal));
-        Assert.True(first > 0 && last > first, "The page has no headings or no footer.");
-        return lines[first..last].Where(line => line.Length > 0 && !ItemLine.IsMatch(line)).Select(Packed);
+        Assert.True(first > 0 && last > first, "The page has no date or no footer.");
+        return lines[first..last]
+            .Where(line => line.Length > 0 && !line.StartsWith("Pos.", StringComparison.Ordinal) && !ItemLine.IsMatch(line))
+            .Select(Packed);
     }
 
     private static string Packed(string line) => line.Replace(" ", "", StringComparison.Ordinal);

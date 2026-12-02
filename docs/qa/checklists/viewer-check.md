@@ -1,6 +1,6 @@
 # Viewer check
 
-Status: 2026-12-01
+Status: 2026-12-02
 
 A check by hand that the gate files open cleanly and read correctly in the viewers CI can't run. It is repeated for each release (design document, Testing and validation).
 - **The hello-world file** is the P0 gate.
@@ -86,15 +86,15 @@ The page is A4 in portrait and white.
 Ten A4 pages in portrait, white, in Noto Sans. Nothing reaches into the 2 cm margin on any side.
 - **The header, on every page:**
   - `Maviray GmbH`, large and bold, on the left;
-  - `Rechnung RE-2026-0042` in bold on the right, with `Rechnungsdatum: 24.11.2026` below it;
-  - the column headings `Pos.`, `Beschreibung`, `Menge`, `Einzelpreis`, `USt.` and `Betrag`, in bold, over a thin black rule. The last four are flush right.
-- **Page 1, below the header:**
-  - the two addresses side by side, each under a small grey label: `Absender`, Maviray GmbH in Köln, on the left, and `Rechnungsempfänger`, Yıldız Lojistik GmbH in Düsseldorf, on the right;
-  - then items 1 to 35.
-- **The items,** one line each:
-  - the position, and the description, which ends with `Los` and the position in three digits;
-  - then, flush right, the quantity with its unit, the unit price, the VAT rate (`19 %` or `7 %`) and the amount.
-  - Pages 2 to 9 hold 40 items each, and page 10 holds items 356 to 385.
+  - `Rechnung RE-2026-0042` in bold on the right, with `Rechnungsdatum: 24.11.2026` below it.
+- **Page 1, below the header:** the two addresses side by side, each under a small grey label: `Absender`, Maviray GmbH in Köln, on the left, and `Rechnungsempfänger`, Yıldız Lojistik GmbH in Düsseldorf, on the right. The items follow them.
+- **The items, a table, on every page:**
+  - its column headings, `Pos.`, `Beschreibung`, `Menge`, `Einheit`, `Einzelpreis`, `USt.` and `Betrag`, in bold over a thin black rule. They come below the addresses on page 1, and at the top of the content on the other pages. `Menge` and the last three are flush right;
+  - then the items, one line each:
+    - the position, and the description, which ends with `Los` and the position in three digits;
+    - the quantity, flush right, and its unit;
+    - then, flush right, the unit price, the VAT rate (`19 %` or `7 %`) and the amount.
+  - Page 1 holds items 1 to 35, pages 2 to 9 hold 40 items each, and page 10 holds items 356 to 385.
 - **Page 10, after the items:** a black rule, then the totals, flush right:
   - `Nettobetrag` `122.279,80 €`;
   - `Umsatzsteuer 19 %` `22.291,39 €`;
