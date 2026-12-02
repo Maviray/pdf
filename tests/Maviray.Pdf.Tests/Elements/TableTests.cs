@@ -39,11 +39,10 @@ public sealed class TableTests
         var without = new Table([Fixed(300), Fixed(320)], []);
 
         var error = Assert.Throws<LayoutException>(() => withCell.Measure(Space, Page()));
-        var empty = Assert.Throws<LayoutException>(() => without.Measure(Space, Page()));
 
         Assert.Equal("Page 1 > Table", error.ElementPath);
         Assert.Equal("Page 1 > Table: its fixed columns need 620 pt, and the space is 495 pt.", error.Message);
-        Assert.Equal(error.Message, empty.Message);
+        Assert.Equal(Fit.Full, without.Measure(Space, Page()).Fit);
         Assert.Equal(Fit.Full, new Table([Fixed(495)], [Probe(10, 10)]).Measure(Space, Page()).Fit);
     }
 

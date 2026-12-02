@@ -11,13 +11,20 @@ namespace Maviray.Pdf.Elements;
 /// <item>At an infinite width, each flexible column needs the width of its widest cell, measured at an infinite width,
 /// and the table reports the narrowest width at which every one gets it.</item>
 /// <item>Rows follow one another without spacing, each as tall as its tallest cell (TB-04).</item>
-/// <item>A table without cells is <see cref="Fit.Full"/>, with no size.</item>
+/// <item>From its cursor, rows follow while each fits fully. A row that doesn't fit moves to the next page, and the table
+/// is <see cref="Fit.Partial"/>. The first row on a page splits inside instead, and its cells continue on the next page
+/// as a Row's items do. When it can place nothing, the table is <see cref="Fit.None"/> (TB-05).</item>
+/// <item>After its first draw it keeps the width it was drawn at, and reports it at an infinite width, so its columns
+/// stay where they were on later pages (P2.6 plan, ruling 3).</item>
+/// <item>A table without cells is <see cref="Fit.Full"/>, with no size, whatever its columns.</item>
 /// </list>
 /// </summary>
 internal sealed class Table : Element
 {
     private readonly TableColumns _columns;
     private readonly TableRow[] _rows;
+    private int _cursor;
+    private double? _drawnWidth;
 
     /// <param name="columns">The columns, from left to right.</param>
     /// <param name="cells">The cells, in reading order.</param>
@@ -40,11 +47,13 @@ internal sealed class Table : Element
     public override bool Draw(Size available, ICanvas canvas, PageContext page)
     {
         _ = Run(available, page, canvas, out var advanced);
-        return advanced;
+        return advanced || _cursor == _rows.Length;
     }
 
     public override void Reset()
     {
+        _cursor = 0;
+        _drawnWidth = null;
         foreach (var row in _rows)
         {
             row.Reset();
@@ -53,13 +62,22 @@ internal sealed class Table : Element
 
     /// <summary>
     /// The one loop that both measures and, with a <paramref name="canvas"/>, draws, so the two add up the same heights
-    /// in the same order, as Column's does.
+    /// in the same order, as Column's does. Drawing moves the cursor past the rows that finished.
     /// </summary>
     /// <exception cref="LayoutException">The fixed columns need more than the width.</exception>
     private Measurement Run(Size available, PageContext page, ICanvas? canvas, out bool advanced)
     {
         advanced = false;
-        var width = double.IsPositiveInfinity(available.Width) ? _columns.NeededWidth(Needs(available.Height, page)) : available.Width;
+        if (_rows.Length == 0)
+        {
+            // It takes no space, so its columns can't be too wide, and it fits wherever an Auto item puts it.
+            advanced = true;
+            return Measurement.Full(default, this);
+        }
+
+        var width = double.IsPositiveInfinity(available.Width)
+            ? _drawnWidth ?? _columns.NeededWidth(Needs(available.Height, page))
+            : available.Width;
         if (!LayoutTolerance.Fits(_columns.FixedWidth, width))
         {
             throw LayoutErrors.Error(
@@ -69,20 +87,31 @@ internal sealed class Table : Element
                 available);
         }
 
-        if (_rows.Length == 0)
-        {
-            advanced = true;
-            return Measurement.Full(default, this);
-        }
-
         var total = _columns.Widths(width).Sum();
         var height = 0.0;
-        foreach (var row in _rows)
+        var i = _cursor;
+        Measurement result;
+        while (true)
         {
-            var measurement = row.Measure(new Size(width, Math.Max(0, available.Height - height)), page);
-            if (measurement.Fit != Fit.Full)
+            if (i == _rows.Length)
             {
-                return measurement;
+                result = Measurement.Full(new Size(total, height), this);
+                break;
+            }
+
+            var row = _rows[i];
+            var measurement = row.Measure(new Size(width, Math.Max(0, available.Height - height)), page);
+            if (measurement.Fit != Fit.Full && i > _cursor)
+            {
+                // A row that doesn't fit after others moves to the next page whole.
+                result = Measurement.Partial(new Size(total, height), this, available);
+                break;
+            }
+
+            if (measurement.Fit == Fit.None)
+            {
+                result = measurement;
+                break;
             }
 
             if (canvas is not null)
@@ -93,9 +122,27 @@ internal sealed class Table : Element
             }
 
             height += measurement.Size.Height;
+            if (measurement.Fit == Fit.Partial)
+            {
+                // The first row on the page splits inside, and continues on the next.
+                result = measurement.WithSize(new Size(total, height));
+                break;
+            }
+
+            i++;
         }
 
-        return Measurement.Full(new Size(total, height), this);
+        if (canvas is not null)
+        {
+            _drawnWidth ??= width;
+            if (i > _cursor)
+            {
+                _cursor = i;
+                advanced = true;
+            }
+        }
+
+        return result;
     }
 
     /// <summary>Each column's need at an infinite width: the width of its widest cell there.</summary>
