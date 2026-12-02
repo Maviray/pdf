@@ -252,6 +252,22 @@ public sealed class TableBuilderTests
         });
     }
 
+    // A row span of int.MaxValue reaches the end of the table, and one over every column leaves the next cell no place.
+    [Fact]
+    public void ACellWithNoPlaceLeftFailsTheDocument()
+    {
+        var document = Document.Create(document => document.Page(page => page.Content().Table(table =>
+        {
+            table.Columns(columns => columns.Flex().Flex());
+            table.Cell(columnSpan: 2, rowSpan: int.MaxValue);
+            table.Cell();
+        })));
+
+        var error = Assert.Throws<InvalidOperationException>(document.ToBytes);
+
+        Assert.Equal("A table cell has no free place: row spans that reach the end of the table take the columns it needs.", error.Message);
+    }
+
     [Fact]
     public void NullSectionCallbacksThrow()
     {

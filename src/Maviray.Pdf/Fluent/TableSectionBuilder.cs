@@ -18,7 +18,8 @@ public sealed class TableSectionBuilder
     /// <summary>
     /// The next cell: the first place after the cell before it with <paramref name="columnSpan"/> free columns side by
     /// side, in its row or a later one. A place a row span above has taken isn't free. A row span ends at the last row a
-    /// cell starts in.
+    /// cell starts in, so <see cref="int.MaxValue"/> reaches the end of the table. A cell that such spans leave no place
+    /// for makes the document throw <see cref="InvalidOperationException"/> when it is generated.
     /// </summary>
     /// <param name="columnSpan">The columns the cell takes side by side: from 1 to the table's columns.</param>
     /// <param name="rowSpan">The rows the cell takes: 1 or more.</param>
