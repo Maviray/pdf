@@ -16,7 +16,7 @@ public sealed class TablePagingTests
     [Fact]
     public void ARowThatDoesntFitMovesToTheNextPage()
     {
-        var table = new Table([Fixed(100)], Enumerable.Range(0, 10).Select(_ => (Element)Probe(10, 100)));
+        var table = Tables.Of([Fixed(100)], Enumerable.Range(0, 10).Select(_ => (Element)Probe(10, 100)));
 
         var (first, firstCalls) = ElementCanvas.Draw(table, Space);
         var (second, secondCalls) = ElementCanvas.Draw(table, Space);
@@ -31,7 +31,7 @@ public sealed class TablePagingTests
     [Fact]
     public void RowsThatFillTheSpaceExactlyStayOnIt()
     {
-        var table = new Table([Fixed(100)], [Probe(10, 0.1), Probe(10, 0.1), Probe(10, 0.1)]);
+        var table = Tables.Of([Fixed(100)], [Probe(10, 0.1), Probe(10, 0.1), Probe(10, 0.1)]);
 
         Assert.Equal(Fit.Full, table.Measure(new Size(495, 0.3), Page()).Fit);
     }
@@ -39,7 +39,7 @@ public sealed class TablePagingTests
     [Fact]
     public void TheFirstRowOnAPageSplitsInside()
     {
-        var table = new Table(
+        var table = Tables.Of(
             [Fixed(100), Fixed(100)],
             [Probe(10, 20), new SplittingBlock("Long", 100, 10, 100, Blue), Probe(10, 10), Probe(10, 10)]);
 
@@ -60,7 +60,7 @@ public sealed class TablePagingTests
     [Fact]
     public void ARowAfterOthersMovesWholeThoughItCouldSplit()
     {
-        var table = new Table([Fixed(100)], [Probe(10, 700), new SplittingBlock("Long", 100, 10, 100, Blue)]);
+        var table = Tables.Of([Fixed(100)], [Probe(10, 700), new SplittingBlock("Long", 100, 10, 100, Blue)]);
 
         var measurement = table.Measure(Space, Page());
 
@@ -71,7 +71,7 @@ public sealed class TablePagingTests
     [Fact]
     public void AFirstRowShorterThanAPageSplitsAtTheFoot()
     {
-        var table = new Table([Fixed(100)], [new SplittingBlock("Lines", 100, 10, 10, Blue)]);
+        var table = Tables.Of([Fixed(100)], [new SplittingBlock("Lines", 100, 10, 10, Blue)]);
         var content = new Column([new FixedBlock("Top", 495, 700, Blue), table], 0);
 
         var pages = Generate(content);
@@ -82,7 +82,7 @@ public sealed class TablePagingTests
     [Fact]
     public void AFirstRowThatPlacesNothingIsNone()
     {
-        var table = new Table([Fixed(100), Fixed(100)], [Probe(10, 10), new FixedBlock("Big", 100, 800, Blue)]);
+        var table = Tables.Of([Fixed(100), Fixed(100)], [Probe(10, 10), new FixedBlock("Big", 100, 800, Blue)]);
 
         var measurement = table.Measure(Space, Page());
 
@@ -92,7 +92,7 @@ public sealed class TablePagingTests
     [Fact]
     public void ATableWhoseFirstRowDoesntFitMovesWhole()
     {
-        var table = new Table([Fixed(100)], [Probe(10, 700), Probe(10, 10)]);
+        var table = Tables.Of([Fixed(100)], [Probe(10, 700), Probe(10, 10)]);
         var content = new Column([new FixedBlock("Block", 495, 100, Blue), table], 0);
 
         var pages = Generate(content);
@@ -106,7 +106,7 @@ public sealed class TablePagingTests
     public void OnAnEmptyPageTheErrorNamesTheCell()
     {
         var cells = Enumerable.Range(0, 6).Select(_ => (Element)Probe(10, 10)).Append(new FixedBlock("Big", 10, 800, Blue));
-        var table = new Table([Flex(1), Flex(1), Flex(1)], cells);
+        var table = Tables.Of([Flex(1), Flex(1), Flex(1)], cells);
 
         var error = Assert.Throws<LayoutException>(() => Generate(table));
 
@@ -117,7 +117,7 @@ public sealed class TablePagingTests
     [Fact]
     public void AtAnInfiniteWidthACellTallerThanTheSpaceCounts()
     {
-        var table = new Table([Flex(1)], [new FixedBlock("Small", 100, 10, Blue), new FixedBlock("Tall", 300, 800, Blue)]);
+        var table = Tables.Of([Flex(1)], [new FixedBlock("Small", 100, 10, Blue), new FixedBlock("Tall", 300, 800, Blue)]);
 
         var measurement = table.Measure(new Size(double.PositiveInfinity, 742), Page());
 
@@ -129,7 +129,7 @@ public sealed class TablePagingTests
     [Fact]
     public void InAnAutoItemAtThePageFootEveryCellCounts()
     {
-        var table = new Table([Flex(1)], [new FixedBlock("Narrow", 50, 10, Blue), new FixedBlock("Wide", 200, 30, Blue)]);
+        var table = Tables.Of([Flex(1)], [new FixedBlock("Narrow", 50, 10, Blue), new FixedBlock("Wide", 200, 30, Blue)]);
         var row = new Row([new RowItem(RowItemKind.Auto, 0, table), new RowItem(RowItemKind.Flex, 1, Probe(10, 10))], 0);
         var content = new Column([new FixedBlock("Top", 495, 707, Blue), row], 0);
 
@@ -143,7 +143,7 @@ public sealed class TablePagingTests
     [Fact]
     public void ACellThatCantFitItsColumnFailsWithItsPath()
     {
-        var table = new Table([Fixed(495), Flex(1)], [Probe(10, 10), new FixedBlock("Wide", 10, 10, Blue)]);
+        var table = Tables.Of([Fixed(495), Flex(1)], [Probe(10, 10), new FixedBlock("Wide", 10, 10, Blue)]);
 
         var error = Assert.Throws<LayoutException>(() => Generate(table));
 
@@ -156,7 +156,7 @@ public sealed class TablePagingTests
     public void InAnAutoItemItKeepsItsWidthOnLaterPages()
     {
         var cells = Enumerable.Range(0, 10).Select(_ => (Element)Probe(20, 10)).Prepend(new SplittingBlock("Wide", 100, 10, 70, Blue));
-        var table = new Table([Flex(1)], cells);
+        var table = Tables.Of([Flex(1)], cells);
         var row = new Row(
             [new RowItem(RowItemKind.Auto, 0, table), new RowItem(RowItemKind.Flex, 1, new SplittingBlock("Long", 100, 10, 100, Blue))],
             0);
@@ -177,12 +177,12 @@ public sealed class TablePagingTests
         Size[] sizes = [Space, new(200, 95), new(495, 15)];
 
         ElementContract.Check(Lines, sizes);
-        ElementContract.Check(() => new Table([Flex(1), Flex(1)], Enumerable.Range(0, 5).Select(_ => (Element)Probe(10, 10))), sizes);
-        ElementContract.Check(() => new Table([Fixed(40), Flex(1)], []), sizes);
+        ElementContract.Check(() => Tables.Of([Flex(1), Flex(1)], Enumerable.Range(0, 5).Select(_ => (Element)Probe(10, 10))), sizes);
+        ElementContract.Check(() => Tables.Of([Fixed(40), Flex(1)], Array.Empty<Element>()), sizes);
     }
 
     /// <summary>Three rows of blocks 30, 50 and 100 wide, of 1, 12 and 30 lines of 10.</summary>
-    private static Table Lines() => new(
+    private static Table Lines() => Tables.Of(
         [Fixed(40), Flex(1), Flex(2)],
         Enumerable.Range(0, 3).SelectMany(_ => new Element[]
         {

@@ -85,7 +85,8 @@ internal static class ElementContract
     }
 
     private static bool Same(Measurement a, Measurement b) =>
-        a.Fit == b.Fit && a.Size == b.Size && ReferenceEquals(a.Source, b.Source) && a.Space == b.Space && a.Needed == b.Needed;
+        a.Fit == b.Fit && a.Size == b.Size && ReferenceEquals(a.Source, b.Source) && a.Space == b.Space && a.Needed == b.Needed
+        && a.Reason == b.Reason;
 
     private static string Show(Measurement m) => $"{m.Fit} {m.Size} from {m.Source.Path}";
 }

@@ -16,7 +16,7 @@ public sealed class TableTests
     [Fact]
     public void ColumnsInEachOrder()
     {
-        var table = new Table([Fixed(40), Flex(1), Fixed(80)], [Probe(10, 20), Probe(10, 20), Probe(10, 20)]);
+        var table = Tables.Of([Fixed(40), Flex(1), Fixed(80)], [Probe(10, 20), Probe(10, 20), Probe(10, 20)]);
 
         var (measurement, calls) = ElementCanvas.Draw(table, Space);
 
@@ -27,7 +27,7 @@ public sealed class TableTests
     [Fact]
     public void OnlyFixedColumnsMakeANarrowerTable()
     {
-        var table = new Table([Fixed(100), Fixed(50)], [Probe(10, 20), Probe(10, 20)]);
+        var table = Tables.Of([Fixed(100), Fixed(50)], [Probe(10, 20), Probe(10, 20)]);
 
         Assert.Equal(new Size(150, 20), table.Measure(Space, Page()).Size);
     }
@@ -35,21 +35,21 @@ public sealed class TableTests
     [Fact]
     public void FixedColumnsWiderThanTheSpaceThrow()
     {
-        var withCell = new Table([Fixed(300), Fixed(320)], [Probe(10, 10)]);
-        var without = new Table([Fixed(300), Fixed(320)], []);
+        var withCell = Tables.Of([Fixed(300), Fixed(320)], [Probe(10, 10)]);
+        var without = Tables.Of([Fixed(300), Fixed(320)], Array.Empty<Element>());
 
         var error = Assert.Throws<LayoutException>(() => withCell.Measure(Space, Page()));
 
         Assert.Equal("Page 1 > Table", error.ElementPath);
         Assert.Equal("Page 1 > Table: its fixed columns need 620 pt, and the space is 495 pt.", error.Message);
         Assert.Equal(Fit.Full, without.Measure(Space, Page()).Fit);
-        Assert.Equal(Fit.Full, new Table([Fixed(495)], [Probe(10, 10)]).Measure(Space, Page()).Fit);
+        Assert.Equal(Fit.Full, Tables.Of([Fixed(495)], [Probe(10, 10)]).Measure(Space, Page()).Fit);
     }
 
     [Fact]
     public void CellsTakeTheirPlacesInReadingOrder()
     {
-        var table = new Table([Flex(1), Flex(1), Flex(1)], Enumerable.Range(0, 7).Select(_ => (Element)Probe(10, 10)));
+        var table = Tables.Of([Flex(1), Flex(1), Flex(1)], Enumerable.Range(0, 7).Select(_ => (Element)Probe(10, 10)));
 
         var calls = ElementCanvas.Draw(table, Space).Calls;
 
@@ -60,7 +60,7 @@ public sealed class TableTests
     [Fact]
     public void ACellIsNamedByItsRowAndColumn()
     {
-        var table = new Table([Flex(1), Flex(1), Flex(1)], [Probe(10, 10), new FixedBlock("Big", 10, 800, Blue), Probe(10, 10)]);
+        var table = Tables.Of([Flex(1), Flex(1), Flex(1)], [Probe(10, 10), new FixedBlock("Big", 10, 800, Blue), Probe(10, 10)]);
 
         var measurement = table.Measure(Space, Page());
 
@@ -70,7 +70,7 @@ public sealed class TableTests
     [Fact]
     public void ARowIsAsTallAsItsTallestCellAndEachCellIsDrawnAtIt()
     {
-        var table = new Table([Fixed(50), Fixed(50), Fixed(50)], [Probe(10, 10), Probe(10, 30), Probe(10, 0), Probe(10, 10)]);
+        var table = Tables.Of([Fixed(50), Fixed(50), Fixed(50)], [Probe(10, 10), Probe(10, 30), Probe(10, 0), Probe(10, 10)]);
 
         var (measurement, calls) = ElementCanvas.Draw(table, Space);
 
@@ -82,8 +82,8 @@ public sealed class TableTests
     [Fact]
     public void EmptyCellsAndPlacesDrawNothing()
     {
-        var table = new Table([Fixed(50), Fixed(50)], [Probe(10, 10), new Column([], 0), Probe(10, 10)]);
-        var empty = new Table([Fixed(50), Fixed(50)], [new Column([], 0), new Column([], 0), new Column([], 0)]);
+        var table = Tables.Of([Fixed(50), Fixed(50)], [Probe(10, 10), new Column([], 0), Probe(10, 10)]);
+        var empty = Tables.Of([Fixed(50), Fixed(50)], [new Column([], 0), new Column([], 0), new Column([], 0)]);
 
         var calls = ElementCanvas.Draw(table, Space).Calls;
         var measurement = empty.Measure(Space, Page());
@@ -96,7 +96,7 @@ public sealed class TableTests
     [Fact]
     public void ATableWithoutCellsIsFullWithNoSize()
     {
-        var table = new Table([Fixed(50), Flex(1)], []);
+        var table = Tables.Of([Fixed(50), Flex(1)], Array.Empty<Element>());
 
         var measurement = table.Measure(Space, Page());
 
@@ -108,7 +108,7 @@ public sealed class TableTests
     [Fact]
     public void AtAnInfiniteWidthFlexColumnsCoverTheirWidestCell()
     {
-        var table = new Table(
+        var table = Tables.Of(
             [Fixed(50), Flex(1), Flex(2)],
             [Probe(10, 10), Probe(100, 10), Probe(60, 10), Probe(10, 10), Probe(30, 10), Probe(300, 10)]);
 

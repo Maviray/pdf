@@ -64,6 +64,32 @@ internal sealed class TableColumns
         return widths;
     }
 
+    /// <summary>The x of <paramref name="column"/>: the widths of the columns left of it.</summary>
+    public static double Left(double[] widths, int column)
+    {
+        ArgumentNullException.ThrowIfNull(widths);
+        var x = 0.0;
+        for (var i = 0; i < column; i++)
+        {
+            x += widths[i];
+        }
+
+        return x;
+    }
+
+    /// <summary>The width of <paramref name="span"/> columns from <paramref name="column"/>: a cell's width (TB-02).</summary>
+    public static double Width(double[] widths, int column, int span)
+    {
+        ArgumentNullException.ThrowIfNull(widths);
+        var width = 0.0;
+        for (var i = column; i < column + span; i++)
+        {
+            width += widths[i];
+        }
+
+        return width;
+    }
+
     /// <summary>
     /// The narrowest width at which each flexible column, sharing by weight, is at least as wide as its need, as a Row's
     /// flexible items at an infinite width (L-06). The needs of fixed columns don't count.

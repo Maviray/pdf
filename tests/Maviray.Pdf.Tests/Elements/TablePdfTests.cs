@@ -65,7 +65,7 @@ public sealed class TablePdfTests
             row == 150 ? new SplittingBlock("Long", 100, 10, 100, Green) : Probe(),
             Probe(),
         });
-        var table = new Table([new(RowItemKind.Fixed, 40), new(RowItemKind.Flex, 1), new(RowItemKind.Fixed, 80)], cells);
+        var table = Tables.Of([new(RowItemKind.Fixed, 40), new(RowItemKind.Flex, 1), new(RowItemKind.Fixed, 80)], cells);
         var content = new Column([new FixedBlock("Title", 495, 42, Black), table], 0);
         return [new PageSet(595, 842, new Margins(50, 50, 50, 50), null, null, content, null)];
     }
