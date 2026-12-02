@@ -1,8 +1,9 @@
 namespace Maviray.Pdf;
 
 /// <summary>
-/// Something that went wrong without stopping the document: a missing glyph or a substituted font face. Each is reported
-/// at most once per document, to the handler the document's settings give, on the generating thread.
+/// Something that went wrong without stopping the document: a missing glyph, a substituted font face, or content that
+/// couldn't be kept together. Each is reported at most once per document, to the handler the document's settings give,
+/// on the generating thread.
 /// </summary>
 public sealed class Diagnostic
 {

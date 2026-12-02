@@ -32,6 +32,28 @@ public static class ContainerExtensions
         compose(new RowBuilder(node));
     }
 
+    /// <summary>
+    /// A table: columns of fixed and flexible widths, then the header rows, the footer rows and the cells, each in
+    /// reading order. On every page the table is on, the header rows head its rows and the footer rows follow them
+    /// directly. A row that doesn't fit below the rows before it moves to the next page whole, with the rows a row span
+    /// holds it to. The first row on a page splits instead, unless a row span holds it to others: rows held together that
+    /// are taller than a page fail.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="compose">Sets the columns, then adds the header, the footer and the cells.</param>
+    /// <exception cref="InvalidOperationException"><paramref name="compose"/> doesn't set the columns.</exception>
+    public static void Table(this IContainer container, Action<TableBuilder> compose)
+    {
+        ArgumentNullException.ThrowIfNull(compose);
+        var node = new TableNode();
+        ContainerSlot.Of(container).Set(node);
+        compose(new TableBuilder(node));
+        if (node.Columns is null)
+        {
+            throw new InvalidOperationException("A table needs its columns: call Columns in the Table callback.");
+        }
+    }
+
     /// <summary>Space on all four sides.</summary>
     /// <param name="container">The container to fill.</param>
     /// <param name="all">The padding in points.</param>
@@ -362,6 +384,36 @@ public static class ContainerExtensions
     /// <summary>Ends the page here; what follows starts on the next page.</summary>
     /// <param name="container">The container to fill.</param>
     public static void PageBreak(this IContainer container) => ContainerSlot.Of(container).Set(new PageBreakNode());
+
+    /// <summary>
+    /// Keeps the content together: when it doesn't fit in the rest of the page, it moves to the next page whole. Content
+    /// that no page can hold splits anyway, and raises the diagnostic <see cref="DiagnosticKind.KeepTogetherBroken"/>.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <returns>The container of the content.</returns>
+    public static IContainer KeepTogether(this IContainer container) => Wrap(container, new KeepTogetherNode()).Slot;
+
+    /// <summary>
+    /// Starts the content on the next page unless at least this height is left on this one, or the whole content fits in
+    /// less. When no page has that height, it starts anyway, and raises the diagnostic
+    /// <see cref="DiagnosticKind.KeepTogetherBroken"/>.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="height">The height in points.</param>
+    /// <returns>The container of the content.</returns>
+    public static IContainer RequireSpace(this IContainer container, double height) => RequireSpace(container, height, Unit.Point);
+
+    /// <summary>
+    /// Starts the content on the next page unless at least this height is left on this one, or the whole content fits in
+    /// less. When no page has that height, it starts anyway, and raises the diagnostic
+    /// <see cref="DiagnosticKind.KeepTogetherBroken"/>.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="height">The height.</param>
+    /// <param name="unit">Its unit.</param>
+    /// <returns>The container of the content.</returns>
+    public static IContainer RequireSpace(this IContainer container, double height, Unit unit) =>
+        Wrap(container, new RequireSpaceNode(Units.ToPoints(height, unit, nameof(height)))).Slot;
 
     /// <summary>The text style everything inside inherits, over the one inherited from outside.</summary>
     /// <param name="container">The container to fill.</param>

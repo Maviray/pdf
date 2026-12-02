@@ -24,6 +24,21 @@ public sealed class DiagnosticSinkTests
             seen.Select(d => (d.Kind, d.ElementPath, d.PageNumber, d.Message)));
     }
 
+    // Each KeepTogether or RequireSpace reports at most once by itself, after which it acts as its child (P2.8 plan,
+    // ruling 3), so the sink passes on every one.
+    [Fact]
+    public void KeepTogetherBrokenIsPassedOnEachTime()
+    {
+        var seen = new List<Diagnostic>();
+        var sink = new DiagnosticSink(seen.Add);
+
+        sink.KeepTogetherBroken("Page 1 > Content > KeepTogether", 1, "split");
+        sink.KeepTogetherBroken("Page 1 > Content > KeepTogether", 1, "split");
+
+        Assert.Equal(2, seen.Count);
+        Assert.All(seen, d => Assert.Equal((DiagnosticKind.KeepTogetherBroken, "Page 1 > Content > KeepTogether", 1, "split"), (d.Kind, d.ElementPath, d.PageNumber, d.Message)));
+    }
+
     [Fact]
     public void DifferentFontsCodePointsOrFacesAreReportedSeparately()
     {

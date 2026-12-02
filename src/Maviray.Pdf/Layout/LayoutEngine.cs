@@ -5,7 +5,9 @@ namespace Maviray.Pdf.Layout;
 /// <summary>
 /// Lays page sets out on pages and draws them (spec L-04). Every loop stops: content that can never fit, a header or
 /// footer that doesn't fit in full, and an element that splits without drawing anything each throw a
-/// <see cref="LayoutException"/> on the page where it happens, naming the element.
+/// <see cref="LayoutException"/> on the page where it happens, naming the element. Content that can never fit gives
+/// the reason its measurement carries, when it carries one (P2.7 plan, ruling 1). Before that, a page whose content is
+/// <see cref="Fit.None"/> is measured again with keep-together relaxed, and drawn so if the content then fits (TB-08).
 /// </summary>
 internal static class LayoutEngine
 {
@@ -94,17 +96,37 @@ internal static class LayoutEngine
         var footerHeight = MeasureRepeating(set.Footer, new Size(inner.Width, Math.Max(0, inner.Height - headerHeight)), page, "footer");
 
         var space = new Size(inner.Width, Math.Max(0, inner.Height - headerHeight - footerHeight));
-        var content = set.Content.Measure(space, page);
+        var contentPage = page;
+        var content = set.Content.Measure(space, contentPage);
+
+        // Content that can't be kept together splits instead, on this page only. Only the content is relaxed: the header
+        // and footer fit in full, and relaxing changes nothing for what fits in full (P2.8 plan, ruling 2). It is relaxed
+        // one element at a time, the one that can't fit first, so a group that would fit on the next page still moves
+        // there whole (TB-12). Each round relaxes an element not relaxed yet, so it ends.
+        while (content.Fit == Fit.None && content.Source.KeepsTogether && !contentPage.Relaxes(content.Source))
+        {
+            contentPage = contentPage.Relaxed(content.Source);
+            content = set.Content.Measure(space, contentPage);
+        }
+
         if (content.Fit == Fit.None)
         {
-            throw Error(page, content, "it can never fit. The space is " + LayoutErrors.Size(content.Space) + Needs(content) + ".");
+            // What can't fit can't be relaxed, such as a table's header that leaves its first row no room: relax every
+            // element, as TB-08 has it (P2.10 plan, ruling 2).
+            contentPage = page.Relaxed();
+            content = set.Content.Measure(space, contentPage);
+        }
+
+        if (content.Fit == Fit.None)
+        {
+            throw Error(page, content, content.Reason ?? "it can never fit. The space is " + LayoutErrors.Size(content.Space) + Needs(content) + ".");
         }
 
         // The header goes first, so a page's content stream reads header, content, footer: tools that read it in order,
         // such as screen readers on untagged files, meet them in that order.
         DrawRepeating(set.Header, canvas, page, margins.Left, margins.Top, new Size(inner.Width, headerHeight));
         canvas.PushOffset(margins.Left, margins.Top + headerHeight);
-        var advanced = set.Content.Draw(space, canvas, page);
+        var advanced = set.Content.Draw(space, canvas, contentPage);
         canvas.PopOffset();
         if (content.Fit == Fit.Partial && !advanced)
         {

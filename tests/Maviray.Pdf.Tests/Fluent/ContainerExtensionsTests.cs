@@ -108,6 +108,28 @@ public sealed class ContainerExtensionsTests
         Assert.Equal(Fit.Partial, Build(root).Measure(Space, new PageContext(1, 1, isRenderPass: true)).Fit);
     }
 
+    // RequireSpace(1, Unit.Inch) is 72 pt: 71 pt are less, and the 30 lines don't fit there, so it is None.
+    [Fact]
+    public void KeepTogetherAndRequireSpaceMakeTheirElements()
+    {
+        var keep = new ContainerSlot();
+        var require = new ContainerSlot();
+        var inch = new ContainerSlot();
+        Put(keep.KeepTogether(), Block(10, 10));
+        Put(require.RequireSpace(200), Lines());
+        Put(inch.RequireSpace(1, Unit.Inch), Lines());
+        var page = new PageContext(1, 1, isRenderPass: true);
+
+        var kept = Build(keep);
+        var required = Build(require).Measure(new Size(495, 150), page);
+        var inches = Build(inch);
+
+        Assert.Equal(("KeepTogether", Fit.Full), (kept.Name, kept.Measure(Space, page).Fit));
+        Assert.Equal((Fit.None, "RequireSpace"), (required.Fit, required.Source.Path));
+        Assert.Equal(Fit.None, inches.Measure(new Size(495, 71), page).Fit);
+        Assert.Equal(Fit.Partial, inches.Measure(new Size(495, 72), page).Fit);
+    }
+
     [Fact]
     public void ASecondChildThrows()
     {
@@ -135,6 +157,7 @@ public sealed class ContainerExtensionsTests
         Assert.Equal("all", Assert.Throws<ArgumentOutOfRangeException>(() => root.Padding(length)).ParamName);
         Assert.Equal("width", Assert.Throws<ArgumentOutOfRangeException>(() => root.Width(length)).ParamName);
         Assert.Equal("thickness", Assert.Throws<ArgumentOutOfRangeException>(() => root.HorizontalLine(length, Color.Black)).ParamName);
+        Assert.Equal("height", Assert.Throws<ArgumentOutOfRangeException>(() => root.RequireSpace(length)).ParamName);
     }
 
     [Fact]
@@ -146,6 +169,8 @@ public sealed class ContainerExtensionsTests
     }
 
     private static FixedBlock Block(double width, double height) => new("Block", width, height, Blue);
+
+    private static SplittingBlock Lines() => new("Lines", 100, 10, 30, Blue);
 
     private static void Put(IContainer container, Element element) => ((ContainerSlot)container).Set(new ElementNode(element));
 

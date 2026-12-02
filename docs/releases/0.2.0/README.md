@@ -1,6 +1,6 @@
 # Release 0.2.0: E-invoices
 
-**Status:** being released from `release/v0.2.0`, updated 2026-12-02.
+**Status:** released 2026-12-02 as [v0.2.0](https://github.com/Maviray/pdf/releases/tag/v0.2.0) from [#66](https://github.com/Maviray/pdf/pull/66), updated 2026-12-02.
 
 Release 0.2.0 carries the first part of phase P2 of the [design document](../../design/Maviray.Pdf-Design-Document.md): PDF/A and e-invoices. Work items are GitHub issues in the milestone [v0.2.0](https://github.com/Maviray/pdf/milestone/2).
 
@@ -17,7 +17,12 @@ Before the release:
 
 - **Done, 2026-12-02:** the Factur-X values of the spec (E-06) are compared with the ZUGFeRD 2.5.2 / Factur-X 1.09.2 specification. They match: see [Compared with ZUGFeRD 2.5.2](#compared-with-zugferd-252).
 - **Done, 2026-12-02:** `main` is merged into `release/v0.2.0` with the strategy `ours`, because the 0.1.0 release and its back-merges were squash-merged. The tree is unchanged, and the pull request into `main` has no conflicts.
-- **Open:** the [viewer check](../../qa/checklists/viewer-check.md) is run on all five gate files, the e-invoice among them, from the release pull request's CI run.
+- **Not run:** the [viewer check](../../qa/checklists/viewer-check.md). 0.2.0 was released without it. The released gate files are those of CI run [46803695925](https://github.com/Maviray/pdf/actions/runs/46803695925), and the writer is deterministic. So a later run whose files have these SHA-256 values covers 0.2.0:
+  - `HelloWorldPassesEveryValidator.pdf`: `78781de50b2d642e193bc2f7137289bd9456b8f8e390c81232db93ee71da8ccd`
+  - `FontsGatePassesEveryValidator.pdf`: `90b7fac59e9cb4e9bb8c72fc2dc8d4d3fd1e3bc53c7ca19d8c7290b4e8ad7d4f`
+  - `TextGatePassesEveryCheck.pdf`: `58c1f7f4b82760c92aeda6cd3513fa64e4f7d8ca7a95ca17cabbd0fb3577c4c9`
+  - `InvoiceGatePassesEveryCheck.pdf`: `ca0e31f060134ddf1df80c1b98d2005df41c6fe6cf896b82bc4a1e8990e08373`
+  - `EInvoiceGatePassesEveryCheck.pdf`: `a42122aa4fcd87afa8b12dc3e60dc753ff704cf5c765f374a07ad4be8f2c5729`
 
 ## Compared with ZUGFeRD 2.5.2
 

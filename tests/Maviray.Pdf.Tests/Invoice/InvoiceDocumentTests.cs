@@ -1,10 +1,45 @@
 using System.Globalization;
+using Maviray.Pdf.Tests.Validation;
 
 namespace Maviray.Pdf.Tests.Invoice;
 
 // The driving invoice's data and amounts (L-17), before the gate checks the document they make.
 public sealed class InvoiceDocumentTests
 {
+    // 392 items put 37 on page 10. Below them the totals' first line fits, but not all four, so they move to page 11
+    // whole (TB-10).
+    [Fact]
+    public void TheTotalsMoveToTheNextPageWhole()
+    {
+        var seen = new List<Diagnostic>();
+        var bytes = InvoiceDocument.Create(InvoiceSample.Create(392), new FontRegistry().RegisterNotoSans(), onDiagnostic: seen.Add).ToBytes();
+        var path = GeneratedFiles.Save(bytes);
+
+        var pages = Poppler.ExtractText(path, physicalLayout: true).Split('\f');
+
+        Assert.Equal("11", Poppler.Info(path)["Pages"]);
+        Assert.All(
+            ["Nettobetrag", "Umsatzsteuer 19 %", "Umsatzsteuer 7 %", "Gesamtbetrag"],
+            label => Assert.Contains(label, pages[10], StringComparison.Ordinal));
+        Assert.DoesNotContain(", Los ", pages[10], StringComparison.Ordinal);
+        Assert.DoesNotContain("Nettobetrag", pages[9], StringComparison.Ordinal);
+        Assert.Empty(seen);
+    }
+
+    // The headings used to stand between the date and the addresses. Now that they are the table's header row, the
+    // addresses keep 10 pt above them (P2.9 plan, ruling 5).
+    [Fact]
+    public void OnPage1TheAddressesStandClearOfTheDate()
+    {
+        var bytes = InvoiceDocument.Create(InvoiceSample.Create(), new FontRegistry().RegisterNotoSans()).ToBytes();
+        var words = Poppler.Words(GeneratedFiles.Save(bytes), page: 1);
+
+        var date = words.Single(word => word.Text == "Rechnungsdatum:");
+        var label = words.Single(word => word.Text == "Absender");
+
+        Assert.True(label.YMin - date.YMax >= 10 - 0.001, $"Absender starts {label.YMin - date.YMax:0.###} pt below the date.");
+    }
+
     [Theory]
     [InlineData("1234.5", "1.234,50 €")]
     [InlineData("0", "0,00 €")]

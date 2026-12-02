@@ -36,6 +36,12 @@ internal abstract class Element
     /// </summary>
     public virtual bool ShowsPageCount => false;
 
+    /// <summary>
+    /// Whether the element keeps its content together, as a <c>KeepTogether</c> or a <c>RequireSpace</c> does, so a page
+    /// that can place its content no other way may relax it (TB-08 and TB-12; P2.10 plan, ruling 3).
+    /// </summary>
+    public virtual bool KeepsTogether => false;
+
     /// <summary>How much of what is left of the element fits in <paramref name="available"/>.</summary>
     public abstract Measurement Measure(Size available, PageContext page);
 

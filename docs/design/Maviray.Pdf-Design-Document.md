@@ -1,6 +1,6 @@
 # Maviray.Pdf — Fully Managed .NET PDF Generation Library
 
-**Design Document · Draft v0.7** · Nov 30, 2026 · Yan Doldonov
+**Design Document · Draft v0.8** · Dec 2, 2026 · Yan Doldonov
 
 ## Summary
 
@@ -15,7 +15,7 @@ Why fully managed:
 
 The trade-off is that we own the hard parts that Skia and HarfBuzz would otherwise provide: font subsetting, text shaping and line breaking. Scope control is therefore the main risk, and the roadmap is built around it.
 
-This is draft v0.7. Draft v0.2 recorded four decisions: the name Maviray.Pdf, a revenue-gated licence, a public source repository, and net10.0 as the only target framework. Draft v0.3 settled the questions that were still open:
+This is draft v0.8. Draft v0.2 recorded four decisions: the name Maviray.Pdf, a revenue-gated licence, a public source repository, and net10.0 as the only target framework. Draft v0.3 settled the questions that were still open:
 
 - the one document that defines v1;
 - API naming, the default unit and a default font;
@@ -29,6 +29,8 @@ Draft v0.5 takes in the [P1 text spec](../releases/0.1.0/specs/2026-11-23-p1-tex
 Draft v0.6 takes in the [P1 layout spec](../releases/0.1.0/specs/2026-11-23-p1-layout-design.md). It fixes the public names, which the example below now uses. The layout engine's protocol gets names of its own and `double` lengths. In P1 only the Text element caches, and missing faces aren't synthesized.
 
 Draft v0.7 takes in the [P2 e-invoices spec](../releases/0.2.0/specs/2026-11-30-p2-e-invoices-design.md). P2 ships in several releases, and e-invoices come first, as 0.2.0. Every file carries XMP metadata. The sRGB profile is the library's own, PDF/A refuses a character its font doesn't have, and Mustang joins veraPDF in CI.
+
+Draft v0.8 takes in the [P2 tables spec](../releases/0.3.0/specs/2026-12-02-p2-tables-design.md). Release 0.3.0 carries tables and keep-together, and images follow as 0.4.0. ShowEntire and EnsureSpace get names of our own, `KeepTogether` and `RequireSpace`. Rows that a row span holds together move to the next page whole, and content taller than a page is split where nothing else could be placed, with a diagnostic.
 
 It is the input for the functional specification and, later, the implementation plan. Open questions records every answer, and the questions deferred to the phase that needs them.
 
@@ -92,7 +94,7 @@ There are 35 starting requirements, each with an ID that the spec and the tests 
 | FR-10 | Document metadata: title, author, subject, keywords, language, creation date | Must | P1 |
 | FR-11 | Table: column definitions, repeated header and footer rows, row and column spans, rows that split across pages | Must | P2 |
 | FR-12 | Images: JPEG and PNG including transparency; fit modes; one embedded copy per distinct image | Must | P2 |
-| FR-13 | Flow controls: ShowEntire, EnsureSpace, PageBreak, ShowOnce, SkipOnce, ShowIf on page conditions | Should | P2 |
+| FR-13 | Flow controls: KeepTogether, RequireSpace, PageBreak, ShowOnce, SkipOnce, ShowIf on page conditions | Should | P2 |
 | FR-14 | Reusable components and per-page dynamic components | Should | P2 |
 | FR-15 | Font fallback per character across an ordered family list | Should | P2 |
 | FR-16 | Vector drawing: lines, rectangles, rounded corners, paths, dashes, opacity, clipping; a custom canvas element | Should | P2 |
@@ -278,10 +280,10 @@ A page that ends with a partial fit loops back for the next page. Content that c
 | Text | Rich text paragraph | Splits by line | P1 |
 | Line | Horizontal or vertical rule | Never splits | P1 |
 | PageBreak | Forces the rest onto a new page | Forces a split | P1 |
-| Table | Grid with header and footer rows and spans | Splits by row; tall rows split inside | P2 |
+| Table | Grid with header and footer rows and spans | Splits between rows; a tall row splits inside; rows that a row span holds together move whole | P2 |
 | Image | Raster image with a fit mode | Never splits; moves to the next page | P2 |
 | Layers | Stacks children in z-order (watermarks, backgrounds) | Primary layer drives paging | P2 |
-| ShowEntire, EnsureSpace | Keep content together, or require minimum space | Turns a partial fit into None | P2 |
+| KeepTogether, RequireSpace | Keep content together, or require minimum space | Turns a partial fit into None | P2 |
 | ShowOnce, SkipOnce, ShowIf | Page-conditional visibility | Follows the child | P2 |
 | Canvas | User-drawn vector content of a fixed size | Never splits | P2 |
 | Section, Hyperlink | Named location for links and contents; clickable area | Follows the child | P3 |
@@ -291,7 +293,7 @@ A page that ends with a partial fit loops back for the next page. Content that c
 - **Column** measures children from its cursor, adds their heights, and stops at the first Partial or None. Spacing is added only between items on the same page. It returns None only when its first remaining child does.
 - **Row** resolves widths in order: constant, then auto (the child measured at unlimited width), then relative shares of the rest. Its height is the tallest unfinished cell. If any cell wraps, the whole row wraps. A cell that finished on an earlier page draws nothing on later pages.
 - **Text** lays out lines once per width and caches them. Measuring counts how many lines from the cursor fit; zero lines means None.
-- **Impossible content.** An element that wraps on a fresh, empty page can never fit, so the engine throws `LayoutException`. ShowEntire on content taller than a page falls back to splitting and logs a warning.
+- **Impossible content.** An element that wraps on a fresh, empty page can never fit, so the engine throws `LayoutException`. Where a page can place nothing, KeepTogether and RequireSpace are relaxed for that page, one at a time and the one that can't fit first. So content taller than a page splits, with a diagnostic, and a group inside it that fits a page still moves on whole (P2 tables spec, TB-08 and TB-12).
 
 **Caching and diagnostics.** In P1 only the Text element caches: it keeps its line layout per width. Caching other measure results waits for the P3 benchmarks. A debug mode draws element bounds and names on the page. Every layout exception reports the element path, the available size and the requested size.
 
@@ -560,12 +562,12 @@ Six phases take Maviray.Pdf from a spike to a full-featured library. Each phase 
 | --- | --- | --- |
 | **P0 · Foundations** | PDF object model and streaming writer; content-stream builder; standard-14 Helvetica text and rectangles. Solution layout and CI with qpdf checks and pdftoppm renders. | Hello-world opens cleanly in Acrobat, Chrome and Firefox; qpdf reports no errors. macOS Preview is checked with release 0.1.0, if a Mac is available |
 | **P1 · MVP layout** | Fluent API; page with header, content and footer; metadata; deterministic mode. Column, Row, Padding, Align, Background, Border, Line, PageBreak. Rich text wrapping across pages; TrueType subsetting with ToUnicode; page numbers. The `Maviray.Pdf.Fonts.Default` package. | The driving invoice, built from Columns and Rows, runs to 10 pages; its German, Turkish and Cyrillic text copies out correctly |
-| **P2 · Business documents** | Table with repeated headers, spans and split rows; JPEG and PNG images. ShowEntire, EnsureSpace, components, font fallback, justified text, vector canvas. PDF/A-2b and 3b with XMP, sRGB OutputIntent and embedded files (ZUGFeRD / Factur-X). Visual regression suite, veraPDF and parser fuzzing in CI; public API documented. | The driving invoice matches its approved renders in every viewer, and its PDF/A-3b version with embedded XML passes veraPDF |
+| **P2 · Business documents** | Table with repeated headers, spans and split rows; JPEG and PNG images. KeepTogether, RequireSpace, components, font fallback, justified text, vector canvas. PDF/A-2b and 3b with XMP, sRGB OutputIntent and embedded files (ZUGFeRD / Factur-X). Visual regression suite, veraPDF and parser fuzzing in CI; public API documented. | The driving invoice matches its approved renders in every viewer, and its PDF/A-3b version with embedded XML passes veraPDF |
 | **P3 · Typography and navigation** | Kerning and ligatures, hyphenation, CFF (.otf) fonts. Hyperlinks, bookmarks, table of contents; benchmark baseline and targets. | Performance targets met on all four benchmark scenarios |
 | **P4 · Output and colour** | Cross-reference streams and object streams. ICC profiles embedded from images; CMYK colour. | Every sample passes qpdf and veraPDF with cross-reference and object streams on |
 | **P5 · Advanced** | Tagged PDF and PDF/UA, AES-256 encryption, SVG subset. Right-to-left and complex scripts; previewer tool. | PDF/UA machine checks pass in veraPDF |
 
-P1 is the first release worth dogfooding. Release 0.1.0 carries P0 and P1 together, because P0 has no public API. P2 ships in several releases. 0.2.0 carries its PDF/A and e-invoice part, which needs no tables or images and has a date: the German e-invoice rules of January 2027. Tables come next, and P2's gate is checked when its last part ships. The phases have no dates yet. Size them after P0, when the real pace of the writer and font work is known.
+P1 is the first release worth dogfooding. Release 0.1.0 carries P0 and P1 together, because P0 has no public API. P2 ships in several releases. 0.2.0 carries its PDF/A and e-invoice part, which needs no tables or images and has a date: the German e-invoice rules of January 2027. 0.3.0 carries tables and keep-together, and images follow as 0.4.0. P2's gate is checked when its last part ships. The phases have no dates yet. Size them after P0, when the real pace of the writer and font work is known.
 
 ## References
 

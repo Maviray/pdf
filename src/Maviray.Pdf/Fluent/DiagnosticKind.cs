@@ -9,4 +9,10 @@ public enum DiagnosticKind
 
     /// <summary>A requested weight or style the font family doesn't have, so its nearest face is used instead.</summary>
     FontFaceSubstituted,
+
+    /// <summary>
+    /// Content in a <c>KeepTogether</c> that no page can hold, or a <c>RequireSpace</c> that asks for more than a page has,
+    /// so the content splits where it is instead. Reported once for each, on the page where its content starts.
+    /// </summary>
+    KeepTogetherBroken,
 }
