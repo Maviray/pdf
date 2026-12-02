@@ -56,3 +56,4 @@ The branch `feature/72-keep-together` is cut from `develop` at `9db1fc9`, the me
   - the text tests without ICU: 306 of 306 in Release, and 305 passed and 1 skipped in Debug.
 
   The skipped test measures allocations, which it does only in an optimized build.
+- **CI** on `d164262`, [run 46876968684](https://github.com/Maviray/pdf/actions/runs/46876968684): 1,994 of 1,994 tests passed with none skipped, and the text tests without ICU passed 306 of 306. In its `generated-pdfs` artifact the hello-world, fonts and text gate files have the SHA-256 values of the 0.2.0 index. The PR is [#76](https://github.com/Maviray/pdf/pull/76).
