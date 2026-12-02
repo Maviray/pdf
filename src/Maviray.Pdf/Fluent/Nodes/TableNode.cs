@@ -11,5 +11,7 @@ internal sealed class TableNode : Node
     public List<ContainerSlot> Cells { get; } = [];
 
     public override Element Build(BuildContext context) =>
-        new Table(Columns ?? throw new InvalidOperationException("A table needs its columns."), [.. Cells.Select(cell => cell.Build(context))]);
+        new Table(
+            Columns ?? throw new InvalidOperationException("A table needs its columns."),
+            [.. Cells.Select(cell => new TableCell(cell.Build(context)))]);
 }

@@ -4,17 +4,19 @@ using Maviray.Pdf.Layout;
 namespace Maviray.Pdf.Elements;
 
 /// <summary>
-/// A table (spec TB-01 to TB-06): columns of fixed and flexible widths, and cells in reading order, each in the next
-/// place of a row, from left to right.
+/// A table (spec TB-01 to TB-06): columns of fixed and flexible widths, and cells in reading order, each in the first
+/// free place after the one before it, spanning columns and rows (TB-03).
 /// <list type="bullet">
 /// <item>The widths are resolved as a Row's are, without spacing (TB-02). Fixed columns wider than the space throw.</item>
 /// <item>At an infinite width, each flexible column needs the width of its widest cell, measured at an infinite width
 /// and a height no page has, and the table reports the narrowest width at which every one gets it. Every cell counts,
 /// wherever the table is on its page (P2.6 review).</item>
-/// <item>Rows follow one another without spacing, each as tall as its tallest cell (TB-04).</item>
-/// <item>From its cursor, rows follow while each fits fully. A row that doesn't fit moves to the next page, and the table
-/// is <see cref="Fit.Partial"/>. The first row on a page splits inside instead, and its cells continue on the next page
-/// as a Row's items do. When it can place nothing, the table is <see cref="Fit.None"/> (TB-05).</item>
+/// <item>Rows follow one another without spacing, each as tall as its tallest cell that starts and ends in it. A cell
+/// that spans rows grows the last of them by what it needs more (TB-04).</item>
+/// <item>From its cursor, at a band, bands follow while each fits fully. A band that doesn't fit moves to the next page
+/// whole, and the table is <see cref="Fit.Partial"/>. The first band on a page splits inside instead if it is one row,
+/// and its cells continue on the next page as a Row's items do. When it can place nothing, or is several rows, the
+/// table is <see cref="Fit.None"/> (TB-05).</item>
 /// <item>After its first draw it keeps the width it was drawn at, and reports it at an infinite width, so its columns
 /// stay where they were on later pages (P2.6 plan, ruling 3).</item>
 /// <item>A table without cells is <see cref="Fit.Full"/>, with no size, whatever its columns.</item>
@@ -30,42 +32,35 @@ internal sealed class Table : Element
     private const double NeedsHeight = 1e9;
 
     private readonly TableColumns _columns;
-    private readonly TableRow[] _rows;
+    private readonly TableGrid _body;
     private int _cursor;
     private double? _drawnWidth;
 
     /// <param name="columns">The columns, from left to right.</param>
     /// <param name="cells">The cells, in reading order.</param>
-    public Table(IEnumerable<TableColumn> columns, IEnumerable<Element> cells)
+    public Table(IEnumerable<TableColumn> columns, IEnumerable<TableCell> cells)
         : base("Table")
     {
         ArgumentNullException.ThrowIfNull(cells);
         _columns = new TableColumns(columns);
-        var count = _columns.Count;
-        _rows = [.. cells
-            .Select((cell, k) => (Row: k / count, Column: k % count, Content: cell))
-            .GroupBy(cell => cell.Row)
-            .Select(row => Adopt(new TableRow(row.Key + 1, _columns, row.Select(cell => (cell.Column, cell.Content)))))];
+        _body = new TableGrid(_columns, [.. cells], Adopt<TableRow>);
     }
 
-    public override bool ShowsPageCount => _rows.Any(row => row.ShowsPageCount);
+    public override bool ShowsPageCount => _body.ShowsPageCount;
 
     public override Measurement Measure(Size available, PageContext page) => Run(available, page, null, out _);
 
     public override bool Draw(Size available, ICanvas canvas, PageContext page)
     {
         _ = Run(available, page, canvas, out var advanced);
-        return advanced || _cursor == _rows.Length;
+        return advanced || _cursor == _body.Bands.Count;
     }
 
     public override void Reset()
     {
         _cursor = 0;
         _drawnWidth = null;
-        foreach (var row in _rows)
-        {
-            row.Reset();
-        }
+        _body.Reset();
     }
 
     /// <summary>
@@ -76,7 +71,7 @@ internal sealed class Table : Element
     private Measurement Run(Size available, PageContext page, ICanvas? canvas, out bool advanced)
     {
         advanced = false;
-        if (_rows.Length == 0)
+        if (_body.Rows.Count == 0)
         {
             // It takes no space, so its columns can't be too wide, and it fits wherever an Auto item puts it.
             advanced = true;
@@ -95,24 +90,36 @@ internal sealed class Table : Element
                 available);
         }
 
-        var total = _columns.Widths(width).Sum();
+        var widths = _columns.Widths(width);
+        var total = widths.Sum();
+        var heights = new double[_body.Rows.Count];
+        var bands = _body.Bands;
         var height = 0.0;
         var i = _cursor;
         Measurement result;
         while (true)
         {
-            if (i == _rows.Length)
+            if (i == bands.Count)
             {
                 result = Measurement.Full(new Size(total, height), this);
                 break;
             }
 
-            var row = _rows[i];
-            var measurement = row.Measure(new Size(width, Math.Max(0, available.Height - height)), page);
+            var band = bands[i];
+            var space = new Size(width, Math.Max(0, available.Height - height));
+            var single = band.First == band.Last;
+            var measurement = single ? _body.Rows[band.First].Measure(space, page) : _body.Measure(band, widths, space, page, heights);
             if (measurement.Fit != Fit.Full && i > _cursor)
             {
-                // A row that doesn't fit after others moves to the next page whole.
+                // A band that doesn't fit after others moves to the next page whole.
                 result = Measurement.Partial(new Size(total, height), this, available);
+                break;
+            }
+
+            if (!single && measurement.Fit != Fit.Full)
+            {
+                // Rows that a row span holds together never split.
+                result = measurement.Fit == Fit.None ? measurement : Measurement.None(_body.Rows[band.First], space);
                 break;
             }
 
@@ -125,7 +132,9 @@ internal sealed class Table : Element
             if (canvas is not null)
             {
                 canvas.PushOffset(0, height);
-                advanced |= row.Draw(new Size(width, measurement.Size.Height), canvas, page);
+                advanced |= single
+                    ? _body.Rows[band.First].Draw(new Size(width, measurement.Size.Height), canvas, page)
+                    : _body.Draw(band, widths, heights, canvas, page);
                 canvas.PopOffset();
             }
 
@@ -157,11 +166,7 @@ internal sealed class Table : Element
     private double[] Needs(PageContext page)
     {
         var needs = new double[_columns.Count];
-        foreach (var row in _rows)
-        {
-            row.AddNeeds(needs, NeedsHeight, page);
-        }
-
+        _body.AddNeeds(needs, NeedsHeight, page);
         return needs;
     }
 }

@@ -4,49 +4,48 @@ using Maviray.Pdf.Layout;
 namespace Maviray.Pdf.Elements;
 
 /// <summary>
-/// A row of a table (spec TB-04), named <c>Row r</c>, with each cell named by the column it is in, such as
-/// <c>Cell 3</c> (TB-06). It is measured at the width of the whole table, and lays its cells out as a Row lays out its
-/// items (L-06):
+/// A row of a table's grid (spec TB-04), named <c>Row r</c>, holding the cells that start in it, each named by the column
+/// it starts in, such as <c>Cell 3</c> (TB-06). It is measured at the width of the whole table.
+/// <para>
+/// As a band of its own, where no cell spans rows, it lays its cells out as a Row lays out its items (L-06):
+/// </para>
 /// <list type="bullet">
-/// <item>Each cell is measured at its column's width. The row is <see cref="Fit.None"/> if any unfinished cell is, and
-/// <see cref="Fit.Partial"/> if any is.</item>
+/// <item>Each cell is measured at the width of its columns. The row is <see cref="Fit.None"/> if any unfinished cell is,
+/// and <see cref="Fit.Partial"/> if any is.</item>
 /// <item>Its height is the tallest unfinished cell's, and every unfinished cell is drawn at it, so backgrounds and
 /// borders line up. A cell that finished on an earlier page draws nothing, and its height doesn't count.</item>
-/// <item>It is as wide as all its columns. A column without a cell draws nothing.</item>
+/// <item>It is as wide as all its columns. A place without a cell draws nothing.</item>
 /// </list>
+/// In a band of several rows, <see cref="TableGrid"/> measures and draws its cells.
 /// </summary>
 internal sealed class TableRow : Element
 {
     private readonly TableColumns _columns;
-    private readonly int[] _cellColumns;
-    private readonly Slot[] _cells;
+    private readonly (TablePlace Place, Slot Cell)[] _cells;
     private readonly bool[] _finished;
 
     /// <param name="number">The row's number in its grid, from 1.</param>
     /// <param name="columns">The table's columns.</param>
-    /// <param name="cells">The row's cells, each with the column it is in, from 0.</param>
-    public TableRow(int number, TableColumns columns, IEnumerable<(int Column, Element Content)> cells)
+    /// <param name="cells">The cells that start in the row, each with its place.</param>
+    public TableRow(int number, TableColumns columns, IEnumerable<(TablePlace Place, Element Content)> cells)
         : base($"Row {number}")
     {
         ArgumentNullException.ThrowIfNull(columns);
         ArgumentNullException.ThrowIfNull(cells);
         _columns = columns;
-        var list = cells.ToArray();
-        _cellColumns = new int[list.Length];
-        _cells = new Slot[list.Length];
-        for (var i = 0; i < list.Length; i++)
+        _cells = [.. cells.Select(cell =>
         {
-            var (column, content) = list[i];
-            ArgumentOutOfRangeException.ThrowIfNegative(column, nameof(cells));
-            ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(column, columns.Count, nameof(cells));
-            _cellColumns[i] = column;
-            _cells[i] = Adopt(new Slot($"Cell {column + 1}", content));
-        }
-
-        _finished = new bool[list.Length];
+            ArgumentOutOfRangeException.ThrowIfNegative(cell.Place.Column, nameof(cells));
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(cell.Place.Column + cell.Place.ColumnSpan, columns.Count, nameof(cells));
+            return (cell.Place, Adopt(new Slot($"Cell {cell.Place.Column + 1}", cell.Content)));
+        })];
+        _finished = new bool[_cells.Length];
     }
 
-    public override bool ShowsPageCount => _cells.Any(cell => cell.ShowsPageCount);
+    /// <summary>The cells that start in the row, with their places, in reading order.</summary>
+    public IReadOnlyList<(TablePlace Place, Slot Cell)> Cells => _cells;
+
+    public override bool ShowsPageCount => _cells.Any(cell => cell.Cell.ShowsPageCount);
 
     public override Measurement Measure(Size available, PageContext page)
     {
@@ -60,7 +59,7 @@ internal sealed class TableRow : Element
                 continue;
             }
 
-            var measurement = _cells[i].Measure(new Size(widths[_cellColumns[i]], available.Height), page);
+            var measurement = _cells[i].Cell.Measure(new Size(Width(widths, i), available.Height), page);
             if (measurement.Fit == Fit.None)
             {
                 return measurement;
@@ -86,7 +85,7 @@ internal sealed class TableRow : Element
         {
             if (!_finished[i])
             {
-                height = Math.Max(height, _cells[i].Measure(new Size(widths[_cellColumns[i]], available.Height), page).Size.Height);
+                height = Math.Max(height, _cells[i].Cell.Measure(new Size(Width(widths, i), available.Height), page).Size.Height);
             }
         }
 
@@ -99,11 +98,11 @@ internal sealed class TableRow : Element
             }
 
             // The cell is drawn at the row's height, so whether it finishes is decided at that height.
-            var column = _cellColumns[i];
-            var space = new Size(widths[column], height);
-            var fit = _cells[i].Measure(space, page).Fit;
-            canvas.PushOffset(Left(widths, column), 0);
-            advanced |= _cells[i].Draw(space, canvas, page);
+            var (place, cell) = _cells[i];
+            var space = new Size(Width(widths, i), height);
+            var fit = cell.Measure(space, page).Fit;
+            canvas.PushOffset(TableColumns.Left(widths, place.Column), 0);
+            advanced |= cell.Draw(space, canvas, page);
             canvas.PopOffset();
             if (fit == Fit.Full)
             {
@@ -118,7 +117,7 @@ internal sealed class TableRow : Element
     public override void Reset()
     {
         Array.Clear(_finished);
-        foreach (var cell in _cells)
+        foreach (var (_, cell) in _cells)
         {
             cell.Reset();
         }
@@ -126,31 +125,26 @@ internal sealed class TableRow : Element
 
     /// <summary>
     /// Raises each cell's column in <paramref name="needs"/> to the width the cell measures at an infinite width and
-    /// <paramref name="height"/>, which the table makes larger than any page. A cell that fits nothing even there has no
-    /// size, and doesn't count.
+    /// <paramref name="height"/>, which the table makes larger than any page. A cell that spans columns doesn't count
+    /// (TB-02), and nor does one that fits nothing even there, which has no size.
     /// </summary>
     public void AddNeeds(double[] needs, double height, PageContext page)
     {
         ArgumentNullException.ThrowIfNull(needs);
-        for (var i = 0; i < _cells.Length; i++)
+        foreach (var (place, cell) in _cells)
         {
-            var measurement = _cells[i].Measure(new Size(double.PositiveInfinity, height), page);
+            if (place.ColumnSpan > 1)
+            {
+                continue;
+            }
+
+            var measurement = cell.Measure(new Size(double.PositiveInfinity, height), page);
             if (measurement.Fit != Fit.None)
             {
-                needs[_cellColumns[i]] = Math.Max(needs[_cellColumns[i]], measurement.Size.Width);
+                needs[place.Column] = Math.Max(needs[place.Column], measurement.Size.Width);
             }
         }
     }
 
-    /// <summary>The x of <paramref name="column"/>: the widths of the columns left of it.</summary>
-    private static double Left(double[] widths, int column)
-    {
-        var x = 0.0;
-        for (var i = 0; i < column; i++)
-        {
-            x += widths[i];
-        }
-
-        return x;
-    }
+    private double Width(double[] widths, int cell) => TableColumns.Width(widths, _cells[cell].Place.Column, _cells[cell].Place.ColumnSpan);
 }
