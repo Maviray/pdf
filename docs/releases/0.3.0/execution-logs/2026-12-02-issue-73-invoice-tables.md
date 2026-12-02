@@ -45,3 +45,9 @@ The branch `feature/73-invoice-tables` is cut from `develop` at `32cf22b`, the m
   - Release, with every validator required: 1,995 of 1,995;
   - Debug: 1,994 passed and 1 skipped;
   - the text tests without ICU: 306 of 306 in Release.
+- **CI** on `6d32a14`, [run 46887452519](https://github.com/Maviray/pdf/actions/runs/46887452519): 1,995 of 1,995 tests passed with none skipped, both invoice gates among them (#73's done-when), and the text tests without ICU passed 306 of 306. In its `generated-pdfs` artifact:
+  - the hello-world, fonts and text gate files have the SHA-256 values of the 0.2.0 index;
+  - `InvoiceGatePassesEveryCheck.pdf` is `20b944fa9f78817ddd532971158417ec1b92652cae97149b05558d97f6f42265`;
+  - `EInvoiceGatePassesEveryCheck.pdf` is `cdd1a5b663a4e66720d945dd0f1df1df17b1a3787e1e20c9e5859ebba4ec1866`.
+
+  The PR is [#77](https://github.com/Maviray/pdf/pull/77).
