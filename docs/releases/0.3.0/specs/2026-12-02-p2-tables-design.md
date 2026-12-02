@@ -1,6 +1,6 @@
 # P2 Tables: design
 
-**Status:** proposed, 2026-12-02. Release 0.3.0. The second spec for phase P2 of the [design document](../../../design/Maviray.Pdf-Design-Document.md) (draft v0.8). It builds on the [P1 layout spec](../../0.1.0/specs/2026-11-23-p1-layout-design.md) and the [P2 e-invoices spec](../../0.2.0/specs/2026-11-30-p2-e-invoices-design.md).
+**Status:** approved, 2026-12-02. Release 0.3.0. The second spec for phase P2 of the [design document](../../../design/Maviray.Pdf-Design-Document.md) (draft v0.8). It builds on the [P1 layout spec](../../0.1.0/specs/2026-11-23-p1-layout-design.md) and the [P2 e-invoices spec](../../0.2.0/specs/2026-11-30-p2-e-invoices-design.md).
 
 ## Intent
 
@@ -99,7 +99,7 @@ Decisions carry ids TB-01 to TB-11. Others are cited as "E-nn" (e-invoices), "L-
 | Concept | Name | |
 | --- | --- | --- |
 | A table | `.Table(Action<TableBuilder>)`, an extension method of `IContainer` | |
-| Its columns | `table.Columns(Action<TableColumnsBuilder>)`. `TableColumnsBuilder` has `Fixed(width)`, `Fixed(width, Unit)` and `Flex(weight = 1)`, each returning the builder | *own*, for `ColumnsDefinition`, `ConstantColumn` and `RelativeColumn` |
+| Its columns | `table.Columns(Action<TableColumnsBuilder>)`, returning nothing, as `Column` and `Row` do. `TableColumnsBuilder` has `Fixed(width)`, `Fixed(width, Unit)` and `Flex(weight = 1)`, each returning the builder | *own*, for `ColumnsDefinition`, `ConstantColumn` and `RelativeColumn` |
 | Header and footer rows | `table.Header(Action<TableSectionBuilder>)` and `table.Footer(Action<TableSectionBuilder>)` | |
 | A cell | `Cell(int columnSpan = 1, int rowSpan = 1)` on `TableBuilder` and `TableSectionBuilder`, returning the cell's `IContainer` | *own*, for `Cell().ColumnSpan(..)` |
 | Keep together | `.KeepTogether()`, an extension method of `IContainer` | *own*, for `ShowEntire` |
@@ -129,6 +129,7 @@ column.Item().KeepTogether().Column(totals => Totals(totals, invoice));
 **Checks at the call,** as L-02:
 - `Columns` comes first, and once. A `Cell`, `Header` or `Footer` before it throws `InvalidOperationException`, and so does a second `Columns`, `Header` or `Footer`.
 - A table has at least one column. A `Columns` callback that adds none throws `ArgumentException`, and a `Table` callback that never calls `Columns` throws `InvalidOperationException` when it returns.
+- A `TableColumnsBuilder` used after its callback returned throws `InvalidOperationException`, so the number of columns can't change once the cells are placed (P2.6 plan, ruling 7).
 - `columnSpan` is from 1 to the number of columns, and `rowSpan` is 1 or more. Otherwise each throws `ArgumentOutOfRangeException`.
 - `Fixed` and `Flex` take what a Row's take. `RequireSpace` takes a height of zero or more, and finite.
 
@@ -136,8 +137,8 @@ column.Item().KeepTogether().Column(totals => Totals(totals, invoice));
 
 - The widths are resolved as a Row's are (L-06), without spacing: the fixed columns get their widths, and the flexible ones share what is left by weight. Fixed columns wider than the space throw `LayoutException`, naming the table.
 - A cell is as wide as the columns it spans together, and the table is as wide as all its columns.
-- The widths are the same on every page, so the columns line up.
-- **At an infinite width,** as in a Row's `Auto` item: each flexible column needs the width of its widest cell that spans only it, measured at an infinite width. The flexible columns then get the smallest widths in proportion to their weights at which each one covers its need, as a Row's flexible items do. A cell that spans columns doesn't count, and is laid out in the widths that result.
+- The widths are the same on every page, so the columns line up. After its first draw, a table keeps the width it was drawn at, and reports it at an infinite width. A drawn cell measures only what is left of it, so measuring again would narrow the columns of a table in a Row's `Auto` item on later pages (P2.6 plan, ruling 3).
+- **At an infinite width,** as in a Row's `Auto` item: each flexible column needs the width of its widest cell that spans only it, measured at an infinite width and a height no page has. Every cell then counts, wherever the table is on its page, and a Row measures and draws the table at the same width (P2.6 review, which replaced the plan's ruling 2). The flexible columns then get the smallest widths in proportion to their weights at which each one covers its need, as a Row's flexible items do. A cell that spans columns doesn't count, and is laid out in the widths that result.
 
 ### TB-03 Placing cells
 
@@ -148,7 +149,7 @@ column.Item().KeepTogether().Column(totals => Totals(totals, invoice));
 
 ### TB-04 Row heights and bands
 
-- A row is as tall as its tallest cell that starts and ends in it, measured at its width.
+- A row is as tall as its tallest cell that starts and ends in it, measured at its width. Each row is an element of its own, named as TB-06 says, so an error about a row has one to name (P2.6 plan, ruling 1).
 - A cell that spans rows is measured at its width too. When it needs more than its rows together, its last row grows by the difference.
 - Each cell is drawn at the full height of the rows it takes, so backgrounds and borders line up, as in a Row (L-06, amended 2026-11-24).
 - **A band** is the rows that row spans hold together. A span over rows r to s joins them, and bands that share a row merge. A row that no span crosses is a band of its own.
@@ -171,7 +172,7 @@ On a page where the content has drawn nothing, `None` means the table can never 
 - `Table > Row 4: rows 4 to 6 are held together by a row span and need 812 pt, and the space is 700 pt.`
 - `Table > Header: the header and footer rows need 210 pt with the first row, and the space is 180 pt.`
 
-A table without body rows draws its header and footer once. A table without cells is `Full`, with no size.
+A table without body rows draws its header and footer once. A table without cells is `Full`, with no size, whatever its columns: it takes no space, so its fixed columns can't be too wide, and it fits wherever a Row's `Auto` item puts it (P2.6 log).
 
 ### TB-06 Paths and errors
 

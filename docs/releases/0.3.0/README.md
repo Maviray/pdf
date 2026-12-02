@@ -2,11 +2,15 @@
 
 **Status:** in progress, updated 2026-12-02.
 
-Release 0.3.0 carries the second part of phase P2 of the [design document](../../design/Maviray.Pdf-Design-Document.md): tables and keep-together. Work items become GitHub issues when the spec is approved.
+Release 0.3.0 carries the second part of phase P2 of the [design document](../../design/Maviray.Pdf-Design-Document.md): tables and keep-together. Work items are GitHub issues in the milestone [v0.3.0](https://github.com/Maviray/pdf/milestone/3).
 
 | Work item | Scope | Status |
 | --- | --- | --- |
-| P2 tables spec | Design of P2 Tables and its four work items | Proposed, 2026-12-02. Design: [P2 Tables](specs/2026-12-02-p2-tables-design.md) |
+| P2 tables spec | Design of P2 Tables and its four work items | Approved, 2026-12-02, merged in [#69](https://github.com/Maviray/pdf/pull/69). Design: [P2 Tables](specs/2026-12-02-p2-tables-design.md) |
+| [#70](https://github.com/Maviray/pdf/issues/70) P2.6 | Table | In review, 2026-12-02. Plan: [issue 70](plans/2026-12-02-issue-70-table.md). Log: [issue 70](execution-logs/2026-12-02-issue-70-table.md) |
+| [#71](https://github.com/Maviray/pdf/issues/71) P2.7 | Spans, header and footer | Not started |
+| [#72](https://github.com/Maviray/pdf/issues/72) P2.8 | Keep-together | Not started |
+| [#73](https://github.com/Maviray/pdf/issues/73) P2.9 | Invoice gate on tables | Not started |
 
 Before the release:
 
@@ -16,3 +20,5 @@ Before the release:
 ## Layout
 
 - `specs/`: designs for this release.
+- `plans/`: the steps for each work item.
+- `execution-logs/`: what happened when a plan was carried out.
