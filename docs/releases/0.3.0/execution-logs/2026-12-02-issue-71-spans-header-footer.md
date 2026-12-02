@@ -64,3 +64,4 @@ The branch `feature/71-spans-header-footer` is cut from `develop` at `cb68b75`, 
   - the text tests without ICU: 306 of 306 in Release, and 305 passed and 1 skipped in Debug.
 
   The skipped test measures allocations, which it does only in an optimized build.
+- **CI** on `a6fd763`, [run 46866494588](https://github.com/Maviray/pdf/actions/runs/46866494588): 1,953 of 1,953 tests passed with none skipped, and the text tests without ICU passed 306 of 306. In its `generated-pdfs` artifact the hello-world, fonts and text gate files have the SHA-256 values of the 0.2.0 index, and the sampler is `TableSamplerTests/TheTableSamplerPassesItsChecks.pdf`. The PR is [#75](https://github.com/Maviray/pdf/pull/75).
