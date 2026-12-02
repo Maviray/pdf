@@ -108,6 +108,103 @@ public sealed class ValidatorSelfTests
         Assert.Equal("", Poppler.ExtractText(path));
     }
 
+    [Theory]
+    [InlineData(PdfConformance.PdfA2b, "2b")]
+    [InlineData(PdfConformance.PdfA3b, "3b")]
+    public void VeraPdfAcceptsAConformingPage(PdfConformance conformance, string flavour)
+    {
+        VeraPdf.Locate();
+
+        VeraPdf.Check(GeneratedFiles.Save(ConformingPage(conformance)), flavour);
+    }
+
+    [Fact]
+    public void VeraPdfRejectsAFileWithoutMetadata()
+    {
+        VeraPdf.Locate();
+        var path = GeneratedFiles.Save(Replaced(ConformingPage(PdfConformance.PdfA2b), "0 R /Metadata ", "0 R /Metadatx "));
+
+        Assert.False(VeraPdf.Validate(path, "2b").Compliant);
+        Assert.ThrowsAny<XunitException>(() => VeraPdf.Check(path, "2b"));
+    }
+
+    [Fact]
+    public void VeraPdfRejectsAFileWithoutAnOutputIntent()
+    {
+        VeraPdf.Locate();
+        var path = GeneratedFiles.Save(Replaced(ConformingPage(PdfConformance.PdfA2b), "/OutputIntents ", "/OutputIntentx "));
+
+        Assert.Equal(["6.2.4.3-2"], VeraPdf.Validate(path, "2b").FailedRules);
+        Assert.ThrowsAny<XunitException>(() => VeraPdf.Check(path, "2b"));
+    }
+
+    // What makes an attachment valid in PDF/A-3: its relationship, its link from the document, and its MIME type.
+    [Theory]
+    [InlineData("/AFRelationship ", "/AFRelationshix ", "6.8-3")]
+    [InlineData("/AF [", "/AX [", "6.8-4")]
+    [InlineData("/Subtype /text#2Fxml", "/Subtypx /text#2Fxml", "6.8-1")]
+    public void VeraPdfRejectsAnIncompleteAttachment(string old, string changed, string rule)
+    {
+        VeraPdf.Locate();
+        var attachment = new PdfAttachment("a.xml", "<a/>"u8.ToArray(), "text/xml", null, AttachmentRelationship.Data, null);
+        var path = GeneratedFiles.Save(Replaced(ConformingPage(PdfConformance.PdfA3b, attachment), old, changed));
+
+        Assert.Equal([rule], VeraPdf.Validate(path, "3b").FailedRules);
+        Assert.ThrowsAny<XunitException>(() => VeraPdf.Check(path, "3b"));
+    }
+
+    [Fact]
+    public void VeraPdfRejectsTheOtherPart()
+    {
+        VeraPdf.Locate();
+        var path = GeneratedFiles.Save(ConformingPage(PdfConformance.PdfA2b));
+
+        Assert.ThrowsAny<XunitException>(() => VeraPdf.Check(path, "3b"));
+    }
+
+    [Fact]
+    public void VeraPdfRejectsAFileThatIsNotAPdf()
+    {
+        VeraPdf.Locate();
+        var path = GeneratedFiles.Save("not a pdf"u8.ToArray());
+
+        Assert.ThrowsAny<XunitException>(() => VeraPdf.Check(path, "2b"));
+    }
+
+    // A line of Noto Sans in a colour, uncompressed, so its dictionaries can be changed as text.
+    private static byte[] ConformingPage(PdfConformance conformance, params PdfAttachment[] attachments)
+    {
+        var destination = new MemoryStream();
+        var options = new PdfWriterOptions
+        {
+            CompressionLevel = CompressionLevel.NoCompression,
+            Conformance = conformance,
+            Attachments = attachments,
+        };
+        using (var document = new PdfDocumentWriter(destination, options))
+        {
+            var font = document.EmbedFont(TestFonts.NotoSans("Regular"));
+            var page = document.BeginPage(595, 842);
+            var cids = "Rechnung".Select(letter => font.Encode(font.Font.GetGlyphId(letter), letter)).ToArray();
+            page.Content.SetFillColor(new RgbColor(0.2, 0.4, 0.6)).BeginText().SetFont(font, 12)
+                .SetTextMatrix(1, 0, 0, 1, 72, 700).ShowGlyphs(cids).EndText();
+            document.EndPage(page);
+            document.Close();
+        }
+
+        return destination.ToArray();
+    }
+
+    // As many bytes as before, so every offset still holds. The text must be in the file exactly once.
+    private static byte[] Replaced(byte[] file, string old, string changed)
+    {
+        Assert.Equal(old.Length, changed.Length);
+        var text = Encoding.Latin1.GetString(file);
+        Assert.Equal(text.IndexOf(old, StringComparison.Ordinal), text.LastIndexOf(old, StringComparison.Ordinal));
+        Assert.Contains(old, text, StringComparison.Ordinal);
+        return Encoding.Latin1.GetBytes(text.Replace(old, changed, StringComparison.Ordinal));
+    }
+
     // Built with the file writer directly, because the document writer gets content streams only in P0.3.
     private static byte[] PageWithContent(byte[] content)
     {

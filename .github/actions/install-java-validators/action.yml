@@ -1,0 +1,29 @@
+# Installs the validators that are Java programs: veraPDF checks every PDF/A file the tests write, and Mustang every
+# e-invoice (spec E-09). Both come from Maven Central, are pinned by their checksums, run on the Java 21 of the runner's
+# image, and are part of no package. The pins are here once, for every workflow.
+name: Install veraPDF and Mustang
+description: Downloads veraPDF and Mustang, checks them, and tells the tests where they are.
+
+runs:
+  using: composite
+  steps:
+    - name: Download and check
+      shell: bash
+      env:
+        VERAPDF: org/verapdf/apps/greenfield-apps/1.28.2/greenfield-apps-1.28.2.jar
+        VERAPDF_SHA256: 687d4d8bcfec48c9f7e931cf78ed061f1eeccfba55d4cdc000ba9b4d8aa46ce6
+        MUSTANG: org/mustangproject/Mustang-CLI/2.26.0/Mustang-CLI-2.26.0.jar
+        MUSTANG_SHA256: 42d7868cb68264874a7b8cab4c3587b03b23ccc7cd72373da917f66758bb9736
+      run: |
+        download() {
+          curl -fsSL --retry 3 -o "$3" "https://repo1.maven.org/maven2/$1"
+          echo "$2  $3" | sha256sum --check
+        }
+        download "$VERAPDF" "$VERAPDF_SHA256" "$RUNNER_TEMP/verapdf.jar"
+        download "$MUSTANG" "$MUSTANG_SHA256" "$RUNNER_TEMP/mustang.jar"
+        "$JAVA_HOME_21_X64/bin/java" -cp "$RUNNER_TEMP/verapdf.jar" org.verapdf.apps.GreenfieldCliWrapper --version
+        {
+          echo "MAVIRAY_PDF_VERAPDF=$RUNNER_TEMP/verapdf.jar"
+          echo "MAVIRAY_PDF_MUSTANG=$RUNNER_TEMP/mustang.jar"
+          echo "JAVA_HOME=$JAVA_HOME_21_X64"
+        } >> "$GITHUB_ENV"

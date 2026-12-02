@@ -17,7 +17,8 @@ internal sealed class PdfString : PdfObject
 
     /// <summary>
     /// A PDF text string. Printable ASCII becomes a literal string of those bytes; anything else becomes UTF-16BE
-    /// with the <c>FE FF</c> byte-order mark, written as hex.
+    /// with the <c>FE FF</c> byte-order mark, written as hex. Printable ASCII that holds <c>&lt;?xpacket</c> is written as
+    /// hex too, so a tool that scans the file for its XMP packet can't take the text for one (spec E-02).
     /// </summary>
     public static PdfString FromText(string text)
     {
@@ -25,7 +26,8 @@ internal sealed class PdfString : PdfObject
 
         if (!text.AsSpan().ContainsAnyExceptInRange((char)0x20, (char)0x7E))
         {
-            return new PdfString(Encoding.ASCII.GetBytes(text));
+            var form = text.Contains("<?xpacket", StringComparison.Ordinal) ? PdfStringForm.Hex : PdfStringForm.Literal;
+            return new PdfString(Encoding.ASCII.GetBytes(text), form);
         }
 
         var bytes = new byte[2 + Encoding.BigEndianUnicode.GetByteCount(text)];

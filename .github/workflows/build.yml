@@ -52,6 +52,9 @@ jobs:
           pdftoppm -v
           python3 -c "import fontTools; print('fontTools', fontTools.version)"
 
+      - name: Install veraPDF and Mustang
+        uses: ./.github/actions/install-java-validators
+
       - name: Test
         env:
           # A missing validator fails the run instead of skipping its checks.

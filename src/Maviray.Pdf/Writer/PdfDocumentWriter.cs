@@ -103,7 +103,11 @@ internal sealed class PdfDocumentWriter : IDisposable
         _openPage = null;
     }
 
-    /// <summary>Writes the page tree, the catalog, the cross-reference table and the trailer.</summary>
+    /// <summary>
+    /// Writes the fonts, the page tree, the XMP metadata, the output intent of a conforming file, the attachments, the
+    /// catalog, the document information, the cross-reference table and the trailer. The metadata comes before the
+    /// attachments, because an attached PDF can carry an XMP packet of its own (spec E-05).
+    /// </summary>
     /// <exception cref="InvalidOperationException">A page is still open, there are no pages, or the document is closed.</exception>
     public void Close()
     {
@@ -126,27 +130,54 @@ internal sealed class PdfDocumentWriter : IDisposable
             .Set(PdfName.Kids, _kids)
             .Set(PdfName.Count, new PdfInteger(_kids.Count)));
 
+        // One cleaned copy for both the Info dictionary and the XMP metadata, so they say the same (spec E-02).
+        var information = (_options.Info ?? PdfDocumentInfo.None).Cleaned();
+        var metadata = _file.Write(MetadataStream(information));
         var catalogDictionary = new PdfDictionary()
             .Set(PdfName.Type, PdfName.Catalog)
-            .Set(PdfName.Pages, _pageTree);
+            .Set(PdfName.Pages, _pageTree)
+            .Set(new PdfName("Metadata"), metadata);
+        if (_options.Conformance != PdfConformance.None)
+        {
+            var profile = _file.Write(new PdfStream(new PdfDictionary().Set(new PdfName("N"), new PdfInteger(3)), SrgbProfile.Data));
+            catalogDictionary.Set(new PdfName("OutputIntents"), new PdfArray(_file.Write(OutputIntent(profile))));
+        }
+
+        AttachmentWriter.Write(_file, _options.Attachments, information.CreationDate, catalogDictionary);
         if (_options.Language is { } language)
         {
             catalogDictionary.Set(new PdfName("Lang"), PdfString.FromText(language));
         }
 
-        if (_options.Info?.Title is not null)
+        if (information.Title is not null)
         {
             catalogDictionary.Set(new PdfName("ViewerPreferences"), new PdfDictionary().Set(new PdfName("DisplayDocTitle"), PdfBoolean.True));
         }
 
         var catalog = _file.Write(catalogDictionary);
-        var info = _file.Write(InfoDictionary(_options.Info));
-        _file.Close(catalog, info);
+        var infoReference = _file.Write(InfoDictionary(information));
+        _file.Close(catalog, infoReference);
         _closed = true;
     }
 
+    /// <summary>What the RGB colours of the file mean: sRGB, by its ICC <paramref name="profile"/> (spec E-03).</summary>
+    private static PdfDictionary OutputIntent(PdfReference profile) => new PdfDictionary()
+        .Set(PdfName.Type, new PdfName("OutputIntent"))
+        .Set(new PdfName("S"), new PdfName("GTS_PDFA1"))
+        .Set(new PdfName("OutputConditionIdentifier"), PdfString.FromText("sRGB IEC61966-2.1"))
+        .Set(new PdfName("Info"), PdfString.FromText("sRGB IEC61966-2.1"))
+        .Set(new PdfName("DestOutputProfile"), profile);
+
+    private PdfStream MetadataStream(PdfDocumentInfo info)
+    {
+        var dictionary = new PdfDictionary()
+            .Set(PdfName.Type, new PdfName("Metadata"))
+            .Set(PdfName.Subtype, new PdfName("XML"));
+        return new PdfStream(dictionary, XmpPacket.Write(info, _options.Language, _options.Conformance, _options.FacturX)) { Compress = false };
+    }
+
     /// <summary>The document information dictionary: each value that is set, as a text string, and always <c>/Producer</c> (L-12).</summary>
-    private static PdfDictionary InfoDictionary(PdfDocumentInfo? info)
+    private static PdfDictionary InfoDictionary(PdfDocumentInfo info)
     {
         var dictionary = new PdfDictionary();
         void Text(string key, string? value)
@@ -157,13 +188,13 @@ internal sealed class PdfDocumentWriter : IDisposable
             }
         }
 
-        Text("Title", info?.Title);
-        Text("Author", info?.Author);
-        Text("Subject", info?.Subject);
-        Text("Keywords", info?.Keywords);
-        Text("Creator", info?.Creator);
-        Text("Producer", "Maviray.Pdf " + PackageVersion.Value);
-        if (info?.CreationDate is { } date)
+        Text("Title", info.Title);
+        Text("Author", info.Author);
+        Text("Subject", info.Subject);
+        Text("Keywords", info.Keywords);
+        Text("Creator", info.Creator);
+        Text("Producer", PdfDocumentInfo.Producer);
+        if (info.CreationDate is { } date)
         {
             dictionary.Set(new PdfName("CreationDate"), PdfString.FromText(PdfDate.Format(date)));
         }

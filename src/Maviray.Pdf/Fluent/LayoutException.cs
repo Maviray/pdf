@@ -3,8 +3,8 @@ namespace Maviray.Pdf;
 /// <summary>
 /// The error a document's generation throws for content that can't be laid out: content that can never fit, a header
 /// or footer that doesn't fit in full, an element that splits across pages without drawing anything, or a page count
-/// that keeps changing the layout. The message names the innermost element that can't fit, the reason, and the space
-/// it had.
+/// that keeps changing the layout. In a document that conforms to PDF/A, also for a character its font doesn't have. The
+/// message names the innermost element it happened in, the reason, and the space it had.
 /// </summary>
 public sealed class LayoutException : Exception
 {
@@ -46,7 +46,7 @@ public sealed class LayoutException : Exception
     }
 
     /// <summary>
-    /// The path of the innermost element that can't fit: the names from the page down, such as
+    /// The path of the innermost element it happened in: the names from the page down, such as
     /// <c>Page 3 &gt; Content &gt; Column &gt; Item 2 &gt; Row &gt; Flex 1 &gt; Text</c>. <c>Document</c> when the error isn't
     /// about one element, and empty when the exception wasn't made by a layout.
     /// </summary>

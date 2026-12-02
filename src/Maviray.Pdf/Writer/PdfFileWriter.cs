@@ -11,6 +11,9 @@ namespace Maviray.Pdf.Writer;
 /// </summary>
 internal sealed class PdfFileWriter : IDisposable
 {
+    /// <summary>The most objects a PDF/A file holds (spec E-04).</summary>
+    internal const int MaxConformingObjects = 8_388_607;
+
     private const long MaxOffset = 9_999_999_999; // Ten digits: the widest offset an xref entry can hold.
 
     private readonly PdfOutput _output;
@@ -27,7 +30,8 @@ internal sealed class PdfFileWriter : IDisposable
     private bool _faulted;
 
     /// <exception cref="ArgumentException"><see cref="PdfWriterOptions.FileId"/> is set but isn't 16 bytes long.</exception>
-    /// <exception cref="ArgumentOutOfRangeException"><see cref="PdfWriterOptions.CompressionLevel"/> isn't a defined value.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><see cref="PdfWriterOptions.CompressionLevel"/> or
+    /// <see cref="PdfWriterOptions.Conformance"/> isn't a defined value.</exception>
     public PdfFileWriter(Stream destination, PdfWriterOptions options)
     {
         ArgumentNullException.ThrowIfNull(destination);
@@ -47,6 +51,11 @@ internal sealed class PdfFileWriter : IDisposable
             throw new ArgumentOutOfRangeException(nameof(options), options.CompressionLevel, "The compression level isn't a defined value.");
         }
 
+        if (!Enum.IsDefined(options.Conformance))
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), options.Conformance, "The conformance isn't a defined value.");
+        }
+
         _options = options;
         _fileId = options.FileId is null ? RandomNumberGenerator.GetBytes(16) : [.. options.FileId];
         _output = new PdfOutput(destination, hash: options.HashedFileId);
@@ -56,13 +65,23 @@ internal sealed class PdfFileWriter : IDisposable
         _output.Write([0xE2, 0xE3, 0xCF, 0xD3, (byte)'\n']);
     }
 
+    /// <summary>Whether the file conforms to PDF/A, so what it holds must too (spec E-04).</summary>
+    public bool Conforms => _options.Conformance != PdfConformance.None;
+
     /// <summary>The number of bytes written so far.</summary>
     public long Position => _output.Position;
 
     /// <summary>Hands out the next object number, so other objects can refer to it before it is written.</summary>
+    /// <exception cref="InvalidOperationException">The file is closed, or it conforms to PDF/A and already has the most
+    /// objects it may hold.</exception>
     public PdfReference Reserve()
     {
         ThrowIfClosed();
+        if (Conforms && _offsets.Count > MaxConformingObjects)
+        {
+            throw new InvalidOperationException("A PDF/A file holds at most 8,388,607 objects, and this document needs more.");
+        }
+
         _offsets.Add(-1);
         return new PdfReference(_offsets.Count - 1);
     }
@@ -100,7 +119,8 @@ internal sealed class PdfFileWriter : IDisposable
             _offsets[number] = _output.Position;
             _output.WriteInteger(number);
             _output.Write(" 0 obj\n"u8);
-            if (value is PdfStream stream && _options.CompressionLevel != CompressionLevel.NoCompression)
+            // Empty data stays as it is: the compressor would write nothing, and nothing isn't zlib data.
+            if (value is PdfStream { Compress: true, Data.IsEmpty: false } stream && _options.CompressionLevel != CompressionLevel.NoCompression)
             {
                 WriteCompressed(stream);
             }

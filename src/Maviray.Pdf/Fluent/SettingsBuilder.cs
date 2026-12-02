@@ -13,6 +13,8 @@ public sealed class SettingsBuilder
 
     internal CompressionLevel CompressionLevel { get; private set; } = CompressionLevel.Optimal;
 
+    internal PdfConformance ConformanceLevel { get; private set; }
+
     internal FontRegistry Registry { get; private set; } = FontRegistry.Default;
 
     internal Action<Diagnostic>? Handler { get; private set; }
@@ -28,7 +30,8 @@ public sealed class SettingsBuilder
         return this;
     }
 
-    /// <summary>How the content and fonts are compressed; <see cref="CompressionLevel.Optimal"/> unless set.</summary>
+    /// <summary>How the content, the fonts and the attachments are compressed; <see cref="CompressionLevel.Optimal"/> unless
+    /// set. The XMP metadata is never compressed.</summary>
     /// <param name="level">The level.</param>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="level"/> isn't a defined value.</exception>
     public SettingsBuilder Compression(CompressionLevel level)
@@ -39,6 +42,34 @@ public sealed class SettingsBuilder
         }
 
         CompressionLevel = level;
+        return this;
+    }
+
+    /// <summary>
+    /// The PDF/A standard the file conforms to; <see cref="PdfConformance.None"/> unless set, and
+    /// <see cref="PdfConformance.PdfA3b"/> for an e-invoice. A conforming file says which standard it conforms to, and carries
+    /// an sRGB profile for its colours. Saving refuses what PDF/A forbids:
+    /// <list type="bullet">
+    /// <item><description>a character its font doesn't have, with a <see cref="LayoutException"/>;</description></item>
+    /// <item><description>a page side under 3 or over 14,400 points, a text of the metadata, a language tag or an
+    /// attachment's description longer than 32,767 bytes as a PDF string, in PDF/A-2b any attachment, and in PDF/A-3b an
+    /// attachment without a date when the document has none either, with an <see cref="InvalidOperationException"/>
+    /// before anything is written;</description></item>
+    /// <item><description>a font that is damaged where the document uses it, with an
+    /// <see cref="InvalidDataException"/>;</description></item>
+    /// <item><description>more than 8,388,607 PDF objects, with an <see cref="InvalidOperationException"/>.</description></item>
+    /// </list>
+    /// </summary>
+    /// <param name="conformance">The standard.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="conformance"/> isn't a defined value.</exception>
+    public SettingsBuilder Conformance(PdfConformance conformance)
+    {
+        if (!Enum.IsDefined(conformance))
+        {
+            throw new ArgumentOutOfRangeException(nameof(conformance), conformance, "The conformance isn't a defined value.");
+        }
+
+        ConformanceLevel = conformance;
         return this;
     }
 

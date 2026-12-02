@@ -39,10 +39,12 @@ internal static class InvoiceSample
 
     public static InvoiceData Create(int itemCount = ItemCount) => new(
         "RE-2026-0042",
-        "24.11.2026",
-        new InvoiceParty("Maviray GmbH", "Hohenzollernring 72", "50672 Köln", "Tel. 0221 4711-0"),
-        new InvoiceParty("Yıldız Lojistik GmbH", "İnönü-Straße 14", "40210 Düsseldorf", "z. Hd. Ayşe Kılıç"),
+        new DateOnly(2026, 11, 24),
+        new InvoiceParty("Maviray GmbH", "Hohenzollernring 72", "50672", "Köln", "DE", "Tel. 0221 4711-0"),
+        "DE999999999",
+        new InvoiceParty("Yıldız Lojistik GmbH", "İnönü-Straße 14", "40210", "Düsseldorf", "DE", "z. Hd. Ayşe Kılıç"),
         [.. Enumerable.Range(1, itemCount).Select(Item)],
+        "DE89370400440532013000",
         "Sparkasse KölnBonn · IBAN DE89 3704 0044 0532 0130 00 · BIC COLSDE33",
         "Amtsgericht Köln HRB 99999 · USt-IdNr. DE999999999 · Geschäftsführung: Erika Mustermann");
 

@@ -16,7 +16,8 @@ internal static class InvoiceDocument
 
     private static readonly Color Grey = Color.FromHex("#666666");
 
-    public static Document Create(InvoiceData invoice, FontRegistry fonts) => Document.Create(document =>
+    /// <summary>The invoice, as an e-invoice when <paramref name="xml"/> is given. Its pages are the same either way.</summary>
+    public static Document Create(InvoiceData invoice, FontRegistry fonts, byte[]? xml = null) => Document.Create(document =>
     {
         document.Settings(settings => settings.Fonts(fonts).Deterministic());
         document.Metadata(metadata => metadata
@@ -24,6 +25,11 @@ internal static class InvoiceDocument
             .Author(invoice.Seller.Name)
             .Language("de-DE")
             .CreationDate(new DateTimeOffset(2026, 11, 24, 9, 0, 0, TimeSpan.FromHours(1))));
+        if (xml is not null)
+        {
+            document.EInvoice(xml);
+        }
+
         document.Page(page =>
         {
             page.Size(PageSize.A4);

@@ -25,6 +25,12 @@ internal sealed class PdfStream : PdfObject
 
     public ReadOnlyMemory<byte> Data { get; }
 
+    /// <summary>
+    /// Whether the file writer may compress the data (spec D-08). False for the XMP metadata, which tools find by scanning
+    /// the file for its packet (E-02).
+    /// </summary>
+    public bool Compress { get; init; } = true;
+
     /// <exception cref="InvalidOperationException">The dictionary gained <c>/Length</c> or <c>/Filter</c> after the stream
     /// was created; writing it would duplicate the key.</exception>
     public override void WriteTo(PdfOutput output) => WriteEncoded(output, Data.Span, filter: null);

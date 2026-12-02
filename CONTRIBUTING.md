@@ -43,7 +43,19 @@ The tests check every PDF they generate with tools we didn't write: `qpdf --chec
 - macOS: `brew install qpdf poppler`, and `pip install fonttools`
 - Windows: install qpdf and poppler, put their `bin` folders on `PATH`, and run `pip install fonttools`.
 
-A check whose tool isn't installed is skipped, with a message naming the tool. CI installs all three and sets `MAVIRAY_PDF_REQUIRE_VALIDATORS=true`, which turns a missing tool into a failure. Set it yourself to make sure nothing was skipped.
+They check PDF/A files with [veraPDF](https://verapdf.org), a Java program:
+
+- Download [`greenfield-apps-1.28.2.jar`](https://repo1.maven.org/maven2/org/verapdf/apps/greenfield-apps/1.28.2/greenfield-apps-1.28.2.jar) from Maven Central. Its SHA-256 is `687d4d8bcfec48c9f7e931cf78ed061f1eeccfba55d4cdc000ba9b4d8aa46ce6`.
+- Set `MAVIRAY_PDF_VERAPDF` to its path, and have Java 21 in `JAVA_HOME` or on `PATH`.
+- veraPDF is under the GPL 3 or the MPL 2. The tests run it as a program, and it is part of no package.
+
+They check e-invoices with [Mustang](https://www.mustangproject.org), another Java program:
+
+- Download [`Mustang-CLI-2.26.0.jar`](https://repo1.maven.org/maven2/org/mustangproject/Mustang-CLI/2.26.0/Mustang-CLI-2.26.0.jar) from Maven Central. Its SHA-256 is `42d7868cb68264874a7b8cab4c3587b03b23ccc7cd72373da917f66758bb9736`.
+- Set `MAVIRAY_PDF_MUSTANG` to its path. It runs on the same Java.
+- Mustang is under the Apache License 2.0, and part of no package either.
+
+A check whose tool isn't installed is skipped, with a message naming the tool. CI installs all five and sets `MAVIRAY_PDF_REQUIRE_VALIDATORS=true`, which turns a missing tool into a failure. Set it yourself to make sure nothing was skipped.
 
 The generated PDFs and their renders are saved under the test output folder, in `generated/`, and CI uploads them as the `generated-pdfs` artifact of each pull request.
 
@@ -66,6 +78,14 @@ The text engine's Unicode tables are generated from the Unicode Character Databa
   ```
 
 - **Allocations** are measured only in an optimized build, so run `dotnet test -c Release` to include that test.
+
+## The sRGB profile
+
+A PDF/A file carries an ICC profile, `src/Maviray.Pdf/Writer/sRGB.icc`, which the library holds as a resource. It is our own: `tests/Maviray.Pdf.Tests/Writer/SrgbProfileCalculator.cs` calculates it, and a test fails if the committed file differs. To rewrite it after changing the calculation, run the test with the variable set, then build and test again without it:
+
+```bash
+MAVIRAY_PDF_WRITE_ICC_PROFILE=true dotnet test --project tests/Maviray.Pdf.Tests --filter-class "Maviray.Pdf.Tests.Writer.SrgbProfileTests"
+```
 
 ## Test data and fonts
 

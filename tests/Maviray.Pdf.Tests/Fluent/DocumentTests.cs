@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
@@ -171,6 +172,41 @@ public sealed class DocumentTests
         Assert.Equal("Fatura – Счёт № 42", info["Title"]);
         Assert.Equal("Maviray GmbH", info["Author"]);
         Assert.Contains("/Lang (tr-TR)", Latin1(File.ReadAllBytes(path)), StringComparison.Ordinal);
+    }
+
+    // Through the public API, deterministic or not, with the date only when the Info dictionary has one.
+    [Fact]
+    public void EveryDocumentCarriesItsMetadataAsXmp()
+    {
+        var date = new DateTimeOffset(2026, 11, 23, 14, 5, 0, TimeSpan.FromHours(1));
+        var path = GeneratedFiles.Save(Hello(title: "Fatura – Счёт № 42", language: "tr-TR").ToBytes());
+
+        var metadata = Poppler.Metadata(path);
+
+        Assert.Contains(">Fatura – Счёт № 42<", metadata, StringComparison.Ordinal);
+        Assert.Contains(">Maviray GmbH<", metadata, StringComparison.Ordinal);
+        Assert.Contains("<rdf:li>tr-TR</rdf:li>", metadata, StringComparison.Ordinal);
+        Assert.Contains("<xmp:CreateDate>", Latin1(Hello().ToBytes()), StringComparison.Ordinal);
+        Assert.DoesNotContain("CreateDate", Latin1(Hello(deterministic: true).ToBytes()), StringComparison.Ordinal);
+        Assert.Contains("<xmp:CreateDate>2026-11-23T14:05:00+01:00<", Latin1(Hello(deterministic: true, date: date).ToBytes()), StringComparison.Ordinal);
+    }
+
+    // The whole file, under another calendar.
+    [Fact]
+    public void TheCultureChangesNothingInDeterministicMode()
+    {
+        var date = new DateTimeOffset(2026, 11, 23, 14, 5, 0, TimeSpan.FromHours(1));
+        var expected = Hello(deterministic: true, date: date).ToBytes();
+        var before = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = new CultureInfo("th-TH");
+            Assert.Equal(expected, Hello(deterministic: true, date: date).ToBytes());
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = before;
+        }
     }
 
     [Fact]

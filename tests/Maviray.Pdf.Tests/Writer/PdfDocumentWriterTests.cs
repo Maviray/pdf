@@ -17,8 +17,9 @@ public sealed class PdfDocumentWriterTests
         Assert.Equal(
             "2 0 obj\n<</Type /Page /Parent 1 0 R /MediaBox [0 0 595.2756 841.8898] /Resources <<>>>>\nendobj\n",
             file.ObjectText(2));
-        Assert.Equal("3 0 obj\n<</Type /Catalog /Pages 1 0 R>>\nendobj\n", file.ObjectText(3));
-        Assert.Contains("/Root 3 0 R", file.Trailer, StringComparison.Ordinal);
+        Assert.StartsWith("3 0 obj\n<</Type /Metadata /Subtype /XML /Length ", file.ObjectText(3), StringComparison.Ordinal);
+        Assert.Equal("4 0 obj\n<</Type /Catalog /Pages 1 0 R /Metadata 3 0 R>>\nendobj\n", file.ObjectText(4));
+        Assert.Contains("/Root 4 0 R", file.Trailer, StringComparison.Ordinal);
     }
 
     [Fact]

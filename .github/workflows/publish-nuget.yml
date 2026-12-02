@@ -90,6 +90,9 @@ jobs:
           pdftoppm -v
           python3 -c "import fontTools; print('fontTools', fontTools.version)"
 
+      - name: Install veraPDF and Mustang
+        uses: ./.github/actions/install-java-validators
+
       - name: Test
         env:
           MAVIRAY_PDF_REQUIRE_VALIDATORS: true
