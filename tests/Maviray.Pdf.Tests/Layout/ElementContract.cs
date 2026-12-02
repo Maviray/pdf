@@ -22,10 +22,13 @@ internal static class ElementContract
 {
     private const int MaxPages = 10_000;
 
-    public static void Check(Func<Element> make, params Size[] sizes)
+    public static void Check(Func<Element> make, params Size[] sizes) => Check(make, new PageContext(1, 1, isRenderPass: true), sizes);
+
+    /// <summary>Checks the contract on <paramref name="page"/>, such as one with keep-together relaxed.</summary>
+    public static void Check(Func<Element> make, PageContext page, params Size[] sizes)
     {
         ArgumentNullException.ThrowIfNull(make);
-        var page = new PageContext(1, 1, isRenderPass: true);
+        ArgumentNullException.ThrowIfNull(page);
         if (sizes.Length > 0)
         {
             CheckInfiniteWidth(make(), new Size(double.PositiveInfinity, sizes[0].Height), page);

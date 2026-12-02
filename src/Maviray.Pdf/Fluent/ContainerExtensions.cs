@@ -385,6 +385,36 @@ public static class ContainerExtensions
     /// <param name="container">The container to fill.</param>
     public static void PageBreak(this IContainer container) => ContainerSlot.Of(container).Set(new PageBreakNode());
 
+    /// <summary>
+    /// Keeps the content together: when it doesn't fit in the rest of the page, it moves to the next page whole. Content
+    /// that no page can hold splits anyway, and raises the diagnostic <see cref="DiagnosticKind.KeepTogetherBroken"/>.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <returns>The container of the content.</returns>
+    public static IContainer KeepTogether(this IContainer container) => Wrap(container, new KeepTogetherNode()).Slot;
+
+    /// <summary>
+    /// Starts the content on the next page unless at least this height is left on this one, or the whole content fits in
+    /// less. When no page has that height, it starts anyway, and raises the diagnostic
+    /// <see cref="DiagnosticKind.KeepTogetherBroken"/>.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="height">The height in points.</param>
+    /// <returns>The container of the content.</returns>
+    public static IContainer RequireSpace(this IContainer container, double height) => RequireSpace(container, height, Unit.Point);
+
+    /// <summary>
+    /// Starts the content on the next page unless at least this height is left on this one, or the whole content fits in
+    /// less. When no page has that height, it starts anyway, and raises the diagnostic
+    /// <see cref="DiagnosticKind.KeepTogetherBroken"/>.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="height">The height.</param>
+    /// <param name="unit">Its unit.</param>
+    /// <returns>The container of the content.</returns>
+    public static IContainer RequireSpace(this IContainer container, double height, Unit unit) =>
+        Wrap(container, new RequireSpaceNode(Units.ToPoints(height, unit, nameof(height)))).Slot;
+
     /// <summary>The text style everything inside inherits, over the one inherited from outside.</summary>
     /// <param name="container">The container to fill.</param>
     /// <param name="configure">Sets values on an empty style and returns it.</param>

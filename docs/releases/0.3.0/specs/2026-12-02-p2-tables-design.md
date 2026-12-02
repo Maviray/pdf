@@ -195,6 +195,10 @@ Errors otherwise follow L-05. Fixed columns that are too wide give, for example,
 
 Their names in paths are `KeepTogether` and `RequireSpace`. Wrapped around a table, `KeepTogether` moves the whole table to a page it fits on.
 
+- Their `None` has the element as its source and its space, and no reason. On a page where nothing is drawn, the relaxed measurement replaces it (P2.8 plan, ruling 6).
+- `RequireSpace` compares its height with the space within L-03's tolerance.
+- Before the child has drawn anything, a `RequireSpace` that has its height and a child that splits short of it takes that height, up to the space, as `MinHeight` does. Containers draw an item at the height it measured, and there it must measure the same (L-03; P2.8 review).
+
 ### TB-08 When content can't be kept together
 
 The paging loop (L-04, step 3) gains one step. When the content is `None` on a page where it has drawn nothing, the page is measured again with keep-together relaxed: every `KeepTogether` and `RequireSpace` on it acts as its child.
@@ -202,6 +206,14 @@ The paging loop (L-04, step 3) gains one step. When the content is `None` on a p
 - If the content is still `None`, it can never fit, and L-04's error stands.
 - Otherwise the page is drawn relaxed. Each `KeepTogether` whose child splits there, and each `RequireSpace` that has less than its height there, raises the diagnostic `KeepTogetherBroken` (L-14) once, in the render pass, with its path and page.
 - Relaxing lasts one page.
+
+How it is built (P2.8 plan and review):
+- Relaxing is a property of the page the elements are measured and drawn on. Only the content is measured and drawn relaxed: the header and footer fit in full either way (rulings 1 and 2).
+- Each element raises the diagnostic from its first draw on the relaxed page (ruling 3).
+- A `RequireSpace` raises it only where it would have been `None`: with less than its height and a child that doesn't fit fully, judged at the size it is drawn at (ruling 4).
+- The messages are `its content doesn't fit on one page, so it splits across pages.` and `it requires 900 pt, more than the page has for it, so its content starts here anyway.` (ruling 5).
+- Content that no page can hold, below other content, first moves to the next page, and splits there. A page where something was drawn isn't relaxed, so what was above it is left alone on its page.
+- Relaxing every level at once also splits a `KeepTogether` or `RequireSpace` nested in an oversized one, though it would fit on the next page, and reports it. This is a known limitation, recorded in the P2.8 log.
 
 This makes the design document's "falls back to splitting and logs a warning" exact. It relaxes only where the alternative is an error, and at every level of nesting at once. It needs no state in the elements, so `Measure` stays free of side effects (L-03).
 

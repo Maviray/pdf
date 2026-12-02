@@ -48,6 +48,7 @@ static class Maviray.Pdf.ContainerExtensions
   static Maviray.Pdf.IContainer DefaultTextStyle(this Maviray.Pdf.IContainer container, System.Func<Maviray.Pdf.TextStyle, Maviray.Pdf.TextStyle> configure)
   static Maviray.Pdf.IContainer Height(this Maviray.Pdf.IContainer container, double height)
   static Maviray.Pdf.IContainer Height(this Maviray.Pdf.IContainer container, double height, Maviray.Pdf.Unit unit)
+  static Maviray.Pdf.IContainer KeepTogether(this Maviray.Pdf.IContainer container)
   static Maviray.Pdf.IContainer MaxHeight(this Maviray.Pdf.IContainer container, double height)
   static Maviray.Pdf.IContainer MaxHeight(this Maviray.Pdf.IContainer container, double height, Maviray.Pdf.Unit unit)
   static Maviray.Pdf.IContainer MaxWidth(this Maviray.Pdf.IContainer container, double width)
@@ -70,6 +71,8 @@ static class Maviray.Pdf.ContainerExtensions
   static Maviray.Pdf.IContainer PaddingTop(this Maviray.Pdf.IContainer container, double top, Maviray.Pdf.Unit unit)
   static Maviray.Pdf.IContainer PaddingVertical(this Maviray.Pdf.IContainer container, double vertical)
   static Maviray.Pdf.IContainer PaddingVertical(this Maviray.Pdf.IContainer container, double vertical, Maviray.Pdf.Unit unit)
+  static Maviray.Pdf.IContainer RequireSpace(this Maviray.Pdf.IContainer container, double height)
+  static Maviray.Pdf.IContainer RequireSpace(this Maviray.Pdf.IContainer container, double height, Maviray.Pdf.Unit unit)
   static Maviray.Pdf.IContainer Width(this Maviray.Pdf.IContainer container, double width)
   static Maviray.Pdf.IContainer Width(this Maviray.Pdf.IContainer container, double width, Maviray.Pdf.Unit unit)
   static Maviray.Pdf.TextSpanBuilder Text(this Maviray.Pdf.IContainer container, string text)
@@ -90,6 +93,7 @@ sealed class Maviray.Pdf.Diagnostic
   string Message { get; }
 enum Maviray.Pdf.DiagnosticKind : int
   FontFaceSubstituted = 1
+  KeepTogetherBroken = 2
   MissingGlyph = 0
 sealed class Maviray.Pdf.Document
   byte[] ToBytes()
