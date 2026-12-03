@@ -266,14 +266,8 @@ internal sealed class PngImage : RasterImage
         }
 
         var entries = palette is null ? 0 : palette.Length / 3;
-        PngRows.Read(header, imageData, (pass, _, row) =>
-        {
-            if (header.ColourType == 3)
-            {
-                var width = header.Interlaced ? Adam7.PassSize(pass, header.Width, header.Height).Width : header.Width;
-                CheckIndices(header.BitDepth, row, width, entries);
-            }
-        });
+        // The data is checked as it inflates, and a palette's indices as its rows are unfiltered (ruling 5).
+        PngRows.Read(header, imageData, null, entries);
 
         return new PngImage(
             Convert.ToHexStringLower(SHA256.HashData(file)),
@@ -283,20 +277,6 @@ internal sealed class PngImage : RasterImage
             palette ?? [],
             transparency,
             imageData);
-    }
-
-    // Each of the row's pixels, unpacked from its bits; the padding bits after the last are ignored.
-    private static void CheckIndices(int depth, ReadOnlySpan<byte> row, int width, int entries)
-    {
-        for (var i = 0; i < width; i++)
-        {
-            var bit = i * depth;
-            var index = depth == 8 ? row[i] : (row[bit / 8] >> (8 - depth - (bit % 8))) & ((1 << depth) - 1);
-            if (index >= entries)
-            {
-                throw Damaged($"a pixel's palette index {index} is past its palette's last, {entries - 1}");
-            }
-        }
     }
 
     private static PngHeader ReadHeader(ReadOnlySpan<byte> data)

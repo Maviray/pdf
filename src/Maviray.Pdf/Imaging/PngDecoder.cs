@@ -24,11 +24,19 @@ internal static class PngDecoder
             ? new byte[checked(header.Width * header.Height * sampleBytes)]
             : transparency.Length > 0 ? new byte[checked(header.Width * header.Height)] : null;
 
+        // Each pass's width, worked out once, not once a row.
+        var widths = new int[Adam7.Passes];
+        for (var pass = 0; pass < Adam7.Passes; pass++)
+        {
+            widths[pass] = header.Interlaced ? Adam7.PassSize(pass, header.Width, header.Height).Width : header.Width;
+        }
+
         PngRows.Read(header, image.ImageData, (pass, row, data) =>
         {
-            var (width, y, first, step) = header.Interlaced
-                ? (Adam7.PassSize(pass, header.Width, header.Height).Width, Adam7.FirstRow(pass) + (row * Adam7.RowStep(pass)), Adam7.FirstColumn(pass), Adam7.ColumnStep(pass))
-                : (header.Width, row, 0, 1);
+            var width = widths[pass];
+            var (y, first, step) = header.Interlaced
+                ? (Adam7.FirstRow(pass) + (row * Adam7.RowStep(pass)), Adam7.FirstColumn(pass), Adam7.ColumnStep(pass))
+                : (row, 0, 1);
             for (var i = 0; i < width; i++)
             {
                 var x = first + (i * step);

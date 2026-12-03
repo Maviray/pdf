@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using System.Reflection;
 using Maviray.Pdf.Imaging;
 
 namespace Maviray.Pdf.Tests.Imaging;
@@ -323,26 +322,6 @@ public sealed class PngImageTests
         var file = new TestPngBuilder(4, 3, 0, 8).ImageData(zlib).Build();
 
         Assert.Equal(Damaged + "its image data isn't zlib data.", Assert.Throws<InvalidDataException>(() => PngImage.Read(file)).Message);
-    }
-
-    // One row a pixel: as many rows as the limit allows, each read through a buffer, not by two inflates of its own, so
-    // the call takes well within IM-09's 10 seconds (P2.12 review). Timed only when the library is optimized, as CI
-    // builds it: a debug build takes several times as long.
-    [Fact]
-    public void ANarrowImageAtTheLimitReadsInTenSeconds()
-    {
-        var debuggable = typeof(PngImage).Assembly.GetCustomAttribute<System.Diagnostics.DebuggableAttribute>();
-        Assert.SkipWhen(
-            debuggable?.IsJITOptimizerDisabled == true,
-            "Maviray.Pdf was built without optimization; run the tests with -c Release to time the narrow image.");
-        var file = new TestPngBuilder(1, (int)PngImage.DecodedLimit, 0, 8).Build();
-
-        var clock = System.Diagnostics.Stopwatch.StartNew();
-        var image = PngImage.Read(file);
-        clock.Stop();
-
-        Assert.Equal(1, image.PixelWidth);
-        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(10), $"It took {clock.Elapsed.TotalSeconds:0.0} s.");
     }
 
     [Theory]

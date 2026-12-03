@@ -4,17 +4,27 @@ using System.Runtime.InteropServices;
 namespace Maviray.Pdf.Imaging;
 
 /// <summary>
-/// Inflates a PNG's image data and unfilters its rows, pass by pass, keeping only the row before (P2.12 plan). The call's
-/// check and the decoder both read the rows through it. Inflating goes through a buffer, and stops one byte past the
-/// last row: a byte there is damage, and its absence means the zlib stream ended, with its Adler-32 checked (ruling 4).
+/// Inflates a PNG's image data and unfilters its rows, pass by pass, keeping only a block of rows and the row before it
+/// (P2.12 plan). The call's check and the decoder both read the rows through it. Rows are taken a block of about 64 KiB
+/// at a time and unfiltered in one loop, so a row of one pixel costs a few operations, not calls (P2.12 review).
+/// Inflating stops one byte past the last row: a byte there is damage, and its absence means the zlib stream ended,
+/// with its Adler-32 checked (ruling 4).
 /// </summary>
 internal static class PngRows
 {
     /// <exception cref="InvalidDataException">The data isn't zlib data, ends early, runs past the last row, or has a row
     /// with an unknown filter type.</exception>
-    public static void Read(PngHeader header, ReadOnlyMemory<byte> zlib, RowAction each)
+    /// <param name="header">The image's header.</param>
+    /// <param name="zlib">Its joined image data.</param>
+    /// <param name="each">What to do with each row, or null to check the data only.</param>
+    /// <param name="paletteEntries">For the call's check of a palette image, its palette's entries: each pixel's index is
+    /// checked against them as its row is unfiltered. 0 checks no index.</param>
+    /// <exception cref="InvalidDataException">The data isn't zlib data, ends early, runs past the last row, has a row with
+    /// an unknown filter type, or has a palette index past the palette's end.</exception>
+    public static void Read(PngHeader header, ReadOnlyMemory<byte> zlib, RowAction? each, int paletteEntries = 0)
     {
-        ArgumentNullException.ThrowIfNull(each);
+        // A palette with every entry its bit depth indexes can't be indexed past its end.
+        var checksIndices = paletteEntries > 0 && paletteEntries < 1 << header.BitDepth;
         CheckZlibHeader(zlib.Span);
         using var compressed = MemoryMarshal.TryGetArray(zlib, out var segment)
             ? new MemoryStream(segment.Array!, segment.Offset, segment.Count, writable: false)
@@ -40,26 +50,42 @@ internal static class PngRows
                 continue;
             }
 
-            // A line is a row's filter byte and its bytes, read in one piece.
+            // A line is a row's filter byte and its bytes. A block holds whole lines, and the row above the block's first
+            // is kept apart.
             var length = checked((int)header.RowBytes(width));
-            var previous = new byte[length + 1];
-            var current = new byte[length + 1];
-            for (var row = 0; row < height; row++)
+            var line = length + 1;
+            var perBlock = Math.Max(1, (1 << 16) / line);
+            var block = new byte[perBlock * line];
+            var above = new byte[length];
+            for (var first = 0; first < height; first += perBlock)
             {
-                rowNumber++;
-                if (!inflated.Take(current))
+                var count = Math.Min(perBlock, height - first);
+                var lines = block.AsSpan(0, count * line);
+                if (!inflated.Take(lines))
                 {
                     throw Damaged("its image data ends before its last row");
                 }
 
-                if (current[0] > 4)
+                for (var i = 0; i < count; i++)
                 {
-                    throw Damaged($"its row {rowNumber} has filter type {current[0]}, and PNG's are 0 to 4");
+                    rowNumber++;
+                    var filter = lines[i * line];
+                    if (filter > 4)
+                    {
+                        throw Damaged($"its row {rowNumber} has filter type {filter}, and PNG's are 0 to 4");
+                    }
+
+                    var row = lines.Slice((i * line) + 1, length);
+                    Unfilter(filter, row, i == 0 ? above : lines.Slice(((i - 1) * line) + 1, length), header.BytesPerPixel);
+                    if (checksIndices)
+                    {
+                        CheckIndices(header.BitDepth, row, width, paletteEntries);
+                    }
+
+                    each?.Invoke(pass, first + i, row);
                 }
 
-                Unfilter(current[0], current.AsSpan(1), previous.AsSpan(1), header.BytesPerPixel);
-                each(pass, row, current.AsSpan(1));
-                (previous, current) = (current, previous);
+                lines.Slice(((count - 1) * line) + 1, length).CopyTo(above);
             }
         }
 
@@ -68,6 +94,34 @@ internal static class PngRows
             throw Damaged("its image data runs past its last row");
         }
     }
+
+    // Each of the row's pixels, unpacked from its bits; the padding bits after the last are ignored.
+    private static void CheckIndices(int depth, ReadOnlySpan<byte> row, int width, int entries)
+    {
+        if (depth == 8)
+        {
+            var past = row[..width].IndexOfAnyInRange((byte)entries, byte.MaxValue);
+            if (past >= 0)
+            {
+                throw PastPalette(row[past], entries);
+            }
+
+            return;
+        }
+
+        for (var i = 0; i < width; i++)
+        {
+            var bit = i * depth;
+            var index = (row[bit / 8] >> (8 - depth - (bit % 8))) & ((1 << depth) - 1);
+            if (index >= entries)
+            {
+                throw PastPalette(index, entries);
+            }
+        }
+    }
+
+    private static InvalidDataException PastPalette(int index, int entries) =>
+        Damaged($"a pixel's palette index {index} is past its palette's last, {entries - 1}");
 
     private static (int Width, int Height) Size(PngHeader header, int pass) =>
         header.Interlaced ? Adam7.PassSize(pass, header.Width, header.Height) : (header.Width, header.Height);
@@ -82,21 +136,39 @@ internal static class PngRows
         }
     }
 
-    private static void Unfilter(byte filter, Span<byte> row, ReadOnlySpan<byte> previous, int bytesPerPixel)
+    // PNG's five filters, a loop each, so the filter is chosen once a row, not once a byte.
+    private static void Unfilter(byte filter, Span<byte> row, ReadOnlySpan<byte> above, int bytesPerPixel)
     {
-        for (var i = 0; i < row.Length; i++)
+        switch (filter)
         {
-            int left = i >= bytesPerPixel ? row[i - bytesPerPixel] : 0;
-            int up = previous[i];
-            int upLeft = i >= bytesPerPixel ? previous[i - bytesPerPixel] : 0;
-            row[i] += filter switch
-            {
-                1 => (byte)left,
-                2 => (byte)up,
-                3 => (byte)((left + up) / 2),
-                4 => (byte)Paeth(left, up, upLeft),
-                _ => 0,
-            };
+            case 1:
+                for (var i = bytesPerPixel; i < row.Length; i++)
+                {
+                    row[i] += row[i - bytesPerPixel];
+                }
+
+                break;
+            case 2:
+                for (var i = 0; i < row.Length; i++)
+                {
+                    row[i] += above[i];
+                }
+
+                break;
+            case 3:
+                for (var i = 0; i < row.Length; i++)
+                {
+                    row[i] += (byte)(((i >= bytesPerPixel ? row[i - bytesPerPixel] : 0) + above[i]) / 2);
+                }
+
+                break;
+            case 4:
+                for (var i = 0; i < row.Length; i++)
+                {
+                    row[i] += (byte)(i >= bytesPerPixel ? Paeth(row[i - bytesPerPixel], above[i], above[i - bytesPerPixel]) : above[i]);
+                }
+
+                break;
         }
     }
 
