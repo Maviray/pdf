@@ -2,11 +2,15 @@
 
 **Status:** in progress, updated 2026-12-03.
 
-Release 0.4.0 carries the third part of phase P2 of the [design document](../../design/Maviray.Pdf-Design-Document.md): JPEG and PNG images, and the fuzzing of the library's parsers. Work items become GitHub issues when the spec is approved.
+Release 0.4.0 carries the third part of phase P2 of the [design document](../../design/Maviray.Pdf-Design-Document.md): JPEG and PNG images, and the fuzzing of the library's parsers. Work items are GitHub issues in the milestone [v0.4.0](https://github.com/Maviray/pdf/milestone/4).
 
 | Work item | Scope | Status |
 | --- | --- | --- |
-| P2 images spec | Design of P2 Images and its four work items | Proposed, 2026-12-03. Design: [P2 Images](specs/2026-12-03-p2-images-design.md) |
+| P2 images spec | Design of P2 Images and its four work items | Approved, 2026-12-03, in [#82](https://github.com/Maviray/pdf/pull/82). Design: [P2 Images](specs/2026-12-03-p2-images-design.md) |
+| [#83](https://github.com/Maviray/pdf/issues/83) P2.11 | Image and JPEG | Open |
+| [#84](https://github.com/Maviray/pdf/issues/84) P2.12 | PNG | Open |
+| [#85](https://github.com/Maviray/pdf/issues/85) P2.13 | Parser fuzzing | Open |
+| [#86](https://github.com/Maviray/pdf/issues/86) P2.14 | Invoice gate with a logo | Open |
 
 Before the release:
 
