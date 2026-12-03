@@ -70,3 +70,4 @@ The maintainer approved the spec and the plan on 2026-12-03. The spec's pull req
   - stray bytes between header segments are refused, where libjpeg and browsers resync with a warning.
 - **Full suite** on `97e3cf3`, in Release with every validator required, Pillow among them: 2,157 of 2,157.
 - **The release index** gets #83's row once #82, which creates it, is merged into `develop`, and `develop` into this branch.
+- **CI run [47029913212](https://github.com/Maviray/pdf/actions/runs/47029913212)** on `675af1d`, the pull request's first run, passed 2,157 of 2,157 tests, and the text tests without ICU 306 of 306. Ubuntu's Pillow is 12.1.1, where the images were made with 13.0.0, and the sampler's checks pass with both. Its hello-world, fonts, text, invoice and e-invoice gate files have the SHA-256 values of the 0.3.0 index.
