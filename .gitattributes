@@ -8,6 +8,10 @@
 # NUL bytes for text, which is why the type is pinned here.
 *.pdf   binary
 
+# Test images are compared byte for byte with recorded checksums (P2.11 plan, Task 5).
+*.jpg   binary
+*.png   binary
+
 # ICC profiles. A test compares the committed one byte for byte.
 *.icc   binary
 

@@ -1,4 +1,5 @@
 using Maviray.Pdf.Drawing;
+using Maviray.Pdf.Imaging;
 using Maviray.Pdf.Layout;
 using Maviray.Pdf.Writer;
 
@@ -30,7 +31,9 @@ public sealed class Document
     /// holds what the standard it conforms to forbids: see <see cref="SettingsBuilder.Conformance"/>.</exception>
     /// <exception cref="LayoutException">Content can't be laid out, or a character isn't in its font and the document
     /// conforms to PDF/A. Whatever was written before stays in the stream.</exception>
-    /// <exception cref="InvalidDataException">A font is damaged. Whatever was written before stays in the stream.</exception>
+    /// <exception cref="InvalidDataException">A font is damaged, or an image the compose callback reads. Whatever was
+    /// written before stays in the stream.</exception>
+    /// <exception cref="NotSupportedException">The compose callback reads an image the library can't draw.</exception>
     public void Save(Stream output)
     {
         ArgumentNullException.ThrowIfNull(output);
@@ -48,7 +51,8 @@ public sealed class Document
     /// holds what the standard it conforms to forbids: see <see cref="SettingsBuilder.Conformance"/>.</exception>
     /// <exception cref="LayoutException">Content can't be laid out, or a character isn't in its font and the document
     /// conforms to PDF/A.</exception>
-    /// <exception cref="InvalidDataException">A font is damaged.</exception>
+    /// <exception cref="InvalidDataException">A font is damaged, or an image the compose callback reads.</exception>
+    /// <exception cref="NotSupportedException">The compose callback reads an image the library can't draw.</exception>
     /// <exception cref="IOException">The file can't be written or moved.</exception>
     public void Save(string path)
     {
@@ -76,7 +80,8 @@ public sealed class Document
     /// holds what the standard it conforms to forbids: see <see cref="SettingsBuilder.Conformance"/>.</exception>
     /// <exception cref="LayoutException">Content can't be laid out, or a character isn't in its font and the document
     /// conforms to PDF/A.</exception>
-    /// <exception cref="InvalidDataException">A font is damaged.</exception>
+    /// <exception cref="InvalidDataException">A font is damaged, or an image the compose callback reads.</exception>
+    /// <exception cref="NotSupportedException">The compose callback reads an image the library can't draw.</exception>
     public byte[] ToBytes()
     {
         using var stream = new MemoryStream();
@@ -112,7 +117,8 @@ public sealed class Document
 
         var settings = builder.SettingsBuilder;
         var metadata = builder.MetadataBuilder;
-        var sets = builder.Pages.Select(page => page.Build(settings.Registry)).ToList();
+        var images = new List<RasterImage>();
+        var sets = builder.Pages.Select(page => page.Build(settings.Registry, images)).ToList();
         var info = new PdfDocumentInfo(
             metadata.TitleText,
             metadata.AuthorText,
@@ -128,7 +134,7 @@ public sealed class Document
 
         // Everything that can be refused without laying out is, before the writer touches the output (spec E-08).
         var conformance = ConformanceRules.Resolve(settings.ConformanceLevel, invoice);
-        ConformanceRules.Check(conformance, sets, info, metadata.LanguageTag, attachments, invoice);
+        ConformanceRules.Check(conformance, sets, info, metadata.LanguageTag, attachments, invoice, images);
         var options = new PdfWriterOptions
         {
             CompressionLevel = settings.CompressionLevel,
