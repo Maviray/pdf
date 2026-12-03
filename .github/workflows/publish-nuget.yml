@@ -81,14 +81,15 @@ jobs:
           dotnet build --no-restore -c "$CONFIGURATION"
           -p:Version="$VERSION" -p:AssemblyVersion="$ASSEMBLY_VERSION" -p:FileVersion="$FILE_VERSION"
 
-      # A release runs the same PDF and font checks as a pull request, and can't skip them (spec D-12, F-14).
+      # A release runs the same PDF, font and image checks as a pull request, and can't skip them (spec D-12, F-14, IM-11).
       - name: Install the PDF and font validators
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends qpdf poppler-utils python3-fonttools
+          sudo apt-get install -y --no-install-recommends qpdf poppler-utils python3-fonttools python3-pil
           qpdf --version
           pdftoppm -v
           python3 -c "import fontTools; print('fontTools', fontTools.version)"
+          python3 -c "import PIL; print('Pillow', PIL.__version__)"
 
       - name: Install veraPDF and Mustang
         uses: ./.github/actions/install-java-validators

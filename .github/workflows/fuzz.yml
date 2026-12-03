@@ -1,0 +1,116 @@
+# Fuzzes the TrueType, JPEG and PNG parsers, coverage-guided, with SharpFuzz and libFuzzer (spec IM-09).
+# The parsers' contract: a file is accepted, or refused with InvalidDataException or NotSupportedException. Anything
+# else is a finding: another exception, a crash, more than 10 seconds or 2 GB on one file. A finding fails its target
+# and is uploaded as the artifact fuzz-findings-<target>. It's fixed test first, with its file minimised into
+# tests/Maviray.Pdf.Tests/Fuzz/Corpus/<target>, where every build replays it.
+# The job isn't a required check. GitHub runs the schedule and the manual runs only from the default branch, main.
+name: Fuzz
+
+on:
+  # Each pull request that changes a parser, the harness, the corpus or this workflow, for an hour per target.
+  pull_request:
+    branches: [develop, main]
+    paths:
+      - src/Maviray.Pdf/Fonts/**
+      - src/Maviray.Pdf/Imaging/**
+      - tests/Maviray.Pdf.Fuzz/**
+      - tests/Maviray.Pdf.Tests/Fuzz/**
+      - .github/workflows/fuzz.yml
+  # Weekly, Sundays at 03:00 UTC, for 30 minutes per target.
+  schedule:
+    - cron: "0 3 * * 0"
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: Minutes to fuzz each target, from 1 to 300
+        type: number
+        default: 30
+
+permissions:
+  contents: read
+
+# A new push to the pull request cancels the run that is still fuzzing the previous one.
+concurrency:
+  group: fuzz-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  # The driver, a release asset of libfuzzer-dotnet. A re-uploaded asset fails the hash check.
+  DRIVER_URL: https://github.com/Metalnem/libfuzzer-dotnet/releases/download/v2025.05.02.0904/libfuzzer-dotnet-ubuntu
+  DRIVER_SHA256: c2c2a90d94c409a4af339a0d4f244e0442c5a5d249be0f1252ba07871f285958
+  HARNESS_OUTPUT: tests/Maviray.Pdf.Fuzz/bin/Release/net10.0
+
+jobs:
+  fuzz:
+    name: Fuzz ${{ matrix.target }}
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ github.event_name == 'pull_request' && 80 || 330 }}
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [font, jpeg, png]
+    env:
+      MINUTES: ${{ github.event_name == 'pull_request' && 60 || inputs.minutes || 30 }}
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up the .NET SDK from global.json
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Build the harness
+        run: dotnet build tests/Maviray.Pdf.Fuzz -c Release
+
+      # The tool takes the SharpFuzz package's version from Directory.Packages.props, so the instrumented code calls the
+      # runtime it was instrumented for.
+      - name: Instrument Maviray.Pdf.dll
+        run: |
+          version=$(sed -n 's/.*<PackageVersion Include="SharpFuzz" Version="\([^"]*\)".*/\1/p' Directory.Packages.props)
+          test -n "$version"
+          dotnet tool install SharpFuzz.CommandLine --version "$version" --tool-path "$RUNNER_TEMP/sharpfuzz"
+          "$RUNNER_TEMP/sharpfuzz/sharpfuzz" "$HARNESS_OUTPUT/Maviray.Pdf.dll"
+
+      - name: Download the libFuzzer driver
+        run: |
+          curl --fail --silent --show-error --location --output "$RUNNER_TEMP/libfuzzer-dotnet" "$DRIVER_URL"
+          echo "$DRIVER_SHA256  $RUNNER_TEMP/libfuzzer-dotnet" | sha256sum --check
+          chmod +x "$RUNNER_TEMP/libfuzzer-dotnet"
+
+      # libFuzzer grows a copy of the target's corpus. The driver runs the harness as a child process, which its
+      # -rss_limit_mb doesn't see, so the harness's heap has its own 2 GiB limit: past it, the harness fails with an
+      # OutOfMemoryException, and that is a finding.
+      - name: Fuzz the ${{ matrix.target }} parser
+        env:
+          TARGET: ${{ matrix.target }}
+          DOTNET_GCHeapHardLimit: "0x80000000"
+        run: |
+          if ! [[ "$MINUTES" =~ ^[0-9]+$ ]] || (( MINUTES < 1 || MINUTES > 300 )); then
+            echo "::error::minutes must be a whole number from 1 to 300, not '$MINUTES'"
+            exit 1
+          fi
+          mkdir -p fuzz/corpus fuzz/findings
+          cp -R "tests/Maviray.Pdf.Tests/Fuzz/Corpus/$TARGET/." fuzz/corpus/
+          "$RUNNER_TEMP/libfuzzer-dotnet" \
+            --target_path="$HARNESS_OUTPUT/Maviray.Pdf.Fuzz" \
+            --target_arg="$TARGET" \
+            -max_total_time=$((MINUTES * 60)) \
+            -timeout=10 \
+            -rss_limit_mb=2048 \
+            -artifact_prefix=fuzz/findings/ \
+            fuzz/corpus
+
+      - name: Upload the findings
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-findings-${{ matrix.target }}
+          path: fuzz/findings/
+          if-no-files-found: warn
+          retention-days: 30

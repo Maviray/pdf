@@ -15,7 +15,9 @@ internal sealed class ContentStreamBuilder : IDisposable
     private readonly MemoryStream _buffer = new();
     private readonly PdfOutput _output;
     private readonly FontResources? _fonts;
+    private readonly ImageResources? _images;
     private readonly List<PdfFont> _fontsUsed = [];
+    private readonly List<(PdfName Name, PdfReference Reference)> _imagesUsed = [];
     private readonly Stack<GraphicsState> _saved = new();
 
     // Every tracked value starts unknown (null), so the first setting on a page is always written. The font belongs to
@@ -31,10 +33,14 @@ internal sealed class ContentStreamBuilder : IDisposable
     {
     }
 
-    /// <summary>A builder whose fonts get their resource names from <paramref name="fonts"/>.</summary>
-    public ContentStreamBuilder(FontResources? fonts)
+    /// <summary>
+    /// A builder whose fonts get their resource names from <paramref name="fonts"/>, and its images theirs from
+    /// <paramref name="images"/>.
+    /// </summary>
+    public ContentStreamBuilder(FontResources? fonts, ImageResources? images = null)
     {
         _fonts = fonts;
+        _images = images;
         _output = new PdfOutput(_buffer, bufferSize: 4096);
     }
 
@@ -43,6 +49,12 @@ internal sealed class ContentStreamBuilder : IDisposable
 
     /// <summary>The fonts this content stream set, each once, for the page's <c>/Resources</c>.</summary>
     public IReadOnlyCollection<PdfFont> FontsUsed => _fontsUsed;
+
+    /// <summary>Whether it drew an image with a soft mask, so its page needs a transparency group (spec IM-07).</summary>
+    public bool DrewSoftMask { get; private set; }
+
+    /// <summary>The images this content stream drew, each once, for the page's <c>/Resources</c>.</summary>
+    public IReadOnlyCollection<(PdfName Name, PdfReference Reference)> ImagesUsed => _imagesUsed;
 
     /// <summary>Writes <c>q</c>: saves the graphics state, including the tracked values.</summary>
     public ContentStreamBuilder SaveState()
@@ -73,6 +85,32 @@ internal sealed class ContentStreamBuilder : IDisposable
         Operands(a, b, c, d);
         Operands(e, f);
         return Operator("cm"u8);
+    }
+
+    /// <summary>
+    /// Writes <c>Do</c> for <paramref name="image"/>, which the document writes at its first use (spec IM-07). The image
+    /// fills the unit square of the current transformation, so a <see cref="Transform"/> places it first.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">This builder has no image resources, or a path or text object is open.</exception>
+    public ContentStreamBuilder DrawImage(Imaging.RasterImage image)
+    {
+        ArgumentNullException.ThrowIfNull(image);
+        ThrowIfPathOpenOrInText("DrawImage (Do)");
+        if (_images is null)
+        {
+            throw new InvalidOperationException("This content stream has no image resources, so it can't draw an image.");
+        }
+
+        var used = _images.Use(image);
+        DrewSoftMask |= image.HasSoftMask;
+        if (!_imagesUsed.Contains(used))
+        {
+            _imagesUsed.Add(used);
+        }
+
+        used.Name.WriteTo(_output);
+        _output.WriteByte((byte)' ');
+        return Operator("Do"u8);
     }
 
     /// <summary>Writes <c>w</c>, unless <paramref name="width"/> is already the line width.</summary>

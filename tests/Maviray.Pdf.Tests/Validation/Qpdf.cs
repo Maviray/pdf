@@ -16,6 +16,20 @@ internal static class Qpdf
     }
 
     /// <summary>
+    /// Fails unless qpdf parses the whole file, every object and stream, without errors or warnings, and without decoding
+    /// any stream: through its JSON, with no stream data. A file whose JPEG data isn't real passes, where <see cref="Check"/>
+    /// decodes it and warns, so this checks files built with made-up or damaged JPEGs (P2.11 review).
+    /// </summary>
+    public static void CheckStructure(string path)
+    {
+        var result = ExternalTool.Run("qpdf", "--json=2", "--json-stream-data=none", "--decode-level=none", path);
+        if (result.ExitCode != 0)
+        {
+            Assert.Fail($"qpdf --json exited with {result.ExitCode} for {path}:\n{result.StandardError}");
+        }
+    }
+
+    /// <summary>
     /// The decoded data of stream object <paramref name="number"/> as UTF-8 text. Fails unless qpdf finds no errors and no
     /// warnings.
     /// </summary>
@@ -28,6 +42,24 @@ internal static class Qpdf
         }
 
         return result.StandardOutput;
+    }
+
+    /// <summary>
+    /// The dictionary and the raw data, as stored and not decoded, of stream object <paramref name="number"/>, through
+    /// qpdf's JSON. Fails unless qpdf finds no errors and no warnings.
+    /// </summary>
+    public static (JsonElement Dictionary, byte[] RawData) Stream(string path, int number)
+    {
+        var result = ExternalTool.Run(
+            "qpdf", "--json=2", "--json-key=qpdf", $"--json-object={number}", "--json-stream-data=inline", "--decode-level=none", path);
+        if (result.ExitCode != 0)
+        {
+            Assert.Fail($"qpdf --json-object={number} exited with {result.ExitCode} for {path}:\n{result.StandardError}");
+        }
+
+        using var json = JsonDocument.Parse(result.StandardOutput);
+        var stream = json.RootElement.GetProperty("qpdf")[1].GetProperty($"obj:{number} 0 R").GetProperty("stream");
+        return (stream.GetProperty("dict").Clone(), Convert.FromBase64String(stream.GetProperty("data").GetString()!));
     }
 
     /// <summary>

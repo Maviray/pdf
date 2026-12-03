@@ -1,0 +1,332 @@
+using System.Buffers.Binary;
+using System.Security.Cryptography;
+using Maviray.Pdf.Writer;
+
+namespace Maviray.Pdf.Imaging;
+
+/// <summary>
+/// A JPEG file, read at the call by walking its markers, without decoding its compressed data (spec IM-02).
+/// <see cref="Data"/> is what the PDF holds (IM-05): the file from <c>SOI</c> to <c>EOI</c> without the segments that
+/// carry only metadata, and with JFIF's thumbnail gone.
+/// </summary>
+internal sealed class JpegImage : RasterImage
+{
+    private JpegImage(string digest, Frame frame, int orientation, double horizontalResolution, double verticalResolution, bool holdsRgb, byte[] data)
+        : base(digest, frame.Width, frame.Height, orientation, horizontalResolution, verticalResolution)
+    {
+        Components = frame.Ids.Length;
+        HoldsRgb = holdsRgb;
+        Data = data;
+    }
+
+    /// <summary>The number of components: 1 (grey), 3 (RGB) or 4 (CMYK).</summary>
+    public int Components { get; }
+
+    /// <summary>
+    /// Whether its three components hold RGB rather than YCbCr: their ids are <c>R</c>, <c>G</c> and <c>B</c>, and it has
+    /// neither a JFIF nor an Adobe marker, which would say otherwise (IM-05).
+    /// </summary>
+    public bool HoldsRgb { get; }
+
+    /// <summary>The image's data as the PDF holds it (IM-05).</summary>
+    public ReadOnlyMemory<byte> Data { get; }
+
+    public override bool IsCmyk => Components == 4;
+
+    /// <summary>Reads <paramref name="file"/>, which must start with a JPEG's signature.</summary>
+    /// <exception cref="ArgumentNullException"><paramref name="file"/> is null.</exception>
+    /// <exception cref="NotSupportedException">The file isn't a JPEG, or is a kind that PDF can't hold.</exception>
+    /// <exception cref="InvalidDataException">The file is damaged.</exception>
+    public static new JpegImage Read(byte[] file)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        if (file.Length < 3 || file[0] != 0xFF || file[1] != 0xD8 || file[2] != 0xFF)
+        {
+            throw new NotSupportedException(NeitherJpegNorPng);
+        }
+
+        using var output = new MemoryStream(file.Length);
+        output.Write([0xFF, 0xD8]);
+        Frame? frame = null;
+        var scanned = false;
+        Jfif? jfif = null;
+        var adobe = false;
+        ExifData? exif = null;
+        var position = 2;
+        while (true)
+        {
+            // Stray bytes before a marker are skipped and left out, as libjpeg and browsers skip them (P2.11 review), and
+            // so are fill bytes (P2.11 plan, ruling 6).
+            while (position < file.Length && file[position] != 0xFF)
+            {
+                position++;
+            }
+
+            while (position < file.Length && file[position] == 0xFF)
+            {
+                position++;
+            }
+
+            if (position >= file.Length)
+            {
+                throw Damaged("it ends before its end marker");
+            }
+
+            var at = position - 1;
+            var marker = file[position++];
+            switch (marker)
+            {
+                case 0xD9:
+                    if (!scanned)
+                    {
+                        throw Damaged("it has no scan");
+                    }
+
+                    // Anything after EOI, such as a motion photo's video, is dropped.
+                    output.Write([0xFF, 0xD9]);
+                    return new JpegImage(
+                        Convert.ToHexStringLower(SHA256.HashData(file)),
+                        frame!,
+                        exif?.Orientation ?? 1,
+                        Resolution(jfif, exif).Horizontal,
+                        Resolution(jfif, exif).Vertical,
+                        frame!.HoldsRgbIds && jfif is null && !adobe,
+                        output.ToArray());
+                case 0xD8:
+                    throw Damaged($"it has a second start marker, at byte {at}");
+                case >= 0xD0 and <= 0xD7:
+                    throw Damaged($"it has a restart marker outside a scan, at byte {at}");
+                case 0x00:
+                    // A stuffed FF 00 is scan data, and outside a scan it is stray.
+                    continue;
+                case 0x01:
+                    output.Write([0xFF, 0x01]);
+                    continue;
+            }
+
+            if (position + 2 > file.Length)
+            {
+                throw Damaged($"its segment at byte {at} runs past the end of the file");
+            }
+
+            var length = BinaryPrimitives.ReadUInt16BigEndian(file.AsSpan(position));
+            if (length < 2)
+            {
+                throw Damaged($"its segment at byte {at} has a length of {length}, less than 2");
+            }
+
+            if (position + length > file.Length)
+            {
+                throw Damaged($"its segment at byte {at} runs past the end of the file");
+            }
+
+            var segment = file.AsSpan(at, length + 2);
+            var payload = file.AsSpan(position + 2, length - 2);
+            position += length;
+            switch (marker)
+            {
+                case >= 0xC0 and <= 0xCF and not 0xC4 and not 0xC8 and not 0xCC:
+                    frame = frame is null ? Frame.Read(marker, payload, at) : throw Damaged($"it has a second frame header, at byte {at}");
+                    output.Write(segment);
+                    break;
+                case 0xDA:
+                    if (frame is null)
+                    {
+                        throw Damaged($"its scan at byte {at} comes before a frame header");
+                    }
+
+                    scanned = true;
+                    output.Write(segment);
+                    position = CopyScan(file, position, output);
+                    break;
+                case 0xE0:
+                    // JFIF's own, at least 14 bytes, is kept without its thumbnail; JFXX's thumbnails go (ruling 7).
+                    if (jfif is null && payload.Length >= 14 && payload.StartsWith("JFIF\0"u8))
+                    {
+                        jfif = new Jfif(payload[7], BinaryPrimitives.ReadUInt16BigEndian(payload[8..]), BinaryPrimitives.ReadUInt16BigEndian(payload[10..]));
+                        output.Write([0xFF, 0xE0, 0x00, 0x10]);
+                        output.Write(payload[..12]);
+                        output.Write([0x00, 0x00]);
+                    }
+
+                    break;
+                case 0xEE:
+                    if (!adobe && payload.Length >= 12 && payload.StartsWith("Adobe"u8))
+                    {
+                        adobe = true;
+                        output.Write(segment);
+                    }
+
+                    break;
+                case 0xE1:
+                    if (exif is null && payload.StartsWith("Exif\0\0"u8))
+                    {
+                        exif = ExifReader.Read(payload);
+                    }
+
+                    break;
+                case >= 0xE0 and <= 0xEF or 0xFE:
+                    break;
+                default:
+                    output.Write(segment);
+                    break;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Writes the image XObject (IM-05): the frame's size and colour space at 8 bits, CMYK inverted by its
+    /// <c>/Decode</c>, RGB held as such with <c>/ColorTransform 0</c>, and <see cref="Data"/> with <c>/DCTDecode</c>.
+    /// </summary>
+    public override void Write(PdfFileWriter file, PdfReference reference)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        var dictionary = new PdfDictionary()
+            .Set(PdfName.Type, new PdfName("XObject"))
+            .Set(PdfName.Subtype, new PdfName("Image"))
+            .Set(new PdfName("Width"), new PdfInteger(PixelWidth))
+            .Set(new PdfName("Height"), new PdfInteger(PixelHeight))
+            .Set(new PdfName("ColorSpace"), new PdfName(Components switch { 1 => "DeviceGray", 3 => "DeviceRGB", _ => "DeviceCMYK" }))
+            .Set(new PdfName("BitsPerComponent"), new PdfInteger(8));
+        if (IsCmyk)
+        {
+            // CMYK JPEGs store their values inverted, as Adobe's do, and browsers and Pillow read every one so.
+            var one = new PdfInteger(1);
+            var zero = new PdfInteger(0);
+            dictionary.Set(new PdfName("Decode"), new PdfArray(one, zero, one, zero, one, zero, one, zero));
+        }
+
+        if (HoldsRgb)
+        {
+            dictionary.Set(new PdfName("DecodeParms"), new PdfDictionary().Set(new PdfName("ColorTransform"), new PdfInteger(0)));
+        }
+
+        file.Write(reference, new PdfStream(dictionary, Data) { EncodedWith = new PdfName("DCTDecode") });
+    }
+
+    /// <summary>
+    /// Copies a scan's entropy-coded data, from <paramref name="position"/> to the marker after it, and returns where that
+    /// marker's fill bytes start. A stuffed <c>FF 00</c> and a restart marker are data; fill bytes are dropped.
+    /// </summary>
+    private static int CopyScan(byte[] file, int position, MemoryStream output)
+    {
+        var start = position;
+        while (position < file.Length)
+        {
+            if (file[position] != 0xFF)
+            {
+                position++;
+                continue;
+            }
+
+            var next = position + 1;
+            while (next < file.Length && file[next] == 0xFF)
+            {
+                next++;
+            }
+
+            if (next >= file.Length)
+            {
+                break;
+            }
+
+            var code = file[next];
+            if (code == 0x00)
+            {
+                position = next + 1;
+            }
+            else if (code is >= 0xD0 and <= 0xD7)
+            {
+                output.Write(file.AsSpan(start, position - start));
+                output.Write([0xFF, code]);
+                position = next + 1;
+                start = position;
+            }
+            else
+            {
+                break;
+            }
+        }
+
+        output.Write(file.AsSpan(start, position - start));
+        return position;
+    }
+
+    /// <summary>JFIF's density when its unit is the inch or the centimetre, otherwise Exif's, otherwise 96 (IM-03).</summary>
+    private static (double Horizontal, double Vertical) Resolution(Jfif? jfif, ExifData? exif)
+    {
+        if (jfif is { Units: 1 or 2, X: > 0, Y: > 0 } density)
+        {
+            var scale = density.Units == 2 ? 2.54 : 1;
+            return (density.X * scale, density.Y * scale);
+        }
+
+        return exif is { HorizontalResolution: { } x, VerticalResolution: { } y } ? (x, y) : (96, 96);
+    }
+
+    private static InvalidDataException Damaged(string problem) => new($"The JPEG is damaged: {problem}.");
+
+    /// <summary>What a JFIF <c>APP0</c> says about the resolution.</summary>
+    private sealed record Jfif(byte Units, ushort X, ushort Y);
+
+    /// <summary>A frame header that PDF can hold (IM-02).</summary>
+    private sealed record Frame(int Width, int Height, byte[] Ids)
+    {
+        public bool HoldsRgbIds => Ids is [(byte)'R', (byte)'G', (byte)'B'];
+
+        public static Frame Read(byte marker, ReadOnlySpan<byte> payload, int at)
+        {
+            var n = marker - 0xC0;
+            if (n == 3)
+            {
+                throw new NotSupportedException("The JPEG is lossless (SOF3), which PDF can't hold.");
+            }
+
+            if (n is 5 or 6 or 7)
+            {
+                throw new NotSupportedException($"The JPEG is hierarchical (SOF{n}), which PDF can't hold.");
+            }
+
+            if (n >= 9)
+            {
+                throw new NotSupportedException($"The JPEG is arithmetic-coded (SOF{n}), which PDF can't hold.");
+            }
+
+            if (payload.Length < 6 || payload.Length != 6 + (3 * payload[5]))
+            {
+                throw Damaged($"its frame header at byte {at} doesn't match its length");
+            }
+
+            if (payload[0] != 8)
+            {
+                throw new NotSupportedException($"The JPEG has {payload[0]} bits per sample, and PDF holds 8.");
+            }
+
+            var components = payload[5];
+            if (components is not (1 or 3 or 4))
+            {
+                throw new NotSupportedException($"The JPEG has {components} components, and PDF holds 1, 3 or 4.");
+            }
+
+            var height = BinaryPrimitives.ReadUInt16BigEndian(payload[1..]);
+            var width = BinaryPrimitives.ReadUInt16BigEndian(payload[3..]);
+            if (height == 0)
+            {
+                throw new NotSupportedException("The JPEG gives its height in a DNL marker, which the library doesn't read.");
+            }
+
+            if (width == 0)
+            {
+                throw Damaged("its frame has a width of 0");
+            }
+
+            var ids = new byte[components];
+            for (var i = 0; i < components; i++)
+            {
+                ids[i] = payload[6 + (3 * i)];
+            }
+
+            return new Frame(width, height, ids);
+        }
+    }
+}

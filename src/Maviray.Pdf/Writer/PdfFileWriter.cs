@@ -120,7 +120,7 @@ internal sealed class PdfFileWriter : IDisposable
             _output.WriteInteger(number);
             _output.Write(" 0 obj\n"u8);
             // Empty data stays as it is: the compressor would write nothing, and nothing isn't zlib data.
-            if (value is PdfStream { Compress: true, Data.IsEmpty: false } stream && _options.CompressionLevel != CompressionLevel.NoCompression)
+            if (value is PdfStream { Compress: true, EncodedWith: null, Data.IsEmpty: false } stream && _options.CompressionLevel != CompressionLevel.NoCompression)
             {
                 WriteCompressed(stream);
             }

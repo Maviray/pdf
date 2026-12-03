@@ -1,7 +1,10 @@
 using System.Text;
 using System.Text.RegularExpressions;
 using Maviray.Pdf.Drawing;
+using Maviray.Pdf.Imaging;
+using Maviray.Pdf.Tests.Imaging;
 using Maviray.Pdf.Tests.Text;
+using Maviray.Pdf.Tests.Validation;
 using Maviray.Pdf.Tests.Writer;
 using Maviray.Pdf.Text;
 using Maviray.Pdf.Writer;
@@ -148,6 +151,86 @@ public sealed class PdfCanvasTests
     }
 
     private static TextLayout Layout(params TextSpan[] spans) => PreparedParagraph.Prepare(new Paragraph(spans)).Fill(1000);
+
+    // A box at (36, 36) of 32 × 48 on an 842 pt page has its bottom left at (36, 758) in PDF space (P2.11 plan, Task 2).
+    [Theory]
+    [InlineData(1, "32 0 0 48 36 758")]
+    [InlineData(2, "-32 0 0 48 68 758")]
+    [InlineData(3, "-32 0 0 -48 68 806")]
+    [InlineData(4, "32 0 0 -48 36 806")]
+    [InlineData(5, "0 -48 -32 0 68 806")]
+    [InlineData(6, "0 -48 32 0 36 806")]
+    [InlineData(7, "0 48 32 0 36 758")]
+    [InlineData(8, "0 48 -32 0 68 758")]
+    public void EachOrientationIsItsMatrix(int orientation, string matrix)
+    {
+        var image = RasterImage.Read(new TestJpegBuilder().Exif((ushort)orientation).Tables().Frame(48, 32).Scan(1).End().Build());
+
+        var file = Draw(canvas => canvas.DrawImage(image, 36, 36, 32, 48));
+
+        Assert.Contains($"q\n{matrix} cm\n/Im1 Do\nQ\n", file, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ADrawnImageIsInItsPagesResources()
+    {
+        var image = RasterImage.Read(new TestJpegBuilder().Jfif().Tables().Frame(48, 32).Scan(1, 2, 3).End().Build());
+        var bytes = PdfDocumentWriterTests.Write(document =>
+        {
+            var canvas = new PdfCanvas(document);
+            for (var page = 1; page <= 3; page++)
+            {
+                canvas.BeginPage(PageWidth, PageHeight);
+                canvas.PushOffset(10, 10);
+                if (page != 2)
+                {
+                    canvas.DrawImage(image, 0, 0, 48, 32);
+                }
+
+                canvas.PopOffset();
+                canvas.EndPage();
+            }
+        });
+
+        var pages = Regex.Matches(Latin1(bytes), "/Type /Page /Parent [^\n]*").Select(page => page.Value).ToList();
+        Assert.Equal(3, pages.Count);
+        var xobject = Regex.Match(pages[0], "/XObject <</Im1 (\\d+) 0 R>>");
+        Assert.True(xobject.Success, pages[0]);
+        Assert.Contains($"/XObject <</Im1 {xobject.Groups[1].Value} 0 R>>", pages[2], StringComparison.Ordinal);
+        Assert.DoesNotContain("/XObject", pages[1], StringComparison.Ordinal);
+        Assert.Equal(1, Count(Latin1(bytes), "/Subtype /Image"));
+        Assert.Contains("q\n48 0 0 32 10 800 cm\n/Im1 Do\nQ\n", Latin1(bytes), StringComparison.Ordinal);
+
+        // qpdf --check decodes JPEG data, and this one's scan isn't real, so qpdf parses the file without decoding it.
+        Qpdf.CheckStructure(GeneratedFiles.Save(bytes));
+    }
+
+    [Fact]
+    public void APageThatDrawsASoftMaskHasATransparencyGroup()
+    {
+        var withAlpha = RasterImage.Read(new TestPngBuilder(4, 4, 6, 8).Pixels([.. Enumerable.Range(0, 64).Select(i => (ushort)(i * 4))]).Build());
+        var opaque = RasterImage.Read(new TestPngBuilder(4, 4, 0, 8).Pixels([.. Enumerable.Range(0, 16).Select(i => (ushort)(i * 16))]).Build());
+        var bytes = PdfDocumentWriterTests.Write(document =>
+        {
+            var canvas = new PdfCanvas(document);
+            foreach (var image in new[] { withAlpha, opaque, null })
+            {
+                canvas.BeginPage(PageWidth, PageHeight);
+                if (image is not null)
+                {
+                    canvas.DrawImage(image, 10, 10, 40, 40);
+                }
+
+                canvas.EndPage();
+            }
+        });
+
+        var pages = Regex.Matches(Latin1(bytes), "/Type /Page /Parent [^\n]*").Select(page => page.Value).ToList();
+        Assert.Matches("/Resources <</XObject <</Im1 \\d+ 0 R>>>> /Group <</Type /Group /S /Transparency /CS /DeviceRGB>> /Contents ", pages[0]);
+        Assert.DoesNotContain("/Group", pages[1], StringComparison.Ordinal);
+        Assert.DoesNotContain("/Group", pages[2], StringComparison.Ordinal);
+        Qpdf.Check(GeneratedFiles.Save(bytes));
+    }
 
     /// <summary>One A4-sized page drawn by <paramref name="draw"/>, as the file's text.</summary>
     private static string Draw(Action<PdfCanvas> draw) => Latin1(PdfDocumentWriterTests.Write(document =>

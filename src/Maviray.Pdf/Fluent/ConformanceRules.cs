@@ -1,4 +1,5 @@
 using System.Globalization;
+using Maviray.Pdf.Imaging;
 using Maviray.Pdf.Layout;
 using Maviray.Pdf.Writer;
 
@@ -29,19 +30,21 @@ internal static class ConformanceRules
                 "An e-invoice is PDF/A-3b, and the document's conformance is PDF/A-2b. Leave it unset, or set PdfConformance.PdfA3b.");
     }
 
-    /// <exception cref="InvalidOperationException">A page side, a text of the metadata or an attachment is one PDF/A
-    /// doesn't allow.</exception>
+    /// <exception cref="InvalidOperationException">A page side, a text of the metadata, an attachment or an image is one
+    /// PDF/A doesn't allow.</exception>
     public static void Check(
         PdfConformance conformance,
         IReadOnlyList<PageSet> sets,
         PdfDocumentInfo info,
         string? language,
         IReadOnlyList<PdfAttachment> attachments,
-        FacturXProfile? invoice)
+        FacturXProfile? invoice,
+        IReadOnlyList<RasterImage> images)
     {
         ArgumentNullException.ThrowIfNull(sets);
         ArgumentNullException.ThrowIfNull(info);
         ArgumentNullException.ThrowIfNull(attachments);
+        ArgumentNullException.ThrowIfNull(images);
         if (conformance == PdfConformance.None)
         {
             return;
@@ -79,6 +82,17 @@ internal static class ConformanceRules
                     invoice is not null && ReferenceEquals(attachment, attachments[0])
                         ? "PDF/A-3b needs a date for the e-invoice. Set the metadata's CreationDate."
                         : $"PDF/A-3b needs a date for the attachment '{attachment.FileName}'. Set its ModificationDate, or the metadata's CreationDate.");
+            }
+        }
+
+        // PDF/A's device colours must match its sRGB OutputIntent, and colour profiles come in P4 (spec IM-08).
+        foreach (var image in images)
+        {
+            if (image.IsCmyk)
+            {
+                throw new InvalidOperationException(string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"{(conformance == PdfConformance.PdfA2b ? "PDF/A-2b" : "PDF/A-3b")} doesn't allow the CMYK JPEG of {image.PixelWidth} × {image.PixelHeight} pixels: PDF/A needs its colours to match the document's sRGB profile. Convert the image to RGB, or leave the conformance unset."));
             }
         }
     }

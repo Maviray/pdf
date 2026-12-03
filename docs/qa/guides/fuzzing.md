@@ -1,0 +1,110 @@
+# Fuzzing the parsers
+
+Status: 2026-12-03
+
+The library reads three kinds of file that come from its users: TrueType fonts, JPEGs and PNGs. Their parsers are fuzzed, coverage-guided, by [SharpFuzz](https://github.com/Metalnem/sharpfuzz) and libFuzzer, through the driver [libfuzzer-dotnet](https://github.com/Metalnem/libfuzzer-dotnet). This guide describes how that runs and what to do with a finding. The decision behind it is IM-09 in the [P2 Images spec](../../releases/0.4.0/specs/2026-12-03-p2-images-design.md).
+
+## The contract
+
+A file is accepted, or refused with `InvalidDataException` or `NotSupportedException`. Anything else is a finding: another exception, a crash, more than 10 seconds or more than 2 GB on one file.
+
+- **An image** is accepted when the call reads it and a one-page document that draws it is written. Only the read may refuse it.
+- **A font** is accepted when it loads, every lookup works, and a subset of all its glyphs builds. A damaged glyph may refuse the subset.
+
+## Where it lives
+
+| What | Where |
+| --- | --- |
+| The harness, which hands each input to one target | `tests/Maviray.Pdf.Fuzz`, outside the solution and never packed |
+| The targets `font`, `jpeg` and `png`, and the contract | `tests/Maviray.Pdf.Fuzz/FuzzTargets.cs`, which the test project compiles too |
+| The corpus: seeds (`seed-*`) and findings (`finding-*`) | `tests/Maviray.Pdf.Tests/Fuzz/Corpus/<target>` |
+| The replay of every corpus file, in every build | `FuzzCorpusTests` |
+| The CI runs | `.github/workflows/fuzz.yml` |
+
+- **The `png` target** puts every chunk's CRC right before it reads, so the fuzzer's changes reach the data.
+- **SharpFuzz's version** is in `Directory.Packages.props`. The workflow installs the `SharpFuzz.CommandLine` tool at the same version.
+- **The driver** is a release asset of libfuzzer-dotnet, tag `v2025.05.02.0904`. The workflow pins its SHA-256.
+
+## How the workflow runs
+
+- **When:**
+  - on a pull request into `develop` or `main` that changes `src/Maviray.Pdf/Fonts/**`, `src/Maviray.Pdf/Imaging/**`, the harness, the corpus or the workflow, for an hour per target;
+  - weekly, on Sundays at 03:00 UTC, for 30 minutes per target;
+  - by hand, from Actions → Fuzz → Run workflow, for 1 to 300 minutes per target.
+
+  GitHub runs the weekly and the manual runs only from the default branch, `main`.
+- **How:** the three targets run side by side on `ubuntu-latest`. Each job does the following:
+  1. builds the harness in Release;
+  2. instruments `Maviray.Pdf.dll`;
+  3. downloads the driver and checks its hash;
+  4. fuzzes a copy of its target's corpus folder with `-timeout=10` and `-rss_limit_mb=2048`.
+
+  The driver starts the harness as a child process, which its memory limit can't see. So the harness's heap has its own limit, `DOTNET_GCHeapHardLimit=0x80000000` (2 GiB). Past it, the harness throws `OutOfMemoryException`, which is a finding.
+- **A finding** fails its job, and its input is uploaded as the artifact `fuzz-findings-<target>`. The file is `crash-<hash>` for an exception or a crash, and `timeout-<hash>` for a hang. The job's log shows the exception.
+- **The job isn't a required check.** A finding it reports is fixed before the pull request merges.
+
+## Running a target locally
+
+This works on Linux and on Windows, in Git Bash. Keep the work folder outside the repository. Instrumenting changes `Maviray.Pdf.dll` in the harness's Release output in place, so instrument again after every build.
+
+```bash
+FUZZ=~/maviray-fuzz
+OUT=tests/Maviray.Pdf.Fuzz/bin/Release/net10.0
+TARGET=png   # or font, jpeg
+
+dotnet build tests/Maviray.Pdf.Fuzz -c Release
+dotnet tool install SharpFuzz.CommandLine --version 2.3.0 --tool-path "$FUZZ/tools"   # once
+"$FUZZ/tools/sharpfuzz" "$OUT/Maviray.Pdf.dll"
+
+mkdir -p "$FUZZ/corpus-$TARGET" "$FUZZ/findings"
+cp tests/Maviray.Pdf.Tests/Fuzz/Corpus/$TARGET/* "$FUZZ/corpus-$TARGET/"
+```
+
+Then download the driver, once, from the [release](https://github.com/Metalnem/libfuzzer-dotnet/releases/tag/v2025.05.02.0904), and check its SHA-256:
+
+| System | Asset | SHA-256 |
+| --- | --- | --- |
+| Linux | `libfuzzer-dotnet-ubuntu` | `c2c2a90d94c409a4af339a0d4f244e0442c5a5d249be0f1252ba07871f285958` |
+| Windows | `libfuzzer-dotnet-windows.exe` | `17af5b3f6ff4d2c57b44b9a35c13051b570eb66f0557d00015df3832709050bf` |
+
+Run it for 10 minutes. On Linux:
+
+```bash
+DOTNET_GCHeapHardLimit=0x80000000 "$FUZZ/libfuzzer-dotnet-ubuntu" \
+  --target_path="$OUT/Maviray.Pdf.Fuzz" --target_arg=$TARGET \
+  -max_total_time=600 -timeout=10 -rss_limit_mb=2048 \
+  -artifact_prefix="$FUZZ/findings/" "$FUZZ/corpus-$TARGET"
+```
+
+On Windows, run `libfuzzer-dotnet-windows.exe` with the same options, and give it the harness as a Windows path: `--target_path="$(cygpath -w "$OUT/Maviray.Pdf.Fuzz.exe")"`.
+
+The two-dash options, `--target_path` and `--target_arg`, are the driver's. The one-dash options are libFuzzer's own. libFuzzer prints `cov:` and `ft:` as it finds new paths, and `Done N runs` at the end. The harness runs only under the driver: run on its own, it takes its target's name for an input file.
+
+## Fixing a finding
+
+1. **Get the input:** download the artifact `fuzz-findings-<target>` from the failed run.
+2. **Reproduce it:** give the driver the file in place of a corpus folder. It runs the file once, prints the exception, and exits with 77:
+
+   ```bash
+   "$FUZZ/libfuzzer-dotnet-ubuntu" --target_path="$OUT/Maviray.Pdf.Fuzz" --target_arg=$TARGET crash-<hash>
+   ```
+
+3. **Minimise it:** add `-minimize_crash=1 -runs=10000 -exact_artifact_path=<minimised file>` to that command. For a timeout, add `-timeout=10` as well, so the minimised file still hangs.
+4. **Add it to the corpus** as `tests/Maviray.Pdf.Tests/Fuzz/Corpus/<target>/finding-<target>-<what it shows>`. `EveryFileKeepsTheContract` now fails with the finding's exception: that is the red test.
+   - The replay doesn't time a file. A timeout finding needs a timing test of its own.
+5. **Fix the parser.** Watch the test pass, run the whole suite, and commit, one commit per finding. A font fix doesn't change any font that loads today, so the fonts and text gate files keep their hashes (IM-10).
+
+## The seeds
+
+- The damage tests' files, from their builders;
+- three real JPEGs from the test images;
+- a PNG whose zlib header asks for a preset dictionary;
+- the four Noto Sans test fonts.
+
+`TheSeedsAreTheBuildersFiles` checks each seed byte for byte against its source. When a builder changes, write the seeds again with:
+
+```bash
+MAVIRAY_PDF_WRITE_FUZZ_SEEDS=true dotnet test tests/Maviray.Pdf.Tests -- --filter-method "Maviray.Pdf.Tests.Fuzz.FuzzCorpusTests.TheSeedsAreTheBuildersFiles"
+```
+
+No corpus file may be larger than 1 MiB, the most the driver takes. `EveryFileFitsTheDriver` checks that.

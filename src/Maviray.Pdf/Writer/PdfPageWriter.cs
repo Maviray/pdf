@@ -3,11 +3,11 @@ namespace Maviray.Pdf.Writer;
 /// <summary>The page that <see cref="PdfDocumentWriter"/> has open, with the builder for its content stream.</summary>
 internal sealed class PdfPageWriter
 {
-    internal PdfPageWriter(double width, double height, FontResources fonts)
+    internal PdfPageWriter(double width, double height, FontResources fonts, ImageResources images)
     {
         Width = width;
         Height = height;
-        Content = new ContentStreamBuilder(fonts);
+        Content = new ContentStreamBuilder(fonts, images);
     }
 
     /// <summary>The page width in points.</summary>

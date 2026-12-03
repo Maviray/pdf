@@ -3,6 +3,7 @@ using System.IO.Compression;
 using System.Runtime.CompilerServices;
 using System.Text;
 using Maviray.Pdf.Tests.Fonts;
+using Maviray.Pdf.Tests.Imaging;
 using Maviray.Pdf.Tests.Validation;
 using Maviray.Pdf.Writer;
 
@@ -65,6 +66,24 @@ public sealed class ConformanceVeraPdfTests
                 page.Size(PageSize.A5.Landscape());
                 page.Content().Text("Anhang");
             });
+        }),
+        flavour);
+
+    // Grey and RGB JPEGs, the RGB one held as such and the other turned by Exif (spec IM-08).
+    [Theory]
+    [InlineData(PdfConformance.PdfA2b, "2b")]
+    [InlineData(PdfConformance.PdfA3b, "3b")]
+    public void GreyAndRgbJpegsPass(PdfConformance conformance, string flavour) => Check(
+        Document.Create(document =>
+        {
+            document.Settings(settings => settings.Fonts(Fonts).Conformance(conformance));
+            document.Page(page => page.Content().Column(column =>
+            {
+                foreach (var name in new[] { "grey.jpg", "rgb.jpg", "rgb-ids.jpg", "orientation-6.jpg", "progressive.jpg" })
+                {
+                    column.Item().Width(48).Image(TestImages.Bytes(name));
+                }
+            }));
         }),
         flavour);
 

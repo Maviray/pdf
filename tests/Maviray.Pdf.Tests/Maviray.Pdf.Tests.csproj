@@ -24,4 +24,9 @@
     <None Update="Validation\*.py" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The fuzz targets, as source, so the corpus replay applies the fuzzer's contract without its package (spec IM-09). -->
+    <Compile Include="..\Maviray.Pdf.Fuzz\FuzzTargets.cs" Link="Fuzz\FuzzTargets.cs" />
+  </ItemGroup>
+
 </Project>

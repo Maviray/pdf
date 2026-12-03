@@ -11,6 +11,7 @@ internal sealed class PdfDocumentWriter : IDisposable
 {
     private readonly PdfFileWriter _file;
     private readonly FontResources _fonts;
+    private readonly ImageResources _images;
     private readonly PdfReference _pageTree;
     private readonly PdfWriterOptions _options;
     private readonly PdfArray _kids = [];
@@ -22,6 +23,7 @@ internal sealed class PdfDocumentWriter : IDisposable
         _options = options ?? new PdfWriterOptions();
         _file = new PdfFileWriter(output, _options);
         _fonts = new FontResources(_file);
+        _images = new ImageResources(_file);
 
         // Reserved first, so every page dictionary can name its /Parent as soon as it is written.
         _pageTree = _file.Reserve();
@@ -51,7 +53,7 @@ internal sealed class PdfDocumentWriter : IDisposable
             throw new InvalidOperationException("A page is already open. End it before beginning the next one.");
         }
 
-        _openPage = new PdfPageWriter(width, height, _fonts);
+        _openPage = new PdfPageWriter(width, height, _fonts, _images);
         return _openPage;
     }
 
@@ -86,12 +88,33 @@ internal sealed class PdfDocumentWriter : IDisposable
             resources.Set(PdfName.Font, fonts);
         }
 
+        // Only the images this page drew, each written once for the document (spec IM-07).
+        if (page.Content.ImagesUsed.Count > 0)
+        {
+            var images = new PdfDictionary();
+            foreach (var (name, reference) in page.Content.ImagesUsed)
+            {
+                images.Set(name, reference);
+            }
+
+            resources.Set(new PdfName("XObject"), images);
+        }
+
         var mediaBox = new PdfArray(new PdfInteger(0), new PdfInteger(0), new PdfReal(page.Width), new PdfReal(page.Height));
         var dictionary = new PdfDictionary()
             .Set(PdfName.Type, PdfName.Page)
             .Set(PdfName.Parent, _pageTree)
             .Set(PdfName.MediaBox, mediaBox)
             .Set(PdfName.Resources, resources);
+
+        // A page that draws a soft mask blends in one colour space, RGB, whichever viewer draws it (spec IM-07).
+        if (page.Content.DrewSoftMask)
+        {
+            dictionary.Set(new PdfName("Group"), new PdfDictionary()
+                .Set(PdfName.Type, new PdfName("Group"))
+                .Set(new PdfName("S"), new PdfName("Transparency"))
+                .Set(new PdfName("CS"), new PdfName("DeviceRGB")));
+        }
 
         if (content.Length > 0)
         {

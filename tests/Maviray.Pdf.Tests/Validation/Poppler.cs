@@ -91,6 +91,59 @@ internal static class Poppler
     }
 
     /// <summary>
+    /// Renders page <paramref name="page"/> at <paramref name="resolution"/> dpi, next to the PDF as
+    /// <c>&lt;name&gt;@&lt;resolution&gt;dpi-p&lt;page&gt;.ppm</c>, a name <see cref="Render"/> doesn't take for one of its
+    /// pages. Fails as <see cref="Render"/> does.
+    /// </summary>
+    public static PpmImage RenderPage(string path, int page, int resolution)
+    {
+        var directory = Path.GetDirectoryName(Path.GetFullPath(path))!;
+        var root = Path.Combine(directory, $"{Path.GetFileNameWithoutExtension(path)}@{resolution}dpi-p{page}");
+        var number = page.ToString(CultureInfo.InvariantCulture);
+        var result = ExternalTool.Run(
+            "pdftoppm", "-r", resolution.ToString(CultureInfo.InvariantCulture), "-f", number, "-l", number, "-singlefile", path, root);
+        var diagnostics = Diagnostics(result.StandardError);
+        if (result.ExitCode != 0 || diagnostics.Count > 0)
+        {
+            Assert.Fail($"pdftoppm exited with {result.ExitCode} for page {page} of {path}:\n{string.Join('\n', diagnostics)}");
+        }
+
+        return PpmImage.Parse(File.ReadAllBytes(root + ".ppm"));
+    }
+
+    /// <summary>The images on every page, as <c>pdfimages -list</c> finds them. Fails on a nonzero exit code.</summary>
+    public static IReadOnlyList<PdfImageReport> ListImages(string path)
+    {
+        var result = ExternalTool.Run("pdfimages", "-list", path);
+        if (result.ExitCode != 0)
+        {
+            Assert.Fail($"pdfimages -list exited with {result.ExitCode} for {path}:\n{result.StandardError}");
+        }
+
+        return ReadImages(result.StandardOutput);
+    }
+
+    /// <summary>
+    /// Parses <c>pdfimages -list</c>: two heading lines, then one line per image whose columns are page, num, type,
+    /// width, height, color, comp, bpc, enc, interp, object, generation, x-ppi, y-ppi, size and ratio.
+    /// </summary>
+    public static IReadOnlyList<PdfImageReport> ReadImages(string listing) => listing
+        .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        .Skip(2)
+        .Select(line => line.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        .Select(columns => new PdfImageReport(
+            int.Parse(columns[0], CultureInfo.InvariantCulture),
+            columns[2],
+            int.Parse(columns[3], CultureInfo.InvariantCulture),
+            int.Parse(columns[4], CultureInfo.InvariantCulture),
+            columns[5],
+            int.Parse(columns[6], CultureInfo.InvariantCulture),
+            int.Parse(columns[7], CultureInfo.InvariantCulture),
+            columns[8],
+            int.Parse(columns[10], CultureInfo.InvariantCulture)))
+        .ToList();
+
+    /// <summary>
     /// Lists the fonts with <c>pdffonts</c>. Fails on a nonzero exit code or any of <see cref="Diagnostics"/>, because poppler
     /// reports problems in a font's dictionaries there, such as a bad ToUnicode CMap, but still exits with 0. The
     /// columns are found by their header names over the dashed line, so the parse works with poppler's

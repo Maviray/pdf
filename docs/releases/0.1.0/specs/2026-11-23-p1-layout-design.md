@@ -354,6 +354,8 @@ The data is sized so the document runs to exactly 10 pages.
 
 *Amended 2026-12-02, by [P2 Tables, TB-10](../../0.3.0/specs/2026-12-02-p2-tables-design.md):* the line items are a table of seven columns, with quantity and unit apart. The column headings are its header row, no longer in the page header. The totals are kept together.
 
+*Amended 2026-12-03, by [P2 Images, IM-11](../../0.4.0/specs/2026-12-03-p2-images-design.md):* the page header carries a logo at its right, a PNG with an alpha channel made for the tests, in a `Contain` fit. The number and the date stand to its left.
+
 **It passes when:**
 - the document has 10 pages;
 - `pdftotext` of each page returns the header, the column headings and `Seite <n> von 10`;

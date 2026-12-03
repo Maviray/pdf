@@ -1,0 +1,98 @@
+using Maviray.Pdf.Fuzz;
+using Maviray.Pdf.Tests.Fonts;
+using Maviray.Pdf.Tests.Imaging;
+
+namespace Maviray.Pdf.Tests.Fuzz;
+
+/// <summary>
+/// The fuzz corpus replays against the fuzzer's contract in every build, so a fixed finding stays fixed (spec IM-09).
+/// The seeds are the damage tests' files, a few real images and the test fonts; run with
+/// <c>MAVIRAY_PDF_WRITE_FUZZ_SEEDS=true</c> to write them (P2.13 plan, ruling 6).
+/// </summary>
+public sealed class FuzzCorpusTests
+{
+    private const string WriteVariable = "MAVIRAY_PDF_WRITE_FUZZ_SEEDS";
+
+    // The driver refuses an input of more than 1 MiB.
+    private const int DriverLimit = 1 << 20;
+
+    public static TheoryData<string, string> CorpusFiles()
+    {
+        var data = new TheoryData<string, string>();
+        foreach (var target in FuzzTargets.Names)
+        {
+            foreach (var file in FuzzCorpus.Files(target))
+            {
+                data.Add(target, Path.GetFileName(file));
+            }
+        }
+
+        return data;
+    }
+
+    [Fact]
+    public void TheSeedsAreTheBuildersFiles()
+    {
+        var write = string.Equals(Environment.GetEnvironmentVariable(WriteVariable), "true", StringComparison.OrdinalIgnoreCase);
+        foreach (var (target, name, bytes) in Seeds())
+        {
+            var path = Path.Combine(FuzzCorpus.Folder(target), name);
+            if (write)
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                File.WriteAllBytes(path, bytes);
+            }
+
+            Assert.True(File.Exists(path), $"{target}/{name} is missing. Run the tests with {WriteVariable}=true to write the seeds.");
+            Assert.True(bytes.AsSpan().SequenceEqual(File.ReadAllBytes(path)), $"{target}/{name} isn't its builder's file.");
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(CorpusFiles))]
+    public void EveryFileKeepsTheContract(string target, string file) =>
+        FuzzTargets.Run(target, File.ReadAllBytes(Path.Combine(FuzzCorpus.Folder(target), file)));
+
+    [Fact]
+    public void EveryFileFitsTheDriver()
+    {
+        var files = FuzzTargets.Names.SelectMany(FuzzCorpus.Files).ToList();
+
+        Assert.NotEmpty(files);
+        Assert.All(files, file => Assert.True(new FileInfo(file).Length <= DriverLimit, $"{file} is larger than 1 MiB."));
+    }
+
+    private static IEnumerable<(string Target, string Name, byte[] Bytes)> Seeds()
+    {
+        static string Slug(string kind) => "seed-" + kind.Replace(", ", "-", StringComparison.Ordinal).Replace(' ', '-');
+
+        foreach (var kind in new[] { "grey baseline", "rgb extended", "cmyk progressive" })
+        {
+            yield return ("jpeg", Slug(kind), DamagedJpegTests.FileOf(kind));
+        }
+
+        foreach (var name in new[] { "grey.jpg", "progressive.jpg", "cmyk-adobe.jpg" })
+        {
+            yield return ("jpeg", "seed-" + name, TestImages.Bytes(name));
+        }
+
+        foreach (var kind in DamagedPngTests.Kinds)
+        {
+            yield return ("png", Slug(kind), DamagedPngTests.FileOf(kind));
+        }
+
+        // A zlib header that asks for a preset dictionary, which escaped as zlib's own exception before (P2.12 review).
+        yield return ("png", "seed-preset-dictionary", new TestPngBuilder(4, 3, 0, 8).ImageData([0x78, 0xBB, 0, 0, 0, 1, 1, 2, 3]).Build());
+
+        foreach (var kind in new[] { "format 4", "format 12" })
+        {
+            yield return ("font", Slug(kind), DamagedFontTests.FontOf(kind));
+        }
+
+        // The test fonts, real fonts with every table a font from a user has (IM-09).
+        foreach (var style in new[] { "Regular", "Bold", "Italic", "BoldItalic" })
+        {
+            yield return ("font", $"seed-noto-sans-{style.ToLowerInvariant()}.ttf", File.ReadAllBytes(TestFonts.NotoSansPath(style)));
+        }
+    }
+}

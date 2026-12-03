@@ -79,6 +79,8 @@ static class Maviray.Pdf.ContainerExtensions
   static void Column(this Maviray.Pdf.IContainer container, System.Action<Maviray.Pdf.ColumnBuilder> compose)
   static void HorizontalLine(this Maviray.Pdf.IContainer container, double thickness, Maviray.Pdf.Color color)
   static void HorizontalLine(this Maviray.Pdf.IContainer container, double thickness, Maviray.Pdf.Unit unit, Maviray.Pdf.Color color)
+  static void Image(this Maviray.Pdf.IContainer container, byte[] data, Maviray.Pdf.ImageFit fit = Maviray.Pdf.ImageFit.Width)
+  static void Image(this Maviray.Pdf.IContainer container, string path, Maviray.Pdf.ImageFit fit = Maviray.Pdf.ImageFit.Width)
   static void PageBreak(this Maviray.Pdf.IContainer container)
   static void Row(this Maviray.Pdf.IContainer container, System.Action<Maviray.Pdf.RowBuilder> compose)
   static void Table(this Maviray.Pdf.IContainer container, System.Action<Maviray.Pdf.TableBuilder> compose)
@@ -124,6 +126,10 @@ enum Maviray.Pdf.FontWeight : int
   SemiBold = 600
   Thin = 100
 interface Maviray.Pdf.IContainer
+enum Maviray.Pdf.ImageFit : int
+  Contain = 1
+  Stretch = 2
+  Width = 0
 sealed class Maviray.Pdf.LayoutException : System.Exception, System.Runtime.Serialization.ISerializable
   .ctor()
   .ctor(string message)
