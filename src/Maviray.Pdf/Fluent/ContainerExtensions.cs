@@ -336,9 +336,10 @@ public static class ContainerExtensions
         Wrap(container, new BorderNode(0, 0, 0, Units.ToPoints(width, unit, nameof(width)), color, stretch)).Slot;
 
     /// <summary>
-    /// An image, read now: each save draws it as it was read here. Its compressed data goes into the PDF as it is,
-    /// without the file's metadata, such as a photo's location, and turned as its Exif orientation says. A file drawn
-    /// many times is embedded once.
+    /// An image, read now: each save draws it as it was read here. A JPEG's compressed data goes into the PDF as it is,
+    /// without the file's metadata, such as a photo's location, and turned as its Exif orientation says. A PNG's goes in
+    /// as it is where PDF can read it, and is decoded where it can't, keeping its transparency. A file drawn many times
+    /// is embedded once.
     /// </summary>
     /// <param name="container">The container to fill.</param>
     /// <param name="data">The image file.</param>
@@ -347,8 +348,9 @@ public static class ContainerExtensions
     /// so give them a height with <see cref="Height(IContainer, double)"/>.</param>
     /// <exception cref="ArgumentNullException"><paramref name="data"/> is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="fit"/> isn't one of the three.</exception>
-    /// <exception cref="NotSupportedException">The file isn't one the library reads: a JPEG that PDF can hold. A lossless,
-    /// hierarchical, arithmetic-coded or 12-bit JPEG is refused.</exception>
+    /// <exception cref="NotSupportedException">The file isn't one the library reads: a JPEG or PNG that PDF can hold. A
+    /// lossless, hierarchical, arithmetic-coded or 12-bit JPEG is refused, and so is a PNG that takes more than 256 MiB
+    /// decoded.</exception>
     /// <exception cref="InvalidDataException">The file is damaged.</exception>
     public static void Image(this IContainer container, byte[] data, ImageFit fit = ImageFit.Width)
     {
@@ -359,9 +361,10 @@ public static class ContainerExtensions
     }
 
     /// <summary>
-    /// An image, read now: each save draws it as it was read here. Its compressed data goes into the PDF as it is,
-    /// without the file's metadata, such as a photo's location, and turned as its Exif orientation says. A file drawn
-    /// many times is embedded once.
+    /// An image, read now: each save draws it as it was read here. A JPEG's compressed data goes into the PDF as it is,
+    /// without the file's metadata, such as a photo's location, and turned as its Exif orientation says. A PNG's goes in
+    /// as it is where PDF can read it, and is decoded where it can't, keeping its transparency. A file drawn many times
+    /// is embedded once.
     /// </summary>
     /// <param name="container">The container to fill.</param>
     /// <param name="path">The image file's path.</param>
@@ -370,8 +373,9 @@ public static class ContainerExtensions
     /// so give them a height with <see cref="Height(IContainer, double)"/>.</param>
     /// <exception cref="ArgumentNullException"><paramref name="path"/> is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="fit"/> isn't one of the three.</exception>
-    /// <exception cref="NotSupportedException">The file isn't one the library reads: a JPEG that PDF can hold. A lossless,
-    /// hierarchical, arithmetic-coded or 12-bit JPEG is refused.</exception>
+    /// <exception cref="NotSupportedException">The file isn't one the library reads: a JPEG or PNG that PDF can hold. A
+    /// lossless, hierarchical, arithmetic-coded or 12-bit JPEG is refused, and so is a PNG that takes more than 256 MiB
+    /// decoded.</exception>
     /// <exception cref="InvalidDataException">The file is damaged.</exception>
     /// <exception cref="IOException">The file can't be read, for example because it doesn't exist.</exception>
     /// <exception cref="UnauthorizedAccessException">The file may not be read.</exception>

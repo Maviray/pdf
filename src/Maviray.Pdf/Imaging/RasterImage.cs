@@ -50,6 +50,9 @@ internal abstract class RasterImage
     /// <summary>Whether its colours are CMYK, which PDF/A refuses until colour profiles come (IM-08).</summary>
     public virtual bool IsCmyk => false;
 
+    /// <summary>Whether it is written with a soft mask, so a page that draws it needs a transparency group (IM-07).</summary>
+    public virtual bool HasSoftMask => false;
+
     /// <summary>Reads <paramref name="file"/>, a JPEG or a PNG, recognised by its signature.</summary>
     /// <exception cref="ArgumentNullException"><paramref name="file"/> is null.</exception>
     /// <exception cref="NotSupportedException">The file is neither format, or a kind of it that PDF can't hold.</exception>
@@ -57,12 +60,7 @@ internal abstract class RasterImage
     public static RasterImage Read(byte[] file)
     {
         ArgumentNullException.ThrowIfNull(file);
-        if (file.AsSpan().StartsWith(PngSignature))
-        {
-            throw new NotSupportedException("The image is a PNG, which the library can't read yet.");
-        }
-
-        return JpegImage.Read(file);
+        return file.AsSpan().StartsWith(PngSignature) ? PngImage.Read(file) : JpegImage.Read(file);
     }
 
     /// <summary>Writes the image's XObject under <paramref name="reference"/>, and any object it needs.</summary>
