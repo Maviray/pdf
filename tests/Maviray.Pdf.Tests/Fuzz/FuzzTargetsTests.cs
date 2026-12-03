@@ -7,29 +7,27 @@ using Maviray.Pdf.Tests.Imaging;
 
 namespace Maviray.Pdf.Tests.Fuzz;
 
-// The fuzz targets (spec IM-09): each applies the contract to its bytes, swallowing only the documented exceptions.
+// The fuzz targets (spec IM-09): each applies the contract to its bytes, swallowing only the documented exceptions, and
+// tells whether the file was accepted.
 public sealed class FuzzTargetsTests
 {
     [Fact]
     public void EachTargetAcceptsItsKind()
     {
         Assert.Equal(["font", "jpeg", "png"], FuzzTargets.Names);
-        foreach (var target in FuzzTargets.Names)
-        {
-            FuzzTargets.Run(target, Seed(target));
-        }
+        Assert.All(FuzzTargets.Names, target => Assert.True(FuzzTargets.Run(target, Seed(target)), $"the {target} target refused its seed"));
     }
 
     [Theory]
     [InlineData("font")]
     [InlineData("jpeg")]
     [InlineData("png")]
-    public void EachTargetSwallowsTheDocumentedExceptions(string target)
+    public void EachTargetRefusesTheStartOfAFile(string target)
     {
         var seed = Seed(target);
         foreach (var length in new[] { 0, 1, 7, 8 })
         {
-            FuzzTargets.Run(target, seed.AsSpan(0, Math.Min(length, seed.Length)));
+            Assert.False(FuzzTargets.Run(target, seed.AsSpan(0, Math.Min(length, seed.Length))), $"the {target} target accepted {length} bytes");
         }
     }
 
@@ -47,7 +45,7 @@ public sealed class FuzzTargetsTests
 
         Assert.Throws<InvalidDataException>(() => RasterImage.Read(broken));
         Assert.Equal(png, FuzzTargets.WithRightCrcs(broken));
-        FuzzTargets.Run("png", broken);
+        Assert.True(FuzzTargets.Run("png", broken));
     }
 
     [Fact]
@@ -62,7 +60,7 @@ public sealed class FuzzTargetsTests
 
         Assert.Equal(png[..33], repaired[..33]);
         Assert.Equal(broken[33..], repaired[33..]);
-        FuzzTargets.Run("png", broken);
+        Assert.False(FuzzTargets.Run("png", broken));
     }
 
     [Fact]
@@ -71,7 +69,28 @@ public sealed class FuzzTargetsTests
         var font = TrueTypeFont.Load(new TestFontBuilder().CompositeGlyph(700, new TestComponent(9999, 0x0001)).Build());
 
         Assert.Throws<InvalidDataException>(() => CompositeGlyph.ReadComponents(font.GetGlyphData((ushort)(font.GlyphCount - 1)), font.GlyphCount));
-        FuzzTargets.ExerciseFont(font);
+        Assert.False(FuzzTargets.ExerciseFont(font)); // the subset reached the damaged glyph, which refused it
+    }
+
+    // An image is accepted when the call reads it and a document that draws it is written (IM-09), so only the read may
+    // refuse it: a documented exception from the write is a finding.
+    [Fact]
+    public void AFileThatIsReadMustBeWritten()
+    {
+        Assert.Throws<InvalidDataException>(() => FuzzTargets.Accepted(() => { }, () => throw new InvalidDataException("write")));
+        Assert.Throws<NotSupportedException>(() => FuzzTargets.Accepted(() => { }, () => throw new NotSupportedException("write")));
+        Assert.True(FuzzTargets.Accepted(() => { }, () => { }));
+    }
+
+    [Fact]
+    public void AFileThatIsntReadIsRefusedAndNotWritten()
+    {
+        var written = false;
+
+        Assert.False(FuzzTargets.Accepted(() => throw new InvalidDataException("read"), () => written = true));
+        Assert.False(FuzzTargets.Accepted(() => throw new NotSupportedException("read"), () => written = true));
+        Assert.Throws<ArgumentException>(() => FuzzTargets.Accepted(() => throw new ArgumentException("read"), () => written = true));
+        Assert.False(written);
     }
 
     [Fact]

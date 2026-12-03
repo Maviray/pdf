@@ -8,8 +8,9 @@ namespace Maviray.Pdf.Fuzz;
 /// The fuzz targets and their contract (spec IM-09): a file is accepted, or refused with
 /// <see cref="InvalidDataException"/> or <see cref="NotSupportedException"/>, and anything else escapes as a finding.
 /// For an image, accepted means that the call reads it and a one-page document that draws it is written. For a font,
-/// that it loads, every lookup works, and a subset of its glyphs builds. The test project compiles this file too, so
-/// its corpus replay applies the same contract.
+/// that it loads, every lookup works, and a subset of its glyphs builds. A target tells whether its file was accepted,
+/// so the tests can tell an accepted file from a refused one. The test project compiles this file too, so its corpus
+/// replay applies the same contract.
 /// </summary>
 internal static class FuzzTargets
 {
@@ -17,25 +18,42 @@ internal static class FuzzTargets
     public static IReadOnlyList<string> Names { get; } = ["font", "jpeg", "png"];
 
     /// <summary>Applies <paramref name="target"/>'s contract to <paramref name="data"/>.</summary>
+    /// <returns>Whether the file was accepted; <see langword="false"/> means refused with a documented exception.</returns>
     /// <exception cref="ArgumentException"><paramref name="target"/> isn't one of <see cref="Names"/>.</exception>
-    public static void Run(string target, ReadOnlySpan<byte> data)
+    public static bool Run(string target, ReadOnlySpan<byte> data)
     {
         ArgumentNullException.ThrowIfNull(target);
-        switch (target)
+        return target switch
         {
-            case "font":
-                Font(data);
-                break;
-            case "jpeg":
-                Image(data.ToArray());
-                break;
-            case "png":
-                // The CRCs are put right first, so the fuzzer's changes reach the data.
-                Image(WithRightCrcs(data));
-                break;
-            default:
-                throw new ArgumentException($"'{target}' isn't a fuzz target; they are {string.Join(", ", Names)}.", nameof(target));
+            "font" => Font(data),
+            "jpeg" => Image(data.ToArray()),
+
+            // The CRCs are put right first, so the fuzzer's changes reach the data.
+            "png" => Image(WithRightCrcs(data)),
+            _ => throw new ArgumentException($"'{target}' isn't a fuzz target; they are {string.Join(", ", Names)}.", nameof(target)),
+        };
+    }
+
+    /// <summary>
+    /// The contract's two steps for an image: a documented exception from <paramref name="read"/> refuses the file, and
+    /// a file that was read must then be written, so whatever <paramref name="write"/> throws escapes as a finding.
+    /// </summary>
+    /// <returns>Whether the file was read and written; <see langword="false"/> means the read refused it.</returns>
+    public static bool Accepted(Action read, Action write)
+    {
+        ArgumentNullException.ThrowIfNull(read);
+        ArgumentNullException.ThrowIfNull(write);
+        try
+        {
+            read();
         }
+        catch (Exception error) when (error is InvalidDataException or NotSupportedException)
+        {
+            return false;
+        }
+
+        write();
+        return true;
     }
 
     /// <summary>
@@ -43,7 +61,11 @@ internal static class FuzzTargets
     /// <see cref="InvalidDataException"/>, which is documented, per glyph and once for the subset. A broken promise of
     /// the mapping or the subset throws <see cref="InvalidOperationException"/>, which is a finding.
     /// </summary>
-    public static void ExerciseFont(TrueTypeFont font)
+    /// <returns>
+    /// Whether the font was accepted: <see langword="false"/> when a damaged glyph refused the subset. A font whose
+    /// licence forbids a subset has none to build.
+    /// </returns>
+    public static bool ExerciseFont(TrueTypeFont font)
     {
         ArgumentNullException.ThrowIfNull(font);
         for (var codePoint = 0; codePoint <= 0x2FF; codePoint++)
@@ -78,10 +100,7 @@ internal static class FuzzTargets
             }
         }
 
-        if (font.Embedding == FontEmbedding.Subset)
-        {
-            ExerciseSubset(font);
-        }
+        return font.Embedding != FontEmbedding.Subset || ExerciseSubset(font);
     }
 
     /// <summary>Puts every chunk's CRC right, as far as the chunks' lengths let the walk go.</summary>
@@ -104,7 +123,7 @@ internal static class FuzzTargets
         return file;
     }
 
-    private static void Font(ReadOnlySpan<byte> data)
+    private static bool Font(ReadOnlySpan<byte> data)
     {
         TrueTypeFont font;
         try
@@ -113,25 +132,19 @@ internal static class FuzzTargets
         }
         catch (Exception error) when (error is InvalidDataException or NotSupportedException)
         {
-            return;
+            return false;
         }
 
-        ExerciseFont(font);
+        return ExerciseFont(font);
     }
 
-    // Drawn with Contain in a fixed box, so no legitimate size can make it a layout error.
-    private static void Image(byte[] file)
-    {
-        try
-        {
-            _ = Document.Create(document => document.Page(page => page.Content().Width(100).Height(100).Image(file, ImageFit.Contain))).ToBytes();
-        }
-        catch (Exception error) when (error is InvalidDataException or NotSupportedException)
-        {
-        }
-    }
+    // The call reads the file as RasterImage.Read does, so the read is that call, and the call in the document reads it
+    // again. Drawn with Contain in a fixed box, so no legitimate size can make it a layout error.
+    private static bool Image(byte[] file) => Accepted(
+        () => RasterImage.Read(file),
+        () => Document.Create(document => document.Page(page => page.Content().Width(100).Height(100).Image(file, ImageFit.Contain))).ToBytes());
 
-    private static void ExerciseSubset(TrueTypeFont font)
+    private static bool ExerciseSubset(TrueTypeFont font)
     {
         FontSubset subset;
         try
@@ -140,7 +153,7 @@ internal static class FuzzTargets
         }
         catch (InvalidDataException)
         {
-            return; // documented for a damaged glyph the subset reaches
+            return false; // documented for a damaged glyph the subset reaches
         }
 
         var bytes = subset.Data.ToArray();
@@ -150,5 +163,7 @@ internal static class FuzzTargets
         {
             throw new InvalidOperationException($"a subset of all {font.GlyphCount} glyphs holds {glyphs}");
         }
+
+        return true;
     }
 }
