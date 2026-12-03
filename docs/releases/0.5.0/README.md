@@ -1,0 +1,24 @@
+# Release 0.5.0: Composition
+
+**Status:** in progress, updated 2026-12-03.
+
+Release 0.5.0 carries the fourth part of phase P2 of the [design document](../../design/Maviray.Pdf-Design-Document.md): components, page conditions, tallies and layers, and with them the driving invoice's running subtotal. Work items are GitHub issues in the milestone v0.5.0.
+
+| Work item | Scope | Status |
+| --- | --- | --- |
+| P2 composition spec | Design of P2 Composition and its four work items | In review, 2026-12-03. Design: [P2 Composition](specs/2026-12-03-p2-composition-design.md) |
+| P2.15 | Components and page conditions | Not started |
+| P2.16 | Tallies | Not started |
+| P2.17 | Layers | Not started |
+| P2.18 | Composition gate | Not started |
+
+Before the release:
+
+- The [viewer check](../../qa/checklists/viewer-check.md) is run on the gate files, the image sampler and the composition sampler, the invoice and the e-invoice with their subtotal rows among them.
+- `main` is merged into `release/v0.5.0` before its pull request is opened, unless `main` is an ancestor of `develop` by then, because the 0.4.0 release and its back-merge were squash-merged.
+
+## Layout
+
+- `specs/`: designs for this release.
+- `plans/`: the steps for each work item.
+- `execution-logs/`: what happened when a plan was carried out.
