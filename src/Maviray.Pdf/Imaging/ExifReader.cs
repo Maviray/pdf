@@ -5,7 +5,9 @@ namespace Maviray.Pdf.Imaging;
 /// <summary>
 /// Reads the orientation and the resolution from an Exif <c>APP1</c> block (spec IM-02, IM-03): the TIFF structure after
 /// <c>Exif\0\0</c>, and only its IFD0. The block is metadata of an image that is whole without it, so it never throws: a
-/// block that is damaged anywhere it is read gives orientation 1 and no resolution (P2.11 plan, ruling 8).
+/// block whose structure is damaged, its header, IFD0's offset or its entry count, gives orientation 1 and no
+/// resolution (P2.11 plan, ruling 8). A value that means nothing, such as a resolution of 0/0 or one outside the block,
+/// gives only no resolution, so an intact orientation still counts, as browsers read it (P2.11 review).
 /// </summary>
 internal static class ExifReader
 {
@@ -83,13 +85,13 @@ internal static class ExifReader
                     var offset = UInt32(tiff, entry + 8, bigEndian);
                     if (offset > tiff.Length - 8L)
                     {
-                        return None;
+                        continue;
                     }
 
                     var denominator = UInt32(tiff, (int)offset + 4, bigEndian);
                     if (denominator == 0)
                     {
-                        return None;
+                        continue;
                     }
 
                     var resolution = (double)UInt32(tiff, (int)offset, bigEndian) / denominator;

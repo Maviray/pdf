@@ -49,9 +49,7 @@ public sealed class ExifReaderTests
         "IFD0 offset past the end",
         "entry count of 65535",
         "IFD0 at its own header",
-        "rational with denominator 0",
         "block cut mid-entry",
-        "rational past the end",
         "no Exif header",
         "no TIFF byte order",
     };
@@ -73,14 +71,8 @@ public sealed class ExifReaderTests
             case "IFD0 at its own header":
                 BinaryPrimitives.WriteUInt32LittleEndian(tiff[4..], 0);
                 break;
-            case "rational with denominator 0":
-                BinaryPrimitives.WriteUInt32LittleEndian(tiff[^4..], 0);
-                break;
             case "block cut mid-entry":
                 payload = payload[..(6 + 10 + 18)];
-                break;
-            case "rational past the end":
-                BinaryPrimitives.WriteUInt32LittleEndian(tiff[(10 + 12 + 8)..], uint.MaxValue - 3);
                 break;
             case "no Exif header":
                 payload[0] = (byte)'X';
@@ -93,13 +85,37 @@ public sealed class ExifReaderTests
         Assert.Equal(new ExifData(1, null, null), ExifReader.Read(payload));
     }
 
+    // A value that means nothing, such as a resolution of 0/0, gives no resolution, but the block's structure is whole,
+    // so its orientation still counts, as browsers and Pillow read it (P2.11 review).
+    [Theory]
+    [InlineData("rational with denominator 0")]
+    [InlineData("rational past the end")]
+    public void ABadResolutionKeepsTheOrientation(string damage)
+    {
+        var payload = TestJpegBuilder.ExifPayload(6, (300, 1), (300, 1), 2);
+        var tiff = payload.AsSpan(6);
+        if (damage == "rational with denominator 0")
+        {
+            BinaryPrimitives.WriteUInt32LittleEndian(tiff[^4..], 0);
+        }
+        else
+        {
+            BinaryPrimitives.WriteUInt32LittleEndian(tiff[(10 + 12 + 8)..], uint.MaxValue - 3);
+        }
+
+        Assert.Equal(new ExifData(6, null, null), ExifReader.Read(payload));
+    }
+
     [Fact]
     public void EveryTruncationIsReadWithoutThrowing()
     {
+        // The Exif header, the TIFF header, IFD0's count and its four entries: past them, the orientation is whole.
+        const int entriesEnd = 6 + 8 + 2 + (4 * 12);
         var payload = TestJpegBuilder.ExifPayload(6, (300, 1), (300, 1), 2, bigEndian: true);
         for (var length = 0; length < payload.Length; length++)
         {
-            Assert.Equal(new ExifData(1, null, null), ExifReader.Read(payload.AsSpan(0, length)));
+            var expected = length >= entriesEnd ? new ExifData(6, null, null) : new ExifData(1, null, null);
+            Assert.Equal(expected, ExifReader.Read(payload.AsSpan(0, length)));
         }
 
         Assert.Equal(new ExifData(6, 300, 300), ExifReader.Read(payload));
