@@ -176,7 +176,57 @@ internal sealed class PngImage : RasterImage
         }
     }
 
-    public override void Write(PdfFileWriter file, PdfReference reference) => throw new NotImplementedException();
+    /// <summary>
+    /// Writes the image XObject (IM-06): the image data as it is, with the PNG predictor, where PDF reads it, and
+    /// otherwise the decoded colour samples, with a soft mask written first when the image has transparency.
+    /// </summary>
+    public override void Write(PdfFileWriter file, PdfReference reference)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        var dictionary = new PdfDictionary()
+            .Set(PdfName.Type, new PdfName("XObject"))
+            .Set(PdfName.Subtype, new PdfName("Image"))
+            .Set(new PdfName("Width"), new PdfInteger(Header.Width))
+            .Set(new PdfName("Height"), new PdfInteger(Header.Height))
+            .Set(new PdfName("ColorSpace"), ColourSpace())
+            .Set(new PdfName("BitsPerComponent"), new PdfInteger(Header.BitDepth));
+        if (PassesThrough)
+        {
+            dictionary.Set(new PdfName("DecodeParms"), new PdfDictionary()
+                .Set(new PdfName("Predictor"), new PdfInteger(15))
+                .Set(new PdfName("Colors"), new PdfInteger(Header.Channels))
+                .Set(new PdfName("BitsPerComponent"), new PdfInteger(Header.BitDepth))
+                .Set(new PdfName("Columns"), new PdfInteger(Header.Width)));
+            file.Write(reference, new PdfStream(dictionary, ImageData) { EncodedWith = PdfName.FlateDecode });
+            return;
+        }
+
+        var (colour, mask, maskBits) = PngDecoder.Decode(this);
+        if (mask is not null)
+        {
+            var maskReference = file.Reserve();
+            file.Write(maskReference, new PdfStream(
+                new PdfDictionary()
+                    .Set(PdfName.Type, new PdfName("XObject"))
+                    .Set(PdfName.Subtype, new PdfName("Image"))
+                    .Set(new PdfName("Width"), new PdfInteger(Header.Width))
+                    .Set(new PdfName("Height"), new PdfInteger(Header.Height))
+                    .Set(new PdfName("ColorSpace"), new PdfName("DeviceGray"))
+                    .Set(new PdfName("BitsPerComponent"), new PdfInteger(maskBits)),
+                mask));
+            dictionary.Set(new PdfName("SMask"), maskReference);
+        }
+
+        file.Write(reference, new PdfStream(dictionary, colour));
+    }
+
+    // Grey, RGB, or a palette on RGB whose string holds PLTE's bytes (IM-06).
+    private PdfObject ColourSpace() => Header.ColourType switch
+    {
+        0 or 4 => new PdfName("DeviceGray"),
+        2 or 6 => new PdfName("DeviceRGB"),
+        _ => new PdfArray(new PdfName("Indexed"), new PdfName("DeviceRGB"), new PdfInteger((Palette.Length / 3) - 1), new PdfString(Palette, PdfStringForm.Hex)),
+    };
 
     private static PngImage Finish(byte[] file, PngHeader header, byte[]? palette, byte[]? transparency, (double X, double Y)? resolution, byte[] imageData, bool seenImageData)
     {

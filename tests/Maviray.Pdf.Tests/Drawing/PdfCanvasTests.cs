@@ -205,6 +205,33 @@ public sealed class PdfCanvasTests
         Qpdf.CheckStructure(GeneratedFiles.Save(bytes));
     }
 
+    [Fact]
+    public void APageThatDrawsASoftMaskHasATransparencyGroup()
+    {
+        var withAlpha = RasterImage.Read(new TestPngBuilder(4, 4, 6, 8).Pixels([.. Enumerable.Range(0, 64).Select(i => (ushort)(i * 4))]).Build());
+        var opaque = RasterImage.Read(new TestPngBuilder(4, 4, 0, 8).Pixels([.. Enumerable.Range(0, 16).Select(i => (ushort)(i * 16))]).Build());
+        var bytes = PdfDocumentWriterTests.Write(document =>
+        {
+            var canvas = new PdfCanvas(document);
+            foreach (var image in new[] { withAlpha, opaque, null })
+            {
+                canvas.BeginPage(PageWidth, PageHeight);
+                if (image is not null)
+                {
+                    canvas.DrawImage(image, 10, 10, 40, 40);
+                }
+
+                canvas.EndPage();
+            }
+        });
+
+        var pages = Regex.Matches(Latin1(bytes), "/Type /Page /Parent [^\n]*").Select(page => page.Value).ToList();
+        Assert.Matches("/Resources <</XObject <</Im1 \\d+ 0 R>>>> /Group <</Type /Group /S /Transparency /CS /DeviceRGB>> /Contents ", pages[0]);
+        Assert.DoesNotContain("/Group", pages[1], StringComparison.Ordinal);
+        Assert.DoesNotContain("/Group", pages[2], StringComparison.Ordinal);
+        Qpdf.Check(GeneratedFiles.Save(bytes));
+    }
+
     /// <summary>One A4-sized page drawn by <paramref name="draw"/>, as the file's text.</summary>
     private static string Draw(Action<PdfCanvas> draw) => Latin1(PdfDocumentWriterTests.Write(document =>
     {

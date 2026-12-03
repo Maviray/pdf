@@ -41,6 +41,12 @@ internal sealed class TestPngBuilder
         _interlaced = interlaced;
     }
 
+    public int Width => _width;
+
+    public int Height => _height;
+
+    public int ColourType => _colourType;
+
     /// <summary>Samples per pixel: 1, 3, 1, 2 or 4 for colour types 0, 2, 3, 4 and 6.</summary>
     public int Channels => _colourType switch { 2 => 3, 4 => 2, 6 => 4, _ => 1 };
 
