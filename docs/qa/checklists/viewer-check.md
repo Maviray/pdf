@@ -8,6 +8,7 @@ A check by hand that the gate files open cleanly and read correctly in the viewe
 - **The text file**, the P1 text gate (text spec T-15), joins the 0.1.0 release check the same way.
 - **The invoice file**, the P1 layout gate (layout spec L-17), joins it too.
 - **The e-invoice file**, the P2 e-invoice gate (e-invoices spec E-10), joins the 0.2.0 release check.
+- **The image sampler**, a test document with every kind of JPEG and PNG the library reads (images spec IM-11), joins the 0.4.0 release check.
 - **Since 0.4.0, the invoice and e-invoice files carry a logo** with transparency (images spec IM-11), the image viewers differ most on.
 
 This checklist is never ticked. For each run, copy the report template at the end to `docs/qa/reports/YYYY-MM-DD-viewer-check-run.md`, record the verdicts there, and commit it.
@@ -22,6 +23,7 @@ This checklist is never ticked. For each run, copy the report template at the en
    - The text file: `TextGateTests/TextGatePassesEveryCheck.pdf`. Its expected text, `TextGatePassesEveryCheck.txt`, is beside it.
    - The invoice file: `InvoiceGateTests/InvoiceGatePassesEveryCheck.pdf`. The strings its first page must copy out, `InvoiceGatePassesEveryCheck.txt`, are beside it.
    - The e-invoice file: `EInvoiceGateTests/EInvoiceGatePassesEveryCheck.pdf`. Beside it are the strings its first page must copy out, `EInvoiceGatePassesEveryCheck.txt`, and the XML it carries, `EInvoiceGatePassesEveryCheck.xml`.
+   - The image sampler: `ImageSamplerTests/EachImageRendersAsPillowReadsIt.pdf`, the copy whose renders the tests compare with Pillow. It has no text.
 4. Note each PDF's SHA-256 for the report: `Get-FileHash <path> -Algorithm SHA256` in PowerShell. The writer's output is deterministic, so a later commit that produces the same hash is covered by the same verdicts.
 
 The other files in the artifact belong to other tests. Some are broken on purpose, to prove that the validators catch errors, so don't use them for this check.
@@ -122,6 +124,25 @@ Its ten pages are the invoice's, as the section above describes them. The file i
 
 Chrome and Firefox show the ten pages and no message. Whether they list the attachment is recorded in the notes, and doesn't count.
 
+## What the image sampler should look like
+
+Five pages of 595 × 842 pt, white, with images and nothing else, inside a margin of 36 pt. The images are made for the tests. Each is 48 × 32 pt, about 1.7 × 1.1 cm, unless this section gives another size. Most show four quadrants, from the top left in reading order: red, green, blue and yellow.
+- **Page 1:** eight JPEGs down the left, with the Exif orientations 1 to 8. Each is stored turned, so that its orientation turns it back. All eight look the same: red, green, blue and yellow, upright.
+- **Page 2:** eight JPEGs down the left:
+  - first, grey: a dark grey, a lighter grey, almost black and almost white;
+  - then three in red, green, blue and yellow: RGB, an extended frame, and RGB without its markers;
+  - then two in cyan, magenta, yellow and black: CMYK with and without an Adobe marker. Red, green, blue and white instead means the viewer inverted the CMYK;
+  - last, two in red, green, blue and yellow: progressive, and one whose camera metadata was left out.
+- **Page 3:** the RGB JPEG four times, down the left: 60 × 40 pt (fitted into 100 × 40), 100 × 40 (stretched, wider than its shape), 96 × 64 (as wide as given) and 24 × 16 (its own size, at 144 dpi).
+- **Page 4:** 18 PNGs, eight to a row, in this order:
+  - grey at 1, 2, 4, 8 and 16 bits: black, dark grey, light grey and white. At 1 bit, black, white, white and black;
+  - RGB at 8 and 16 bits, then a palette at 1, 2, 4 and 8 bits: red, green, blue and yellow. At 1 bit, red, green, green and red;
+  - grey with alpha at 8 and 16 bits, and RGB with alpha at 8 and 16 bits: the top left quadrant solid, the top right paler, the bottom left paler still, and the bottom right white;
+  - a palette with transparency: red and yellow solid, green pale, blue white;
+  - grey with its dark grey quadrant white, and RGB with its green quadrant white.
+- **Page 5:** the first 15 PNGs of page 4, interlaced, looking just like them. Below them, one RGB PNG at 24 × 16 pt, its own size from its 144 dpi.
+- **What to look out for:** a transparent part shows white, with no box, frame or black around it. No image is turned, mirrored, inverted or blurred into its neighbour.
+
 ## Viewers
 
 | Viewer | Engine | Make sure that |
@@ -135,14 +156,14 @@ Chrome and Firefox show the ten pages and no message. Whether they list the atta
 
 1. **Opens cleanly.** The file opens with no error, warning or "repaired" message. Acrobat's PDF/A bar on the e-invoice file is neither.
 2. **Looks right.**
-   - The page matches its description above. For the hello-world file, that's the four elements, their sizes, positions and colours, and nothing else. For the fonts file, it's the 24 lines in their styles, with every character and accent drawn. For the text file, it's the six paragraphs, their alignment and their decorations. For the invoice, it's the ten pages, with the header and footer on each and the totals on the last. For the e-invoice, it's the same ten pages.
+   - The page matches its description above. For the hello-world file, that's the four elements, their sizes, positions and colours, and nothing else. For the fonts file, it's the 24 lines in their styles, with every character and accent drawn. For the text file, it's the six paragraphs, their alignment and their decorations. For the invoice, it's the ten pages, with the header, its logo and the footer on each and the totals on the last. For the e-invoice, it's the same ten pages. For the image sampler, it's the five pages: each image at its size and place, upright, in its colours, the CMYK ones not inverted, and white where a PNG is transparent.
    - Check the page size in the viewer's document properties:
      - Acrobat: *File › Properties › Page Size*;
      - Chrome: *⋮ › Document properties*;
      - Firefox: *» › Document Properties*.
 
-     The size is A4, 210 × 297 mm (8.27 × 11.69 in), portrait.
-3. **Text copies out exactly.**
+     The size is A4, 210 × 297 mm (8.27 × 11.69 in), portrait. The image sampler's 595 × 842 pt may show as 209.9 × 297 mm.
+3. **Text copies out exactly.** The image sampler has no text, so this check doesn't apply to it.
    - Select all the text on the page, copy it, then run the file's snippet below in PowerShell. Both compare character by character (ordinal), so a lookalike or a decomposed accent, such as `o` followed by U+0308 instead of `ö`, counts as a difference. PowerShell's own `-ceq` and `Compare-Object` treat those as equal.
    - For the hello-world file, the snippet holds the two lines:
 
@@ -256,6 +277,17 @@ Checklist: [viewer-check.md](../checklists/viewer-check.md). Files from the `gen
 | Google Chrome | | | | | n/a | n/a | n/a | |
 | Mozilla Firefox | | | | | n/a | n/a | n/a | |
 | macOS Preview | | | | | n/a | n/a | n/a | |
+
+## Image sampler
+
+`ImageSamplerTests/EachImageRendersAsPillowReadsIt.pdf`, SHA-256 `<hash>`.
+
+| Viewer | Version | Opens cleanly | Looks right | No repair (Acrobat) | Verdict |
+| --- | --- | --- | --- | --- | --- |
+| Adobe Acrobat Reader | | | | | |
+| Google Chrome | | | | n/a | |
+| Mozilla Firefox | | | | n/a | |
+| macOS Preview | | | | n/a | |
 
 **Gate:** pass or fail, for each file. A file passes when Acrobat Reader, Chrome and Firefox all pass it.
 
