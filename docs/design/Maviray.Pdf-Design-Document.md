@@ -1,6 +1,6 @@
 # Maviray.Pdf — Fully Managed .NET PDF Generation Library
 
-**Design Document · Draft v0.9** · Dec 3, 2026 · Yan Doldonov
+**Design Document · Draft v0.10** · Dec 3, 2026 · Yan Doldonov
 
 ## Summary
 
@@ -15,7 +15,7 @@ Why fully managed:
 
 The trade-off is that we own the hard parts that Skia and HarfBuzz would otherwise provide: font subsetting, text shaping and line breaking. Scope control is therefore the main risk, and the roadmap is built around it.
 
-This is draft v0.9. Draft v0.2 recorded four decisions: the name Maviray.Pdf, a revenue-gated licence, a public source repository, and net10.0 as the only target framework. Draft v0.3 settled the questions that were still open:
+This is draft v0.10. Draft v0.2 recorded four decisions: the name Maviray.Pdf, a revenue-gated licence, a public source repository, and net10.0 as the only target framework. Draft v0.3 settled the questions that were still open:
 
 - the one document that defines v1;
 - API naming, the default unit and a default font;
@@ -33,6 +33,8 @@ Draft v0.7 takes in the [P2 e-invoices spec](../releases/0.2.0/specs/2026-11-30-
 Draft v0.8 takes in the [P2 tables spec](../releases/0.3.0/specs/2026-12-02-p2-tables-design.md). Release 0.3.0 carries tables and keep-together, and images follow as 0.4.0. ShowEntire and EnsureSpace get names of our own, `KeepTogether` and `RequireSpace`. Rows that a row span holds together move to the next page whole, and content taller than a page is split where nothing else could be placed, with a diagnostic.
 
 Draft v0.9 takes in the [P2 images spec](../releases/0.4.0/specs/2026-12-03-p2-images-design.md). Release 0.4.0 carries images and the fuzzing of the parsers. The fit modes get names of our own, `Width`, `Contain` and `Stretch`. A JPEG passes through without its metadata, and every CMYK JPEG is read as inverted. A PNG over a size limit is refused, and fuzzing runs in CI on every change to a parser.
+
+Draft v0.10 takes in the [P2 composition spec](../releases/0.5.0/specs/2026-12-03-p2-composition-design.md). Release 0.5.0 carries components, page conditions, tallies and layers. The page conditions get one name of our own, `ShowWhen`, in place of ShowOnce, SkipOnce and ShowIf, and the primary layer becomes the main layer. A page component is composed again for each page, from a `PageInfo`, and the layout passes settle the last page of each set and the tallies as they settle the page count.
 
 It is the input for the functional specification and, later, the implementation plan. Open questions records every answer, and the questions deferred to the phase that needs them.
 
@@ -96,7 +98,7 @@ There are 35 starting requirements, each with an ID that the spec and the tests 
 | FR-10 | Document metadata: title, author, subject, keywords, language, creation date | Must | P1 |
 | FR-11 | Table: column definitions, repeated header and footer rows, row and column spans, rows that split across pages | Must | P2 |
 | FR-12 | Images: JPEG and PNG including transparency; fit modes; one embedded copy per distinct image | Must | P2 |
-| FR-13 | Flow controls: KeepTogether, RequireSpace, PageBreak, ShowOnce, SkipOnce, ShowIf on page conditions | Should | P2 |
+| FR-13 | Flow controls: KeepTogether, RequireSpace, PageBreak, and ShowWhen on page conditions | Should | P2 |
 | FR-14 | Reusable components and per-page dynamic components | Should | P2 |
 | FR-15 | Font fallback per character across an ordered family list | Should | P2 |
 | FR-16 | Vector drawing: lines, rectangles, rounded corners, paths, dashes, opacity, clipping; a custom canvas element | Should | P2 |
@@ -206,7 +208,7 @@ Document.Create(doc =>
 - **Containers chain.** Every modifier is an extension method on `IContainer`. It wraps the child slot and returns the inner `IContainer`, so `.Padding(10).Background(c).Text(...)` reads outside-in.
 - **One child per container, many per layout element.** Column, Row, Table and Layers take a descriptor callback; everything else wraps one child.
 - **Text has its own descriptor.** `Text(...)` returns a span descriptor for style chaining. `Text(t => ...)` builds rich text from spans, page numbers and links.
-- **Components.** `IComponent.Compose(IContainer)` packages reusable blocks such as an address box or a totals table. Dynamic components are called again on every page.
+- **Components.** `IComponent.Compose(IContainer)` packages reusable blocks such as an address box or a totals table. `IPageComponent.Compose(IContainer, PageInfo)` is composed again for every page it stands on, from what `PageInfo` gives: the page's number, the page count, whether it is the first or last page of its set, and the tallies that `Tally(key, amount)` adds up per page.
 - **Units.** Points (1/72 inch) are the default in the public API and the only unit inside the library. Every size parameter also has an overload that takes a `Unit`: millimetres, centimetres or inches.
 - **Colours.** A `Color` struct for RGB with hex parsing; CMYK is added in P4.
 - **Settings.** Document-level options: PDF version, conformance level, compression level, deterministic mode, layout diagnostics.
@@ -250,11 +252,11 @@ public abstract class Element
 
 **Generation passes**
 
-1. **Layout pass.** Runs the paging loop against a null canvas. It counts pages and records the positions of named sections for total pages, tables of contents and internal links. No text encoding or image work is done. When a page count shows in the text, the layout pass repeats until it ends with the count it showed, at most three times (P1 layout spec, L-04).
+1. **Layout pass.** Runs the paging loop against a null canvas. It counts pages and records the positions of named sections for total pages, tables of contents and internal links. No text encoding or image work is done. When a page count shows in the text, the layout pass repeats until it ends with the count it showed, at most three times (P1 layout spec, L-04). With page components or page conditions, it repeats until it ends with the page count, the last page of each set and the tallies it was given, at most four times (P2 composition spec, CO-04).
 2. **Reset.** Calls `Reset` on the whole tree.
 3. **Render pass.** Runs the loop again against the PDF canvas, with page totals and positions now known.
 
-If the tree uses no total-pages span, table of contents or forward link, the layout pass is skipped.
+If the tree uses no total-pages span, page component, page condition, table of contents or forward link, the layout pass is skipped.
 
 ```mermaid
 flowchart LR
@@ -284,9 +286,11 @@ A page that ends with a partial fit loops back for the next page. Content that c
 | PageBreak | Forces the rest onto a new page | Forces a split | P1 |
 | Table | Grid with header and footer rows and spans | Splits between rows; a tall row splits inside; rows that a row span holds together move whole | P2 |
 | Image | Raster image with a fit mode | Never splits; moves to the next page | P2 |
-| Layers | Stacks children in z-order (watermarks, backgrounds) | Primary layer drives paging | P2 |
+| Layers | Stacks layers in z-order (watermarks, backgrounds) | The main layer drives paging; the others repeat on each of its pages | P2 |
 | KeepTogether, RequireSpace | Keep content together, or require minimum space | Turns a partial fit into None | P2 |
-| ShowOnce, SkipOnce, ShowIf | Page-conditional visibility | Follows the child | P2 |
+| ShowWhen | Shows its child only on the pages a condition picks | Follows the child; in the content flow, decided where the child starts | P2 |
+| Page component | Content composed again for each page it stands on | Kept on one page | P2 |
+| Tally | Adds an amount to the tally of the page its child is drawn on | Follows the child | P2 |
 | Canvas | User-drawn vector content of a fixed size | Never splits | P2 |
 | Section, Hyperlink | Named location for links and contents; clickable area | Follows the child | P3 |
 
@@ -569,7 +573,7 @@ Six phases take Maviray.Pdf from a spike to a full-featured library. Each phase 
 | **P4 · Output and colour** | Cross-reference streams and object streams. ICC profiles embedded from images; CMYK colour. | Every sample passes qpdf and veraPDF with cross-reference and object streams on |
 | **P5 · Advanced** | Tagged PDF and PDF/UA, AES-256 encryption, SVG subset. Right-to-left and complex scripts; previewer tool. | PDF/UA machine checks pass in veraPDF |
 
-P1 is the first release worth dogfooding. Release 0.1.0 carries P0 and P1 together, because P0 has no public API. P2 ships in several releases. 0.2.0 carries its PDF/A and e-invoice part, which needs no tables or images and has a date: the German e-invoice rules of January 2027. 0.3.0 carries tables and keep-together, and 0.4.0 images and the fuzzing of the parsers. P2's gate is checked when its last part ships. The phases have no dates yet. Size them after P0, when the real pace of the writer and font work is known.
+P1 is the first release worth dogfooding. Release 0.1.0 carries P0 and P1 together, because P0 has no public API. P2 ships in several releases. 0.2.0 carries its PDF/A and e-invoice part, which needs no tables or images and has a date: the German e-invoice rules of January 2027. 0.3.0 carries tables and keep-together, 0.4.0 images and the fuzzing of the parsers, and 0.5.0 components, page conditions, tallies and layers. P2's gate is checked when its last part ships. The phases have no dates yet. Size them after P0, when the real pace of the writer and font work is known.
 
 ## References
 
