@@ -6,8 +6,8 @@ namespace Maviray.Pdf.Tests.Fuzz;
 
 /// <summary>
 /// The fuzz corpus replays against the fuzzer's contract in every build, so a fixed finding stays fixed (spec IM-09).
-/// The seeds are the damage tests' files and a few real ones; run with <c>MAVIRAY_PDF_WRITE_FUZZ_SEEDS=true</c> to write
-/// them (P2.13 plan, ruling 6).
+/// The seeds are the damage tests' files, a few real images and the test fonts; run with
+/// <c>MAVIRAY_PDF_WRITE_FUZZ_SEEDS=true</c> to write them (P2.13 plan, ruling 6).
 /// </summary>
 public sealed class FuzzCorpusTests
 {
@@ -87,6 +87,12 @@ public sealed class FuzzCorpusTests
         foreach (var kind in new[] { "format 4", "format 12" })
         {
             yield return ("font", Slug(kind), DamagedFontTests.FontOf(kind));
+        }
+
+        // The test fonts, real fonts with every table a font from a user has (IM-09).
+        foreach (var style in new[] { "Regular", "Bold", "Italic", "BoldItalic" })
+        {
+            yield return ("font", $"seed-noto-sans-{style.ToLowerInvariant()}.ttf", File.ReadAllBytes(TestFonts.NotoSansPath(style)));
         }
     }
 }
