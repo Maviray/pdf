@@ -131,7 +131,7 @@ Five pages of 595 × 842 pt, white, with images and nothing else, inside a margi
 - **Page 2:** eight JPEGs down the left:
   - first, grey: a dark grey, a lighter grey, almost black and almost white;
   - then three in red, green, blue and yellow: RGB, an extended frame, and RGB without its markers;
-  - then two in cyan, magenta, yellow and black: CMYK with and without an Adobe marker. Red, green, blue and white instead means the viewer inverted the CMYK;
+  - then two in cyan, magenta, yellow and black: CMYK with and without an Adobe marker. Four quadrants close to black instead means the viewer read the CMYK inverted;
   - last, two in red, green, blue and yellow: progressive, and one whose camera metadata was left out.
 - **Page 3:** the RGB JPEG four times, down the left: 60 × 40 pt (fitted into 100 × 40), 100 × 40 (stretched, wider than its shape), 96 × 64 (as wide as given) and 24 × 16 (its own size, at 144 dpi).
 - **Page 4:** 18 PNGs, eight to a row, in this order:
@@ -141,7 +141,7 @@ Five pages of 595 × 842 pt, white, with images and nothing else, inside a margi
   - a palette with transparency: red and yellow solid, green pale, blue white;
   - grey with its dark grey quadrant white, and RGB with its green quadrant white.
 - **Page 5:** the first 15 PNGs of page 4, interlaced, looking just like them. Below them, one RGB PNG at 24 × 16 pt, its own size from its 144 dpi.
-- **What to look out for:** a transparent part shows white, with no box, frame or black around it. No image is turned, mirrored, inverted or blurred into its neighbour.
+- **What to look out for:** a transparent part shows white, with no box, frame or black around it. No image is turned, mirrored or inverted, and none runs into the next image. A soft edge between an image's own quadrants is a viewer's smoothing when it zooms, and is fine.
 
 ## Viewers
 

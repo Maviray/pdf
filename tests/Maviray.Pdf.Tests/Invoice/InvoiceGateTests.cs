@@ -27,5 +27,8 @@ public sealed class InvoiceGateTests
 
         // Deterministic: fresh data and a fresh registry give the same bytes.
         Assert.Equal(bytes, InvoiceDocument.Create(InvoiceSample.Create(), new FontRegistry().RegisterNotoSans()).ToBytes());
+
+        // The logo against Pillow's reading, last, so a machine without Pillow runs everything above (IM-11).
+        InvoiceChecks.CheckLogoAgainstPillow(path);
     }
 }

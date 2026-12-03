@@ -117,9 +117,9 @@ internal static class InvoiceChecks
             Assert.True(stray is null, $"Page {n} has ink outside its margins, first at {stray}.");
         }
 
-        // 7. The logo (IM-11): the same image and soft mask on every page, flush with the right margin at the top of the
-        //    header, as Pillow reads it on white.
-        CheckLogo(path, renders, left: PageSize.A4.Width - margin - LogoWidth, top: margin);
+        // 7. The logo (IM-11): the same image and soft mask on every page, each page with its transparency group, and
+        //    nothing outside its box. Each gate compares it with Pillow's reading at its end (CheckLogoAgainstPillow).
+        CheckLogo(path, renders);
 
         return pages;
     }
@@ -139,23 +139,16 @@ internal static class InvoiceChecks
         $"Seite 1 von {Pages}",
     ];
 
-    // The logo's checks, for the box at (left, top) in points (P2.14 plan, rulings 3 and 4).
-    private static void CheckLogo(string path, IReadOnlyList<PpmImage> renders, double left, double top)
+    /// <summary>
+    /// Fails the test unless page 1's logo, at 144 dpi, is the logo as Pillow reads it on white, on the pixels away from its
+    /// shapes' edges (IM-11). It is apart from <see cref="Check"/>, so each gate runs it last but for the Java validators,
+    /// and a machine without Pillow still runs every other check (P2.14 review).
+    /// </summary>
+    public static void CheckLogoAgainstPillow(string path)
     {
-        // The same two objects on every page: pdfimages gives a soft mask its image's number, and the file holds two
-        // images.
-        var images = Poppler.ListImages(path);
-        var listed = Enumerable.Range(1, Pages).SelectMany(page => new[]
-        {
-            (page, "image", InvoiceLogo.Width, InvoiceLogo.Height, "rgb", 3, 8, "image"),
-            (page, "smask", InvoiceLogo.Width, InvoiceLogo.Height, "gray", 1, 8, "image"),
-        });
-        Assert.Equal(listed, images.Select(image => (image.Page, image.Type, image.Width, image.Height, image.Color, image.Components, image.BitsPerComponent, image.Encoding)));
-        Assert.Single(images.Select(image => image.Object).Distinct());
-        Assert.Equal(2, Regex.Matches(Encoding.Latin1.GetString(File.ReadAllBytes(path)), "/Subtype /Image").Count);
-
-        // Page 1 at 144 dpi against Pillow, on the pixels away from the shapes' edges, where poppler may put colour and
-        // mask a pixel apart. Each gate saves its own copy of the logo, so two gates never write one file.
+        // Poppler may put colour and mask a pixel apart at the shapes' edges. Each gate saves its own copy of the logo, so
+        // two gates never write one file.
+        var (left, top) = LogoBox();
         var page = Poppler.RenderPage(path, 1, LogoResolution);
         var expected = Pillow.Read(GeneratedFiles.SaveAs(InvoiceLogo.Png(), ".png", name: Path.GetFileNameWithoutExtension(path) + "-logo"));
         var scale = LogoResolution / 72.0;
@@ -183,8 +176,36 @@ internal static class InvoiceChecks
 
         Assert.True(failures.Count == 0, $"{failures.Count} of the logo's pixels differ. The first: {string.Join(" | ", failures.Take(5))}");
         Assert.Equal(LogoPixelsCompared, compared);
+    }
 
-        // Nothing of the logo outside its box: every pixel 2 to 4 device pixels from it is white.
+    // The logo's checks that need no Python (P2.14 plan, rulings 3 and 4).
+    private static void CheckLogo(string path, IReadOnlyList<PpmImage> renders)
+    {
+        var (left, top) = LogoBox();
+
+        // The same two objects on every page: pdfimages gives a soft mask its image's number, and the file holds two
+        // images.
+        var images = Poppler.ListImages(path);
+        var listed = Enumerable.Range(1, Pages).SelectMany(page => new[]
+        {
+            (page, "image", InvoiceLogo.Width, InvoiceLogo.Height, "rgb", 3, 8, "image"),
+            (page, "smask", InvoiceLogo.Width, InvoiceLogo.Height, "gray", 1, 8, "image"),
+        });
+        Assert.Equal(listed, images.Select(image => (image.Page, image.Type, image.Width, image.Height, image.Color, image.Components, image.BitsPerComponent, image.Encoding)));
+        Assert.Single(images.Select(image => image.Object).Distinct());
+        var file = Encoding.Latin1.GetString(File.ReadAllBytes(path));
+        Assert.Equal(2, Regex.Matches(file, "/Subtype /Image").Count);
+
+        // Every page draws the soft mask, so every page has its transparency group (IM-07), not only the first to draw it.
+        // A page without one renders the same in poppler, and veraPDF doesn't ask for it (P2.14 review).
+        var pageDictionaries = Regex.Matches(file, "/Type /Page /Parent [^\n]*").Select(match => match.Value).ToList();
+        Assert.Equal(Pages, pageDictionaries.Count);
+        Assert.All(pageDictionaries, page => Assert.Contains("/Group <</Type /Group /S /Transparency /CS /DeviceRGB>>", page, StringComparison.Ordinal));
+
+        // Nothing of the logo outside its box at 144 dpi: every pixel 2 to 4 device pixels from it is white.
+        var page = Poppler.RenderPage(path, 1, LogoResolution);
+        var scale = LogoResolution / 72.0;
+        var (x0, y0, width, height) = (left * scale, top * scale, LogoWidth * scale, LogoHeight * scale);
         for (var y = (int)Math.Floor(y0) - 4; y <= (int)Math.Floor(y0 + height) + 4; y++)
         {
             for (var x = (int)Math.Floor(x0) - 4; x <= (int)Math.Floor(x0 + width) + 4; x++)
@@ -210,6 +231,14 @@ internal static class InvoiceChecks
                 }
             }
         }
+    }
+
+    // The logo box's top left, in points from the page's top left: flush with the right margin, at the top of the header
+    // (P2.14 plan, ruling 1).
+    private static (double Left, double Top) LogoBox()
+    {
+        var margin = InvoiceDocument.MarginCentimetres * 72 / 2.54;
+        return (PageSize.A4.Width - margin - LogoWidth, margin);
     }
 
     // Whether the logo's pixels from (i - 2, j - 2) to (i + 2, j + 2) are inside it and all the same.
