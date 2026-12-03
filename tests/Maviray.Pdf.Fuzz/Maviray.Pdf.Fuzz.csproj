@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The fuzz harness (spec IM-09): libFuzzer runs it, through libfuzzer-dotnet, on a copy of Maviray.Pdf that SharpFuzz
+    instruments. It is outside Maviray.Pdf.slnx, so dotnet test, CI's build and the packages never see it, and it is
+    never packed. It inherits tests/Directory.Build.props, but isn't a test project.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsTestProject>false</IsTestProject>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="SharpFuzz" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Maviray.Pdf\Maviray.Pdf.csproj" />
+  </ItemGroup>
+
+</Project>

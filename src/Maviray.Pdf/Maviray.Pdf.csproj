@@ -9,6 +9,8 @@
   <ItemGroup>
     <!-- Every layer below the fluent API is internal; the tests reach it directly (design document, Architecture). -->
     <InternalsVisibleTo Include="Maviray.Pdf.Tests" />
+    <!-- The fuzz harness reads fonts through their internal parser (spec IM-09). -->
+    <InternalsVisibleTo Include="Maviray.Pdf.Fuzz" />
   </ItemGroup>
 
   <ItemGroup>

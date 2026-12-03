@@ -10,4 +10,10 @@
     <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.1" />
     <PackageVersion Include="xunit.v3" Version="4.0.3" />
   </ItemGroup>
+
+  <!-- The fuzz harness only, tests/Maviray.Pdf.Fuzz, which is never packed (spec IM-09). CI's fuzz workflow installs the
+       SharpFuzz.CommandLine tool at the same version. -->
+  <ItemGroup>
+    <PackageVersion Include="SharpFuzz" Version="2.3.0" />
+  </ItemGroup>
 </Project>
