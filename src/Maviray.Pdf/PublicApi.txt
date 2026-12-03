@@ -78,6 +78,8 @@ static class Maviray.Pdf.ContainerExtensions
   static Maviray.Pdf.IContainer Width(this Maviray.Pdf.IContainer container, double width, Maviray.Pdf.Unit unit)
   static Maviray.Pdf.TextSpanBuilder Text(this Maviray.Pdf.IContainer container, string text)
   static void Column(this Maviray.Pdf.IContainer container, System.Action<Maviray.Pdf.ColumnBuilder> compose)
+  static void Component(this Maviray.Pdf.IContainer container, Maviray.Pdf.IComponent component)
+  static void Component(this Maviray.Pdf.IContainer container, Maviray.Pdf.IPageComponent component)
   static void HorizontalLine(this Maviray.Pdf.IContainer container, double thickness, Maviray.Pdf.Color color)
   static void HorizontalLine(this Maviray.Pdf.IContainer container, double thickness, Maviray.Pdf.Unit unit, Maviray.Pdf.Color color)
   static void Image(this Maviray.Pdf.IContainer container, byte[] data, Maviray.Pdf.ImageFit fit = Maviray.Pdf.ImageFit.Width)
@@ -126,7 +128,11 @@ enum Maviray.Pdf.FontWeight : int
   Normal = 400
   SemiBold = 600
   Thin = 100
+interface Maviray.Pdf.IComponent
+  void Compose(Maviray.Pdf.IContainer container)
 interface Maviray.Pdf.IContainer
+interface Maviray.Pdf.IPageComponent
+  void Compose(Maviray.Pdf.IContainer container, Maviray.Pdf.PageInfo page)
 enum Maviray.Pdf.ImageFit : int
   Contain = 1
   Stretch = 2

@@ -156,6 +156,13 @@ public sealed class Document
                 sets,
                 () =>
                 {
+                    // A page component's images exist only once it is laid out: they joined the list in the layout
+                    // passes, and are checked before the writer touches the output (P2.15 plan, ruling 8).
+                    if (sets.Any(set => set.UsesPageInfo))
+                    {
+                        ConformanceRules.Check(conformance, sets, info, metadata.LanguageTag, attachments, invoice, images);
+                    }
+
                     writer = new PdfDocumentWriter(output, options);
                     return new PdfCanvas(writer);
                 },

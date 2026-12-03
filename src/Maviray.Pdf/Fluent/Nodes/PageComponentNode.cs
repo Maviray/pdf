@@ -1,0 +1,28 @@
+using Maviray.Pdf.Elements;
+using Maviray.Pdf.Layout;
+
+namespace Maviray.Pdf.Fluent.Nodes;
+
+/// <summary>
+/// A page component's place (spec CO-03). It builds an element that composes the component into a fresh container for
+/// each page, with the build context where it stands: its text style, and the document's list of images for the PDF/A
+/// check (P2.15 plan, ruling 8).
+/// </summary>
+internal sealed class PageComponentNode(IPageComponent component) : Node
+{
+    /// <summary>Builds the element, and records that the page set uses page information, so it is settled (CO-04).</summary>
+    public override Element Build(BuildContext context)
+    {
+        if (context.Needs is { } needs)
+        {
+            needs.PageInfo = true;
+        }
+
+        return new PageComponent(info =>
+        {
+            var slot = new ContainerSlot();
+            component.Compose(slot, info);
+            return slot.Build(context);
+        });
+    }
+}

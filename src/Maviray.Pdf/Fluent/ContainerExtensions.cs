@@ -485,6 +485,33 @@ public static class ContainerExtensions
         return Wrap(container, new ShowWhenNode(condition)).Slot;
     }
 
+    /// <summary>
+    /// Composes a reusable block here, at the call, as if its content had been written in its place (spec CO-02).
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="component">The block.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="component"/> is null.</exception>
+    public static void Component(this IContainer container, IComponent component)
+    {
+        _ = ContainerSlot.Of(container);
+        ArgumentNullException.ThrowIfNull(component);
+        component.Compose(container);
+    }
+
+    /// <summary>
+    /// Places a block that is composed again for every page it stands on (spec CO-03). In the flow of the content, it is
+    /// kept on one page: if it doesn't fit, it moves to the next page whole.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="component">The block.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="component"/> is null.</exception>
+    public static void Component(this IContainer container, IPageComponent component)
+    {
+        var slot = ContainerSlot.Of(container);
+        ArgumentNullException.ThrowIfNull(component);
+        slot.Set(new PageComponentNode(component));
+    }
+
     /// <summary>The text style everything inside inherits, over the one inherited from outside.</summary>
     /// <param name="container">The container to fill.</param>
     /// <param name="configure">Sets values on an empty style and returns it.</param>
