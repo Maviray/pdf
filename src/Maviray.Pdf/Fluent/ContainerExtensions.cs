@@ -1,5 +1,6 @@
 using Maviray.Pdf.Elements;
 using Maviray.Pdf.Fluent.Nodes;
+using Maviray.Pdf.Imaging;
 
 namespace Maviray.Pdf;
 
@@ -334,6 +335,54 @@ public static class ContainerExtensions
     public static IContainer BorderBottom(this IContainer container, double width, Unit unit, Color color, bool stretch = true) =>
         Wrap(container, new BorderNode(0, 0, 0, Units.ToPoints(width, unit, nameof(width)), color, stretch)).Slot;
 
+    /// <summary>
+    /// An image, read now: each save draws it as it was read here. Its compressed data goes into the PDF as it is,
+    /// without the file's metadata, such as a photo's location, and turned as its Exif orientation says. A file drawn
+    /// many times is embedded once.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="data">The image file.</param>
+    /// <param name="fit">How it fills its space: <see cref="ImageFit.Width"/> unless set. <see cref="ImageFit.Contain"/>
+    /// and <see cref="ImageFit.Stretch"/> take the height they are given, which in a column is what is left of the page,
+    /// so give them a height with <see cref="Height(IContainer, double)"/>.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="data"/> is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="fit"/> isn't one of the three.</exception>
+    /// <exception cref="NotSupportedException">The file isn't one the library reads: a JPEG that PDF can hold. A lossless,
+    /// hierarchical, arithmetic-coded or 12-bit JPEG is refused.</exception>
+    /// <exception cref="InvalidDataException">The file is damaged.</exception>
+    public static void Image(this IContainer container, byte[] data, ImageFit fit = ImageFit.Width)
+    {
+        var slot = ContainerSlot.Of(container);
+        ArgumentNullException.ThrowIfNull(data);
+        CheckFit(fit);
+        slot.Set(new ImageNode(RasterImage.Read(data), fit));
+    }
+
+    /// <summary>
+    /// An image, read now: each save draws it as it was read here. Its compressed data goes into the PDF as it is,
+    /// without the file's metadata, such as a photo's location, and turned as its Exif orientation says. A file drawn
+    /// many times is embedded once.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="path">The image file's path.</param>
+    /// <param name="fit">How it fills its space: <see cref="ImageFit.Width"/> unless set. <see cref="ImageFit.Contain"/>
+    /// and <see cref="ImageFit.Stretch"/> take the height they are given, which in a column is what is left of the page,
+    /// so give them a height with <see cref="Height(IContainer, double)"/>.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="path"/> is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="fit"/> isn't one of the three.</exception>
+    /// <exception cref="NotSupportedException">The file isn't one the library reads: a JPEG that PDF can hold. A lossless,
+    /// hierarchical, arithmetic-coded or 12-bit JPEG is refused.</exception>
+    /// <exception cref="InvalidDataException">The file is damaged.</exception>
+    /// <exception cref="IOException">The file can't be read, for example because it doesn't exist.</exception>
+    /// <exception cref="UnauthorizedAccessException">The file may not be read.</exception>
+    public static void Image(this IContainer container, string path, ImageFit fit = ImageFit.Width)
+    {
+        var slot = ContainerSlot.Of(container);
+        ArgumentNullException.ThrowIfNull(path);
+        CheckFit(fit);
+        slot.Set(new ImageNode(RasterImage.Read(File.ReadAllBytes(path)), fit));
+    }
+
     /// <summary>A horizontal rule across the width it is drawn at.</summary>
     /// <param name="container">The container to fill.</param>
     /// <param name="thickness">The rule's thickness in points.</param>
@@ -427,6 +476,14 @@ public static class ContainerExtensions
         var node = new DefaultStyleNode(style);
         slot.Set(node);
         return node.Slot;
+    }
+
+    private static void CheckFit(ImageFit fit)
+    {
+        if (!Enum.IsDefined(fit))
+        {
+            throw new ArgumentOutOfRangeException(nameof(fit), fit, "The fit is Width, Contain or Stretch.");
+        }
     }
 
     private static ContainerSlot Pad(IContainer container, double left, double top, double right, double bottom) =>

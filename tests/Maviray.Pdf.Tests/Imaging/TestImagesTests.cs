@@ -1,0 +1,28 @@
+using System.Security.Cryptography;
+
+namespace Maviray.Pdf.Tests.Imaging;
+
+public sealed class TestImagesTests
+{
+    // The checksums of the files make_images.py wrote with Pillow 13.0.0 and libjpeg-turbo, recorded in the P2.11 log. A
+    // replaced or re-encoded file fails here before any image test can pass for the wrong reason.
+    [Theory]
+    [InlineData("cmyk-adobe.jpg", "9105f8a09120200410515edd53ab9cfdf62e91318a9c60585d5c7fa06ab0347c")]
+    [InlineData("cmyk-plain.jpg", "14065b699256cb3dc5cac067953edca8ddf8138d4e377c4a565f58c9e951d1e5")]
+    [InlineData("grey.jpg", "8ea11c7c93f925a330a512570c34c152580168bec6c9a6998d2b940d9bdb793d")]
+    [InlineData("metadata.jpg", "905b919ecd7a9211d98ab6b2422572304b97b766d84814baebe60f751514a625")]
+    [InlineData("orientation-1.jpg", "d21badbe9745e8e3e028cf91b580f6249f93c523b12c771794d138788e16ceed")]
+    [InlineData("orientation-2.jpg", "27dcc83d6ef704657e184aca0d19e37fa7d2eb0054a37a5d1d80ca878b612bdb")]
+    [InlineData("orientation-3.jpg", "0fea69b8c7d78374b4ac16bd7768c72410e44ca9bd776812efdd96d1f7c6b9c8")]
+    [InlineData("orientation-4.jpg", "dbe0980382723bd3759af98f2d0f29b4585db729e7af904d6249f9d751436ec8")]
+    [InlineData("orientation-5.jpg", "e645f75de9f0911c1545cff1465fffb9199ad7af44b6ed505e07c7b93ba92b99")]
+    [InlineData("orientation-6.jpg", "5dbedb071950cfef3b0b3b57c2e08078f8772ff88aad1ee914266abcddb15442")]
+    [InlineData("orientation-7.jpg", "04f5b4204d6f1780151ffd74932a08432199d44ee567fed592da7d2d76aef269")]
+    [InlineData("orientation-8.jpg", "e57cce279e2ca0358b91e964d0db25f297a3a80bee47abfc722d5a91f030076c")]
+    [InlineData("progressive.jpg", "98936efe8eda92f649a9158a90a5e558bbbc99d58163ca93fa2df9cac5332542")]
+    [InlineData("rgb-144dpi.jpg", "33a4cfdfebe3ca30d7a8d5ec9c541f34a8e4ca4794eab62fe398ac2f48f8cea0")]
+    [InlineData("rgb-ids.jpg", "1c059f70ddb22cfba0e9fe9c162f041658aee25540f5d51cc5f9819ecd16deca")]
+    [InlineData("rgb.jpg", "b292272cc39ffe12a4fe7bc5d80dae86bb8d348029790e82c189dadf9fa52a10")]
+    public void ImagesAreTheRecordedOnes(string fileName, string sha256) =>
+        Assert.Equal(sha256, Convert.ToHexStringLower(SHA256.HashData(TestImages.Bytes(fileName))));
+}

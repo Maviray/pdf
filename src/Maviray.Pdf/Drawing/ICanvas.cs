@@ -1,3 +1,4 @@
+using Maviray.Pdf.Imaging;
 using Maviray.Pdf.Text;
 using Maviray.Pdf.Writer;
 
@@ -30,4 +31,10 @@ internal interface ICanvas
     /// decoration as a filled rectangle, in its span's colour from <paramref name="spanColors"/>.
     /// </summary>
     void DrawTextLine(TextLayout layout, int lineIndex, double x, double y, IReadOnlyList<RgbColor> spanColors);
+
+    /// <summary>
+    /// Draws <paramref name="image"/> in the box whose top-left corner is at (<paramref name="x"/>, <paramref name="y"/>),
+    /// <paramref name="width"/> × <paramref name="height"/> as seen, turned by its Exif orientation (spec IM-05).
+    /// </summary>
+    void DrawImage(RasterImage image, double x, double y, double width, double height);
 }

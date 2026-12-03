@@ -1,5 +1,6 @@
 using Maviray.Pdf.Elements;
 using Maviray.Pdf.Fluent.Nodes;
+using Maviray.Pdf.Imaging;
 using Maviray.Pdf.Layout;
 
 namespace Maviray.Pdf;
@@ -164,9 +165,9 @@ public sealed class PageBuilder
     /// <exception cref="InvalidOperationException">The footer was already asked for.</exception>
     public IContainer Footer() => _footer = Once(_footer, "footer");
 
-    internal PageSet Build(FontRegistry fonts)
+    internal PageSet Build(FontRegistry fonts, List<RasterImage>? images = null)
     {
-        var context = new BuildContext(_defaultStyle, fonts);
+        var context = new BuildContext(_defaultStyle, fonts, images);
         return new PageSet(
             _width,
             _height,
