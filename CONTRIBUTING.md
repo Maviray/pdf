@@ -37,11 +37,11 @@ Use synthetic content only, never real customer documents.
 
 Run `dotnet build` and `dotnet test` from the repository root.
 
-The tests check every PDF they generate with tools we didn't write: `qpdf --check` for the file structure, and poppler's `pdftoppm` and `pdftotext` for rendering and text. They check the font parser against fontTools, which needs `python3` or `python` on `PATH`. Install them to run these checks locally:
+The tests check every PDF they generate with tools we didn't write: `qpdf --check` for the file structure, and poppler's `pdftoppm` and `pdftotext` for rendering and text. They check the font parser against fontTools, and every image against Pillow's reading of it, which need `python3` or `python` on `PATH`. Install them to run these checks locally:
 
-- Linux: `sudo apt-get install qpdf poppler-utils python3-fonttools`
-- macOS: `brew install qpdf poppler`, and `pip install fonttools`
-- Windows: install qpdf and poppler, put their `bin` folders on `PATH`, and run `pip install fonttools`.
+- Linux: `sudo apt-get install qpdf poppler-utils python3-fonttools python3-pil`
+- macOS: `brew install qpdf poppler`, and `pip install fonttools pillow`
+- Windows: install qpdf and poppler, put their `bin` folders on `PATH`, and run `pip install fonttools pillow`.
 
 They check PDF/A files with [veraPDF](https://verapdf.org), a Java program:
 
@@ -55,9 +55,11 @@ They check e-invoices with [Mustang](https://www.mustangproject.org), another Ja
 - Set `MAVIRAY_PDF_MUSTANG` to its path. It runs on the same Java.
 - Mustang is under the Apache License 2.0, and part of no package either.
 
-A check whose tool isn't installed is skipped, with a message naming the tool. CI installs all five and sets `MAVIRAY_PDF_REQUIRE_VALIDATORS=true`, which turns a missing tool into a failure. Set it yourself to make sure nothing was skipped.
+A check whose tool isn't installed is skipped, with a message naming the tool. CI installs all six and sets `MAVIRAY_PDF_REQUIRE_VALIDATORS=true`, which turns a missing tool into a failure. Set it yourself to make sure nothing was skipped.
 
 The generated PDFs and their renders are saved under the test output folder, in `generated/`, and CI uploads them as the `generated-pdfs` artifact of each pull request.
+
+The parsers of fonts, JPEGs and PNGs are also fuzzed, in CI and by hand. The [fuzzing guide](docs/qa/guides/fuzzing.md) says how, and what to do with a finding.
 
 ## Unicode data
 
