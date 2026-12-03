@@ -74,6 +74,7 @@ public sealed class JpegImageTests
         "segment past the end",
         "segment length 1",
         "frame length",
+        "short frame",
         "second frame",
         "scan before frame",
         "no scan",
@@ -104,6 +105,10 @@ public sealed class JpegImageTests
             case "frame length":
                 expected = $"its frame header at byte {builder.Length} doesn't match its length.";
                 builder.Segment(0xC0, [8, 0, 32, 0, 48, 3, 1, 0x11, 0]).Scan(1).End();
+                break;
+            case "short frame":
+                expected = $"its frame header at byte {builder.Length} doesn't match its length.";
+                builder.Segment(0xC0, [8, 0, 32]).Scan(1).End();
                 break;
             case "second frame":
                 builder.Frame(48, 32);
