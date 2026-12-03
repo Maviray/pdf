@@ -90,6 +90,27 @@ internal static class Poppler
             .ToList();
     }
 
+    /// <summary>
+    /// Renders page <paramref name="page"/> at <paramref name="resolution"/> dpi, next to the PDF as
+    /// <c>&lt;name&gt;@&lt;resolution&gt;dpi-p&lt;page&gt;.ppm</c>, a name <see cref="Render"/> doesn't take for one of its
+    /// pages. Fails as <see cref="Render"/> does.
+    /// </summary>
+    public static PpmImage RenderPage(string path, int page, int resolution)
+    {
+        var directory = Path.GetDirectoryName(Path.GetFullPath(path))!;
+        var root = Path.Combine(directory, $"{Path.GetFileNameWithoutExtension(path)}@{resolution}dpi-p{page}");
+        var number = page.ToString(CultureInfo.InvariantCulture);
+        var result = ExternalTool.Run(
+            "pdftoppm", "-r", resolution.ToString(CultureInfo.InvariantCulture), "-f", number, "-l", number, "-singlefile", path, root);
+        var diagnostics = Diagnostics(result.StandardError);
+        if (result.ExitCode != 0 || diagnostics.Count > 0)
+        {
+            Assert.Fail($"pdftoppm exited with {result.ExitCode} for page {page} of {path}:\n{string.Join('\n', diagnostics)}");
+        }
+
+        return PpmImage.Parse(File.ReadAllBytes(root + ".ppm"));
+    }
+
     /// <summary>The images on every page, as <c>pdfimages -list</c> finds them. Fails on a nonzero exit code.</summary>
     public static IReadOnlyList<PdfImageReport> ListImages(string path)
     {

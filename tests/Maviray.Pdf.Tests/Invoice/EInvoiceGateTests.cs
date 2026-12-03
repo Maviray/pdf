@@ -43,7 +43,7 @@ public sealed class EInvoiceGateTests
 
         // 1. Everything the plain invoice's gate checks.
         var pages = InvoiceChecks.Check(path, invoice);
-        Assert.DoesNotContain(seen, diagnostic => diagnostic.Kind == DiagnosticKind.KeepTogetherBroken);
+        Assert.Empty(seen);
 
         // 2. One file is attached, the XML, byte for byte.
         var file = Assert.Single(EmbeddedFile.ReadAll(path));

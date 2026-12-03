@@ -1,6 +1,6 @@
 # Viewer check
 
-Status: 2026-12-02
+Status: 2026-12-03
 
 A check by hand that the gate files open cleanly and read correctly in the viewers CI can't run. It is repeated for each release (design document, Testing and validation).
 - **The hello-world file** is the P0 gate.
@@ -8,6 +8,7 @@ A check by hand that the gate files open cleanly and read correctly in the viewe
 - **The text file**, the P1 text gate (text spec T-15), joins the 0.1.0 release check the same way.
 - **The invoice file**, the P1 layout gate (layout spec L-17), joins it too.
 - **The e-invoice file**, the P2 e-invoice gate (e-invoices spec E-10), joins the 0.2.0 release check.
+- **Since 0.4.0, the invoice and e-invoice files carry a logo** with transparency (images spec IM-11), the image viewers differ most on.
 
 This checklist is never ticked. For each run, copy the report template at the end to `docs/qa/reports/YYYY-MM-DD-viewer-check-run.md`, record the verdicts there, and commit it.
 
@@ -86,7 +87,8 @@ The page is A4 in portrait and white.
 Ten A4 pages in portrait, white, in Noto Sans. Nothing reaches into the 2 cm margin on any side.
 - **The header, on every page:**
   - `Maviray GmbH`, large and bold, on the left;
-  - `Rechnung RE-2026-0042` in bold on the right, with `Rechnungsdatum: 24.11.2026` below it.
+  - `Rechnung RE-2026-0042` in bold, with `Rechnungsdatum: 24.11.2026` below it, both flush right before the logo;
+  - the logo at the top right, flush with the right margin, about 3.4 cm wide and as tall as the two lines of text beside it: a teal disc, then three dark grey bars, each paler than the one above it, on white.
 - **Page 1, below the header:** the two addresses side by side, each under a small grey label: `Absender`, Maviray GmbH in Köln, on the left, and `Rechnungsempfänger`, Yıldız Lojistik GmbH in Düsseldorf, on the right. The items follow them.
 - **The items, a table, on every page:**
   - its column headings, `Pos.`, `Beschreibung`, `Menge`, `Einheit`, `Einzelpreis`, `USt.` and `Betrag`, in bold over a thin black rule. They come below the addresses on page 1, and at the top of the content on the other pages. `Menge` and the last three are flush right;
@@ -110,6 +112,7 @@ Ten A4 pages in portrait, white, in Noto Sans. Nothing reaches into the 2 cm mar
     - the cedillas of `ş` and `ç`, and the breve of `ğ` in `Iğdır`;
     - the two dots of `ё` in `Ковалёва` and `Соловьёв`, and the breve of `й` in `Юрий`.
   - The guillemets « and » stand around `Сети и связь`.
+  - The logo has no box around it: a magenta or black box behind it, or three bars of one shade, means the viewer lost its transparency.
 
 ## What the e-invoice should look like
 

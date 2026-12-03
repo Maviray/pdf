@@ -6,13 +6,23 @@ using Maviray.Pdf.Tests.Validation;
 namespace Maviray.Pdf.Tests.Invoice;
 
 /// <summary>
-/// What L-17 checks on the driving invoice's file, with TB-10's checks of the table's headings. The plain invoice's gate
-/// and the e-invoice's (E-10) both do. Keep it in step with <c>docs/qa/checklists/viewer-check.md</c>: it pins the items
+/// What L-17 checks on the driving invoice's file, with TB-10's checks of the table's headings and IM-11's of its logo.
+/// The plain invoice's gate and the e-invoice's (E-10) both do. Keep it in step with <c>docs/qa/checklists/viewer-check.md</c>: it pins the items
 /// on each page and the totals the checklist states.
 /// </summary>
 internal static class InvoiceChecks
 {
     private const int Pages = 10;
+
+    // The logo as drawn: its 192 × 64 pixels in Contain in a 120 × 32 box, so 96 × 32 pt (P2.14 plan, ruling 1).
+    private const double LogoWidth = 96;
+    private const double LogoHeight = 32;
+
+    // At 144 dpi, one logo pixel is one device pixel (P2.14 plan, ruling 3).
+    private const int LogoResolution = 144;
+
+    // The device pixels page 1's check compares: those that map to a logo pixel inside a uniform 5 × 5 neighbourhood.
+    private const int LogoPixelsCompared = 7356;
 
     // Each page's first and last item, as the checklist states them.
     private static readonly (int First, int Last)[] PageItems =
@@ -107,6 +117,10 @@ internal static class InvoiceChecks
             Assert.True(stray is null, $"Page {n} has ink outside its margins, first at {stray}.");
         }
 
+        // 7. The logo (IM-11): the same image and soft mask on every page, flush with the right margin at the top of the
+        //    header, as Pillow reads it on white.
+        CheckLogo(path, renders, left: PageSize.A4.Width - margin - LogoWidth, top: margin);
+
         return pages;
     }
 
@@ -124,6 +138,102 @@ internal static class InvoiceChecks
         .. invoice.Items.Take(10).Select(item => item.Description),
         $"Seite 1 von {Pages}",
     ];
+
+    // The logo's checks, for the box at (left, top) in points (P2.14 plan, rulings 3 and 4).
+    private static void CheckLogo(string path, IReadOnlyList<PpmImage> renders, double left, double top)
+    {
+        // The same two objects on every page: pdfimages gives a soft mask its image's number, and the file holds two
+        // images.
+        var images = Poppler.ListImages(path);
+        var listed = Enumerable.Range(1, Pages).SelectMany(page => new[]
+        {
+            (page, "image", InvoiceLogo.Width, InvoiceLogo.Height, "rgb", 3, 8, "image"),
+            (page, "smask", InvoiceLogo.Width, InvoiceLogo.Height, "gray", 1, 8, "image"),
+        });
+        Assert.Equal(listed, images.Select(image => (image.Page, image.Type, image.Width, image.Height, image.Color, image.Components, image.BitsPerComponent, image.Encoding)));
+        Assert.Single(images.Select(image => image.Object).Distinct());
+        Assert.Equal(2, Regex.Matches(Encoding.Latin1.GetString(File.ReadAllBytes(path)), "/Subtype /Image").Count);
+
+        // Page 1 at 144 dpi against Pillow, on the pixels away from the shapes' edges, where poppler may put colour and
+        // mask a pixel apart. Each gate saves its own copy of the logo, so two gates never write one file.
+        var page = Poppler.RenderPage(path, 1, LogoResolution);
+        var expected = Pillow.Read(GeneratedFiles.SaveAs(InvoiceLogo.Png(), ".png", name: Path.GetFileNameWithoutExtension(path) + "-logo"));
+        var scale = LogoResolution / 72.0;
+        var (x0, y0, width, height) = (left * scale, top * scale, LogoWidth * scale, LogoHeight * scale);
+        var compared = 0;
+        var failures = new List<string>();
+        for (var y = (int)Math.Floor(y0); y < Math.Ceiling(y0 + height); y++)
+        {
+            for (var x = (int)Math.Floor(x0); x < Math.Ceiling(x0 + width); x++)
+            {
+                var (i, j) = ((int)Math.Floor(x + 0.5 - x0), (int)Math.Floor(y + 0.5 - y0));
+                if (!UniformAround(i, j))
+                {
+                    continue;
+                }
+
+                compared++;
+                var (seen, want) = (page.GetPixel(x, y), expected.GetPixel(i, j));
+                if (Math.Abs(seen.R - want.R) > 1 || Math.Abs(seen.G - want.G) > 1 || Math.Abs(seen.B - want.B) > 1)
+                {
+                    failures.Add($"({i}, {j}): {seen}, Pillow reads {want}");
+                }
+            }
+        }
+
+        Assert.True(failures.Count == 0, $"{failures.Count} of the logo's pixels differ. The first: {string.Join(" | ", failures.Take(5))}");
+        Assert.Equal(LogoPixelsCompared, compared);
+
+        // Nothing of the logo outside its box: every pixel 2 to 4 device pixels from it is white.
+        for (var y = (int)Math.Floor(y0) - 4; y <= (int)Math.Floor(y0 + height) + 4; y++)
+        {
+            for (var x = (int)Math.Floor(x0) - 4; x <= (int)Math.Floor(x0 + width) + 4; x++)
+            {
+                var (cx, cy) = (x + 0.5, y + 0.5);
+                if (cx >= x0 - 2 && cx <= x0 + width + 2 && cy >= y0 - 2 && cy <= y0 + height + 2)
+                {
+                    continue;
+                }
+
+                Assert.True(page.GetPixel(x, y) == (255, 255, 255), $"The page has ink at ({x}, {y}), outside the logo's box at 144 dpi.");
+            }
+        }
+
+        // Every page's logo as page 1's, at 72 dpi: the box and 2 pixels around it, pixel for pixel.
+        for (var n = 2; n <= Pages; n++)
+        {
+            for (var y = (int)Math.Floor(top) - 2; y < Math.Ceiling(top + LogoHeight) + 2; y++)
+            {
+                for (var x = (int)Math.Floor(left) - 2; x < Math.Ceiling(left + LogoWidth) + 2; x++)
+                {
+                    Assert.True(renders[n - 1].GetPixel(x, y) == renders[0].GetPixel(x, y), $"Page {n}'s logo differs from page 1's at ({x}, {y}).");
+                }
+            }
+        }
+    }
+
+    // Whether the logo's pixels from (i - 2, j - 2) to (i + 2, j + 2) are inside it and all the same.
+    private static bool UniformAround(int i, int j)
+    {
+        if (i < 2 || j < 2 || i >= InvoiceLogo.Width - 2 || j >= InvoiceLogo.Height - 2)
+        {
+            return false;
+        }
+
+        var centre = InvoiceLogo.Pixel(i, j);
+        for (var dy = -2; dy <= 2; dy++)
+        {
+            for (var dx = -2; dx <= 2; dx++)
+            {
+                if (InvoiceLogo.Pixel(i + dx, j + dy) != centre)
+                {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
 
     // The first pixel with a channel under 128 outside the box from (left, top) to (right, bottom), or null.
     private static (int X, int Y)? InkOutside(PpmImage render, int left, int top, int right, int bottom)

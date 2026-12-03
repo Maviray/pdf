@@ -22,8 +22,8 @@ public sealed class InvoiceGateTests
 
         InvoiceChecks.Check(path, invoice);
 
-        // The totals were kept together (TB-10).
-        Assert.DoesNotContain(seen, diagnostic => diagnostic.Kind == DiagnosticKind.KeepTogetherBroken);
+        // No diagnostic (IM-11), so the totals were kept together (TB-10).
+        Assert.Empty(seen);
 
         // Deterministic: fresh data and a fresh registry give the same bytes.
         Assert.Equal(bytes, InvoiceDocument.Create(InvoiceSample.Create(), new FontRegistry().RegisterNotoSans()).ToBytes());
