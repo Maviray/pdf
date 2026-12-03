@@ -88,7 +88,7 @@ public sealed class DamagedFontTests
         Assert.True(escapes.Count == 0, $"{escapes.Count} changes escaped. The first: {string.Join(" | ", escapes.Take(5))}");
     }
 
-    private static byte[] FontOf(string kind) => kind == "format 4" ? Format4Font : Format12Font;
+    internal static byte[] FontOf(string kind) => kind == "format 4" ? Format4Font : Format12Font;
 
     private static int EndOfLastTable(byte[] file)
     {

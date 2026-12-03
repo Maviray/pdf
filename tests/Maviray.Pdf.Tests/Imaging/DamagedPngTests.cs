@@ -12,7 +12,7 @@ namespace Maviray.Pdf.Tests.Imaging;
 /// </summary>
 public sealed class DamagedPngTests
 {
-    private static readonly string[] Kinds = ["palette with tRNS", "rgb with alpha, interlaced", "grey with pHYs"];
+    internal static readonly string[] Kinds = ["palette with tRNS", "rgb with alpha, interlaced", "grey with pHYs"];
 
     public static TheoryData<string> Files => new(Kinds);
 
@@ -92,7 +92,7 @@ public sealed class DamagedPngTests
         Assert.True(escapes.Count == 0, $"{escapes.Count} changes escaped. The first: {string.Join(" | ", escapes.Take(5))}");
     }
 
-    private static byte[] FileOf(string kind)
+    internal static byte[] FileOf(string kind)
     {
         var random = new Random(84);
         ushort[] Samples(int count, int top) => [.. Enumerable.Range(0, count).Select(_ => (ushort)random.Next(top))];

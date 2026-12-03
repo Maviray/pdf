@@ -105,7 +105,7 @@ public sealed class DamagedJpegTests
         return bytes;
     }
 
-    private static byte[] FileOf(string kind) => kind switch
+    internal static byte[] FileOf(string kind) => kind switch
     {
         "grey baseline" => new TestJpegBuilder()
             .Jfif(1, 72, 72)
