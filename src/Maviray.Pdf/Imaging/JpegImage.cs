@@ -55,17 +55,13 @@ internal sealed class JpegImage : RasterImage
         var position = 2;
         while (true)
         {
-            if (position >= file.Length)
+            // Stray bytes before a marker are skipped and left out, as libjpeg and browsers skip them (P2.11 review), and
+            // so are fill bytes (P2.11 plan, ruling 6).
+            while (position < file.Length && file[position] != 0xFF)
             {
-                throw Damaged("it ends before its end marker");
+                position++;
             }
 
-            if (file[position] != 0xFF)
-            {
-                throw Damaged($"it has no marker at byte {position}");
-            }
-
-            // Fill bytes before a marker are dropped (P2.11 plan, ruling 6).
             while (position < file.Length && file[position] == 0xFF)
             {
                 position++;
@@ -101,7 +97,8 @@ internal sealed class JpegImage : RasterImage
                 case >= 0xD0 and <= 0xD7:
                     throw Damaged($"it has a restart marker outside a scan, at byte {at}");
                 case 0x00:
-                    throw Damaged($"it has no marker at byte {at}");
+                    // A stuffed FF 00 is scan data, and outside a scan it is stray.
+                    continue;
                 case 0x01:
                     output.Write([0xFF, 0x01]);
                     continue;
