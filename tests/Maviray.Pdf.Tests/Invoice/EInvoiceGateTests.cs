@@ -43,7 +43,7 @@ public sealed class EInvoiceGateTests
 
         // 1. Everything the plain invoice's gate checks.
         var pages = InvoiceChecks.Check(path, invoice);
-        Assert.DoesNotContain(seen, diagnostic => diagnostic.Kind == DiagnosticKind.KeepTogetherBroken);
+        Assert.Empty(seen);
 
         // 2. One file is attached, the XML, byte for byte.
         var file = Assert.Single(EmbeddedFile.ReadAll(path));
@@ -75,7 +75,10 @@ public sealed class EInvoiceGateTests
             bytes,
             InvoiceDocument.Create(InvoiceSample.Create(), new FontRegistry().RegisterNotoSans(), InvoiceCii.Write(InvoiceSample.Create())).ToBytes());
 
-        // 7. The validators, last, so a machine without Java runs everything above.
+        // 7. The logo against Pillow's reading (IM-11), after everything that needs no Python.
+        InvoiceChecks.CheckLogoAgainstPillow(path);
+
+        // 8. The validators, last, so a machine without Java runs everything above.
         VeraPdf.Check(path, "3b");
         Mustang.Check(path, xml);
     }

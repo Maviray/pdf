@@ -4,8 +4,9 @@ namespace Maviray.Pdf.Tests.Invoice;
 
 /// <summary>
 /// The driving invoice (L-17), built only through the public API: a header with the seller, the number and the date on
-/// every page; the two addresses side by side; the items as a table, whose header row holds the column headings on every
-/// page; the totals, kept together; and a footer with the bank details, the registration and "Seite X von Y" (TB-10).
+/// every page, and the logo at its right (IM-11); the two addresses side by side; the items as a table, whose header row
+/// holds the column headings on every page; the totals, kept together; and a footer with the bank details, the
+/// registration and "Seite X von Y" (TB-10).
 /// </summary>
 internal static class InvoiceDocument
 {
@@ -55,14 +56,24 @@ internal static class InvoiceDocument
         });
     });
 
+    // The logo's box is no taller than the text beside it, 34.05 pt, so the header keeps its height and every item stays
+    // where it is. The logo, 3:1, draws at 96 × 32 pt, flush with the right margin (P2.14 plan, ruling 1).
     private static void Header(ColumnBuilder header, InvoiceData invoice)
     {
-        header.Item().Row(row =>
+        header.Item().Row(top =>
         {
-            row.Flex().Text(invoice.Seller.Name).Bold().FontSize(16);
-            row.Auto().AlignRight().Text($"Rechnung {invoice.Number}").Bold().FontSize(12);
+            top.Spacing(12);
+            top.Flex().Column(text =>
+            {
+                text.Item().Row(row =>
+                {
+                    row.Flex().Text(invoice.Seller.Name).Bold().FontSize(16);
+                    row.Auto().AlignRight().Text($"Rechnung {invoice.Number}").Bold().FontSize(12);
+                });
+                text.Item().AlignRight().Text($"Rechnungsdatum: {invoice.Date}");
+            });
+            top.Fixed(120).Height(32).AlignRight().Image(InvoiceLogo.Png(), ImageFit.Contain);
         });
-        header.Item().AlignRight().Text($"Rechnungsdatum: {invoice.Date}");
     }
 
     private static void Content(ColumnBuilder content, InvoiceData invoice)
