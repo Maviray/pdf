@@ -1,0 +1,70 @@
+using Maviray.Pdf.Writer;
+
+namespace Maviray.Pdf.Imaging;
+
+/// <summary>
+/// An image file the call read (spec IM-02): its size and orientation, its resolution, and the digest that tells it
+/// apart from other files (IM-07). Each format writes its own image XObject.
+/// </summary>
+internal abstract class RasterImage
+{
+    /// <summary>The message for a file that is neither format.</summary>
+    internal const string NeitherJpegNorPng = "The image is neither a JPEG nor a PNG file.";
+
+    private static ReadOnlySpan<byte> PngSignature => [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+
+    /// <param name="digest">The file's SHA-256, in lowercase hex.</param>
+    /// <param name="pixelWidth">The width in pixels, as stored.</param>
+    /// <param name="pixelHeight">The height in pixels, as stored.</param>
+    /// <param name="orientation">The Exif orientation, from 1 to 8.</param>
+    /// <param name="horizontalResolution">Pixels per inch along the stored width.</param>
+    /// <param name="verticalResolution">Pixels per inch along the stored height.</param>
+    protected RasterImage(string digest, int pixelWidth, int pixelHeight, int orientation, double horizontalResolution, double verticalResolution)
+    {
+        Digest = digest;
+        PixelWidth = pixelWidth;
+        PixelHeight = pixelHeight;
+        Orientation = orientation;
+        HorizontalResolution = horizontalResolution;
+        VerticalResolution = verticalResolution;
+    }
+
+    /// <summary>The file's SHA-256, in lowercase hex. Files with the same bytes are one image in a document (IM-07).</summary>
+    public string Digest { get; }
+
+    /// <summary>The width in pixels, as stored.</summary>
+    public int PixelWidth { get; }
+
+    /// <summary>The height in pixels, as stored.</summary>
+    public int PixelHeight { get; }
+
+    /// <summary>The Exif orientation, from 1 to 8: how the stored pixels turn to be seen (IM-05).</summary>
+    public int Orientation { get; }
+
+    /// <summary>Pixels per inch along the stored width: the file's own, or 96 (IM-03).</summary>
+    public double HorizontalResolution { get; }
+
+    /// <summary>Pixels per inch along the stored height: the file's own, or 96 (IM-03).</summary>
+    public double VerticalResolution { get; }
+
+    /// <summary>Whether its colours are CMYK, which PDF/A refuses until colour profiles come (IM-08).</summary>
+    public virtual bool IsCmyk => false;
+
+    /// <summary>Reads <paramref name="file"/>, a JPEG or a PNG, recognised by its signature.</summary>
+    /// <exception cref="ArgumentNullException"><paramref name="file"/> is null.</exception>
+    /// <exception cref="NotSupportedException">The file is neither format, or a kind of it that PDF can't hold.</exception>
+    /// <exception cref="InvalidDataException">The file is damaged.</exception>
+    public static RasterImage Read(byte[] file)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        if (file.AsSpan().StartsWith(PngSignature))
+        {
+            throw new NotSupportedException("The image is a PNG, which the library can't read yet.");
+        }
+
+        return JpegImage.Read(file);
+    }
+
+    /// <summary>Writes the image's XObject under <paramref name="reference"/>, and any object it needs.</summary>
+    public abstract void Write(PdfFileWriter file, PdfReference reference);
+}
