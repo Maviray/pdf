@@ -73,3 +73,6 @@ The maintainer approved the spec in #94 and the plan on 2026-12-03. The branch `
   - text `58c1f7f4…`;
   - invoice `d2af5e50…`;
   - e-invoice `364a879d…`.
+- **Pull request [#99](https://github.com/Maviray/pdf/pull/99)** into `develop`.
+  - **Build run [47217868883](https://github.com/Maviray/pdf/actions/runs/47217868883)** on `2aec426` passed 2,369 of 2,369 tests in Release, and the text tests without ICU 306 of 306.
+  - **Its five gate files** have the 0.4.0 index's SHA-256 values, the same on Linux as on Windows.
