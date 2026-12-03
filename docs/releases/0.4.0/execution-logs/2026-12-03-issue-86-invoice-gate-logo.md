@@ -72,3 +72,6 @@ The maintainer approved the plan on 2026-12-03. The branch `feature/86-invoice-g
   - **new, with the logo:**
     - `InvoiceGatePassesEveryCheck.pdf` is `d2af5e50dff9960046d71b71a8ab29fa854ec2bb3b9e4ad063c2f2ad8fdc28c6`;
     - `EInvoiceGatePassesEveryCheck.pdf` is `364a879d4536c7d6f427471d5312a5af75087f67a5fee56e7101732054e4965a`.
+- **Pull request [#91](https://github.com/Maviray/pdf/pull/91)** into `develop`.
+  - **Build run [47118416092](https://github.com/Maviray/pdf/actions/runs/47118416092)** on `5a2d5f9` passed 2,329 of 2,329 tests in Release, and the text tests without ICU 306 of 306. Both invoice gates passed, which is #86's done-when. CI's poppler lists the soft mask under its image's object number too.
+  - **Its five gate files have the hashes above,** the same on Linux as on Windows. So the logo's streams are the same on both platforms.
