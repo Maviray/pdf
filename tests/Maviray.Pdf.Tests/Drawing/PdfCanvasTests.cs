@@ -4,6 +4,7 @@ using Maviray.Pdf.Drawing;
 using Maviray.Pdf.Imaging;
 using Maviray.Pdf.Tests.Imaging;
 using Maviray.Pdf.Tests.Text;
+using Maviray.Pdf.Tests.Validation;
 using Maviray.Pdf.Tests.Writer;
 using Maviray.Pdf.Text;
 using Maviray.Pdf.Writer;
@@ -151,7 +152,6 @@ public sealed class PdfCanvasTests
 
     private static TextLayout Layout(params TextSpan[] spans) => PreparedParagraph.Prepare(new Paragraph(spans)).Fill(1000);
 
-    /// <summary>One A4-sized page drawn by <paramref name="draw"/>, as the file's text.</summary>
     // A box at (36, 36) of 32 × 48 on an 842 pt page has its bottom left at (36, 758) in PDF space (P2.11 plan, Task 2).
     [Theory]
     [InlineData(1, "32 0 0 48 36 758")]
@@ -201,15 +201,11 @@ public sealed class PdfCanvasTests
         Assert.Equal(1, Count(Latin1(bytes), "/Subtype /Image"));
         Assert.Contains("q\n48 0 0 32 10 800 cm\n/Im1 Do\nQ\n", Latin1(bytes), StringComparison.Ordinal);
 
-        // qpdf decodes JPEG data to check it, and this one's scan isn't real, so the structure is checked here: every
-        // object is where the cross-reference table says (P2.11 log, Task 2).
-        var structure = PdfFileStructure.Parse(bytes);
-        for (var number = 1; number < structure.Offsets.Count; number++)
-        {
-            Assert.StartsWith($"{number} 0 obj\n", structure.ObjectText(number), StringComparison.Ordinal);
-        }
+        // qpdf --check decodes JPEG data, and this one's scan isn't real, so qpdf parses the file without decoding it.
+        Qpdf.CheckStructure(GeneratedFiles.Save(bytes));
     }
 
+    /// <summary>One A4-sized page drawn by <paramref name="draw"/>, as the file's text.</summary>
     private static string Draw(Action<PdfCanvas> draw) => Latin1(PdfDocumentWriterTests.Write(document =>
     {
         var canvas = new PdfCanvas(document);

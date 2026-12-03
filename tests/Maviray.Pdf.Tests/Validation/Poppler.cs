@@ -90,15 +90,6 @@ internal static class Poppler
             .ToList();
     }
 
-    /// <summary>
-    /// Lists the fonts with <c>pdffonts</c>. Fails on a nonzero exit code or any of <see cref="Diagnostics"/>, because poppler
-    /// reports problems in a font's dictionaries there, such as a bad ToUnicode CMap, but still exits with 0. The
-    /// columns are found by their header names over the dashed line, so the parse works with poppler's
-    /// <c>encoding</c> column and with xpdf's pdffonts, which has none. pdffonts pads a name but never cuts it, so a
-    /// name longer than its column, up to the next space, pushes every later column right by its overflow. Blind spot:
-    /// a name containing a space and longer than its column would be cut at that space; embedded names never contain
-    /// one (F-09).
-    /// </summary>
     /// <summary>The images on every page, as <c>pdfimages -list</c> finds them. Fails on a nonzero exit code.</summary>
     public static IReadOnlyList<PdfImageReport> ListImages(string path)
     {
@@ -131,6 +122,15 @@ internal static class Poppler
             int.Parse(columns[10], CultureInfo.InvariantCulture)))
         .ToList();
 
+    /// <summary>
+    /// Lists the fonts with <c>pdffonts</c>. Fails on a nonzero exit code or any of <see cref="Diagnostics"/>, because poppler
+    /// reports problems in a font's dictionaries there, such as a bad ToUnicode CMap, but still exits with 0. The
+    /// columns are found by their header names over the dashed line, so the parse works with poppler's
+    /// <c>encoding</c> column and with xpdf's pdffonts, which has none. pdffonts pads a name but never cuts it, so a
+    /// name longer than its column, up to the next space, pushes every later column right by its overflow. Blind spot:
+    /// a name containing a space and longer than its column would be cut at that space; embedded names never contain
+    /// one (F-09).
+    /// </summary>
     public static IReadOnlyList<PdfFontReport> ListFonts(string path) => ReadFonts(ExternalTool.Run("pdffonts", path), path);
 
     /// <summary>Reads pdffonts' result for <paramref name="path"/>, as <see cref="ListFonts"/> does.</summary>

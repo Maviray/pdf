@@ -69,7 +69,6 @@ public sealed class ConformanceVeraPdfTests
         }),
         flavour);
 
-    // One cluster, and so one line, of 20,001 glyphs: more than one PDF string may hold.
     // Grey and RGB JPEGs, the RGB one held as such and the other turned by Exif (spec IM-08).
     [Theory]
     [InlineData(PdfConformance.PdfA2b, "2b")]
@@ -88,6 +87,7 @@ public sealed class ConformanceVeraPdfTests
         }),
         flavour);
 
+    // One cluster, and so one line, of 20,001 glyphs: more than one PDF string may hold.
     [Fact]
     public void ALineOf20000MarksPasses() => CheckPage(page => page.Content().Text("e" + new string((char)0x0301, 20000)));
 

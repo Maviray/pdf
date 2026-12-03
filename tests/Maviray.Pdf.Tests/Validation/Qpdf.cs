@@ -16,6 +16,20 @@ internal static class Qpdf
     }
 
     /// <summary>
+    /// Fails unless qpdf parses the whole file, every object and stream, without errors or warnings, and without decoding
+    /// any stream: through its JSON, with no stream data. A file whose JPEG data isn't real passes, where <see cref="Check"/>
+    /// decodes it and warns, so this checks files built with made-up or damaged JPEGs (P2.11 review).
+    /// </summary>
+    public static void CheckStructure(string path)
+    {
+        var result = ExternalTool.Run("qpdf", "--json=2", "--json-stream-data=none", "--decode-level=none", path);
+        if (result.ExitCode != 0)
+        {
+            Assert.Fail($"qpdf --json exited with {result.ExitCode} for {path}:\n{result.StandardError}");
+        }
+    }
+
+    /// <summary>
     /// The decoded data of stream object <paramref name="number"/> as UTF-8 text. Fails unless qpdf finds no errors and no
     /// warnings.
     /// </summary>
