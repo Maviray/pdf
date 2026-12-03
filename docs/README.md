@@ -20,6 +20,7 @@ docs/
     execution-logs/          what happened when a plan was carried out
   qa/                        checks that span releases
     checklists/              manual checks, never ticked in place
+    guides/                  how to run a check, such as the fuzzing of the parsers
     reports/                 dated runs of a checklist, with the verdicts
 ```
 
