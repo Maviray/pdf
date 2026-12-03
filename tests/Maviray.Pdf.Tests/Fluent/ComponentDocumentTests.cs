@@ -1,4 +1,7 @@
 using System.Globalization;
+using Maviray.Pdf.Drawing;
+using Maviray.Pdf.Fluent.Nodes;
+using Maviray.Pdf.Layout;
 using Maviray.Pdf.Tests.Imaging;
 using Maviray.Pdf.Tests.Validation;
 
@@ -40,6 +43,41 @@ public sealed class ComponentDocumentTests
     }
 
     [Fact]
+    public void AHeaderPageComponentIsComposedForEveryPage()
+    {
+        var path = GeneratedFiles.Save(Sample(page => page.Header().Component(new PageState()), ThreePages).ToBytes());
+
+        var pages = Poppler.ExtractText(path).Split('\f');
+
+        Assert.Contains("Seite 1/3 erste letzte:nein", pages[0], StringComparison.Ordinal);
+        Assert.Contains("Seite 2/3 weitere letzte:nein", pages[1], StringComparison.Ordinal);
+        Assert.Contains("Seite 3/3 weitere letzte:ja", pages[2], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void OneInATableHeaderRowShowsEachPagesNumber()
+    {
+        var path = GeneratedFiles.Save(Sample(content: content => content.Table(table =>
+        {
+            table.Columns(columns => columns.Flex());
+            table.Header(header => header.Cell().Component(new Numbered("Kopf")));
+            for (var row = 1; row <= 150; row++)
+            {
+                table.Cell().Text($"Zeile {row}");
+            }
+        })).ToBytes());
+
+        var pages = Poppler.ExtractText(path).Split('\f');
+
+        Assert.Equal("3", Poppler.Info(path)["Pages"]);
+        for (var n = 1; n <= 3; n++)
+        {
+            Assert.Contains($"Kopf {n}", pages[n - 1], StringComparison.Ordinal);
+            Assert.Single(Enumerable.Range(1, 3), other => pages[n - 1].Contains($"Kopf {other}", StringComparison.Ordinal));
+        }
+    }
+
+    [Fact]
     public void OneInTheContentThatDoesntFitMovesToTheNextPageWhole()
     {
         var path = GeneratedFiles.Save(Sample(content: content => content.Column(column =>
@@ -66,7 +104,7 @@ public sealed class ComponentDocumentTests
                 table.Cell().Text($"Zeile {row}");
             }
 
-            table.Footer(footer => footer.Cell().Component(new FooterNumber()));
+            table.Footer(footer => footer.Cell().Component(new Numbered("Fuß")));
         })).ToBytes());
 
         var pages = Poppler.ExtractText(path).Split('\f');
@@ -137,6 +175,24 @@ public sealed class ComponentDocumentTests
         Assert.Equal(saves[0], saves[1]);
     }
 
+    // An image a page component places on every page, in every pass, is held once for the PDF/A check (NFR-05; P2.15
+    // review).
+    [Fact]
+    public void AnImageAPageComponentPlacesOnEveryPageIsHeldOnce()
+    {
+        var images = new PlacedImages();
+        var page = new PageBuilder();
+        page.Size(PageSize.A4);
+        page.DefaultTextStyle(style => style.FontFamily("Noto Sans"));
+        page.Header().Component(new Logo());
+        ThreePages(page.Content());
+
+        var set = page.Build(Fonts, images);
+        _ = LayoutEngine.Generate([set], NullCanvas.Instance);
+
+        Assert.Single(images.Images);
+    }
+
     [Fact]
     public void NullComponentsThrow()
     {
@@ -196,15 +252,20 @@ public sealed class ComponentDocumentTests
         });
     }
 
-    private sealed class FooterNumber : IPageComponent
+    private sealed class Numbered(string word) : IPageComponent
     {
         public void Compose(IContainer container, PageInfo page) =>
-            container.Text(string.Create(CultureInfo.InvariantCulture, $"Fuß {page.Number}"));
+            container.Text(string.Create(CultureInfo.InvariantCulture, $"{word} {page.Number}"));
     }
 
     private sealed class Failing : IPageComponent
     {
         public void Compose(IContainer container, PageInfo page) => throw new InvalidOperationException("Komponente");
+    }
+
+    private sealed class Logo : IPageComponent
+    {
+        public void Compose(IContainer container, PageInfo page) => container.Width(48).Image(TestImages.Bytes("rgb.jpg"));
     }
 
     private sealed class CmykImage : IPageComponent

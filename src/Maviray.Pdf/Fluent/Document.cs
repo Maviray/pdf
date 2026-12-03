@@ -1,4 +1,5 @@
 using Maviray.Pdf.Drawing;
+using Maviray.Pdf.Fluent.Nodes;
 using Maviray.Pdf.Imaging;
 using Maviray.Pdf.Layout;
 using Maviray.Pdf.Writer;
@@ -117,7 +118,7 @@ public sealed class Document
 
         var settings = builder.SettingsBuilder;
         var metadata = builder.MetadataBuilder;
-        var images = new List<RasterImage>();
+        var images = new PlacedImages();
         var sets = builder.Pages.Select(page => page.Build(settings.Registry, images)).ToList();
         var info = new PdfDocumentInfo(
             metadata.TitleText,
@@ -134,7 +135,7 @@ public sealed class Document
 
         // Everything that can be refused without laying out is, before the writer touches the output (spec E-08).
         var conformance = ConformanceRules.Resolve(settings.ConformanceLevel, invoice);
-        ConformanceRules.Check(conformance, sets, info, metadata.LanguageTag, attachments, invoice, images);
+        ConformanceRules.Check(conformance, sets, info, metadata.LanguageTag, attachments, invoice, images.Images);
         var options = new PdfWriterOptions
         {
             CompressionLevel = settings.CompressionLevel,
@@ -160,7 +161,7 @@ public sealed class Document
                     // passes, and are checked before the writer touches the output (P2.15 plan, ruling 8).
                     if (sets.Any(set => set.UsesPageInfo))
                     {
-                        ConformanceRules.Check(conformance, sets, info, metadata.LanguageTag, attachments, invoice, images);
+                        ConformanceRules.Check(conformance, sets, info, metadata.LanguageTag, attachments, invoice, images.Images);
                     }
 
                     writer = new PdfDocumentWriter(output, options);
