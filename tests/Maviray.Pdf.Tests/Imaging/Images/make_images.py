@@ -65,6 +65,14 @@ for orientation, image in stored.items():
 
 canonical.convert('L').save('grey.jpg', 'JPEG', dpi=(72, 72), **QUALITY)
 canonical.save('rgb.jpg', 'JPEG', dpi=(72, 72), **QUALITY)
+
+# An extended (SOF1) frame: rgb.jpg with its frame marker changed. At 8 bits, with Huffman tables 0 and 1, it decodes as
+# the baseline frame does.
+baseline = open('rgb.jpg', 'rb').read()
+frame = baseline.index(bytes([0xFF, 0xC0]))
+open('extended.jpg', 'wb').write(baseline[:frame + 1] + bytes([0xC1]) + baseline[frame + 2:])
+assert Image.open('extended.jpg').tobytes() == Image.open('rgb.jpg').tobytes()
+
 canonical.save('progressive.jpg', 'JPEG', dpi=(72, 72), progressive=True, **QUALITY)
 canonical.save('rgb-144dpi.jpg', 'JPEG', dpi=(144, 144), **QUALITY)
 

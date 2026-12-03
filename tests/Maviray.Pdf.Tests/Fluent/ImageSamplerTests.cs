@@ -7,8 +7,9 @@ namespace Maviray.Pdf.Tests.Fluent;
 
 /// <summary>
 /// The image sampler's JPEG pages (spec IM-11): every kind of JPEG the library reads, drawn as Pillow, an independent
-/// decoder, reads it. Page 1 has the eight orientations and page 2 the colour spaces, each 48 × 32 pt at 72 dpi, so a
-/// render at 72 dpi has one pixel per image pixel. Page 3 has the fits and an image's own size.
+/// decoder, reads it. Page 1 has the eight orientations, and page 2 the colour spaces and the extended and progressive
+/// frames, each 48 × 32 pt at 72 dpi, so a render at 72 dpi has one pixel per image pixel. Page 3 has the fits and an
+/// image's own size.
 /// </summary>
 public sealed class ImageSamplerTests
 {
@@ -18,7 +19,7 @@ public sealed class ImageSamplerTests
     private static readonly string[] Orientations = [.. Enumerable.Range(1, 8).Select(n => $"orientation-{n}.jpg")];
 
     private static readonly string[] ColourSpaces =
-        ["grey.jpg", "rgb.jpg", "rgb-ids.jpg", "cmyk-adobe.jpg", "cmyk-plain.jpg", "progressive.jpg", "metadata.jpg"];
+        ["grey.jpg", "rgb.jpg", "extended.jpg", "rgb-ids.jpg", "cmyk-adobe.jpg", "cmyk-plain.jpg", "progressive.jpg", "metadata.jpg"];
 
     // The canonical image's quadrants, from the top left in reading order.
     private static readonly (byte R, byte G, byte B)[] Quadrants = [(255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 255, 0)];

@@ -9,6 +9,7 @@ public sealed class TestImagesTests
     [Theory]
     [InlineData("cmyk-adobe.jpg", "9105f8a09120200410515edd53ab9cfdf62e91318a9c60585d5c7fa06ab0347c")]
     [InlineData("cmyk-plain.jpg", "14065b699256cb3dc5cac067953edca8ddf8138d4e377c4a565f58c9e951d1e5")]
+    [InlineData("extended.jpg", "f2b6016a3208bbddb550a7c6811ee2d5b9fa9ad085b22b00f1a5e2b33a93c8fd")]
     [InlineData("grey.jpg", "8ea11c7c93f925a330a512570c34c152580168bec6c9a6998d2b940d9bdb793d")]
     [InlineData("metadata.jpg", "905b919ecd7a9211d98ab6b2422572304b97b766d84814baebe60f751514a625")]
     [InlineData("orientation-1.jpg", "d21badbe9745e8e3e028cf91b580f6249f93c523b12c771794d138788e16ceed")]
