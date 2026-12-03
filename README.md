@@ -35,7 +35,7 @@ Version 1 targets data-driven business documents in European languages: invoices
 
 ## Planned API
 
-This is the v1 API as the design document (draft v0.8) describes it. Release 0.3.0 has pages, containers, text, fonts, tables, keep-together, PDF/A and e-invoices, which is all the example below uses. Images come in 0.4.0.
+This is the v1 API as the design document (draft v0.9) describes it. Release 0.4.0 has pages, containers, text, fonts, tables, keep-together, images, PDF/A and e-invoices, which is all the example below uses.
 
 ```csharp
 FontRegistry.Default.Register("Inter", File.OpenRead("Inter-Regular.ttf"));
@@ -51,7 +51,11 @@ Document.Create(doc =>
         page.Margin(20, Unit.Millimetre);
         page.DefaultTextStyle(t => t.FontFamily("Inter").FontSize(10));
 
-        page.Header().Text("Invoice").FontSize(20).Bold();
+        page.Header().Row(row =>
+        {
+            row.Flex().Text("Invoice").FontSize(20).Bold();
+            row.Fixed(120).Image(logoBytes);
+        });
 
         page.Content().PaddingVertical(12).Column(col =>
         {
