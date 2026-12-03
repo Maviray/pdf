@@ -1,4 +1,5 @@
 using Maviray.Pdf.Drawing;
+using Maviray.Pdf.Imaging;
 using Maviray.Pdf.Text;
 using Maviray.Pdf.Writer;
 
@@ -70,6 +71,9 @@ internal sealed class RecordingCanvas : ICanvas
 
     public void DrawTextLine(TextLayout layout, int lineIndex, double x, double y, IReadOnlyList<RgbColor> spanColors) =>
         Page().Calls.Add(new CanvasCall("TextLine", _x + x, _y + y, Layout: layout, LineIndex: lineIndex, SpanColors: spanColors));
+
+    public void DrawImage(RasterImage image, double x, double y, double width, double height) =>
+        Page().Calls.Add(new CanvasCall("Image", _x + x, _y + y, width, height, Image: image));
 
     private RecordedPage Page() => _page ?? throw new InvalidOperationException("No page is open.");
 }

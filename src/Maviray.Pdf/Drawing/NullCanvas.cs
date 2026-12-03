@@ -1,3 +1,4 @@
+using Maviray.Pdf.Imaging;
 using Maviray.Pdf.Text;
 using Maviray.Pdf.Writer;
 
@@ -36,6 +37,10 @@ internal sealed class NullCanvas : ICanvas
     }
 
     public void DrawTextLine(TextLayout layout, int lineIndex, double x, double y, IReadOnlyList<RgbColor> spanColors)
+    {
+    }
+
+    public void DrawImage(RasterImage image, double x, double y, double width, double height)
     {
     }
 }

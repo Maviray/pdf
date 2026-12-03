@@ -1,4 +1,5 @@
 using Maviray.Pdf.Fonts;
+using Maviray.Pdf.Imaging;
 using Maviray.Pdf.Text;
 using Maviray.Pdf.Writer;
 
@@ -66,6 +67,31 @@ internal sealed class PdfCanvas : ICanvas
         }
 
         (_x, _y) = _offsets.Pop();
+    }
+
+    /// <remarks>
+    /// The image fills the box through one <c>cm</c> matrix, which also turns it by its Exif orientation (spec IM-05), in
+    /// its own <c>q</c> and <c>Q</c>. (X, Y) is the box's bottom left in PDF space.
+    /// </remarks>
+    public void DrawImage(RasterImage image, double x, double y, double width, double height)
+    {
+        ArgumentNullException.ThrowIfNull(image);
+        var page = Page();
+        var (w, h) = (width, height);
+        var left = _x + x;
+        var bottom = page.Height - (_y + y) - height;
+        var (a, b, c, d, e, f) = image.Orientation switch
+        {
+            2 => (-w, 0d, 0d, h, left + w, bottom),
+            3 => (-w, 0d, 0d, -h, left + w, bottom + h),
+            4 => (w, 0d, 0d, -h, left, bottom + h),
+            5 => (0d, -h, -w, 0d, left + w, bottom + h),
+            6 => (0d, -h, w, 0d, left, bottom + h),
+            7 => (0d, h, w, 0d, left, bottom),
+            8 => (0d, h, -w, 0d, left + w, bottom),
+            _ => (w, 0d, 0d, h, left, bottom),
+        };
+        page.Content.SaveState().Transform(a, b, c, d, e, f).DrawImage(image).RestoreState();
     }
 
     public void FillRectangle(double x, double y, double width, double height, RgbColor color)

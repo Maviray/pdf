@@ -31,9 +31,15 @@ internal sealed class PdfStream : PdfObject
     /// </summary>
     public bool Compress { get; init; } = true;
 
+    /// <summary>
+    /// The filter <see cref="Data"/> is already encoded with, such as a JPEG's <c>/DCTDecode</c>, or null. Such data is
+    /// written as it is, with this filter, at every compression level (P2.11 plan, ruling 4).
+    /// </summary>
+    public PdfName? EncodedWith { get; init; }
+
     /// <exception cref="InvalidOperationException">The dictionary gained <c>/Length</c> or <c>/Filter</c> after the stream
     /// was created; writing it would duplicate the key.</exception>
-    public override void WriteTo(PdfOutput output) => WriteEncoded(output, Data.Span, filter: null);
+    public override void WriteTo(PdfOutput output) => WriteEncoded(output, Data.Span, EncodedWith);
 
     /// <summary>
     /// Writes the stream with <paramref name="encodedData"/> in place of <see cref="Data"/>, adding <c>/Filter</c> when

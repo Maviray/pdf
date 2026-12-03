@@ -177,7 +177,35 @@ internal sealed class JpegImage : RasterImage
         }
     }
 
-    public override void Write(PdfFileWriter file, PdfReference reference) => throw new NotImplementedException();
+    /// <summary>
+    /// Writes the image XObject (IM-05): the frame's size and colour space at 8 bits, CMYK inverted by its
+    /// <c>/Decode</c>, RGB held as such with <c>/ColorTransform 0</c>, and <see cref="Data"/> with <c>/DCTDecode</c>.
+    /// </summary>
+    public override void Write(PdfFileWriter file, PdfReference reference)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        var dictionary = new PdfDictionary()
+            .Set(PdfName.Type, new PdfName("XObject"))
+            .Set(PdfName.Subtype, new PdfName("Image"))
+            .Set(new PdfName("Width"), new PdfInteger(PixelWidth))
+            .Set(new PdfName("Height"), new PdfInteger(PixelHeight))
+            .Set(new PdfName("ColorSpace"), new PdfName(Components switch { 1 => "DeviceGray", 3 => "DeviceRGB", _ => "DeviceCMYK" }))
+            .Set(new PdfName("BitsPerComponent"), new PdfInteger(8));
+        if (IsCmyk)
+        {
+            // CMYK JPEGs store their values inverted, as Adobe's do, and browsers and Pillow read every one so.
+            var one = new PdfInteger(1);
+            var zero = new PdfInteger(0);
+            dictionary.Set(new PdfName("Decode"), new PdfArray(one, zero, one, zero, one, zero, one, zero));
+        }
+
+        if (HoldsRgb)
+        {
+            dictionary.Set(new PdfName("DecodeParms"), new PdfDictionary().Set(new PdfName("ColorTransform"), new PdfInteger(0)));
+        }
+
+        file.Write(reference, new PdfStream(dictionary, Data) { EncodedWith = new PdfName("DCTDecode") });
+    }
 
     /// <summary>
     /// Copies a scan's entropy-coded data, from <paramref name="position"/> to the marker after it, and returns where that

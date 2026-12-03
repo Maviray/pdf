@@ -15,6 +15,25 @@ public sealed class PdfStreamTests
         Assert.Equal("<</Type /XObject /Length 5>>\nstream\nhello\nendstream", text);
     }
 
+    [Theory]
+    [InlineData(System.IO.Compression.CompressionLevel.Optimal)]
+    [InlineData(System.IO.Compression.CompressionLevel.NoCompression)]
+    public void EncodedDataIsWrittenAsItIs(System.IO.Compression.CompressionLevel level)
+    {
+        // A JPEG's data is already encoded: the writer neither compresses it again nor drops its filter (P2.11 ruling 4).
+        var destination = new MemoryStream();
+        using (var file = new PdfFileWriter(destination, new PdfWriterOptions { CompressionLevel = level }))
+        {
+            var dictionary = new PdfDictionary().Set(new PdfName("Type"), new PdfName("XObject"));
+            var reference = file.Write(new PdfStream(dictionary, new byte[] { 0xFF, 0xD8, 0x6A, 0x70, 0x65, 0x67, 0xFF, 0xD9 }) { EncodedWith = new PdfName("DCTDecode") });
+            file.Close(reference);
+        }
+
+        var text = Encoding.Latin1.GetString(destination.ToArray());
+
+        Assert.Contains("<</Type /XObject /Length 8 /Filter /DCTDecode>>\nstream\n\u00FF\u00D8jpeg\u00FF\u00D9\nendstream", text, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void WriteEncodedAddsTheFilterAfterTheLength()
     {
