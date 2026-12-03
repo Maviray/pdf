@@ -1,6 +1,6 @@
 # Maviray.Pdf — Fully Managed .NET PDF Generation Library
 
-**Design Document · Draft v0.8** · Dec 2, 2026 · Yan Doldonov
+**Design Document · Draft v0.9** · Dec 3, 2026 · Yan Doldonov
 
 ## Summary
 
@@ -15,7 +15,7 @@ Why fully managed:
 
 The trade-off is that we own the hard parts that Skia and HarfBuzz would otherwise provide: font subsetting, text shaping and line breaking. Scope control is therefore the main risk, and the roadmap is built around it.
 
-This is draft v0.8. Draft v0.2 recorded four decisions: the name Maviray.Pdf, a revenue-gated licence, a public source repository, and net10.0 as the only target framework. Draft v0.3 settled the questions that were still open:
+This is draft v0.9. Draft v0.2 recorded four decisions: the name Maviray.Pdf, a revenue-gated licence, a public source repository, and net10.0 as the only target framework. Draft v0.3 settled the questions that were still open:
 
 - the one document that defines v1;
 - API naming, the default unit and a default font;
@@ -31,6 +31,8 @@ Draft v0.6 takes in the [P1 layout spec](../releases/0.1.0/specs/2026-11-23-p1-l
 Draft v0.7 takes in the [P2 e-invoices spec](../releases/0.2.0/specs/2026-11-30-p2-e-invoices-design.md). P2 ships in several releases, and e-invoices come first, as 0.2.0. Every file carries XMP metadata. The sRGB profile is the library's own, PDF/A refuses a character its font doesn't have, and Mustang joins veraPDF in CI.
 
 Draft v0.8 takes in the [P2 tables spec](../releases/0.3.0/specs/2026-12-02-p2-tables-design.md). Release 0.3.0 carries tables and keep-together, and images follow as 0.4.0. ShowEntire and EnsureSpace get names of our own, `KeepTogether` and `RequireSpace`. Rows that a row span holds together move to the next page whole, and content taller than a page is split where nothing else could be placed, with a diagnostic.
+
+Draft v0.9 takes in the [P2 images spec](../releases/0.4.0/specs/2026-12-03-p2-images-design.md). Release 0.4.0 carries images and the fuzzing of the parsers. The fit modes get names of our own, `Width`, `Contain` and `Stretch`. A JPEG passes through without its metadata, and every CMYK JPEG is read as inverted. A PNG over a size limit is refused, and fuzzing runs in CI on every change to a parser.
 
 It is the input for the functional specification and, later, the implementation plan. Open questions records every answer, and the questions deferred to the phase that needs them.
 
@@ -384,14 +386,14 @@ Images are passed through in their original encoding wherever PDF allows it. Dec
 
 | Input | Handling in the PDF | Phase |
 | --- | --- | --- |
-| JPEG (grey, RGB, CMYK) | Embedded unchanged as DCTDecode; size and components read from the SOF marker; Adobe-inverted CMYK gets a `/Decode` array; EXIF orientation applied as a transform | P2 |
+| JPEG (grey, RGB, CMYK) | Compressed data embedded unchanged as DCTDecode, without the file's metadata (Exif, thumbnails, comments); size and components read from the SOF marker; CMYK, stored inverted, gets a `/Decode` array; EXIF orientation applied as a transform | P2 |
 | PNG, no transparency (grey, RGB, palette) | IDAT data embedded as-is with FlateDecode and the PNG predictor (`/Predictor 15`); palettes become an `/Indexed` colour space | P2 |
 | PNG with an alpha channel or `tRNS` | Decoded, then split into a colour image and an `/SMask` alpha image, both Flate-compressed | P2 |
 | PNG, 16-bit or interlaced | 16-bit kept at 16 bits per component; Adam7 interlacing decoded fully | P2 |
 | Embedded ICC profile | Written as an ICCBased colour space. Until P4, PDF/A mode refuses a CMYK image, because it doesn't match the sRGB OutputIntent | P4 |
 | BMP, GIF, WebP, TIFF | Optional decoder packages, not in the core | Later |
 
-**Image options.** Fit modes are FitWidth, FitHeight, FitArea and Stretch. An optional target DPI for downsampling large photos needs a managed JPEG encoder, so it is deferred.
+**Image options.** Fit modes are `Width`, `Contain` and `Stretch` (P2 images spec, IM-03). An image without a resolution of its own is drawn at 96 pixels to the inch. A PNG whose decoded samples and soft mask take more than 256 MiB is refused. An optional target DPI for downsampling large photos needs a managed JPEG encoder, so it is deferred.
 
 **Vector drawing (P2).** The canvas API covers lines, rectangles, rounded rectangles, ellipses and arcs (converted to Bezier curves), and arbitrary paths. It also supports fill and stroke, dashes, caps and joins, opacity through ExtGState, and clipping. Users get it through a `Canvas` element with a fixed size. Gradients (axial and radial shadings) come later.
 
@@ -462,7 +464,7 @@ Every layer is tested on its own, and every generated file is checked by tools w
 | Text engine | NFC normalization and line-break opportunities | Unicode's `NormalizationTest.txt` and `LineBreakTest.txt`, every test, in both globalization modes |
 | Text extraction | ToUnicode correctness for German, Turkish, Cyrillic, Greek | `pdftotext` output compared to the source strings |
 | Conformance | PDF/A and PDF/UA rules; Factur-X metadata and XML | veraPDF in CI from P2, and Mustang for e-invoices |
-| Untrusted input | Font and image parsers do not crash or hang | Fuzzing with SharpFuzz, then corpus regression |
+| Untrusted input | Font and image parsers do not crash or hang | Damage tests in every build; fuzzing with SharpFuzz and libFuzzer on every change to a parser and weekly, its findings replayed in every build |
 | Platforms | Same output everywhere | CI matrix: Windows, Linux, macOS; x64 and ARM64; Native AOT publish; Blazor WebAssembly smoke test |
 
 A manual check on every release covers the viewers that cannot run in CI: Adobe Acrobat and macOS Preview. Preview needs a Mac, so a release checked without one says in its report that Preview wasn't checked.
@@ -567,7 +569,7 @@ Six phases take Maviray.Pdf from a spike to a full-featured library. Each phase 
 | **P4 · Output and colour** | Cross-reference streams and object streams. ICC profiles embedded from images; CMYK colour. | Every sample passes qpdf and veraPDF with cross-reference and object streams on |
 | **P5 · Advanced** | Tagged PDF and PDF/UA, AES-256 encryption, SVG subset. Right-to-left and complex scripts; previewer tool. | PDF/UA machine checks pass in veraPDF |
 
-P1 is the first release worth dogfooding. Release 0.1.0 carries P0 and P1 together, because P0 has no public API. P2 ships in several releases. 0.2.0 carries its PDF/A and e-invoice part, which needs no tables or images and has a date: the German e-invoice rules of January 2027. 0.3.0 carries tables and keep-together, and images follow as 0.4.0. P2's gate is checked when its last part ships. The phases have no dates yet. Size them after P0, when the real pace of the writer and font work is known.
+P1 is the first release worth dogfooding. Release 0.1.0 carries P0 and P1 together, because P0 has no public API. P2 ships in several releases. 0.2.0 carries its PDF/A and e-invoice part, which needs no tables or images and has a date: the German e-invoice rules of January 2027. 0.3.0 carries tables and keep-together, and 0.4.0 images and the fuzzing of the parsers. P2's gate is checked when its last part ships. The phases have no dates yet. Size them after P0, when the real pace of the writer and font work is known.
 
 ## References
 
