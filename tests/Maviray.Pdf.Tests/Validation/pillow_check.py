@@ -5,6 +5,8 @@ Usage:
 
 ppm reads the image, turns it by its Exif orientation (ImageOps.exif_transpose), and writes it as RGB to a binary PPM.
 With --inverted, a CMYK image's values are inverted first: what a reader that takes CMYK JPEGs as stored would show.
+An image with transparency, an alpha channel or tRNS, is composited on white, as a page shows it. A 16-bit grey image is
+read as its high byte, because Pillow's convert clips it (P2.12 plan, Task 4).
 
 Any failure is printed to stderr, and the script exits with 1.
 """
@@ -20,6 +22,11 @@ def ppm(path, out, inverted):
         if image.mode != 'CMYK':
             raise ValueError(f'--inverted is for CMYK images, and {path} is {image.mode}')
         image = ImageChops.invert(image)
+    if image.mode in ('I', 'I;16', 'I;16B', 'I;16L'):
+        image = image.convert('I').point(lambda value: value / 256).convert('L')
+    if image.mode in ('RGBA', 'LA', 'PA', 'La', 'RGBa') or 'transparency' in image.info:
+        rgba = image.convert('RGBA')
+        image = Image.alpha_composite(Image.new('RGBA', rgba.size, (255, 255, 255, 255)), rgba)
     image.convert('RGB').save(out, 'PPM')
 
 
