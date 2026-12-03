@@ -1,3 +1,4 @@
+using System.Globalization;
 using Maviray.Pdf.Drawing;
 
 namespace Maviray.Pdf.Layout;
@@ -11,55 +12,68 @@ namespace Maviray.Pdf.Layout;
 /// </summary>
 internal static class LayoutEngine
 {
+    // The layout passes a page count alone may take (L-04), and those that page information may take (CO-04).
     private const int MaxLayoutPasses = 3;
+    private const int MaxPageInfoPasses = 4;
 
-    /// <summary>
-    /// Generates <paramref name="sets"/> on <paramref name="canvas"/>. When a slot shows the page count, layout passes on
-    /// the null canvas find it first: the first shows each page's own number, each later one the count the pass before
-    /// ended with, until a pass ends with the count it showed. The render pass then shows that count.
-    /// </summary>
-    /// <param name="sets">The page sets, in order.</param>
-    /// <param name="canvas">The canvas the render pass draws on.</param>
-    /// <param name="diagnostics">Where the render pass reports diagnostics (L-14), or null.</param>
-    /// <returns>The number of pages.</returns>
-    /// <exception cref="LayoutException">Content can't be laid out, or the page count still changes the layout after
-    /// three layout passes.</exception>
+    /// <summary>Generates <paramref name="sets"/> on <paramref name="canvas"/>, as the overload that opens it does.</summary>
+    /// <exception cref="LayoutException">Content can't be laid out, or the passes don't settle.</exception>
     public static int Generate(IReadOnlyList<PageSet> sets, ICanvas canvas, DiagnosticSink? diagnostics = null)
     {
-        ArgumentNullException.ThrowIfNull(sets);
         ArgumentNullException.ThrowIfNull(canvas);
-        if (!sets.Any(set => set.ShowsPageCount))
+        return Generate(sets, () => canvas, diagnostics);
+    }
+
+    /// <summary>
+    /// Generates <paramref name="sets"/>. When a slot shows the page count, or a set uses page information, layout passes
+    /// on the null canvas settle them first (L-04, CO-04): the first shows each page its own number as the count and no
+    /// page as the last of its set, and each later one what the pass before ended with, until a pass ends with what it
+    /// was given. Only then is <paramref name="openCanvas"/> called, once, for the render pass, so nothing is written for
+    /// a document that can't be laid out (P2.15 plan, ruling 2).
+    /// </summary>
+    /// <param name="sets">The page sets, in order.</param>
+    /// <param name="openCanvas">Opens the canvas the render pass draws on.</param>
+    /// <param name="diagnostics">Where the render pass reports diagnostics (L-14), or null.</param>
+    /// <returns>The number of pages.</returns>
+    /// <exception cref="LayoutException">Content can't be laid out, or the passes don't settle: after three layout passes
+    /// for a page count alone, and after four with page information.</exception>
+    public static int Generate(IReadOnlyList<PageSet> sets, Func<ICanvas> openCanvas, DiagnosticSink? diagnostics = null)
+    {
+        ArgumentNullException.ThrowIfNull(sets);
+        ArgumentNullException.ThrowIfNull(openCanvas);
+        var usesPageInfo = sets.Any(set => set.UsesPageInfo);
+        if (!usesPageInfo && !sets.Any(set => set.ShowsPageCount))
         {
-            return RunPass(sets, canvas, null, isRenderPass: true, diagnostics);
+            return RunPass(sets, openCanvas(), null, isRenderPass: true, diagnostics).Count;
         }
 
-        var counts = new List<int>(MaxLayoutPasses);
-        int? shown = null;
+        var cap = usesPageInfo ? MaxPageInfoPasses : MaxLayoutPasses;
+        var ended = new List<PassEnd>(cap);
+        PassEnd? given = null;
         for (var pass = 1; ; pass++)
         {
-            var count = RunPass(sets, NullCanvas.Instance, shown, isRenderPass: false, diagnostics: null);
-            counts.Add(count);
-            if (pass >= 2 && count == shown)
+            var end = RunPass(sets, NullCanvas.Instance, given, isRenderPass: false, diagnostics: null);
+            ended.Add(end);
+            if (end.Matches(given, usesPageInfo))
             {
-                return RunPass(sets, canvas, count, isRenderPass: true, diagnostics);
+                return RunPass(sets, openCanvas(), end, isRenderPass: true, diagnostics).Count;
             }
 
-            if (pass == MaxLayoutPasses)
+            if (pass == cap)
             {
-                throw new LayoutException(
-                    "Document",
-                    $"the page count keeps changing the layout: the passes ended with {counts[0]}, {counts[1]} and {counts[2]} pages.",
-                    double.NaN,
-                    double.NaN);
+                throw Unsettled(ended);
             }
 
-            shown = count;
+            given = end;
         }
     }
 
-    /// <summary>One pass over every set, with the tree reset first. <paramref name="shown"/> is the count page-count
-    /// spans show, or null for each page's own number. A layout pass has no sink; the render pass may.</summary>
-    private static int RunPass(IReadOnlyList<PageSet> sets, ICanvas canvas, int? shown, bool isRenderPass, DiagnosticSink? diagnostics)
+    /// <summary>
+    /// One pass over every set, with the tree reset first. <paramref name="given"/> is what the pass before ended with,
+    /// or null for the first pass, whose pages show their own numbers as the count and none as the last of its set. A
+    /// layout pass has no sink; the render pass may.
+    /// </summary>
+    private static PassEnd RunPass(IReadOnlyList<PageSet> sets, ICanvas canvas, PassEnd? given, bool isRenderPass, DiagnosticSink? diagnostics)
     {
         foreach (var set in sets)
         {
@@ -67,18 +81,52 @@ internal static class LayoutEngine
         }
 
         var pageNumber = 0;
-        foreach (var set in sets)
+        var setEnds = new int[sets.Count];
+        for (var s = 0; s < sets.Count; s++)
         {
+            var set = sets[s];
+            var first = pageNumber + 1;
             bool done;
             do
             {
                 pageNumber++;
-                done = RunPage(set, canvas, new PageContext(pageNumber, shown ?? pageNumber, isRenderPass, diagnostics));
+                var isLast = given?.EndsSet(s, pageNumber) == true;
+                done = RunPage(set, canvas, new PageContext(pageNumber, given?.Count ?? pageNumber, isRenderPass, diagnostics, pageNumber == first, isLast));
             }
             while (!done);
+
+            setEnds[s] = pageNumber;
         }
 
-        return pageNumber;
+        return new PassEnd(pageNumber, setEnds);
+    }
+
+    /// <summary>
+    /// The error for passes that didn't settle (P2.15 plan, ruling 3): the page count, when it changed between the last
+    /// two passes, and otherwise the first set whose last page did.
+    /// </summary>
+    private static LayoutException Unsettled(IReadOnlyList<PassEnd> ended)
+    {
+        var (before, last) = (ended[^2], ended[^1]);
+        string reason;
+        if (before.Count != last.Count)
+        {
+            reason = $"the page count keeps changing the layout: the passes ended with {Listed(ended.Select(end => end.Count))} pages.";
+        }
+        else
+        {
+            var set = Enumerable.Range(0, last.SetEnds.Count).First(s => before.SetEnds[s] != last.SetEnds[s]);
+            reason = $"the last page of page set {set + 1} keeps changing the layout: the passes ended it on pages {Listed(ended.Select(end => end.SetEnds[set]))}.";
+        }
+
+        return new LayoutException("Document", reason, double.NaN, double.NaN);
+    }
+
+    // "1, 2, 1 and 2": the numbers in order, the last joined with "and".
+    private static string Listed(IEnumerable<int> numbers)
+    {
+        var all = numbers.Select(number => number.ToString(CultureInfo.InvariantCulture)).ToList();
+        return string.Join(", ", all.Take(all.Count - 1)) + " and " + all[^1];
     }
 
     /// <summary>One page of <paramref name="set"/>. Returns whether its content ended on it.</summary>

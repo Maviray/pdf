@@ -15,7 +15,9 @@ internal sealed class PageSet
     /// <param name="header">The header, drawn at the top of the inner area of every page, or null.</param>
     /// <param name="content">The content, which flows across the pages.</param>
     /// <param name="footer">The footer, drawn at the bottom of the inner area of every page, or null.</param>
-    public PageSet(double width, double height, Margins margins, RgbColor? background, Element? header, Element content, Element? footer)
+    /// <param name="usesPageInfo">Whether a page condition or a page component in it uses page information, so the engine
+    /// settles it over layout passes (spec CO-04).</param>
+    public PageSet(double width, double height, Margins margins, RgbColor? background, Element? header, Element content, Element? footer, bool usesPageInfo = false)
     {
         ArgumentNullException.ThrowIfNull(content);
         Width = Positive(width, nameof(width));
@@ -29,6 +31,7 @@ internal sealed class PageSet
         Header = header is null ? null : new Slot("Header", header);
         Content = new Slot("Content", content);
         Footer = footer is null ? null : new Slot("Footer", footer);
+        UsesPageInfo = usesPageInfo;
     }
 
     public double Width { get; }
@@ -44,6 +47,9 @@ internal sealed class PageSet
     public Slot Content { get; }
 
     public Slot? Footer { get; }
+
+    /// <summary>Whether a page condition or a page component in it uses page information (CO-04).</summary>
+    public bool UsesPageInfo { get; }
 
     /// <summary>Whether any of its slots shows the page count.</summary>
     public bool ShowsPageCount => Content.ShowsPageCount || Header?.ShowsPageCount == true || Footer?.ShowsPageCount == true;

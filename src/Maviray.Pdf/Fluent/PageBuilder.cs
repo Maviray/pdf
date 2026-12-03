@@ -167,15 +167,12 @@ public sealed class PageBuilder
 
     internal PageSet Build(FontRegistry fonts, List<RasterImage>? images = null)
     {
-        var context = new BuildContext(_defaultStyle, fonts, images);
-        return new PageSet(
-            _width,
-            _height,
-            new Margins(_left, _top, _right, _bottom),
-            _background?.ToRgb(),
-            _header?.Build(context),
-            _content?.Build(context) ?? new Column([], 0),
-            _footer?.Build(context));
+        var needs = new LayoutNeeds();
+        var context = new BuildContext(_defaultStyle, fonts, images, needs);
+        var header = _header?.Build(context);
+        var content = _content?.Build(context) ?? new Column([], 0);
+        var footer = _footer?.Build(context);
+        return new PageSet(_width, _height, new Margins(_left, _top, _right, _bottom), _background?.ToRgb(), header, content, footer, needs.PageInfo);
     }
 
     private static ContainerSlot Once(ContainerSlot? slot, string name) => slot is null

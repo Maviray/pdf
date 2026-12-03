@@ -48,4 +48,22 @@ public sealed class PageContextTests
             Assert.Same(sink, relaxed.Diagnostics);
         }
     }
+
+    // Whether a page is the first or last of its set (spec CO-04) belongs to the page too.
+    [Fact]
+    public void RelaxedKeepsFirstAndLast()
+    {
+        var page = new PageContext(3, 7, isRenderPass: true, isFirst: true, isLast: true);
+
+        Assert.Equal((true, true), (page.Relaxed().IsFirst, page.Relaxed().IsLast));
+        Assert.Equal((true, true), (page.Relaxed(_a).IsFirst, page.Relaxed(_a).IsLast));
+    }
+
+    [Fact]
+    public void InfoGivesTheContextsValues()
+    {
+        var info = new PageContext(3, 7, isRenderPass: false, isFirst: true, isLast: false).Info;
+
+        Assert.Equal((3, 7, true, false), (info.Number, info.Count, info.IsFirst, info.IsLast));
+    }
 }

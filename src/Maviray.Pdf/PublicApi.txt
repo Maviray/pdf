@@ -167,6 +167,11 @@ sealed class Maviray.Pdf.PageBuilder
   Maviray.Pdf.PageBuilder MarginVertical(double vertical, Maviray.Pdf.Unit unit)
   Maviray.Pdf.PageBuilder Size(Maviray.Pdf.PageSize size)
   Maviray.Pdf.PageBuilder Size(double width, double height, Maviray.Pdf.Unit unit = Maviray.Pdf.Unit.Point)
+sealed class Maviray.Pdf.PageInfo
+  bool IsFirst { get; }
+  bool IsLast { get; }
+  int Count { get; }
+  int Number { get; }
 readonly struct Maviray.Pdf.PageSize
   Maviray.Pdf.PageSize Landscape()
   double Height { get; }

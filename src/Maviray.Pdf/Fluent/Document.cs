@@ -146,9 +146,25 @@ public sealed class Document
             FacturX = invoice,
         };
 
-        using var writer = new PdfDocumentWriter(output, options);
+        // The writer opens after the layout passes, so a document that can't be laid out writes nothing (P2.15 plan,
+        // ruling 2).
         var diagnostics = new DiagnosticSink(settings.Handler, refusesMissingGlyphs: conformance != PdfConformance.None);
-        LayoutEngine.Generate(sets, new PdfCanvas(writer), diagnostics);
-        writer.Close();
+        PdfDocumentWriter? writer = null;
+        try
+        {
+            LayoutEngine.Generate(
+                sets,
+                () =>
+                {
+                    writer = new PdfDocumentWriter(output, options);
+                    return new PdfCanvas(writer);
+                },
+                diagnostics);
+            writer!.Close();
+        }
+        finally
+        {
+            writer?.Dispose();
+        }
     }
 }
