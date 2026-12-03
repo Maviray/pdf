@@ -1,4 +1,5 @@
 using Maviray.Pdf.Imaging;
+using Maviray.Pdf.Tests.Validation;
 using Maviray.Pdf.Tests.Writer;
 
 namespace Maviray.Pdf.Tests.Imaging;
@@ -42,6 +43,7 @@ public sealed class DamagedJpegTests
     {
         var valid = FileOf(kind);
         var escapes = new List<string>();
+        var written = 0;
         for (var offset = 0; offset < valid.Length; offset++)
         {
             foreach (var value in new byte[] { 0x00, 0x7F, 0x80, 0xFF })
@@ -65,7 +67,13 @@ public sealed class DamagedJpegTests
 
                 try
                 {
-                    Written(file);
+                    var bytes = Written(file);
+
+                    // qpdf parses every 50th written file whole, as IM-09 asks, without decoding its made-up scan.
+                    if (written++ % 50 == 0)
+                    {
+                        Qpdf.CheckStructure(GeneratedFiles.SaveAs(bytes, $"-{kind.Replace(' ', '-')}-{offset}-{value:X2}.pdf"));
+                    }
                 }
                 catch (Exception error)
                 {
@@ -79,10 +87,10 @@ public sealed class DamagedJpegTests
     }
 
     /// <summary>
-    /// Draws the file in a one-page document, in a box its <see cref="ImageFit.Contain"/> fit always fits, and checks the
-    /// file's structure. qpdf can't check it, because it decodes the scan, which isn't real (P2.11 log, Task 2).
+    /// Draws the file in a one-page document, in a box its <see cref="ImageFit.Contain"/> fit always fits, checks that each
+    /// object is where the cross-reference table says, and returns the document.
     /// </summary>
-    private static void Written(byte[] file)
+    private static byte[] Written(byte[] file)
     {
         var bytes = Document.Create(document => document.Page(page => page.Content().Width(100).Height(100).Image(file, ImageFit.Contain))).ToBytes();
         var structure = PdfFileStructure.Parse(bytes);
@@ -93,6 +101,8 @@ public sealed class DamagedJpegTests
                 throw new InvalidOperationException($"object {number} isn't where the cross-reference table says");
             }
         }
+
+        return bytes;
     }
 
     private static byte[] FileOf(string kind) => kind switch

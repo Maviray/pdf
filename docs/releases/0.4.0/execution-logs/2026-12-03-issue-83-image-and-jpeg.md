@@ -70,3 +70,18 @@ The maintainer approved the spec and the plan on 2026-12-03. The spec's pull req
   - stray bytes between header segments are refused, where libjpeg and browsers resync with a warning.
 - **Full suite** on `97e3cf3`, in Release with every validator required, Pillow among them: 2,157 of 2,157.
 - **The release index** gets #83's row once #82, which creates it, is merged into `develop`, and `develop` into this branch.
+- **CI run [47029913212](https://github.com/Maviray/pdf/actions/runs/47029913212)** on `675af1d`, the pull request's first run, passed 2,157 of 2,157 tests, and the text tests without ICU 306 of 306. Ubuntu's Pillow is 12.1.1, where the images were made with 13.0.0, and the sampler's checks pass with both. Its hello-world, fonts, text, invoice and e-invoice gate files have the SHA-256 values of the 0.3.0 index.
+
+## 2026-12-03, after the merge
+
+- **#87 was squash-merged** into `develop` as `f8d8939`, after #82. Its tree is that of the branch head, `675af1d`, plus #82's four files. The commit that records the CI run came after the merge, and goes in with the minors, as `2a6fbff`.
+- **The maintainer asked for every deferred minor to be fixed** ("fix all in 87"). #87 had merged by then, so they are fixed on `fix/83-review-minors`, cut from `develop` at `f8d8939`:
+  - **Three doc comments are back on their members** (`9fe1a13`).
+  - **qpdf parses the files with made-up JPEGs** (`9fe1a13`). `Qpdf.CheckStructure` runs `qpdf --json=2 --json-stream-data=none --decode-level=none`, which reads every object and stream without decoding any. Two self-tests show that it accepts a file whose JPEG isn't real, which `Qpdf.Check` refuses, and refuses a wrong `/Length`. The damage tests check every 50th file they write with it, 41 files in all, as IM-09 asks, and so does `ADrawnImageIsInItsPagesResources`.
+  - **Stray bytes between segments are skipped** (`4728b60`), with a stuffed `FF 00` outside a scan, and left out of the data, as libjpeg and browsers skip them.
+    - **Red, then green:** `StrayBytesBetweenSegmentsAreSkipped` failed with `it has no marker at byte 20.`
+    - The message `it has no marker at byte n.` is gone. Its two damage cases became that test, and "nothing but stray bytes", which still ends before its end marker.
+    - A stray byte right after `SOI` still isn't a JPEG, because the signature is `FF D8 FF`.
+  - **The sampler has an extended JPEG** (`f3d60f3`). `extended.jpg` is rgb.jpg with its frame marker changed to `SOF1`, which decodes the same at 8 bits, as the script asserts with Pillow. When the script ran again, only the new file changed. Its checksum is pinned, and the sampler draws it on page 2.
+- **Full suite** on `f3d60f3`'s code, in Release with every validator required: 2,160 of 2,160.
+- **The release index** gives #83 as merged in #87, now that #82 has created it.

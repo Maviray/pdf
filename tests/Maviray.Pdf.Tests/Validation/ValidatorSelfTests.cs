@@ -77,6 +77,31 @@ public sealed class ValidatorSelfTests
         Assert.ThrowsAny<XunitException>(() => Qpdf.Check(path));
     }
 
+    // A JPEG whose scan isn't real: Check decodes it and warns, and CheckStructure, which decodes nothing, accepts the file
+    // (P2.11 review).
+    [Fact]
+    public void QpdfCheckStructureAcceptsAFileWhoseJpegIsntReal()
+    {
+        var path = GeneratedFiles.Save(WithMadeUpJpeg());
+
+        Assert.ThrowsAny<XunitException>(() => Qpdf.Check(path));
+        Qpdf.CheckStructure(path);
+    }
+
+    [Fact]
+    public void QpdfCheckStructureRejectsAStreamWithAWrongLength()
+    {
+        var file = WithMadeUpJpeg();
+        var text = Encoding.Latin1.GetString(file);
+        var length = System.Text.RegularExpressions.Regex.Match(text, "/Subtype /Image [^>]*/Length (\\d+)");
+        Assert.True(length.Success);
+        var wrong = text[..length.Groups[1].Index] + (int.Parse(length.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) + 3)
+            + text[(length.Groups[1].Index + length.Groups[1].Length)..];
+        var path = GeneratedFiles.Save(Encoding.Latin1.GetBytes(wrong));
+
+        Assert.ThrowsAny<XunitException>(() => Qpdf.CheckStructure(path));
+    }
+
     // A content stream with an unknown operator: poppler renders the page and exits with 0, but reports a syntax error on
     // stderr. Only the stderr check can fail this file, so "exited with 0" in the message proves that check caught it.
     // (A wrong startxref doesn't work here: poppler 26.01 repairs it without a word.)
@@ -229,6 +254,9 @@ public sealed class ValidatorSelfTests
 
         return destination.ToArray();
     }
+
+    private static byte[] WithMadeUpJpeg() => Document.Create(document => document.Page(page => page.Content()
+        .Image(new Imaging.TestJpegBuilder().Tables().Frame(48, 32).Scan(1, 2, 3).End().Build()))).ToBytes();
 
     private static byte[] BlankPage() =>
         PdfDocumentWriterTests.Write(document => document.EndPage(document.BeginPage(595.2756, 841.8898)), CompressionLevel.Optimal);

@@ -79,11 +79,10 @@ public sealed class JpegImageTests
         "scan before frame",
         "no scan",
         "no end marker",
-        "no marker",
+        "nothing but stray bytes",
         "width 0",
         "restart outside a scan",
         "second start",
-        "stuffed byte outside a scan",
     };
 
     [Theory]
@@ -127,10 +126,9 @@ public sealed class JpegImageTests
                 expected = "it ends before its end marker.";
                 builder.Frame(48, 32).Scan(1, 2, 3);
                 break;
-            case "no marker":
-                builder.Frame(48, 32);
-                expected = $"it has no marker at byte {builder.Length}.";
-                builder.Raw(0x00).Scan(1).End();
+            case "nothing but stray bytes":
+                expected = "it ends before its end marker.";
+                builder.Frame(48, 32).Raw(1, 2, 0xFF, 0x00, 3);
                 break;
             case "width 0":
                 expected = "its frame has a width of 0.";
@@ -148,8 +146,8 @@ public sealed class JpegImageTests
                 break;
             default:
                 builder.Frame(48, 32);
-                expected = $"it has no marker at byte {builder.Length}.";
-                builder.Raw(0xFF, 0x00).Scan(1).End();
+                expected = $"it has a second start marker, at byte {builder.Length}.";
+                builder.Raw(0xFF, 0xD8).Scan(1).End();
                 break;
         }
 
@@ -194,6 +192,29 @@ public sealed class JpegImageTests
         var image = JpegImage.Read(file);
 
         Assert.Equal(expected, image.Data.ToArray());
+        Assert.Equal(6, image.Orientation);
+    }
+
+    // Stray bytes between segments, and a stuffed FF 00 outside a scan, are skipped and left out of the data, as libjpeg
+    // and browsers skip them (P2.11 review).
+    [Fact]
+    public void StrayBytesBetweenSegmentsAreSkipped()
+    {
+        var file = new TestJpegBuilder()
+            .Jfif()
+            .Raw(0x00, 0x00)
+            .Exif(6)
+            .Raw(0x12, 0x34)
+            .Tables()
+            .Raw(0xFF, 0x00, 0x56, 0xFF, 0xFF, 0x00)
+            .Frame(48, 32)
+            .Scan(1, 2)
+            .End()
+            .Build();
+
+        var image = JpegImage.Read(file);
+
+        Assert.Equal(new TestJpegBuilder().Jfif().Tables().Frame(48, 32).Scan(1, 2).End().Build(), image.Data.ToArray());
         Assert.Equal(6, image.Orientation);
     }
 
