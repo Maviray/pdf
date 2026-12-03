@@ -270,6 +270,18 @@ internal sealed class TestPngBuilder
 
     private void WriteRows(Stream destination)
     {
+        // Rows of zeros, filtered with None, are zeros throughout: written a block at a time, for very large images.
+        if (_samples is null && _filters is [0] && !_interlaced)
+        {
+            var zeros = new byte[1 << 16];
+            for (var left = _height * (1 + ((((long)_width * Channels * _bitDepth) + 7) / 8)); left > 0; left -= zeros.Length)
+            {
+                destination.Write(zeros, 0, (int)Math.Min(left, zeros.Length));
+            }
+
+            return;
+        }
+
         var rowIndex = 0;
         foreach (var (passWidth, passHeight, pixel) in Passes())
         {

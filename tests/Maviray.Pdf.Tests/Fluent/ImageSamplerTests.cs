@@ -250,7 +250,8 @@ public sealed class ImageSamplerTests
             {
                 var (left, top) = (Margin + (56 * (i % 8)), Margin + (40 * (i / 8)));
                 var expected = Pillow.Read(GeneratedFiles.SaveAs(PngFiles[kinds[i].Name], ".png", name: kinds[i].Name));
-                var tolerance = kinds[i].HasSoftMask ? 6 : 3;
+                // IM-11: a PNG within one level per channel, its transparency composited on white as Pillow composites it.
+                const int tolerance = 1;
                 Assert.Equal((48, 32), (expected.Width, expected.Height));
                 foreach (var y in Inner(32))
                 {
