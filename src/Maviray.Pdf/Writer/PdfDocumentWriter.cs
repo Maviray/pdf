@@ -107,6 +107,15 @@ internal sealed class PdfDocumentWriter : IDisposable
             .Set(PdfName.MediaBox, mediaBox)
             .Set(PdfName.Resources, resources);
 
+        // A page that draws a soft mask blends in one colour space, RGB, whichever viewer draws it (spec IM-07).
+        if (page.Content.DrewSoftMask)
+        {
+            dictionary.Set(new PdfName("Group"), new PdfDictionary()
+                .Set(PdfName.Type, new PdfName("Group"))
+                .Set(new PdfName("S"), new PdfName("Transparency"))
+                .Set(new PdfName("CS"), new PdfName("DeviceRGB")));
+        }
+
         if (content.Length > 0)
         {
             dictionary.Set(PdfName.Contents, _file.Write(new PdfStream(new PdfDictionary(), content)));

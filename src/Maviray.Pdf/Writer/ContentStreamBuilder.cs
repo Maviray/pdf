@@ -50,6 +50,9 @@ internal sealed class ContentStreamBuilder : IDisposable
     /// <summary>The fonts this content stream set, each once, for the page's <c>/Resources</c>.</summary>
     public IReadOnlyCollection<PdfFont> FontsUsed => _fontsUsed;
 
+    /// <summary>Whether it drew an image with a soft mask, so its page needs a transparency group (spec IM-07).</summary>
+    public bool DrewSoftMask { get; private set; }
+
     /// <summary>The images this content stream drew, each once, for the page's <c>/Resources</c>.</summary>
     public IReadOnlyCollection<(PdfName Name, PdfReference Reference)> ImagesUsed => _imagesUsed;
 
@@ -99,6 +102,7 @@ internal sealed class ContentStreamBuilder : IDisposable
         }
 
         var used = _images.Use(image);
+        DrewSoftMask |= image.HasSoftMask;
         if (!_imagesUsed.Contains(used))
         {
             _imagesUsed.Add(used);
