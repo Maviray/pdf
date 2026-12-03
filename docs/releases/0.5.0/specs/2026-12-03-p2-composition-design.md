@@ -1,6 +1,6 @@
 # P2 Composition: design
 
-**Status:** draft, 2026-12-03, for the maintainer's approval. Release 0.5.0. The fourth spec for phase P2 of the [design document](../../../design/Maviray.Pdf-Design-Document.md) (draft v0.10). It builds on the [P1 layout spec](../../0.1.0/specs/2026-11-23-p1-layout-design.md), the [P2 e-invoices spec](../../0.2.0/specs/2026-11-30-p2-e-invoices-design.md), the [P2 tables spec](../../0.3.0/specs/2026-12-02-p2-tables-design.md) and the [P2 images spec](../../0.4.0/specs/2026-12-03-p2-images-design.md).
+**Status:** approved, 2026-12-03, in [#94](https://github.com/Maviray/pdf/pull/94). Release 0.5.0. The fourth spec for phase P2 of the [design document](../../../design/Maviray.Pdf-Design-Document.md) (draft v0.10). It builds on the [P1 layout spec](../../0.1.0/specs/2026-11-23-p1-layout-design.md), the [P2 e-invoices spec](../../0.2.0/specs/2026-11-30-p2-e-invoices-design.md), the [P2 tables spec](../../0.3.0/specs/2026-12-02-p2-tables-design.md) and the [P2 images spec](../../0.4.0/specs/2026-12-03-p2-images-design.md).
 
 ## Intent
 
@@ -139,7 +139,7 @@ A page component is composed on every page it stands on, in every pass (CO-04), 
 
 `Count`, `IsLast` and the tallies are only known once the document is laid out. They settle as the page count does in L-04, which this decision extends:
 - **When passes run:** a document with a `PageCount` span, a page component or a page condition runs layout passes on the null canvas before the render pass. One without these runs only the render pass, as before.
-- **What each pass is given:** the first layout pass gives each page its own number as `Count`, `false` as `IsLast`, and 0 for every tally. Each later pass gives the values the pass before ended with. A page that the pass before didn't reach gets what the first pass gives it.
+- **What each pass is given:** the first layout pass gives each page its own number as `Count`, `false` as `IsLast`, and 0 for every tally. Each later pass gives the values the pass before ended with. A page that the pass before didn't reach isn't the last of its set, and has no tallies. Its `Count` is the pass before's, as every page's is, so the `PageCount` span runs as in 0.4.0 (CO-10). *Narrowed 2026-12-03, in P2.15's review.*
 - **When they settle:** the layout passes stop when one ends with the values it was given: the page count, and each page's `IsLast` and tallies. That takes at least two passes. The render pass then draws with those values.
 - **When they don't:** after four layout passes that don't settle, the run throws `LayoutException`. Its message names the value that kept changing, and the values each pass ended with, as L-04's does for the page count. A document whose only reason for passes is a `PageCount` span keeps L-04's cap of three, so it runs as in 0.4.0 (CO-10).
 
