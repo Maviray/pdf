@@ -31,6 +31,24 @@ internal static class Qpdf
     }
 
     /// <summary>
+    /// The dictionary and the raw data, as stored and not decoded, of stream object <paramref name="number"/>, through
+    /// qpdf's JSON. Fails unless qpdf finds no errors and no warnings.
+    /// </summary>
+    public static (JsonElement Dictionary, byte[] RawData) Stream(string path, int number)
+    {
+        var result = ExternalTool.Run(
+            "qpdf", "--json=2", "--json-key=qpdf", $"--json-object={number}", "--json-stream-data=inline", "--decode-level=none", path);
+        if (result.ExitCode != 0)
+        {
+            Assert.Fail($"qpdf --json-object={number} exited with {result.ExitCode} for {path}:\n{result.StandardError}");
+        }
+
+        using var json = JsonDocument.Parse(result.StandardOutput);
+        var stream = json.RootElement.GetProperty("qpdf")[1].GetProperty($"obj:{number} 0 R").GetProperty("stream");
+        return (stream.GetProperty("dict").Clone(), Convert.FromBase64String(stream.GetProperty("data").GetString()!));
+    }
+
+    /// <summary>
     /// The names of the attached files, each from its file specification's <c>/UF</c>, in the order of the name tree's
     /// keys. Fails unless qpdf finds no errors and no warnings.
     /// </summary>

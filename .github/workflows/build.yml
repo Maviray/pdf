@@ -43,14 +43,16 @@ jobs:
       - name: Build
         run: dotnet build --no-restore -c "$CONFIGURATION"
 
-      # The tests check every generated PDF, and every font the parser reads, with tools we didn't write (spec D-11, F-13).
+      # The tests check every generated PDF, and every font and image the parsers read, with tools we didn't write
+      # (spec D-11, F-13, IM-11).
       - name: Install the PDF and font validators
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends qpdf poppler-utils python3-fonttools
+          sudo apt-get install -y --no-install-recommends qpdf poppler-utils python3-fonttools python3-pil
           qpdf --version
           pdftoppm -v
           python3 -c "import fontTools; print('fontTools', fontTools.version)"
+          python3 -c "import PIL; print('Pillow', PIL.__version__)"
 
       - name: Install veraPDF and Mustang
         uses: ./.github/actions/install-java-validators
