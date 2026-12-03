@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using Maviray.Pdf.Fonts;
+using Maviray.Pdf.Fuzz;
 
 namespace Maviray.Pdf.Tests.Fonts;
 
@@ -40,7 +41,7 @@ public sealed class DamagedFontTests
 
         for (var length = end; length <= valid.Length; length++)
         {
-            Exercise(TrueTypeFont.Load(valid[..length]));
+            FuzzTargets.ExerciseFont(TrueTypeFont.Load(valid[..length]));
         }
     }
 
@@ -74,7 +75,7 @@ public sealed class DamagedFontTests
 
                 try
                 {
-                    Exercise(font);
+                    FuzzTargets.ExerciseFont(font);
                 }
                 catch (Exception error)
                 {
@@ -87,75 +88,7 @@ public sealed class DamagedFontTests
         Assert.True(escapes.Count == 0, $"{escapes.Count} changes escaped. The first: {string.Join(" | ", escapes.Take(5))}");
     }
 
-    /// <summary>
-    /// Every lookup on a loaded font, then a subset of all its glyphs. A glyph whose data is damaged may throw
-    /// <see cref="InvalidDataException"/>; that is caught per glyph, and once for the subset, so it can't hide a later
-    /// escape. The mappings must be strictly ascending, never glyph 0 or a glyph past the font, and agree with
-    /// <see cref="TrueTypeFont.GetGlyphId"/>. A subset that builds must be readable and hold every glyph. A broken
-    /// promise throws <see cref="InvalidOperationException"/>, which the sweep reports.
-    /// </summary>
-    private static void Exercise(TrueTypeFont font)
-    {
-        for (var codePoint = 0; codePoint <= 0x2FF; codePoint++)
-        {
-            _ = font.GetGlyphId(codePoint);
-        }
-
-        _ = font.GetGlyphId(0x1F600);
-        var previous = -1;
-        foreach (var (codePoint, glyph) in font.CharacterMappings().Take(100_000))
-        {
-            if (codePoint <= previous || glyph == 0 || glyph >= font.GlyphCount || font.GetGlyphId(codePoint) != glyph)
-            {
-                throw new InvalidOperationException(
-                    $"mapping U+{codePoint:X4} → {glyph} breaks the contract: after U+{previous:X4}, lookup gives {font.GetGlyphId(codePoint)}, {font.GlyphCount} glyphs");
-            }
-
-            previous = codePoint;
-        }
-
-        for (var glyph = 0; glyph < font.GlyphCount; glyph++)
-        {
-            _ = font.GetAdvanceWidth((ushort)glyph);
-            try
-            {
-                _ = font.GetGlyphHeader((ushort)glyph);
-                _ = CompositeGlyph.ReadComponents(font.GetGlyphData((ushort)glyph), font.GlyphCount);
-            }
-            catch (InvalidDataException)
-            {
-                // documented for a damaged glyph; the next glyph is still checked
-            }
-        }
-
-        if (font.Embedding == FontEmbedding.Subset)
-        {
-            ExerciseSubset(font);
-        }
-    }
-
-    private static void ExerciseSubset(TrueTypeFont font)
-    {
-        FontSubset subset;
-        try
-        {
-            subset = FontSubsetter.Build(font, [.. Enumerable.Range(0, font.GlyphCount).Select(g => (ushort)g)]);
-        }
-        catch (InvalidDataException)
-        {
-            return; // documented for a damaged glyph the subset reaches
-        }
-
-        var bytes = subset.Data.ToArray();
-        var directory = TableDirectory.Read(bytes);
-        var glyphs = BinaryPrimitives.ReadUInt16BigEndian(directory.GetTable(bytes, "maxp")[4..]);
-        if (glyphs != font.GlyphCount)
-        {
-            throw new InvalidOperationException($"a subset of all {font.GlyphCount} glyphs holds {glyphs}");
-        }
-    }
-
-    private static byte[] FontOf(string kind) => kind == "format 4" ? Format4Font : Format12Font;
+    internal static byte[] FontOf(string kind) => kind == "format 4" ? Format4Font : Format12Font;
 
     private static int EndOfLastTable(byte[] file)
     {

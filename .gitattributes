@@ -12,6 +12,9 @@
 *.jpg   binary
 *.png   binary
 
+# The fuzz corpus: inputs of any bytes, most without an extension (spec IM-09).
+tests/Maviray.Pdf.Tests/Fuzz/Corpus/** binary
+
 # ICC profiles. A test compares the committed one byte for byte.
 *.icc   binary
 
