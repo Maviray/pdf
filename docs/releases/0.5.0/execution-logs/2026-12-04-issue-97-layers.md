@@ -76,3 +76,4 @@ The maintainer approved the plan on 2026-12-04. The branch `feature/97-layers` i
   - **`ContainerExtensions.Layers` gains remarks:** a watermark stands at the same place on every page only as the content slot's direct child, and only while the header and the footer keep their heights from page to page. An item a page condition shows on some pages only should have a fixed height. A watermark hung from the top with a padding moves only with the header.
   - **`LayersBuilder.Layer()`** points to those remarks.
   - **Only doc comments change,** so every generated file keeps its bytes.
+  - **Pull request [#103](https://github.com/Maviray/pdf/pull/103)** into `develop`. **Build run [47316719976](https://github.com/Maviray/pdf/actions/runs/47316719976)** on `a804d97` passed 2,415 of 2,415 tests in Release, and the text tests without ICU 306 of 306. The five gate files and the composition sampler keep their values, the same on Linux as on Windows.
