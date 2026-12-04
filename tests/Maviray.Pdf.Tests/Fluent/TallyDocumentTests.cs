@@ -105,6 +105,40 @@ public sealed class TallyDocumentTests
         Assert.Contains("n=2", Poppler.ExtractText(path), StringComparison.Ordinal);
     }
 
+    // A condition directly inside the tally, as `.Tally(...).ShowWhen(...)` builds it, hides the amount too (spec CO-06;
+    // P2.16 review).
+    [Fact]
+    public void AConditionDirectlyInsideTheTallyHidesItsAmountToo()
+    {
+        var path = GeneratedFiles.Save(Sample(
+            page => page.Footer().Component(new Printed("n")),
+            content => content.Column(column =>
+            {
+                column.Item().Tally("n", 5m).ShowWhen(_ => false).Text("versteckt");
+                column.Item().Tally("n", 2m).Text("sichtbar");
+            })).ToBytes());
+
+        Assert.Contains("n=2", Poppler.ExtractText(path), StringComparison.Ordinal);
+    }
+
+    // A tally of 0 is no tally: passes that differ only by one tell every page the same, so they have settled (P2.16
+    // review). Here the third pass ends with z at 0 and the fourth without it.
+    [Fact]
+    public void AZeroTallyThatComesAndGoesSettles()
+    {
+        var path = GeneratedFiles.Save(Sample(content: content => content.Column(column =>
+        {
+            column.Item().ShowWhen(page => page.IsLast).Tally("a", 1m).Text("Posten A");
+            column.Item().ShowWhen(page => page.Tally("a") == 1m).Tally("b", 1m).Text("Posten B");
+            column.Item().ShowWhen(page => page.Tally("a") == 1m && page.Tally("b") == 0m).Tally("z", 0m).Text("Posten Null");
+        })).ToBytes());
+
+        var text = Poppler.ExtractText(path);
+
+        Assert.Contains("Posten B", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Posten Null", text, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void TalliesNothingReadsChangeNoByte()
     {

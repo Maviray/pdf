@@ -34,6 +34,16 @@ public sealed class TallyTests
     }
 
     [Fact]
+    public void AConditionDirectlyInsideItHidesItsAmount()
+    {
+        var probe = Probe();
+
+        Generate(new Tally(new ShowWhen(new FixedBlock("Block", 100, 50, Blue), _ => false), "n", 5m), probe);
+
+        Assert.Equal([0m], Rendered(probe));
+    }
+
+    [Fact]
     public void InAHeaderItAddsOnEveryPage()
     {
         var probe = Probe();

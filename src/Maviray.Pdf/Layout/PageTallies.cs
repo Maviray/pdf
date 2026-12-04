@@ -32,11 +32,14 @@ internal sealed class PageTallies
         return SameSums(ThisPage, other.ThisPage) && SameSums(Before, other.Before);
     }
 
-    /// <summary>Whether two sets of sums hold the same keys with the same amounts.</summary>
+    /// <summary>
+    /// Whether two sets of sums tell the same: every key's amount, a missing key counting as 0, as
+    /// <see cref="PageInfo.Tally"/> reads it. So passes that differ only by a tally of 0 have settled (P2.16 review).
+    /// </summary>
     public static bool SameSums(IReadOnlyDictionary<string, decimal> a, IReadOnlyDictionary<string, decimal> b)
     {
         ArgumentNullException.ThrowIfNull(a);
         ArgumentNullException.ThrowIfNull(b);
-        return a.Count == b.Count && a.All(pair => b.TryGetValue(pair.Key, out var value) && value == pair.Value);
+        return a.All(pair => b.GetValueOrDefault(pair.Key) == pair.Value) && b.All(pair => a.GetValueOrDefault(pair.Key) == pair.Value);
     }
 }
