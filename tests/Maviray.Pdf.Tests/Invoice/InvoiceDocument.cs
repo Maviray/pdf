@@ -6,12 +6,16 @@ namespace Maviray.Pdf.Tests.Invoice;
 /// The driving invoice (L-17), built only through the public API: a header with the seller, the number and the date on
 /// every page, and the logo at its right (IM-11); the two addresses side by side; the items as a table, whose header row
 /// holds the column headings on every page; the totals, kept together; and a footer with the bank details, the
-/// registration and "Seite X von Y" (TB-10).
+/// registration and "Seite X von Y" (TB-10). Every item's amount is tallied: the table ends every page but the last with
+/// its Zwischensumme, and starts every page but the first, below the headings, with its Übertrag (CO-11).
 /// </summary>
 internal static class InvoiceDocument
 {
     /// <summary>The page margin on every side, in centimetres.</summary>
     public const double MarginCentimetres = 2;
+
+    /// <summary>The key the items' amounts are tallied under.</summary>
+    public const string SubtotalKey = "net";
 
     public static IReadOnlyList<string> Headings { get; } = ["Pos.", "Beschreibung", "Menge", "Einheit", "Einzelpreis", "USt.", "Betrag"];
 
@@ -115,9 +119,10 @@ internal static class InvoiceDocument
 
     /// <summary>
     /// The items' table: position, description, quantity, unit, unit price, VAT rate and amount. Only the description
-    /// grows. The headings are its header row, over a rule. Every item stays where the Column of Rows of P1 put it:
-    /// each row has the 3 pt above it that the Column put between items, and the header row is the old heading block less
-    /// those 3 pt (P2.9 plan, ruling 1).
+    /// grows. The headings are its header row, over a rule, and the Übertrag its second header row; the Zwischensumme is
+    /// its footer row. Each row has 2 pt above it, not the 3 pt of the Column of Rows of P1, so that the invoice keeps its
+    /// 10 pages with the subtotal rows (P2.18 plan, ruling 2). The header row is the old heading block less those 3 pt
+    /// (P2.9 plan, ruling 1).
     /// </summary>
     private static void Items(TableBuilder table, InvoiceData invoice)
     {
@@ -128,7 +133,10 @@ internal static class InvoiceDocument
             {
                 ItemCell(header.Cell().PaddingTop(10).PaddingBottom(3).BorderBottom(0.75, Color.Black).PaddingBottom(3), column, Headings[column], bold: true);
             }
+
+            header.Cell(columnSpan: Headings.Count).ShowWhen(page => !page.IsFirst).Component(new InvoiceSubtotalRow("Übertrag", throughThisPage: false));
         });
+        table.Footer(footer => footer.Cell(columnSpan: Headings.Count).ShowWhen(page => !page.IsLast).Component(new InvoiceSubtotalRow("Zwischensumme", throughThisPage: true)));
         foreach (var item in invoice.Items)
         {
             string[] cells =
@@ -143,7 +151,8 @@ internal static class InvoiceDocument
             ];
             for (var column = 0; column < cells.Length; column++)
             {
-                ItemCell(table.Cell().PaddingTop(3), column, cells[column], bold: false);
+                var cell = table.Cell().PaddingTop(2);
+                ItemCell(column == cells.Length - 1 ? cell.Tally(SubtotalKey, item.Net) : cell, column, cells[column], bold: false);
             }
         }
     }

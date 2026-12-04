@@ -68,3 +68,6 @@ The maintainer approved the plan on 2026-12-04. The branch `feature/97-layers` i
   - text `58c1f7f4…`;
   - invoice `d2af5e50…`;
   - e-invoice `364a879d…`.
+- **Pull request [#101](https://github.com/Maviray/pdf/pull/101)** into `develop`.
+  - **Build run [47303434332](https://github.com/Maviray/pdf/actions/runs/47303434332)** on `213a5aa` passed 2,413 of 2,413 tests in Release, and the text tests without ICU 306 of 306.
+  - **Its five gate files** have the 0.4.0 index's SHA-256 values, the same on Linux as on Windows.

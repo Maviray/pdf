@@ -1,6 +1,6 @@
 # Viewer check
 
-Status: 2026-12-03
+Status: 2026-12-04
 
 A check by hand that the gate files open cleanly and read correctly in the viewers CI can't run. It is repeated for each release (design document, Testing and validation).
 - **The hello-world file** is the P0 gate.
@@ -9,7 +9,9 @@ A check by hand that the gate files open cleanly and read correctly in the viewe
 - **The invoice file**, the P1 layout gate (layout spec L-17), joins it too.
 - **The e-invoice file**, the P2 e-invoice gate (e-invoices spec E-10), joins the 0.2.0 release check.
 - **The image sampler**, a test document with every kind of JPEG and PNG the library reads (images spec IM-11), joins the 0.4.0 release check.
+- **The composition sampler**, a test document with components, page conditions, tallies and layers (composition spec CO-11), joins the 0.5.0 release check.
 - **Since 0.4.0, the invoice and e-invoice files carry a logo** with transparency (images spec IM-11), the image viewers differ most on.
+- **Since 0.5.0, they carry their subtotal from page to page** (composition spec CO-11): a `Zwischensumme` row at the end of every page but the last, and an `Übertrag` row at the start of every page but the first.
 
 This checklist is never ticked. For each run, copy the report template at the end to `docs/qa/reports/YYYY-MM-DD-viewer-check-run.md`, record the verdicts there, and commit it.
 
@@ -24,6 +26,7 @@ This checklist is never ticked. For each run, copy the report template at the en
    - The invoice file: `InvoiceGateTests/InvoiceGatePassesEveryCheck.pdf`. The strings its first page must copy out, `InvoiceGatePassesEveryCheck.txt`, are beside it.
    - The e-invoice file: `EInvoiceGateTests/EInvoiceGatePassesEveryCheck.pdf`. Beside it are the strings its first page must copy out, `EInvoiceGatePassesEveryCheck.txt`, and the XML it carries, `EInvoiceGatePassesEveryCheck.xml`.
    - The image sampler: `ImageSamplerTests/EachImageRendersAsPillowReadsIt.pdf`, the copy whose renders the tests compare with Pillow. It has no text.
+   - The composition sampler: `CompositionSamplerTests/TheCompositionSamplerPassesItsChecks.pdf`.
 4. Note each PDF's SHA-256 for the report: `Get-FileHash <path> -Algorithm SHA256` in PowerShell. The writer's output is deterministic, so a later commit that produces the same hash is covered by the same verdicts.
 
 The other files in the artifact belong to other tests. Some are broken on purpose, to prove that the validators catch errors, so don't use them for this check.
@@ -98,7 +101,16 @@ Ten A4 pages in portrait, white, in Noto Sans. Nothing reaches into the 2 cm mar
     - the position, and the description, which ends with `Los` and the position in three digits;
     - the quantity, flush right, and its unit;
     - then, flush right, the unit price, the VAT rate (`19 %` or `7 %`) and the amount.
-  - Page 1 holds items 1 to 35, pages 2 to 9 hold 40 items each, and page 10 holds items 356 to 385.
+  - Page 1 holds items 1 to 37, pages 2 to 9 hold 41 items each, and page 10 holds items 366 to 385.
+- **The subtotal rows,** each with its amount flush right under the items' amounts:
+  - **`Übertrag`,** on pages 2 to 10, right below the headings: the sum carried from the page before;
+  - **`Zwischensumme`,** on pages 1 to 9, right after the page's last item: the sum of every item on that page and the pages before. The amounts, from page 1 to page 9:
+
+    | Page | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
+    | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+    | `Zwischensumme` | 12.111,00 € | 24.679,20 € | 37.616,00 € | 50.167,20 € | 62.902,00 € | 75.608,50 € | 90.861,30 € | 103.438,60 € | 116.019,40 € |
+
+  - Page 1 has no `Übertrag`, and page 10 has no `Zwischensumme`. Neither leaves an empty line.
 - **Page 10, after the items:** a black rule, then the totals, flush right:
   - `Nettobetrag` `122.279,80 €`;
   - `Umsatzsteuer 19 %` `22.291,39 €`;
@@ -108,6 +120,7 @@ Ten A4 pages in portrait, white, in Noto Sans. Nothing reaches into the 2 cm mar
 - **The footer, on every page:** a thin grey rule, the bank details and the company registration in small grey type, and `Seite n von 10` centred below them.
 - **What to look out for:**
   - No item is missing or repeated where a page ends: the last position on one page and the first on the next are consecutive.
+  - Each page's `Übertrag` is the `Zwischensumme` of the page before.
   - No character shows as an empty box or a question mark.
   - Every accent sits on its own letter:
     - the dot of `İ` in `İnönü`, and `ı` with no dot in `Yıldız` and `Kılıç`;
@@ -143,6 +156,32 @@ Five pages of 595 × 842 pt, white, with images and nothing else, inside a margi
 - **Page 5:** the first 15 PNGs of page 4, interlaced, looking just like them. Below them, one RGB PNG at 24 × 16 pt, its own size from its 144 dpi.
 - **What to look out for:** a transparent part shows white, with no box, frame or black around it. No image is turned, mirrored or inverted, and none runs into the next image. A soft edge between an image's own quadrants is a viewer's smoothing when it zooms, and is fine.
 
+## What the composition sampler should look like
+
+Four pages of 420 × 600 pt, about 14.8 × 21.2 cm, in Noto Sans at 10 pt, inside a margin of 30 pt. The page is white, and the content area between the header and the footer is light blue-grey. A large grey `SAMPLE` stands over the text, centred, just above the middle of the content area, and hides the parts of the text below it.
+- **The header, on every page:**
+  - `Header component: page n of 4`;
+  - on page 1 only, `Letterhead: first page only` on the left. On pages 2 and 4 only, `Header: even page` on the right. Page 3 has an empty line there;
+  - `Header: a document of three pages or more`.
+- **The footer, on every page:** `Footer component: a=… b=…`, which reads `a=10 b=2` on page 2 and `a=0 b=0` on the others. Below it, on pages 1 to 3 only, `Footer: continued on the next page`.
+- **At the bottom right of the content area, on every page:** `Layer component: page n`.
+- **Page 1:**
+  - `Components` in bold;
+  - `Stamp: approved` twice;
+  - a black frame holding `Frame around a component:` and a third `Stamp: approved`;
+  - `Content component: page 1 of 4`, `Content: first page` and `Tallies` in bold;
+  - then a long paragraph of sentences `Split01 …` to `Split30 …`, which goes on to page 2.
+- **Page 2:**
+  - the paragraph's end, to `Split40`;
+  - `Tally b of two, on the page where a's paragraph ends`, and `Table` in bold;
+  - the table: `Table header: even page`, the headings `Row` and `Note` in bold, rows `Row 01` to `Row 22`, each with `a table row`, and `Table footer: the table goes on`.
+- **Page 3:** the headings, rows `Row 23` to `Row 58`, and `Table footer: the table goes on`.
+- **Page 4:** `Table header: even page`, the headings, rows `Row 59` to `Row 62`, and `Content: last page`. There is no table footer.
+- **What to look out for:**
+  - `SAMPLE` stands at exactly the same place on all four pages. Flip between them: it mustn't move. The blue-grey area's lower edge does move: on page 4 it reaches 12 pt lower, because the footer is a line shorter there.
+  - The light blue-grey area is under the text, not over it.
+  - No table row is missing or repeated where a page ends.
+
 ## Viewers
 
 | Viewer | Engine | Make sure that |
@@ -156,14 +195,14 @@ Five pages of 595 × 842 pt, white, with images and nothing else, inside a margi
 
 1. **Opens cleanly.** The file opens with no error, warning or "repaired" message. Acrobat's PDF/A bar on the e-invoice file is neither.
 2. **Looks right.**
-   - The page matches its description above. For the hello-world file, that's the four elements, their sizes, positions and colours, and nothing else. For the fonts file, it's the 24 lines in their styles, with every character and accent drawn. For the text file, it's the six paragraphs, their alignment and their decorations. For the invoice, it's the ten pages, with the header, its logo and the footer on each and the totals on the last. For the e-invoice, it's the same ten pages. For the image sampler, it's the five pages: each image at its size and place, upright, in its colours, the CMYK ones not inverted, and white where a PNG is transparent.
+   - The page matches its description above. For the hello-world file, that's the four elements, their sizes, positions and colours, and nothing else. For the fonts file, it's the 24 lines in their styles, with every character and accent drawn. For the text file, it's the six paragraphs, their alignment and their decorations. For the invoice, it's the ten pages, with the header, its logo and the footer on each and the totals on the last. For the e-invoice, it's the same ten pages. For the image sampler, it's the five pages: each image at its size and place, upright, in its colours, the CMYK ones not inverted, and white where a PNG is transparent. For the composition sampler, it's the four pages: the header's, the footer's and the content's lines on each as listed, the blue-grey area under the text, and `SAMPLE` over it at the same place on every page.
    - Check the page size in the viewer's document properties:
      - Acrobat: *File › Properties › Page Size*;
      - Chrome: *⋮ › Document properties*;
      - Firefox: *» › Document Properties*.
 
-     The size is A4, 210 × 297 mm (8.27 × 11.69 in), portrait. The image sampler's 595 × 842 pt may show as 209.9 × 297 mm.
-3. **Text copies out exactly.** The image sampler has no text, so this check doesn't apply to it.
+     The size is A4, 210 × 297 mm (8.27 × 11.69 in), portrait. The image sampler's 595 × 842 pt may show as 209.9 × 297 mm. The composition sampler isn't A4: its 420 × 600 pt show as 148.2 × 211.7 mm (5.83 × 8.33 in), portrait.
+3. **Text copies out exactly.** The image sampler has no text, and the composition sampler is checked by its look, so this check applies to neither.
    - Select all the text on the page, copy it, then run the file's snippet below in PowerShell. Both compare character by character (ordinal), so a lookalike or a decomposed accent, such as `o` followed by U+0308 instead of `ö`, counts as a difference. PowerShell's own `-ceq` and `Compare-Object` treat those as equal.
    - For the hello-world file, the snippet holds the two lines:
 
@@ -281,6 +320,17 @@ Checklist: [viewer-check.md](../checklists/viewer-check.md). Files from the `gen
 ## Image sampler
 
 `ImageSamplerTests/EachImageRendersAsPillowReadsIt.pdf`, SHA-256 `<hash>`.
+
+| Viewer | Version | Opens cleanly | Looks right | No repair (Acrobat) | Verdict |
+| --- | --- | --- | --- | --- | --- |
+| Adobe Acrobat Reader | | | | | |
+| Google Chrome | | | | n/a | |
+| Mozilla Firefox | | | | n/a | |
+| macOS Preview | | | | n/a | |
+
+## Composition sampler
+
+`CompositionSamplerTests/TheCompositionSamplerPassesItsChecks.pdf`, SHA-256 `<hash>`.
 
 | Viewer | Version | Opens cleanly | Looks right | No repair (Acrobat) | Verdict |
 | --- | --- | --- | --- | --- | --- |
