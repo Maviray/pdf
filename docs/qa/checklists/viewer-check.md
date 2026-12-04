@@ -9,6 +9,7 @@ A check by hand that the gate files open cleanly and read correctly in the viewe
 - **The invoice file**, the P1 layout gate (layout spec L-17), joins it too.
 - **The e-invoice file**, the P2 e-invoice gate (e-invoices spec E-10), joins the 0.2.0 release check.
 - **The image sampler**, a test document with every kind of JPEG and PNG the library reads (images spec IM-11), joins the 0.4.0 release check.
+- **The composition sampler**, a test document with components, page conditions, tallies and layers (composition spec CO-11), joins the 0.5.0 release check.
 - **Since 0.4.0, the invoice and e-invoice files carry a logo** with transparency (images spec IM-11), the image viewers differ most on.
 - **Since 0.5.0, they carry their subtotal from page to page** (composition spec CO-11): a `Zwischensumme` row at the end of every page but the last, and an `Übertrag` row at the start of every page but the first.
 
@@ -25,6 +26,7 @@ This checklist is never ticked. For each run, copy the report template at the en
    - The invoice file: `InvoiceGateTests/InvoiceGatePassesEveryCheck.pdf`. The strings its first page must copy out, `InvoiceGatePassesEveryCheck.txt`, are beside it.
    - The e-invoice file: `EInvoiceGateTests/EInvoiceGatePassesEveryCheck.pdf`. Beside it are the strings its first page must copy out, `EInvoiceGatePassesEveryCheck.txt`, and the XML it carries, `EInvoiceGatePassesEveryCheck.xml`.
    - The image sampler: `ImageSamplerTests/EachImageRendersAsPillowReadsIt.pdf`, the copy whose renders the tests compare with Pillow. It has no text.
+   - The composition sampler: `CompositionSamplerTests/TheCompositionSamplerPassesItsChecks.pdf`.
 4. Note each PDF's SHA-256 for the report: `Get-FileHash <path> -Algorithm SHA256` in PowerShell. The writer's output is deterministic, so a later commit that produces the same hash is covered by the same verdicts.
 
 The other files in the artifact belong to other tests. Some are broken on purpose, to prove that the validators catch errors, so don't use them for this check.
@@ -153,6 +155,32 @@ Five pages of 595 × 842 pt, white, with images and nothing else, inside a margi
   - grey with its dark grey quadrant white, and RGB with its green quadrant white.
 - **Page 5:** the first 15 PNGs of page 4, interlaced, looking just like them. Below them, one RGB PNG at 24 × 16 pt, its own size from its 144 dpi.
 - **What to look out for:** a transparent part shows white, with no box, frame or black around it. No image is turned, mirrored or inverted, and none runs into the next image. A soft edge between an image's own quadrants is a viewer's smoothing when it zooms, and is fine.
+
+## What the composition sampler should look like
+
+Four pages of 420 × 600 pt, about 14.8 × 21.2 cm, in Noto Sans at 10 pt, inside a margin of 30 pt. The page is white, and the content area between the header and the footer is light blue-grey. A large grey `SAMPLE` stands over the text, centred, just above the middle of the content area, and hides the parts of the text below it.
+- **The header, on every page:**
+  - `Header component: page n of 4`;
+  - on page 1 only, `Letterhead: first page only` on the left. On pages 2 and 4 only, `Header: even page` on the right. Page 3 has an empty line there;
+  - `Header: a document of three pages or more`.
+- **The footer, on every page:** `Footer component: a=… b=…`, which reads `a=10 b=2` on page 2 and `a=0 b=0` on the others. Below it, on pages 1 to 3 only, `Footer: continued on the next page`.
+- **At the bottom right of the content area, on every page:** `Layer component: page n`.
+- **Page 1:**
+  - `Components` in bold;
+  - `Stamp: approved` twice;
+  - a black frame holding `Frame around a component:` and a third `Stamp: approved`;
+  - `Content component: page 1 of 4`, `Content: first page` and `Tallies` in bold;
+  - then a long paragraph of sentences `Split01 …` to `Split30 …`, which goes on to page 2.
+- **Page 2:**
+  - the paragraph's end, to `Split40`;
+  - `Tally b of two, on the page where a's paragraph ends`, and `Table` in bold;
+  - the table: `Table header: even page`, the headings `Row` and `Note` in bold, rows `Row 01` to `Row 22`, each with `a table row`, and `Table footer: the table goes on`.
+- **Page 3:** the headings, rows `Row 23` to `Row 58`, and `Table footer: the table goes on`.
+- **Page 4:** `Table header: even page`, the headings, rows `Row 59` to `Row 62`, and `Content: last page`. There is no table footer.
+- **What to look out for:**
+  - `SAMPLE` stands at exactly the same place on all four pages. Flip between them: it mustn't move.
+  - The light blue-grey area is under the text, not over it.
+  - No table row is missing or repeated where a page ends.
 
 ## Viewers
 
@@ -299,6 +327,17 @@ Checklist: [viewer-check.md](../checklists/viewer-check.md). Files from the `gen
 | Google Chrome | | | | n/a | |
 | Mozilla Firefox | | | | n/a | |
 | macOS Preview | | | | n/a | |
+
+## Composition sampler
+
+`CompositionSamplerTests/TheCompositionSamplerPassesItsChecks.pdf`, SHA-256 `<hash>`.
+
+| Viewer | Version | Opens cleanly | Looks right | Text copies exactly | No repair (Acrobat) | Verdict |
+| --- | --- | --- | --- | --- | --- | --- |
+| Adobe Acrobat Reader | | | | | | |
+| Google Chrome | | | | | n/a | |
+| Mozilla Firefox | | | | | n/a | |
+| macOS Preview | | | | | n/a | |
 
 **Gate:** pass or fail, for each file. A file passes when Acrobat Reader, Chrome and Firefox all pass it.
 
