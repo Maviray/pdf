@@ -486,6 +486,25 @@ public static class ContainerExtensions
     }
 
     /// <summary>
+    /// Adds <paramref name="amount"/> to <paramref name="key"/>'s tally on the page where the content is drawn in full: on
+    /// the page of its last part, if it splits (spec CO-06). A page component or a page condition reads a page's tally, and
+    /// the tally of the pages before it, from <see cref="PageInfo"/>, as a running subtotal does. Keys compare ordinally,
+    /// and amounts add up exactly. A condition around the tally hides its amount with its content; a condition inside it
+    /// hides only the content. A tally adds no name to element paths.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="key">The tally's key: not empty or blank.</param>
+    /// <param name="amount">The amount.</param>
+    /// <returns>The container of the content.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="key"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="key"/> is empty or blank.</exception>
+    public static IContainer Tally(this IContainer container, string key, decimal amount)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(key);
+        return Wrap(container, new TallyNode(key, amount)).Slot;
+    }
+
+    /// <summary>
     /// Composes a reusable block here, at the call, as if its content had been written in its place (spec CO-02).
     /// </summary>
     /// <param name="container">The container to fill.</param>
