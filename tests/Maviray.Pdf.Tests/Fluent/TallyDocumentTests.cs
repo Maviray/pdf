@@ -6,9 +6,11 @@ namespace Maviray.Pdf.Tests.Fluent;
 
 // Tallies in documents (spec CO-06): a running subtotal carried from page to page, as the driving invoice will have it,
 // checked against sums computed from the data, not read back as they were printed.
-public sealed partial class TallyDocumentTests
+public sealed class TallyDocumentTests
 {
     private static readonly FontRegistry Fonts = new FontRegistry().RegisterNotoSans();
+
+    private static readonly Regex RowNumber = new(@"Zeile (\d+)\b", RegexOptions.CultureInvariant);
 
     [Fact]
     public void ACarriedSubtotalMatchesTheData()
@@ -37,14 +39,14 @@ public sealed partial class TallyDocumentTests
         var before = 0m;
         foreach (var page in pages)
         {
-            var rows = RowNumber().Matches(page).Select(match => int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture)).ToList();
+            var rows = RowNumber.Matches(page).Select(match => int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture)).ToList();
             var through = before + rows.Sum(Amount);
             Assert.Contains(string.Create(CultureInfo.InvariantCulture, $"Übertrag {before:0.00}"), page, StringComparison.Ordinal);
             Assert.Contains(string.Create(CultureInfo.InvariantCulture, $"Zwischensumme {through:0.00}"), page, StringComparison.Ordinal);
             before = through;
         }
 
-        Assert.Equal(150, pages.Sum(page => RowNumber().Matches(page).Count));
+        Assert.Equal(150, pages.Sum(page => RowNumber.Matches(page).Count));
     }
 
     [Fact]
@@ -138,9 +140,6 @@ public sealed partial class TallyDocumentTests
     }
 
     private static decimal Amount(int row) => row * 1.25m;
-
-    [GeneratedRegex(@"Zeile (\d+)\b")]
-    private static partial Regex RowNumber();
 
     private static Document Sample(Action<PageBuilder>? slots = null, Action<IContainer>? content = null) => Document.Create(document =>
     {
