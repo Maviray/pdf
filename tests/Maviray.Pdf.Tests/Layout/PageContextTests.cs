@@ -60,6 +60,28 @@ public sealed class PageContextTests
     }
 
     [Fact]
+    public void RelaxedKeepsTheTalliesAndTheRecorder()
+    {
+        var tallies = new PageTallies(new Dictionary<string, decimal> { ["n"] = 3m }, new Dictionary<string, decimal> { ["n"] = 5m });
+        var recorder = new TallyRecorder();
+        var page = new PageContext(2, 3, isRenderPass: false, tallies: tallies, recorder: recorder);
+
+        Assert.Same(recorder, page.Relaxed().Recorder);
+        Assert.Same(tallies, page.Relaxed(_a).Tallies);
+        Assert.Equal((3m, 5m), (page.Relaxed().Info.Tally("n"), page.Relaxed(_a).Info.TallyBefore("n")));
+    }
+
+    [Fact]
+    public void AnUnknownTallyIsZeroAndANullKeyThrows()
+    {
+        var info = new PageContext(1, 1, isRenderPass: false).Info;
+
+        Assert.Equal((0m, 0m), (info.Tally("n"), info.TallyBefore("n")));
+        Assert.Throws<ArgumentNullException>(() => info.Tally(null!));
+        Assert.Throws<ArgumentNullException>(() => info.TallyBefore(null!));
+    }
+
+    [Fact]
     public void InfoGivesTheContextsValues()
     {
         var info = new PageContext(3, 7, isRenderPass: false, isFirst: true, isLast: false).Info;

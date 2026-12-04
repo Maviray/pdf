@@ -21,12 +21,14 @@ internal sealed class PageContext
     /// <param name="diagnostics">Where diagnostics go, which only the render pass carries (L-14), or null.</param>
     /// <param name="isFirst">Whether the page is the first of its page set (CO-04).</param>
     /// <param name="isLast">Whether the page was the last of its page set in the pass before (CO-04).</param>
-    public PageContext(int pageNumber, int pageCount, bool isRenderPass, DiagnosticSink? diagnostics = null, bool isFirst = false, bool isLast = false)
-        : this(pageNumber, pageCount, isRenderPass, diagnostics, isFirst, isLast, None, relaxesEvery: false)
+    /// <param name="tallies">The page's tallies from the pass before, and those before it (CO-04), or none.</param>
+    /// <param name="recorder">Where the tallies drawn on the page go (CO-06), or null.</param>
+    public PageContext(int pageNumber, int pageCount, bool isRenderPass, DiagnosticSink? diagnostics = null, bool isFirst = false, bool isLast = false, PageTallies? tallies = null, TallyRecorder? recorder = null)
+        : this(pageNumber, pageCount, isRenderPass, diagnostics, isFirst, isLast, tallies ?? PageTallies.None, recorder, None, relaxesEvery: false)
     {
     }
 
-    private PageContext(int pageNumber, int pageCount, bool isRenderPass, DiagnosticSink? diagnostics, bool isFirst, bool isLast, ImmutableHashSet<Element> relaxed, bool relaxesEvery)
+    private PageContext(int pageNumber, int pageCount, bool isRenderPass, DiagnosticSink? diagnostics, bool isFirst, bool isLast, PageTallies tallies, TallyRecorder? recorder, ImmutableHashSet<Element> relaxed, bool relaxesEvery)
     {
         PageNumber = pageNumber;
         PageCount = pageCount;
@@ -34,7 +36,9 @@ internal sealed class PageContext
         Diagnostics = diagnostics;
         IsFirst = isFirst;
         IsLast = isLast;
-        Info = new PageInfo(pageNumber, pageCount, isFirst, isLast);
+        Tallies = tallies;
+        Recorder = recorder;
+        Info = new PageInfo(pageNumber, pageCount, isFirst, isLast, tallies);
         _relaxed = relaxed;
         _relaxesEvery = relaxesEvery;
     }
@@ -53,6 +57,12 @@ internal sealed class PageContext
     /// <summary>Whether the page was the last of its page set in the pass before, or false in the first pass.</summary>
     public bool IsLast { get; }
 
+    /// <summary>The page's tallies from the pass before, and those before it (CO-04).</summary>
+    public PageTallies Tallies { get; }
+
+    /// <summary>Where the tallies drawn on the page go (CO-06), or null.</summary>
+    public TallyRecorder? Recorder { get; }
+
     /// <summary>What a page component or a page condition is told about the page (CO-04).</summary>
     public PageInfo Info { get; }
 
@@ -63,9 +73,9 @@ internal sealed class PageContext
     public bool Relaxes(Element element) => _relaxesEvery || _relaxed.Contains(element);
 
     /// <summary>The same page, with keep-together relaxed for every element (TB-08).</summary>
-    public PageContext Relaxed() => new(PageNumber, PageCount, IsRenderPass, Diagnostics, IsFirst, IsLast, _relaxed, relaxesEvery: true);
+    public PageContext Relaxed() => new(PageNumber, PageCount, IsRenderPass, Diagnostics, IsFirst, IsLast, Tallies, Recorder, _relaxed, relaxesEvery: true);
 
     /// <summary>The same page, with keep-together relaxed for <paramref name="element"/> too (TB-12).</summary>
     public PageContext Relaxed(Element element) =>
-        new(PageNumber, PageCount, IsRenderPass, Diagnostics, IsFirst, IsLast, _relaxed.Add(element), _relaxesEvery);
+        new(PageNumber, PageCount, IsRenderPass, Diagnostics, IsFirst, IsLast, Tallies, Recorder, _relaxed.Add(element), _relaxesEvery);
 }

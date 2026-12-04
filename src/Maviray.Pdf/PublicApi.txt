@@ -177,6 +177,8 @@ sealed class Maviray.Pdf.PageBuilder
 sealed class Maviray.Pdf.PageInfo
   bool IsFirst { get; }
   bool IsLast { get; }
+  decimal Tally(string key)
+  decimal TallyBefore(string key)
   int Count { get; }
   int Number { get; }
 readonly struct Maviray.Pdf.PageSize

@@ -82,6 +82,8 @@ internal static class LayoutEngine
 
         var pageNumber = 0;
         var setEnds = new int[sets.Count];
+        var tallies = new List<IReadOnlyDictionary<string, decimal>>();
+        var before = new Dictionary<string, decimal>(StringComparer.Ordinal);
         for (var s = 0; s < sets.Count; s++)
         {
             var set = sets[s];
@@ -91,19 +93,52 @@ internal static class LayoutEngine
             {
                 pageNumber++;
                 var isLast = given?.EndsSet(s, pageNumber) == true;
-                done = RunPage(set, canvas, new PageContext(pageNumber, given?.Count ?? pageNumber, isRenderPass, diagnostics, pageNumber == first, isLast));
+                var told = Told(given, pageNumber, before);
+                var recorder = new TallyRecorder();
+                done = RunPage(set, canvas, new PageContext(pageNumber, given?.Count ?? pageNumber, isRenderPass, diagnostics, pageNumber == first, isLast, told, recorder));
+                tallies.Add(new Dictionary<string, decimal>(recorder.Amounts, StringComparer.Ordinal));
             }
             while (!done);
 
             setEnds[s] = pageNumber;
         }
 
-        return new PassEnd(pageNumber, setEnds);
+        return new PassEnd(pageNumber, setEnds, tallies);
     }
 
     /// <summary>
-    /// The error for passes that didn't settle (P2.15 plan, ruling 3): the page count, when it changed between the last
-    /// two passes, and otherwise the first set whose last page did.
+    /// What page <paramref name="pageNumber"/> is told of the tallies (CO-04; P2.16 plan, ruling 2): its sums from the pass
+    /// before, and the sums of the pages before it, which <paramref name="before"/> runs up page by page. The first pass,
+    /// and a page the pass before didn't reach, get none.
+    /// </summary>
+    /// <exception cref="LayoutException">A sum before the page overflows a <see cref="decimal"/>.</exception>
+    private static PageTallies Told(PassEnd? given, int pageNumber, Dictionary<string, decimal> before)
+    {
+        if (given is null || pageNumber > given.Count)
+        {
+            return PageTallies.None;
+        }
+
+        foreach (var (key, amount) in given.TalliesOf(pageNumber - 1))
+        {
+            _ = before.TryGetValue(key, out var sum);
+            try
+            {
+                before[key] = sum + amount;
+            }
+            catch (OverflowException)
+            {
+                throw new LayoutException("Document", $"the tally '{key}' overflows a decimal before page {pageNumber}.", double.NaN, double.NaN);
+            }
+        }
+
+        return new PageTallies(given.TalliesOf(pageNumber), new Dictionary<string, decimal>(before, StringComparer.Ordinal));
+    }
+
+    /// <summary>
+    /// The error for passes that didn't settle (P2.15 plan, ruling 3; P2.16 plan, ruling 3): the page count, when it
+    /// changed between the last two passes; otherwise the first set whose last page did; otherwise the first page whose
+    /// tallies did, with its first key, ordinally, whose amount did.
     /// </summary>
     private static LayoutException Unsettled(IReadOnlyList<PassEnd> ended)
     {
@@ -111,21 +146,31 @@ internal static class LayoutEngine
         string reason;
         if (before.Count != last.Count)
         {
-            reason = $"the page count keeps changing the layout: the passes ended with {Listed(ended.Select(end => end.Count))} pages.";
+            reason = $"the page count keeps changing the layout: the passes ended with {Listed(ended.Select(end => Invariant(end.Count)))} pages.";
+        }
+        else if (Enumerable.Range(0, last.SetEnds.Count).FirstOrDefault(s => before.SetEnds[s] != last.SetEnds[s], -1) is var set and >= 0)
+        {
+            reason = $"the last page of page set {set + 1} keeps changing the layout: the passes ended it on pages {Listed(ended.Select(end => Invariant(end.SetEnds[set])))}.";
         }
         else
         {
-            var set = Enumerable.Range(0, last.SetEnds.Count).First(s => before.SetEnds[s] != last.SetEnds[s]);
-            reason = $"the last page of page set {set + 1} keeps changing the layout: the passes ended it on pages {Listed(ended.Select(end => end.SetEnds[set]))}.";
+            var page = Enumerable.Range(1, last.Count).First(n => !PageTallies.SameSums(before.TalliesOf(n), last.TalliesOf(n)));
+            var key = before.TalliesOf(page).Keys.Union(last.TalliesOf(page).Keys).Order(StringComparer.Ordinal)
+                .First(k => before.TalliesOf(page).GetValueOrDefault(k) != last.TalliesOf(page).GetValueOrDefault(k));
+            reason = $"the tally '{key}' of page {page} keeps changing the layout: the passes ended it at {Listed(ended.Select(end => Invariant(end.TalliesOf(page).GetValueOrDefault(key))))}.";
         }
 
         return new LayoutException("Document", reason, double.NaN, double.NaN);
     }
 
-    // "1, 2, 1 and 2": the numbers in order, the last joined with "and".
-    private static string Listed(IEnumerable<int> numbers)
+    private static string Invariant(int number) => number.ToString(CultureInfo.InvariantCulture);
+
+    private static string Invariant(decimal amount) => amount.ToString(CultureInfo.InvariantCulture);
+
+    // "1, 2, 1 and 2": the values in order, the last joined with "and".
+    private static string Listed(IEnumerable<string> values)
     {
-        var all = numbers.Select(number => number.ToString(CultureInfo.InvariantCulture)).ToList();
+        var all = values.ToList();
         return string.Join(", ", all.Take(all.Count - 1)) + " and " + all[^1];
     }
 

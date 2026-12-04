@@ -61,13 +61,9 @@ internal sealed class PageComponent : Element
         _done = false;
     }
 
-    // Whether two pages tell a component the same: P2.16 adds the tallies.
-    private static bool Same(PageInfo a, PageInfo b) =>
-        a.Number == b.Number && a.Count == b.Count && a.IsFirst == b.IsFirst && a.IsLast == b.IsLast;
-
     private Element ContentFor(PageContext page)
     {
-        if (_child is null || _composedWith is null || !Same(_composedWith, page.Info))
+        if (_child is null || _composedWith is null || !_composedWith.Matches(page.Info))
         {
             _child = Adopt(_compose(page.Info));
             _composedWith = page.Info;
