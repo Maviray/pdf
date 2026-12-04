@@ -165,17 +165,14 @@ public sealed class PageBuilder
     /// <exception cref="InvalidOperationException">The footer was already asked for.</exception>
     public IContainer Footer() => _footer = Once(_footer, "footer");
 
-    internal PageSet Build(FontRegistry fonts, List<RasterImage>? images = null)
+    internal PageSet Build(FontRegistry fonts, PlacedImages? images = null)
     {
-        var context = new BuildContext(_defaultStyle, fonts, images);
-        return new PageSet(
-            _width,
-            _height,
-            new Margins(_left, _top, _right, _bottom),
-            _background?.ToRgb(),
-            _header?.Build(context),
-            _content?.Build(context) ?? new Column([], 0),
-            _footer?.Build(context));
+        var needs = new LayoutNeeds();
+        var context = new BuildContext(_defaultStyle, fonts, images, needs);
+        var header = _header?.Build(context);
+        var content = _content?.Build(context) ?? new Column([], 0);
+        var footer = _footer?.Build(context);
+        return new PageSet(_width, _height, new Margins(_left, _top, _right, _bottom), _background?.ToRgb(), header, content, footer, needs.PageInfo);
     }
 
     private static ContainerSlot Once(ContainerSlot? slot, string name) => slot is null

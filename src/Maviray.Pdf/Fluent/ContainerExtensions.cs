@@ -468,6 +468,50 @@ public static class ContainerExtensions
     public static IContainer RequireSpace(this IContainer container, double height, Unit unit) =>
         Wrap(container, new RequireSpaceNode(Units.ToPoints(height, unit, nameof(height)))).Slot;
 
+    /// <summary>
+    /// Shows the content only on the pages <paramref name="condition"/> picks (spec CO-05). In a header, a footer, or a
+    /// table's header and footer rows, it is asked on every page. In the flow of the content, it is asked where the
+    /// content would start: false there, the content is left out; true, it runs to its end, across pages, whatever the
+    /// condition would say later. The condition keeps no state, because it may be asked several times for one page while
+    /// the page count and the last page settle.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="condition">Whether the content shows on a page.</param>
+    /// <returns>The container of the content.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="condition"/> is null.</exception>
+    public static IContainer ShowWhen(this IContainer container, Func<PageInfo, bool> condition)
+    {
+        ArgumentNullException.ThrowIfNull(condition);
+        return Wrap(container, new ShowWhenNode(condition)).Slot;
+    }
+
+    /// <summary>
+    /// Composes a reusable block here, at the call, as if its content had been written in its place (spec CO-02).
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="component">The block.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="component"/> is null.</exception>
+    public static void Component(this IContainer container, IComponent component)
+    {
+        _ = ContainerSlot.Of(container);
+        ArgumentNullException.ThrowIfNull(component);
+        component.Compose(container);
+    }
+
+    /// <summary>
+    /// Places a block that is composed again for every page it stands on (spec CO-03). In the flow of the content, it is
+    /// kept on one page: if it doesn't fit, it moves to the next page whole.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="component">The block.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="component"/> is null.</exception>
+    public static void Component(this IContainer container, IPageComponent component)
+    {
+        var slot = ContainerSlot.Of(container);
+        ArgumentNullException.ThrowIfNull(component);
+        slot.Set(new PageComponentNode(component));
+    }
+
     /// <summary>The text style everything inside inherits, over the one inherited from outside.</summary>
     /// <param name="container">The container to fill.</param>
     /// <param name="configure">Sets values on an empty style and returns it.</param>
