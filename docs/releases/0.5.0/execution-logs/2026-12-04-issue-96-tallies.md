@@ -72,3 +72,6 @@ The maintainer approved the plan on 2026-12-04. The branch `feature/96-tallies` 
   - text `58c1f7f4…`;
   - invoice `d2af5e50…`;
   - e-invoice `364a879d…`.
+- **Pull request [#100](https://github.com/Maviray/pdf/pull/100)** into `develop`.
+  - **Build run [47297758750](https://github.com/Maviray/pdf/actions/runs/47297758750)** on `0156444` passed 2,392 of 2,392 tests in Release, and the text tests without ICU 306 of 306.
+  - **Its five gate files** have the 0.4.0 index's SHA-256 values, the same on Linux as on Windows.
