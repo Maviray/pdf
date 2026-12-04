@@ -15,6 +15,8 @@ public sealed class LayersBuilder
     /// <summary>
     /// A layer over the ones before it, such as a watermark or a background. It is laid out in the space of the whole
     /// stack on every page the main layer draws a part of, so it must fit there in full, and it starts over on each page.
+    /// <see cref="ContainerExtensions.Layers(IContainer, Action{LayersBuilder})"/> says where a watermark stays at the same
+    /// place on every page.
     /// </summary>
     public IContainer Layer() => Add();
 

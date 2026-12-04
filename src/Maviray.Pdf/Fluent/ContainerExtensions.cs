@@ -28,6 +28,19 @@ public static class ContainerExtensions
     /// size of the stack and how it splits across pages, and every other layer is laid out in the same space on each page
     /// the main layer draws a part of.
     /// </summary>
+    /// <remarks>
+    /// <para>
+    /// For a watermark at the same place on every page, put <c>Layers</c> directly in the page's content slot. There the
+    /// other layers get the whole content area on every page, the last included. Inside another container, such as a
+    /// column's item, they get only the space of the main layer's part on each page.
+    /// </para>
+    /// <para>
+    /// The content area is the page less the header and the footer drawn on that page. So a watermark stays put only while
+    /// they keep their heights from page to page. An item that a page condition shows on some pages only changes them:
+    /// give it a fixed height. A watermark hung from the top of its layer with a padding, rather than centred, moves only
+    /// with the header.
+    /// </para>
+    /// </remarks>
     /// <param name="container">The container to fill.</param>
     /// <param name="layers">Adds the layers, the first at the bottom, with exactly one <see cref="LayersBuilder.Main"/>.</param>
     /// <exception cref="ArgumentNullException"><paramref name="layers"/> is null.</exception>

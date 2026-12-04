@@ -71,3 +71,8 @@ The maintainer approved the plan on 2026-12-04. The branch `feature/97-layers` i
 - **Pull request [#101](https://github.com/Maviray/pdf/pull/101)** into `develop`.
   - **Build run [47303434332](https://github.com/Maviray/pdf/actions/runs/47303434332)** on `213a5aa` passed 2,413 of 2,413 tests in Release, and the text tests without ICU 306 of 306.
   - **Its five gate files** have the 0.4.0 index's SHA-256 values, the same on Linux as on Windows.
+- **Follow-up, after P2.18,** on `fix/97-layers-watermark-docs`. The maintainer asked for the public docs' caveat before the release:
+  - **It closes the third deferred minor above,** and the caveat that [P2.18's log](2026-12-04-issue-98-composition-gate.md) left out of its branch.
+  - **`ContainerExtensions.Layers` gains remarks:** a watermark stands at the same place on every page only as the content slot's direct child, and only while the header and the footer keep their heights from page to page. An item a page condition shows on some pages only should have a fixed height. A watermark hung from the top with a padding moves only with the header.
+  - **`LayersBuilder.Layer()`** points to those remarks.
+  - **Only doc comments change,** so every generated file keeps its bytes.
