@@ -1,14 +1,14 @@
 # Release 0.5.0: Composition
 
-**Status:** in progress, updated 2026-12-03.
+**Status:** in progress, updated 2026-12-04.
 
 Release 0.5.0 carries the fourth part of phase P2 of the [design document](../../design/Maviray.Pdf-Design-Document.md): components, page conditions, tallies and layers, and with them the driving invoice's running subtotal. Work items are GitHub issues in the milestone [v0.5.0](https://github.com/Maviray/pdf/milestone/5).
 
 | Work item | Scope | Status |
 | --- | --- | --- |
 | P2 composition spec | Design of P2 Composition and its four work items | Approved, 2026-12-03, in [#94](https://github.com/Maviray/pdf/pull/94). Design: [P2 Composition](specs/2026-12-03-p2-composition-design.md) |
-| [#95](https://github.com/Maviray/pdf/issues/95) P2.15 | Components and page conditions | In review, 2026-12-03. Plan: [issue 95](plans/2026-12-03-issue-95-components-page-conditions.md). Log: [issue 95](execution-logs/2026-12-03-issue-95-components-page-conditions.md) |
-| [#96](https://github.com/Maviray/pdf/issues/96) P2.16 | Tallies | Open |
+| [#95](https://github.com/Maviray/pdf/issues/95) P2.15 | Components and page conditions | Merged, 2026-12-04, in [#99](https://github.com/Maviray/pdf/pull/99). Plan: [issue 95](plans/2026-12-03-issue-95-components-page-conditions.md). Log: [issue 95](execution-logs/2026-12-03-issue-95-components-page-conditions.md) |
+| [#96](https://github.com/Maviray/pdf/issues/96) P2.16 | Tallies | In review, 2026-12-04. Plan: [issue 96](plans/2026-12-04-issue-96-tallies.md). Log: [issue 96](execution-logs/2026-12-04-issue-96-tallies.md) |
 | [#97](https://github.com/Maviray/pdf/issues/97) P2.17 | Layers | Open |
 | [#98](https://github.com/Maviray/pdf/issues/98) P2.18 | Composition gate | Open |
 
