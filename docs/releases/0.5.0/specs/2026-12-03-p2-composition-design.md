@@ -178,7 +178,7 @@ A page component is composed on every page it stands on, in every pass (CO-04), 
 - **Paths:** `Layers > Layer 1`, `Layers > Main` and `Layers > Layer 3`, counting every layer by its position.
 - **Background and Border** around `Layers` decorate the whole stack, as with any child.
 
-**A watermark** that should cover the content area of every page is a layer over a main layer that holds the whole content, with `Layers` as the content slot's child. The content slot draws its child in the whole content area on every page, the last one included, so the watermark stands at the same place on each.
+**A watermark** that should cover the content area of every page is a layer over a main layer that holds the whole content, with `Layers` as the content slot's child. The content slot draws its child in the whole content area on every page, the last one included, so the watermark stands at the same place on each. *Amended 2026-12-04, in P2.18's review:* the content area is the page less the header and the footer drawn on that page, so this holds only while they keep their heights from page to page. A page condition in either can change them. Give the conditional item a fixed height, as the composition sampler does. A watermark hung from the top of the content area by a padding moves only with the header.
 
 ### CO-08 Paths and errors
 

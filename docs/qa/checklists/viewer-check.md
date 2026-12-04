@@ -178,7 +178,7 @@ Four pages of 420 × 600 pt, about 14.8 × 21.2 cm, in Noto Sans at 10 pt, insid
 - **Page 3:** the headings, rows `Row 23` to `Row 58`, and `Table footer: the table goes on`.
 - **Page 4:** `Table header: even page`, the headings, rows `Row 59` to `Row 62`, and `Content: last page`. There is no table footer.
 - **What to look out for:**
-  - `SAMPLE` stands at exactly the same place on all four pages. Flip between them: it mustn't move.
+  - `SAMPLE` stands at exactly the same place on all four pages. Flip between them: it mustn't move. The blue-grey area's lower edge does move: on page 4 it reaches 12 pt lower, because the footer is a line shorter there.
   - The light blue-grey area is under the text, not over it.
   - No table row is missing or repeated where a page ends.
 
@@ -195,14 +195,14 @@ Four pages of 420 × 600 pt, about 14.8 × 21.2 cm, in Noto Sans at 10 pt, insid
 
 1. **Opens cleanly.** The file opens with no error, warning or "repaired" message. Acrobat's PDF/A bar on the e-invoice file is neither.
 2. **Looks right.**
-   - The page matches its description above. For the hello-world file, that's the four elements, their sizes, positions and colours, and nothing else. For the fonts file, it's the 24 lines in their styles, with every character and accent drawn. For the text file, it's the six paragraphs, their alignment and their decorations. For the invoice, it's the ten pages, with the header, its logo and the footer on each and the totals on the last. For the e-invoice, it's the same ten pages. For the image sampler, it's the five pages: each image at its size and place, upright, in its colours, the CMYK ones not inverted, and white where a PNG is transparent.
+   - The page matches its description above. For the hello-world file, that's the four elements, their sizes, positions and colours, and nothing else. For the fonts file, it's the 24 lines in their styles, with every character and accent drawn. For the text file, it's the six paragraphs, their alignment and their decorations. For the invoice, it's the ten pages, with the header, its logo and the footer on each and the totals on the last. For the e-invoice, it's the same ten pages. For the image sampler, it's the five pages: each image at its size and place, upright, in its colours, the CMYK ones not inverted, and white where a PNG is transparent. For the composition sampler, it's the four pages: the header's, the footer's and the content's lines on each as listed, the blue-grey area under the text, and `SAMPLE` over it at the same place on every page.
    - Check the page size in the viewer's document properties:
      - Acrobat: *File › Properties › Page Size*;
      - Chrome: *⋮ › Document properties*;
      - Firefox: *» › Document Properties*.
 
-     The size is A4, 210 × 297 mm (8.27 × 11.69 in), portrait. The image sampler's 595 × 842 pt may show as 209.9 × 297 mm.
-3. **Text copies out exactly.** The image sampler has no text, so this check doesn't apply to it.
+     The size is A4, 210 × 297 mm (8.27 × 11.69 in), portrait. The image sampler's 595 × 842 pt may show as 209.9 × 297 mm. The composition sampler isn't A4: its 420 × 600 pt show as 148.2 × 211.7 mm (5.83 × 8.33 in), portrait.
+3. **Text copies out exactly.** The image sampler has no text, and the composition sampler is checked by its look, so this check applies to neither.
    - Select all the text on the page, copy it, then run the file's snippet below in PowerShell. Both compare character by character (ordinal), so a lookalike or a decomposed accent, such as `o` followed by U+0308 instead of `ö`, counts as a difference. PowerShell's own `-ceq` and `Compare-Object` treat those as equal.
    - For the hello-world file, the snippet holds the two lines:
 
@@ -332,12 +332,12 @@ Checklist: [viewer-check.md](../checklists/viewer-check.md). Files from the `gen
 
 `CompositionSamplerTests/TheCompositionSamplerPassesItsChecks.pdf`, SHA-256 `<hash>`.
 
-| Viewer | Version | Opens cleanly | Looks right | Text copies exactly | No repair (Acrobat) | Verdict |
-| --- | --- | --- | --- | --- | --- | --- |
-| Adobe Acrobat Reader | | | | | | |
-| Google Chrome | | | | | n/a | |
-| Mozilla Firefox | | | | | n/a | |
-| macOS Preview | | | | | n/a | |
+| Viewer | Version | Opens cleanly | Looks right | No repair (Acrobat) | Verdict |
+| --- | --- | --- | --- | --- | --- |
+| Adobe Acrobat Reader | | | | | |
+| Google Chrome | | | | n/a | |
+| Mozilla Firefox | | | | n/a | |
+| macOS Preview | | | | n/a | |
 
 **Gate:** pass or fail, for each file. A file passes when Acrobat Reader, Chrome and Firefox all pass it.
 
