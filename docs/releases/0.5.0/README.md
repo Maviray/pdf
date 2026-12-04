@@ -9,8 +9,8 @@ Release 0.5.0 carries the fourth part of phase P2 of the [design document](../..
 | P2 composition spec | Design of P2 Composition and its four work items | Approved, 2026-12-03, in [#94](https://github.com/Maviray/pdf/pull/94). Design: [P2 Composition](specs/2026-12-03-p2-composition-design.md) |
 | [#95](https://github.com/Maviray/pdf/issues/95) P2.15 | Components and page conditions | Merged, 2026-12-04, in [#99](https://github.com/Maviray/pdf/pull/99). Plan: [issue 95](plans/2026-12-03-issue-95-components-page-conditions.md). Log: [issue 95](execution-logs/2026-12-03-issue-95-components-page-conditions.md) |
 | [#96](https://github.com/Maviray/pdf/issues/96) P2.16 | Tallies | Merged, 2026-12-04, in [#100](https://github.com/Maviray/pdf/pull/100). Plan: [issue 96](plans/2026-12-04-issue-96-tallies.md). Log: [issue 96](execution-logs/2026-12-04-issue-96-tallies.md) |
-| [#97](https://github.com/Maviray/pdf/issues/97) P2.17 | Layers | In review, 2026-12-04. Plan: [issue 97](plans/2026-12-04-issue-97-layers.md). Log: [issue 97](execution-logs/2026-12-04-issue-97-layers.md) |
-| [#98](https://github.com/Maviray/pdf/issues/98) P2.18 | Composition gate | Open |
+| [#97](https://github.com/Maviray/pdf/issues/97) P2.17 | Layers | Merged, 2026-12-04, in [#101](https://github.com/Maviray/pdf/pull/101). Plan: [issue 97](plans/2026-12-04-issue-97-layers.md). Log: [issue 97](execution-logs/2026-12-04-issue-97-layers.md) |
+| [#98](https://github.com/Maviray/pdf/issues/98) P2.18 | Composition gate | In review, 2026-12-04. Plan: [issue 98](plans/2026-12-04-issue-98-composition-gate.md). Log: [issue 98](execution-logs/2026-12-04-issue-98-composition-gate.md) |
 
 Before the release:
 
