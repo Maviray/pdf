@@ -307,6 +307,45 @@ public sealed class LayoutEngineTests
         Assert.Equal(1, opened);
     }
 
+    // Each page is told its own tally and the tally before it from the pass before (spec CO-04): 7 blocks fit a page, so
+    // 16 give 7, 7 and 2.
+    [Fact]
+    public void ATallyComesFromThePassBefore()
+    {
+        var probe = new TallyProbe("Probe", "n", _ => 10);
+
+        var count = LayoutEngine.Generate([InfoSet(Tallied(16), Head(), probe)], new RecordingCanvas());
+
+        Assert.Equal(3, count);
+        Assert.Equal(6, probe.Shown.Count(shown => !shown.Render));
+        Assert.Equal([(1, 0m, 0m, false), (2, 0m, 0m, false), (3, 0m, 0m, false)], probe.Shown[..3]);
+        Assert.Equal([(1, 7m, 0m, true), (2, 7m, 7m, true), (3, 2m, 14m, true)], probe.Shown.Where(shown => shown.Render));
+    }
+
+    // A footer that grows when its page's tally is 7 leaves room for 6 blocks, which makes the tally 6, which shrinks it.
+    [Fact]
+    public void ATallyThatKeepsChangingTheLayoutIsNamed()
+    {
+        var probe = new TallyProbe("Probe", "n", page => page.Tally("n") == 7 ? 100 : 10);
+
+        var error = Assert.Throws<LayoutException>(() => LayoutEngine.Generate([InfoSet(Tallied(16), Head(), probe)], new RecordingCanvas()));
+
+        Assert.Equal("Document: the tally 'n' of page 1 keeps changing the layout: the passes ended it at 7, 6, 7 and 6.", error.Message);
+    }
+
+    [Fact]
+    public void ATallyOverflowingBeforeAPageIsNamed()
+    {
+        var probe = new TallyProbe("Probe", "n", _ => 10);
+
+        var error = Assert.Throws<LayoutException>(() => LayoutEngine.Generate([InfoSet(Tallied(3, 700, decimal.MaxValue), Head(), probe)], new RecordingCanvas()));
+
+        Assert.Equal("Document: the tally 'n' overflows a decimal before page 3.", error.Message);
+    }
+
+    private static TestStack Tallied(int count, double height = 100, decimal amount = 1) =>
+        new("Stack", Enumerable.Range(1, count).Select(i => new TallyBlock($"Block {i}", height, "n", amount)));
+
     private static PageSet InfoSet(Element content, Element? header, Element? footer) =>
         new(Width, Height, Margins, null, header, content, footer, usesPageInfo: true);
 

@@ -16,6 +16,10 @@ public sealed class PageComponentTests
     private static readonly PageContext Page1 = new(1, 1, isRenderPass: false, isFirst: true);
     private static readonly PageContext Page2 = new(2, 2, isRenderPass: false);
 
+    // Page 1 with a tally of n, in fresh dictionaries each time, so only the values can match.
+    private static PageContext OnPage1(decimal n) =>
+        new(1, 1, isRenderPass: false, isFirst: true, tallies: new PageTallies(new Dictionary<string, decimal> { ["n"] = n }, new Dictionary<string, decimal>()));
+
     [Fact]
     public void ItIsComposedOncePerPageHoweverOftenMeasured()
     {
@@ -88,6 +92,27 @@ public sealed class PageComponentTests
         _ = element.Measure(Space, new PageContext(1, 3, isRenderPass: false, isFirst: true));
 
         Assert.Equal([1, 3], composed);
+    }
+
+    // The tallies are values a page tells a component too (P2.15 log; P2.16 plan, ruling 6).
+    [Fact]
+    public void OnlyOtherTalliesComposeAgain()
+    {
+        var composed = 0;
+        var element = new PageComponent(_ =>
+        {
+            composed++;
+            return new FixedBlock("Block", 100, 50, Blue);
+        });
+        _ = element.Measure(Space, OnPage1(3m));
+
+        element.Reset();
+        _ = element.Measure(Space, OnPage1(3m));
+        Assert.Equal(1, composed);
+
+        element.Reset();
+        _ = element.Measure(Space, OnPage1(4m));
+        Assert.Equal(2, composed);
     }
 
     [Fact]

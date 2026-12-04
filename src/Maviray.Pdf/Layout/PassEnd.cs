@@ -1,15 +1,28 @@
 namespace Maviray.Pdf.Layout;
 
 /// <summary>
-/// What a pass ended with (spec CO-04): the page count, and the page each page set ended on, in order. The next layout
-/// pass is given it, and the passes have settled when one ends with what it was given (P2.15 plan, ruling 3).
+/// What a pass ended with (spec CO-04): the page count, the page each page set ended on, in order, and each page's
+/// tallies. The next layout pass is given it, and the passes have settled when one ends with what it was given (P2.15
+/// plan, ruling 3; P2.16 plan, ruling 3).
 /// </summary>
-internal sealed record PassEnd(int Count, IReadOnlyList<int> SetEnds)
+internal sealed record PassEnd(int Count, IReadOnlyList<int> SetEnds, IReadOnlyList<IReadOnlyDictionary<string, decimal>> Tallies)
 {
+    private static readonly IReadOnlyDictionary<string, decimal> NoTallies = new Dictionary<string, decimal>(StringComparer.Ordinal);
+
     /// <summary>Whether page <paramref name="pageNumber"/> was the last of set <paramref name="set"/> (from 0).</summary>
     public bool EndsSet(int set, int pageNumber) => set < SetEnds.Count && SetEnds[set] == pageNumber;
 
-    /// <summary>Whether this pass ended as <paramref name="given"/> did: its count, and with page information, its sets' ends.</summary>
+    /// <summary>The tallies page <paramref name="pageNumber"/> ended with, or none if the pass didn't reach it.</summary>
+    public IReadOnlyDictionary<string, decimal> TalliesOf(int pageNumber) =>
+        pageNumber >= 1 && pageNumber <= Tallies.Count ? Tallies[pageNumber - 1] : NoTallies;
+
+    /// <summary>
+    /// Whether this pass ended as <paramref name="given"/> did: its count, and with page information, its sets' ends and
+    /// every page's tallies.
+    /// </summary>
     public bool Matches(PassEnd? given, bool usesPageInfo) =>
-        given is not null && Count == given.Count && (!usesPageInfo || SetEnds.SequenceEqual(given.SetEnds));
+        given is not null && Count == given.Count && (!usesPageInfo || (SetEnds.SequenceEqual(given.SetEnds) && SameTallies(given)));
+
+    private bool SameTallies(PassEnd other) =>
+        Tallies.Count == other.Tallies.Count && Tallies.Zip(other.Tallies).All(pages => PageTallies.SameSums(pages.First, pages.Second));
 }

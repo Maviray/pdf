@@ -28,7 +28,13 @@ internal abstract class Element
     public Element? Parent { get; private set; }
 
     /// <summary>The names from the top of the tree down to this element, joined with <c> &gt; </c>.</summary>
-    public string Path => Parent is null ? Name : Parent.Path + " > " + Name;
+    public string Path => Parent?.PathOfChildren is { Length: > 0 } above ? above + " > " + Name : Name;
+
+    /// <summary>
+    /// What a child's path starts with: this element's own path, or, for an element that adds no name, such as a
+    /// <c>Tally</c>, what its own parent gives its children (spec CO-06; P2.16 plan, ruling 4).
+    /// </summary>
+    internal virtual string PathOfChildren => Path;
 
     /// <summary>
     /// Whether the element, or one inside it, shows the page count. The engine then runs layout passes to find the

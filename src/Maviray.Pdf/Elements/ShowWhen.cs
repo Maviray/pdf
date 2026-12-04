@@ -55,5 +55,8 @@ internal sealed class ShowWhen : Element
         _child.Reset();
     }
 
+    /// <summary>Whether it hides its child on <paramref name="page"/>, so a <c>Tally</c> right around it adds nothing (CO-06).</summary>
+    internal bool Hides(PageContext page) => !Shows(page);
+
     private bool Shows(PageContext page) => !_leftOut && (_started || _condition(page.Info));
 }
