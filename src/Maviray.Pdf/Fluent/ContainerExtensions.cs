@@ -1,3 +1,4 @@
+using System.Globalization;
 using Maviray.Pdf.Elements;
 using Maviray.Pdf.Fluent.Nodes;
 using Maviray.Pdf.Imaging;
@@ -20,6 +21,29 @@ public static class ContainerExtensions
         var node = new ColumnNode();
         ContainerSlot.Of(container).Set(node);
         compose(new ColumnBuilder(node));
+    }
+
+    /// <summary>
+    /// Content stacked in layers, such as a watermark over the text or a background under it. The main layer decides the
+    /// size of the stack and how it splits across pages, and every other layer is laid out in the same space on each page
+    /// the main layer draws a part of.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="layers">Adds the layers, the first at the bottom, with exactly one <see cref="LayersBuilder.Main"/>.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="layers"/> is null.</exception>
+    /// <exception cref="ArgumentException">The callback made no main layer, or more than one.</exception>
+    public static void Layers(this IContainer container, Action<LayersBuilder> layers)
+    {
+        ArgumentNullException.ThrowIfNull(layers);
+        var node = new LayersNode();
+        ContainerSlot.Of(container).Set(node);
+        layers(new LayersBuilder(node));
+        if (node.MainCount != 1)
+        {
+            throw new ArgumentException(
+                string.Create(CultureInfo.InvariantCulture, $"Layers needs exactly one Main layer, and the callback made {node.MainCount}."),
+                nameof(layers));
+        }
     }
 
     /// <summary>Items side by side.</summary>
