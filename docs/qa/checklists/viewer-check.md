@@ -1,6 +1,6 @@
 # Viewer check
 
-Status: 2026-12-03
+Status: 2026-12-04
 
 A check by hand that the gate files open cleanly and read correctly in the viewers CI can't run. It is repeated for each release (design document, Testing and validation).
 - **The hello-world file** is the P0 gate.
@@ -10,6 +10,7 @@ A check by hand that the gate files open cleanly and read correctly in the viewe
 - **The e-invoice file**, the P2 e-invoice gate (e-invoices spec E-10), joins the 0.2.0 release check.
 - **The image sampler**, a test document with every kind of JPEG and PNG the library reads (images spec IM-11), joins the 0.4.0 release check.
 - **Since 0.4.0, the invoice and e-invoice files carry a logo** with transparency (images spec IM-11), the image viewers differ most on.
+- **Since 0.5.0, they carry their subtotal from page to page** (composition spec CO-11): a `Zwischensumme` row at the end of every page but the last, and an `Übertrag` row at the start of every page but the first.
 
 This checklist is never ticked. For each run, copy the report template at the end to `docs/qa/reports/YYYY-MM-DD-viewer-check-run.md`, record the verdicts there, and commit it.
 
@@ -98,7 +99,16 @@ Ten A4 pages in portrait, white, in Noto Sans. Nothing reaches into the 2 cm mar
     - the position, and the description, which ends with `Los` and the position in three digits;
     - the quantity, flush right, and its unit;
     - then, flush right, the unit price, the VAT rate (`19 %` or `7 %`) and the amount.
-  - Page 1 holds items 1 to 35, pages 2 to 9 hold 40 items each, and page 10 holds items 356 to 385.
+  - Page 1 holds items 1 to 37, pages 2 to 9 hold 41 items each, and page 10 holds items 366 to 385.
+- **The subtotal rows,** each with its amount flush right under the items' amounts:
+  - **`Übertrag`,** on pages 2 to 10, right below the headings: the sum carried from the page before;
+  - **`Zwischensumme`,** on pages 1 to 9, right after the page's last item: the sum of every item on that page and the pages before. The amounts, from page 1 to page 9:
+
+    | Page | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
+    | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+    | `Zwischensumme` | 12.111,00 € | 24.679,20 € | 37.616,00 € | 50.167,20 € | 62.902,00 € | 75.608,50 € | 90.861,30 € | 103.438,60 € | 116.019,40 € |
+
+  - Page 1 has no `Übertrag`, and page 10 has no `Zwischensumme`. Neither leaves an empty line.
 - **Page 10, after the items:** a black rule, then the totals, flush right:
   - `Nettobetrag` `122.279,80 €`;
   - `Umsatzsteuer 19 %` `22.291,39 €`;
@@ -108,6 +118,7 @@ Ten A4 pages in portrait, white, in Noto Sans. Nothing reaches into the 2 cm mar
 - **The footer, on every page:** a thin grey rule, the bank details and the company registration in small grey type, and `Seite n von 10` centred below them.
 - **What to look out for:**
   - No item is missing or repeated where a page ends: the last position on one page and the first on the next are consecutive.
+  - Each page's `Übertrag` is the `Zwischensumme` of the page before.
   - No character shows as an empty box or a question mark.
   - Every accent sits on its own letter:
     - the dot of `İ` in `İnönü`, and `ı` with no dot in `Yıldız` and `Kılıç`;
