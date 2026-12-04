@@ -56,3 +56,6 @@ The maintainer approved the plan on 2026-12-04. The branch `feature/98-compositi
   - the e-invoice, now `930f0d7e18b1a7d92ddaf614a1a157e978ceb4ffb9c74be7125bdd472a661290`;
   - the composition sampler, `061ee31c9bd732c4aacbd3f4f6728b8a411f5f0fb2829119ea46e7942783395a`.
 - **P2.17's CI record** missed #101's merge by seconds, so this branch carries it into [P2.17's log](2026-12-04-issue-97-layers.md).
+- **Pull request [#102](https://github.com/Maviray/pdf/pull/102)** into `develop`.
+  - **Build run [47311813148](https://github.com/Maviray/pdf/actions/runs/47311813148)** on `96f3136` passed 2,415 of 2,415 tests in Release, and the text tests without ICU 306 of 306. Both invoice gates and the sampler passed, which is #98's done-when.
+  - **Its gate files and the sampler** have the SHA-256 values above, the same on Linux as on Windows, so the render's thresholds hold on Linux's poppler too.
