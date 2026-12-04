@@ -62,6 +62,49 @@ public sealed class LayersDocumentTests
         Assert.Equal([false, true, true], pages.Select(page => page.Contains("Fortsetzung", StringComparison.Ordinal)));
     }
 
+    // The first pass tells no page it is the last, so the main layer is hidden there and the Column gives the stack no
+    // height. The stamp waits for the settled pass, which shows the main layer (P2.17 review).
+    [Fact]
+    public void ALastPageMainLayerInAColumnItemGetsItsStamp()
+    {
+        var path = GeneratedFiles.Save(Plain(page => page.Content().Column(column =>
+        {
+            for (var line = 1; line <= 80; line++)
+            {
+                column.Item().Text($"Zeile {line}");
+            }
+
+            column.Item().Layers(layers =>
+            {
+                layers.Main().ShowWhen(info => info.IsLast).Text("Endsumme 100,00");
+                layers.Layer().AlignRight().Text("geprüft");
+            });
+        })).ToBytes());
+
+        var pages = Poppler.ExtractText(path).Split('\f')[..2];
+
+        Assert.Equal([false, true], pages.Select(page => page.Contains("Endsumme", StringComparison.Ordinal)));
+        Assert.Equal([false, true], pages.Select(page => page.Contains("geprüft", StringComparison.Ordinal)));
+    }
+
+    // A header whose main layer is hidden has no height, so its other layers are left out with it (P2.17 review).
+    [Fact]
+    public void AHiddenMainLayerInAHeaderTakesItsOtherLayersWithIt()
+    {
+        var path = GeneratedFiles.Save(Sample(
+            _ => { },
+            page => page.Header().Layers(layers =>
+            {
+                layers.Main().ShowWhen(info => info.IsFirst).Text("Briefkopf");
+                layers.Layer().AlignRight().Text("ENTWURF");
+            })).ToBytes());
+
+        var pages = Poppler.ExtractText(path).Split('\f')[..3];
+
+        Assert.Equal([true, false, false], pages.Select(page => page.Contains("Briefkopf", StringComparison.Ordinal)));
+        Assert.Equal([true, false, false], pages.Select(page => page.Contains("ENTWURF", StringComparison.Ordinal)));
+    }
+
     [Fact]
     public void TheMainLayerIsNamedMainInPaths()
     {
@@ -134,7 +177,24 @@ public sealed class LayersDocumentTests
         Assert.Equal("layers", Assert.Throws<ArgumentNullException>(() => new ContainerSlot().Layers(null!)).ParamName);
 
     /// <summary>A document of three pages of numbered lines as the main layer, with the layers <paramref name="over"/> adds.</summary>
-    private static Document Sample(Action<LayersBuilder> over, Action<PageBuilder>? slots = null) => Document.Create(document =>
+    private static Document Sample(Action<LayersBuilder> over, Action<PageBuilder>? slots = null) => Plain(page =>
+    {
+        slots?.Invoke(page);
+        page.Content().Layers(layers =>
+        {
+            layers.Main().Column(column =>
+            {
+                for (var line = 1; line <= 120; line++)
+                {
+                    column.Item().Text($"Zeile {line}");
+                }
+            });
+            over(layers);
+        });
+    });
+
+    /// <summary>A document of A4 pages with margins of 20 mm and Noto Sans at 10 pt, filled by <paramref name="fill"/>.</summary>
+    private static Document Plain(Action<PageBuilder> fill) => Document.Create(document =>
     {
         document.Settings(settings => settings.Fonts(Fonts).Deterministic());
         document.Page(page =>
@@ -142,18 +202,7 @@ public sealed class LayersDocumentTests
             page.Size(PageSize.A4);
             page.Margin(20, Unit.Millimetre);
             page.DefaultTextStyle(style => style.FontFamily("Noto Sans").FontSize(10));
-            slots?.Invoke(page);
-            page.Content().Layers(layers =>
-            {
-                layers.Main().Column(column =>
-                {
-                    for (var line = 1; line <= 120; line++)
-                    {
-                        column.Item().Text($"Zeile {line}");
-                    }
-                });
-                over(layers);
-            });
+            fill(page);
         });
     });
 

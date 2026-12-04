@@ -11,6 +11,8 @@ namespace Maviray.Pdf.Elements;
 /// <item>Every other layer is laid out in the space <see cref="Draw"/> is given, on each page the main layer draws a
 /// part of. It must fit in full there, because it can't move the stack to the next page, and it is reset after each
 /// page, as a header is (P2.17 plan, rulings 2 and 3).</item>
+/// <item>A space with no height holds no part of the main layer, such as a hidden one in a column or a header, or a page
+/// break's second part, so the main layer is drawn there alone (P2.17 review).</item>
 /// </list>
 /// </summary>
 internal sealed class Layers : Element
@@ -48,6 +50,11 @@ internal sealed class Layers : Element
             if (i == _main)
             {
                 advanced = layer.Draw(available, canvas, page);
+                continue;
+            }
+
+            if (available.Height <= LayoutTolerance.Points)
+            {
                 continue;
             }
 

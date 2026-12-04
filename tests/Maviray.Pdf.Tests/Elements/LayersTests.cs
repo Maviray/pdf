@@ -82,6 +82,18 @@ public sealed class LayersTests
         Assert.Equal([0, 1], pages.Select(page => page.Count(call => call.Color == Red)));
     }
 
+    // On page 2 the main layer is only the page break's second part, which a Column draws with no height, so there is no
+    // part to lay the other layers over (P2.17 review).
+    [Fact]
+    public void ItDrawsNoOtherLayerInASpaceWithNoHeight()
+    {
+        var content = new Column([new Layers([new Column([Lines(10), new PageBreak()], 0), new FixedBlock("Mark", 10, 10, Red)], 0)], 0);
+
+        var pages = Generate(content);
+
+        Assert.Equal([1, 0], pages.Select(page => page.Count(call => call.Color == Red)));
+    }
+
     [Fact]
     public void ItSatisfiesTheElementContract() =>
         ElementContract.Check(() => new Layers([Lines(30), new FixedBlock("Mark", 10, 10, Red)], 0), Page, [Space, new(200, 95), new(495, 15)]);
