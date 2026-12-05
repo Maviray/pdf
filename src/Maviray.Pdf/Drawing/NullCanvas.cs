@@ -43,4 +43,8 @@ internal sealed class NullCanvas : ICanvas
     public void DrawImage(RasterImage image, double x, double y, double width, double height)
     {
     }
+
+    public void DrawVector(VectorDrawing drawing, double x, double y)
+    {
+    }
 }

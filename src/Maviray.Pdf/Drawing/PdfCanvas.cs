@@ -149,6 +149,97 @@ internal sealed class PdfCanvas : ICanvas
         }
     }
 
+    /// <remarks>
+    /// The drawing goes in a <c>q</c> and <c>Q</c> of its own (P2.21 plan, ruling 6). One <c>cm</c> maps its unit and its
+    /// top-left origin, y downward, onto the page, so its stroke widths and dash lengths scale with it. A clip keeps it in
+    /// its box, and each shape and clip gets a <c>q</c> and <c>Q</c> of its own, so nothing carries over to the next.
+    /// </remarks>
+    public void DrawVector(VectorDrawing drawing, double x, double y)
+    {
+        ArgumentNullException.ThrowIfNull(drawing);
+        var page = Page();
+        var content = page.Content;
+        content.SaveState()
+            .Transform(drawing.Scale, 0, 0, -drawing.Scale, _x + x, page.Height - (_y + y))
+            .Rectangle(0, 0, drawing.Width, drawing.Height)
+            .ClipAndEndPath();
+        DrawItems(content, drawing.Items);
+        content.RestoreState();
+    }
+
+    // A shape or a clip with no path draws nothing: there is nothing to paint, and nothing inside an empty clip shows.
+    private static void DrawItems(ContentStreamBuilder content, IReadOnlyList<VectorItem> items)
+    {
+        foreach (var item in items)
+        {
+            switch (item)
+            {
+                case VectorShape shape when shape.Path.Commands.Count > 0:
+                    content.SaveState();
+                    DrawShape(content, shape);
+                    content.RestoreState();
+                    break;
+                case VectorClip clip when clip.Path.Commands.Count > 0:
+                    content.SaveState();
+                    WritePath(content, clip.Path);
+                    content.ClipAndEndPath();
+                    DrawItems(content, clip.Items);
+                    content.RestoreState();
+                    break;
+            }
+        }
+    }
+
+    private static void DrawShape(ContentStreamBuilder content, VectorShape shape)
+    {
+        content.SetOpacity(shape.Fill is null ? 1 : shape.FillOpacity, shape.Stroke is null ? 1 : shape.StrokeOpacity);
+        if (shape.Fill is { } fill)
+        {
+            content.SetFillColor(fill);
+        }
+
+        if (shape.Stroke is { } stroke)
+        {
+            content.SetStrokeColor(stroke).SetLineWidth(shape.StrokeWidth);
+            if (shape.Dash.Count > 0)
+            {
+                content.SetDash([.. shape.Dash]);
+            }
+
+            if (shape.Cap != LineCap.Butt)
+            {
+                content.SetLineCap(shape.Cap);
+            }
+
+            if (shape.Join != LineJoin.Miter)
+            {
+                content.SetLineJoin(shape.Join);
+            }
+        }
+
+        WritePath(content, shape.Path);
+        _ = (shape.Fill, shape.Stroke) switch
+        {
+            (not null, not null) => content.FillAndStroke(),
+            (not null, null) => content.Fill(),
+            _ => content.Stroke(),
+        };
+    }
+
+    private static void WritePath(ContentStreamBuilder content, VectorPath path)
+    {
+        foreach (var command in path.Commands)
+        {
+            _ = command.Kind switch
+            {
+                PathCommandKind.MoveTo => content.MoveTo(command.X1, command.Y1),
+                PathCommandKind.LineTo => content.LineTo(command.X1, command.Y1),
+                PathCommandKind.CurveTo => content.CurveTo(command.X1, command.Y1, command.X2, command.Y2, command.X3, command.Y3),
+                _ => content.ClosePath(),
+            };
+        }
+    }
+
     private EmbeddedFont Embed(TrueTypeFont font)
     {
         if (!_fonts.TryGetValue(font, out var embedded))

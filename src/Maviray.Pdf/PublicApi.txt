@@ -92,6 +92,8 @@ static class Maviray.Pdf.ContainerExtensions
   static Maviray.Pdf.IContainer Width(this Maviray.Pdf.IContainer container, double width)
   static Maviray.Pdf.IContainer Width(this Maviray.Pdf.IContainer container, double width, Maviray.Pdf.Unit unit)
   static Maviray.Pdf.TextSpanBuilder Text(this Maviray.Pdf.IContainer container, string text)
+  static void Canvas(this Maviray.Pdf.IContainer container, double width, double height, Maviray.Pdf.Unit unit, System.Action<Maviray.Pdf.CanvasBuilder> draw)
+  static void Canvas(this Maviray.Pdf.IContainer container, double width, double height, System.Action<Maviray.Pdf.CanvasBuilder> draw)
   static void Column(this Maviray.Pdf.IContainer container, System.Action<Maviray.Pdf.ColumnBuilder> compose)
   static void Component(this Maviray.Pdf.IContainer container, Maviray.Pdf.IComponent component)
   static void Component(this Maviray.Pdf.IContainer container, Maviray.Pdf.IPageComponent component)
