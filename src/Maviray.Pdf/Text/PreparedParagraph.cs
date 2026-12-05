@@ -777,18 +777,23 @@ internal sealed class PreparedParagraph
         }
     }
 
-    /// <summary>The hyphen a soft hyphen draws (TX-04): U+2010 from the first font that has it, else U+002D likewise, else none.</summary>
+    /// <summary>
+    /// The hyphen a soft hyphen draws (TX-04): from the first font that has U+2010 or U+002D, its U+2010 if it has one,
+    /// else its U+002D (T-07), and none when no font has either (P2.20 review).
+    /// </summary>
     private static (int Font, ushort Glyph) FindHyphen(IReadOnlyList<TrueTypeFont> fonts)
     {
-        foreach (var codePoint in (ReadOnlySpan<int>)[Hyphen, HyphenMinus])
+        for (var f = 0; f < fonts.Count; f++)
         {
-            for (var f = 0; f < fonts.Count; f++)
+            var glyph = fonts[f].GetGlyphId(Hyphen);
+            if (glyph == 0)
             {
-                var glyph = fonts[f].GetGlyphId(codePoint);
-                if (glyph != 0)
-                {
-                    return (f, glyph);
-                }
+                glyph = fonts[f].GetGlyphId(HyphenMinus);
+            }
+
+            if (glyph != 0)
+            {
+                return (f, glyph);
             }
         }
 

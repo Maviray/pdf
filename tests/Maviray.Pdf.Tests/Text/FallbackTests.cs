@@ -84,6 +84,20 @@ public sealed class FallbackTests
         Assert.Equal(LayoutTestFont.Hyphen, last.Glyphs[^1].GlyphId);
     }
 
+    // TX-04 takes the hyphen from the first font that has U+2010 or U+002D, and inside that font T-07 prefers U+2010:
+    // a primary with U+002D alone keeps its own hyphen-minus rather than the fallback's U+2010 (P2.20 review).
+    [Fact]
+    public void TheFirstFontWithEitherHyphenDrawsTheSoftHyphen()
+    {
+        var style = new SpanStyle(LayoutTestFont.Create(mapHyphen: false), 10, fallbacks: [LayoutTestFont.Font]);
+
+        var layout = Fill("aaa\u00ADbbb", 18.5, style);
+
+        var last = Runs(layout)[^1];
+        Assert.Equal(0, last.FontIndex);
+        Assert.Equal(LayoutTestFont.HyphenMinus, last.Glyphs[^1].GlyphId);
+    }
+
     [Fact]
     public void UsesFontTellsWhichFontsDraw()
     {
