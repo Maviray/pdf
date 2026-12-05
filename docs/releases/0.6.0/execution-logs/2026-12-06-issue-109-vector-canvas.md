@@ -94,3 +94,5 @@ The maintainer approved the plan on 2026-12-06. The branch `feature/109-vector-c
   - a new writer test sits between `Write`'s summary and `Write`;
   - three Review Focus cases rest only on the reviewer's probes: both resources listed, opacity inside a clip rendered, a canvas in a table column;
   - `CanvasBuilder` keeps `List<object>`, and `CurveTo`'s errors name its points `a` to `f`.
+- **Pull request** [#115](https://github.com/Maviray/pdf/pull/115) into `develop`.
+  - **CI** run [47583561274](https://github.com/Maviray/pdf/actions/runs/47583561274), on `a23ebd1`, passed 2,526 of 2,526, and the text tests without ICU 330 of 330. Its seven gate files have the 0.5.0 SHA-256 values on Linux too.
