@@ -6,6 +6,7 @@ using Maviray.Pdf.Tests.Drawing;
 using Maviray.Pdf.Tests.Elements;
 using Maviray.Pdf.Tests.Fonts;
 using Maviray.Pdf.Tests.Layout;
+using Maviray.Pdf.Text;
 
 namespace Maviray.Pdf.Tests.Fluent;
 
@@ -104,6 +105,51 @@ public sealed class TextBuilderTests
         Assert.Throws<ArgumentOutOfRangeException>(() => span.FontSize(0));
         Assert.Throws<ArgumentException>(() => span.FontFamily(" "));
     }
+
+    [Fact]
+    public void JustifyOrphansAndWidowsReturnTheBuilder() =>
+        new ContainerSlot().Text(text =>
+        {
+            Assert.Same(text, text.Justify());
+            Assert.Same(text, text.Orphans(3));
+            Assert.Same(text, text.Widows(3));
+        });
+
+    [Fact]
+    public void JustifyReachesTheParagraph()
+    {
+        var root = new ContainerSlot();
+        root.Text(text => text.Justify().Span("aa bb cc"));
+
+        var (_, calls) = ElementCanvas.Draw(Build(root), Space);
+
+        Assert.Equal(TextAlignment.Justify, calls[0].Layout!.Source.Source.Alignment);
+    }
+
+    [Fact]
+    public void JustifyOrphansAndWidowsAfterBuildingThrow()
+    {
+        var root = new ContainerSlot();
+        TextBuilder? builder = null;
+        root.Text(text => builder = text);
+        Build(root);
+
+        Assert.Throws<InvalidOperationException>(() => builder!.Justify());
+        Assert.Throws<InvalidOperationException>(() => builder!.Orphans(2));
+        Assert.Throws<InvalidOperationException>(() => builder!.Widows(2));
+    }
+
+    [Fact]
+    public void OrphansAndWidowsBelowOneThrow() =>
+        new ContainerSlot().Text(text =>
+        {
+            foreach (var call in new Action[] { () => text.Orphans(0), () => text.Widows(0) })
+            {
+                var error = Assert.Throws<ArgumentOutOfRangeException>(call);
+                Assert.Equal("lines", error.ParamName);
+                Assert.StartsWith("A paragraph keeps at least one line on each side of a page break.", error.Message, StringComparison.Ordinal);
+            }
+        });
 
     private static Element Build(ContainerSlot root) => root.Build(new BuildContext(new TextStyle(), Fonts));
 

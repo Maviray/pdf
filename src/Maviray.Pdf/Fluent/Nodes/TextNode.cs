@@ -16,6 +16,12 @@ internal sealed class TextNode : Node
 
     public TextAlignment Alignment { get; set; } = TextAlignment.Left;
 
+    /// <summary>The fewest lines left at the foot of a page when the paragraph splits there (TX-03).</summary>
+    public int Orphans { get; set; } = 2;
+
+    /// <summary>The fewest lines carried to the head of the next page (TX-03).</summary>
+    public int Widows { get; set; } = 2;
+
     public TextSpanBuilder Add(TextRunKind kind, string text)
     {
         ThrowIfBuilt();
@@ -37,6 +43,6 @@ internal sealed class TextNode : Node
     {
         _built = true;
         var runs = _spans.Select(span => new TextRun(span.Kind, span.Text, span.Style)).ToList();
-        return new TextElement(runs, new TextStyle(), context.Inherited, Alignment, context.Fonts);
+        return new TextElement(runs, new TextStyle(), context.Inherited, Alignment, context.Fonts, Orphans, Widows);
     }
 }

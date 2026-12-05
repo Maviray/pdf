@@ -13,6 +13,7 @@ internal sealed class PreparedParagraph
 {
     private const int Tab = 0x0009;
     private const int Space = 0x0020;
+    private const int NoBreakSpace = 0x00A0;
     private const int SoftHyphen = 0x00AD;
     private const int Hyphen = 0x2010;
     private const int HyphenMinus = 0x002D;
@@ -40,6 +41,8 @@ internal sealed class PreparedParagraph
     private readonly int[] _lastDrawnBefore;
     private readonly int[] _contentEnd;
     private readonly double[] _negativeAfter;
+    private readonly bool[] _stretchable;
+    private readonly bool[] _word;
 
     // Per span.
     private readonly PreparedGlyph?[] _spanHyphens;
@@ -69,6 +72,8 @@ internal sealed class PreparedParagraph
         _lastDrawnBefore = arrays.LastDrawnBefore;
         _contentEnd = arrays.ContentEnd;
         _negativeAfter = arrays.NegativeAfter;
+        _stretchable = arrays.Stretchable;
+        _word = arrays.Word;
         _spanHyphens = arrays.SpanHyphens;
         _spanAbove = arrays.SpanAbove;
         _spanBelow = arrays.SpanBelow;
@@ -341,7 +346,12 @@ internal sealed class PreparedParagraph
                 TextAlignment.Right => available - width,
                 _ => 0,
             };
-        var (runs, decorations) = Place(start, end, offset, above, cut);
+        // TX-02: a line that ends at an allowed break, and isn't a cut, is spread to the width when it is narrower.
+        var stretch = Source.Alignment == TextAlignment.Justify && !cut && _breakBefore[end] == LineBreakKind.Allowed
+            && !double.IsInfinity(available) && width < available
+            ? available - width
+            : 0;
+        var (runs, decorations) = Place(start, end, offset, above, cut, stretch);
         return new TextLine(lineStart, lineEnd - lineStart, width, offset, top, above + below, above, runs, decorations);
     }
 
@@ -350,13 +360,15 @@ internal sealed class PreparedParagraph
     /// the decorations (T-10, T-11). A cluster's last glyph carries its letter spacing as the extra advance after it,
     /// except on the line's last drawn cluster; a hyphen drawn at a soft hyphen at the line's end is that last
     /// cluster. A decoration covers each run of consecutive clusters of one decorated span, from the first one's
-    /// start to the end of the last one's advance.
+    /// start to the end of the last one's advance. A justified line's <paramref name="stretch"/> is shared equally by
+    /// its stretchable spaces between its first and last word, after their glyphs (TX-02; P2.19 plan, rulings 3, 4).
     /// </summary>
-    private (List<GlyphRun> Runs, List<TextDecoration> Decorations) Place(int start, int end, double offset, double baseline, bool cut)
+    private (List<GlyphRun> Runs, List<TextDecoration> Decorations) Place(int start, int end, double offset, double baseline, bool cut, double stretch)
     {
         var contentEnd = Math.Max(start, _contentEnd[end]);
         var hyphen = !cut && EndsAtSoftHyphen(start, end) ? _spanHyphens[SpanOfCluster(end - 1)] : null;
         var lastDrawn = hyphen is null ? _lastDrawnBefore[contentEnd] : -1;
+        var (firstWord, lastWord, share) = Shares(start, contentEnd, stretch);
 
         var runs = new List<GlyphRun>();
         var decorations = new List<TextDecoration>();
@@ -371,19 +383,27 @@ internal sealed class PreparedParagraph
         {
             var clusterStart = x;
             var clusterEnd = x;
+            var shared = 0.0;
             var lastGlyph = _glyphStarts[_clusterFirst[k + 1]] - 1;
             for (var c = _clusterFirst[k]; c < _clusterFirst[k + 1]; c++)
             {
                 for (var g = _glyphStarts[c]; g < _glyphStarts[c + 1]; g++)
                 {
                     var extra = g == lastGlyph && k != lastDrawn ? _clusterSpacing[k] : 0;
+                    if (g == lastGlyph && _stretchable[k] && k > firstWord && k < lastWord)
+                    {
+                        extra += share;
+                        shared = share;
+                    }
+
                     AddGlyph(_codePointSpans[c], new PositionedGlyph(_glyphs[g].GlyphId, _glyphs[g].CodePoint, x, extra));
                     clusterEnd = x + _glyphs[g].Advance;
                     x = clusterEnd + extra;
                 }
             }
 
-            Decorate(SpanOfCluster(k), clusterStart, clusterEnd, lastGlyph >= _glyphStarts[_clusterFirst[k]]);
+            // A stretched space's share is part of its width, so a decoration that ends at it covers the share too.
+            Decorate(SpanOfCluster(k), clusterStart, clusterEnd + shared, lastGlyph >= _glyphStarts[_clusterFirst[k]]);
         }
 
         if (hyphen is { } drawn)
@@ -449,6 +469,37 @@ internal sealed class PreparedParagraph
                 decorations.Add(new TextDecoration(DecorationKind.Strikethrough, decorationSpan, decorationStart, width, baseline - top, thickness));
             }
         }
+    }
+
+    /// <summary>
+    /// The first and last word clusters of <c>[start, contentEnd)</c>, and each stretchable space's share of
+    /// <paramref name="stretch"/>: 0 when there is nothing to stretch or no stretchable space between the words.
+    /// </summary>
+    private (int FirstWord, int LastWord, double Share) Shares(int start, int contentEnd, double stretch)
+    {
+        if (stretch <= 0)
+        {
+            return (-1, -1, 0);
+        }
+
+        var firstWord = -1;
+        var lastWord = -1;
+        for (var k = start; k < contentEnd; k++)
+        {
+            if (_word[k])
+            {
+                firstWord = firstWord < 0 ? k : firstWord;
+                lastWord = k;
+            }
+        }
+
+        var count = 0;
+        for (var k = firstWord + 1; k < lastWord; k++)
+        {
+            count += _stretchable[k] ? 1 : 0;
+        }
+
+        return count == 0 ? (-1, -1, 0) : (firstWord, lastWord, stretch / count);
     }
 
     /// <summary>T-03 and T-07: each code point's span and glyphs.</summary>
@@ -533,6 +584,8 @@ internal sealed class PreparedParagraph
         var prefix = new double[count + 1];
         var lastDrawn = new int[count + 1];
         var contentEnd = new int[count + 1];
+        var stretchable = new bool[count];
+        var word = new bool[count];
         lastDrawn[0] = -1;
         for (var k = 0; k < count; k++)
         {
@@ -556,6 +609,10 @@ internal sealed class PreparedParagraph
                 : firstCodePoint == SoftHyphen && !drawn ? ClusterKind.SoftHyphen
                 : ClusterKind.Other;
             spacing[k] = drawn ? spans[arrays.CodePointSpans[first[k]]].Style.LetterSpacing : 0;
+
+            // TX-02: a space that stretches is a lone U+0020 or U+00A0; a word is a drawn cluster that isn't a space.
+            stretchable[k] = drawn && first[k + 1] - first[k] == 1 && firstCodePoint is Space or NoBreakSpace;
+            word[k] = drawn && firstCodePoint != Tab && !CharacterProperties.IsSpaceSeparator(firstCodePoint);
             breakBefore[k] = k == 0 ? LineBreakKind.None : breaks[arrays.CodePointStarts[first[k]]];
             prefix[k + 1] = prefix[k] + (drawn ? advance + spacing[k] : 0);
             lastDrawn[k + 1] = drawn ? k : lastDrawn[k];
@@ -592,6 +649,8 @@ internal sealed class PreparedParagraph
         arrays.LastDrawnBefore = lastDrawn;
         arrays.ContentEnd = contentEnd;
         arrays.NegativeAfter = negativeAfter;
+        arrays.Stretchable = stretchable;
+        arrays.Word = word;
     }
 
     /// <summary>
@@ -739,6 +798,10 @@ internal sealed class PreparedParagraph
         public int[] ContentEnd { get; set; } = [];
 
         public double[] NegativeAfter { get; set; } = [];
+
+        public bool[] Stretchable { get; set; } = [];
+
+        public bool[] Word { get; set; } = [];
 
         public PreparedGlyph?[] SpanHyphens { get; set; } = [];
 

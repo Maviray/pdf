@@ -177,7 +177,8 @@ public sealed class TextElementTests
         Assert.Equal((495 - measurement.Size.Width) / 2, line.Offset, 9);
     }
 
-    // With room for one line, a too-wide second line is the next page's problem, not this one's.
+    // With room for one line, a too-wide second line is the next page's problem, not this one's. Widow and orphan
+    // control would keep the two lines together, so it is off here (P2.19 plan, ruling 8).
     [Fact]
     public void TheTooWideCheckCountsOnlyTheLinesThatFit()
     {
@@ -186,7 +187,9 @@ public sealed class TextElementTests
             Base,
             new TextStyle(),
             TextAlignment.Left,
-            Fonts);
+            Fonts,
+            orphans: 1,
+            widows: 1);
 
         Assert.Equal(Fit.Partial, text.Measure(new Size(20, 12), Page()).Fit);
     }

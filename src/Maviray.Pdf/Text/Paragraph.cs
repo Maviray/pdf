@@ -8,7 +8,7 @@ internal sealed class Paragraph
         ArgumentNullException.ThrowIfNull(spans);
         if (!Enum.IsDefined(alignment))
         {
-            throw new ArgumentOutOfRangeException(nameof(alignment), alignment, "The alignment must be Left, Center or Right.");
+            throw new ArgumentOutOfRangeException(nameof(alignment), alignment, "The alignment must be Left, Center, Right or Justify.");
         }
 
         var copy = spans.ToArray();
