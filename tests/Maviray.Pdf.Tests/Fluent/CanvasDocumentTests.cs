@@ -74,6 +74,19 @@ public sealed class CanvasDocumentTests
         AssertPixel(render, 175, 25, (0, 0, 0));
     }
 
+    // Inside the stroke's inner half, the translucent red stroke lies over the blue fill (VG-03; P2.21 review).
+    [Fact]
+    public void AFillShowsThroughATranslucentStroke()
+    {
+        var path = Save(Plain(page => page.Content().Canvas(200, 100, canvas =>
+            canvas.Rectangle(20, 20, 100, 60).Fill(Blue).Stroke(Red, 20, 0.5))));
+
+        var render = Poppler.RenderPage(path, 1, 72);
+        AssertPixel(render, 25, 50, (128, 0, 128));
+        AssertPixel(render, 15, 50, (255, 128, 128));
+        AssertPixel(render, 70, 50, (0, 0, 255));
+    }
+
     [Fact]
     public void ClipsNest()
     {

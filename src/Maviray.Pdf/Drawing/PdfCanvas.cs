@@ -217,7 +217,17 @@ internal sealed class PdfCanvas : ICanvas
             }
         }
 
+        // B paints fill and stroke as one knockout group, which viewers blend differently under a translucent stroke. Then
+        // the fill is painted first and the stroke over it, as VG-03 has it; with an opaque stroke the pixels are the same.
         WritePath(content, shape.Path);
+        if (shape.Fill is not null && shape.Stroke is not null && shape.StrokeOpacity < 1)
+        {
+            content.Fill();
+            WritePath(content, shape.Path);
+            content.Stroke();
+            return;
+        }
+
         _ = (shape.Fill, shape.Stroke) switch
         {
             (not null, not null) => content.FillAndStroke(),
