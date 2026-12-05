@@ -291,16 +291,24 @@ internal sealed class TextElement : Element
 
         var spans = new List<TextSpan>(_runs.Length);
         var colors = new RgbColor[_runs.Length];
-        var substitutions = new List<(ResolvedTextStyle Style, FontFace Face)>();
+        var substitutions = new List<FaceSubstitution>();
         for (var i = 0; i < _runs.Length; i++)
         {
             var run = _runs[i];
             var style = ResolvedTextStyle.Resolve(run.Style, _style, _inherited);
-            var match = _fonts.Match(style.Family, style.Weight, style.Italic)
-                ?? throw LayoutErrors.Error(page, this, UnknownFamily(style.Family), available);
-            if (match.Substituted)
+            // TX-04: the family, then each fallback, matched alike; a fallback's substitution counts only if it draws.
+            var fonts = new List<TrueTypeFont>(1 + style.Fallbacks.Count);
+            for (var f = 0; f <= style.Fallbacks.Count; f++)
             {
-                substitutions.Add((style, match.Face));
+                var family = f == 0 ? style.Family : style.Fallbacks[f - 1];
+                var match = _fonts.Match(family, style.Weight, style.Italic)
+                    ?? throw LayoutErrors.Error(page, this, UnknownFamily(family), available);
+                if (match.Substituted)
+                {
+                    substitutions.Add(new FaceSubstitution(family, style.Weight, style.Italic, match.Face, i, f));
+                }
+
+                fonts.Add(match.Face.Font);
             }
 
             var text = run.Kind switch
@@ -309,7 +317,7 @@ internal sealed class TextElement : Element
                 TextRunKind.PageCount => page.PageCount.ToString(CultureInfo.InvariantCulture),
                 _ => run.Text,
             };
-            var spanStyle = new SpanStyle(match.Face.Font, style.Size, style.LineHeight, style.LetterSpacing * style.Size, style.Underline, style.Strikethrough);
+            var spanStyle = new SpanStyle(fonts[0], style.Size, style.LineHeight, style.LetterSpacing * style.Size, style.Underline, style.Strikethrough, fonts[1..]);
             spans.Add(new TextSpan(text, spanStyle));
             colors[i] = style.Color.ToRgb();
         }
@@ -371,15 +379,21 @@ internal sealed class TextElement : Element
             sink.MissingGlyph(font, missing.CodePoint, path, page.PageNumber, $"{FontName(font)} has no glyph for U+{missing.CodePoint:X4}, which draws as .notdef.");
         }
 
-        foreach (var (style, face) in prepared.Substitutions)
+        foreach (var substitution in prepared.Substitutions)
         {
+            if (substitution.FontIndex > 0 && !prepared.Paragraph.UsesFont(substitution.Span, substitution.FontIndex))
+            {
+                continue;
+            }
+
+            var face = substitution.Face;
             sink.Substituted(
-                style.Family,
-                style.Weight,
-                style.Italic,
+                substitution.Family,
+                substitution.Weight,
+                substitution.Italic,
                 path,
                 page.PageNumber,
-                $"No {Slant(style.Italic)} face of weight {style.Weight} in '{style.Family}'; {face.Family} {face.Weight} {Slant(face.Italic)} is used instead.");
+                $"No {Slant(substitution.Italic)} face of weight {substitution.Weight} in '{substitution.Family}'; {face.Family} {face.Weight} {Slant(face.Italic)} is used instead.");
         }
     }
 

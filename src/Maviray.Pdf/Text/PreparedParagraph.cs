@@ -24,6 +24,7 @@ internal sealed class PreparedParagraph
     // Per code point, with a sentinel at the end: UTF-16 start, span, and where its glyphs start.
     private readonly int[] _codePointStarts;
     private readonly int[] _codePointSpans;
+    private readonly int[] _codePointFonts;
     private readonly int[] _glyphStarts;
     private readonly PreparedGlyph[] _glyphs;
 
@@ -46,6 +47,7 @@ internal sealed class PreparedParagraph
 
     // Per span.
     private readonly PreparedGlyph?[] _spanHyphens;
+    private readonly int[] _spanHyphenFonts;
     private readonly double[] _spanAbove;
     private readonly double[] _spanBelow;
     private readonly (double Top, double Thickness)[] _spanUnderlines;
@@ -59,6 +61,7 @@ internal sealed class PreparedParagraph
         Missing = missing;
         _codePointStarts = arrays.CodePointStarts;
         _codePointSpans = arrays.CodePointSpans;
+        _codePointFonts = arrays.CodePointFonts;
         _glyphStarts = arrays.GlyphStarts;
         _glyphs = arrays.Glyphs;
         _codePointAt = arrays.CodePointAt;
@@ -75,6 +78,7 @@ internal sealed class PreparedParagraph
         _stretchable = arrays.Stretchable;
         _word = arrays.Word;
         _spanHyphens = arrays.SpanHyphens;
+        _spanHyphenFonts = arrays.SpanHyphenFonts;
         _spanAbove = arrays.SpanAbove;
         _spanBelow = arrays.SpanBelow;
         _spanUnderlines = arrays.SpanUnderlines;
@@ -126,7 +130,7 @@ internal sealed class PreparedParagraph
         var text = builder.ToString();
 
         var missing = new List<MissingGlyph>();
-        var arrays = ResolveCodePoints(text, spans, spanStarts, missing);
+        var arrays = ResolveCodePoints(text, spans, spanStarts, GraphemeClusters.FindStarts(text), missing);
         FindClusters(text, spans, arrays);
         MeasureSpans(spans, arrays);
         return new PreparedParagraph(paragraph, text, spanStarts, [.. missing], arrays);
@@ -146,6 +150,20 @@ internal sealed class PreparedParagraph
 
     /// <summary>Whether a grapheme cluster starts at UTF-16 boundary <paramref name="index"/>, 0 to <c>Text.Length</c>.</summary>
     public bool IsClusterStart(int index) => _clusterStarts[index];
+
+    /// <summary>Whether a glyph of span <paramref name="span"/> comes from its font <paramref name="fontIndex"/> (TX-04).</summary>
+    public bool UsesFont(int span, int fontIndex)
+    {
+        for (var c = _codePointAt[SpanStarts[span]]; c < _codePointAt[SpanStarts[span + 1]]; c++)
+        {
+            if (_codePointFonts[c] == fontIndex && _glyphStarts[c] < _glyphStarts[c + 1])
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>
     /// Lays the paragraph out at <paramref name="width"/> points (T-08 to T-11): greedy lines, each ended where the
@@ -374,6 +392,7 @@ internal sealed class PreparedParagraph
         var decorations = new List<TextDecoration>();
         var glyphs = new List<PositionedGlyph>();
         var runSpan = -1;
+        var runFont = 0;
         var decorationSpan = -1;
         var decorationStart = 0.0;
         var decorationEnd = 0.0;
@@ -396,7 +415,7 @@ internal sealed class PreparedParagraph
                         shared = share;
                     }
 
-                    AddGlyph(_codePointSpans[c], new PositionedGlyph(_glyphs[g].GlyphId, _glyphs[g].CodePoint, x, extra));
+                    AddGlyph(_codePointSpans[c], _codePointFonts[c], new PositionedGlyph(_glyphs[g].GlyphId, _glyphs[g].CodePoint, x, extra));
                     clusterEnd = x + _glyphs[g].Advance;
                     x = clusterEnd + extra;
                 }
@@ -409,27 +428,28 @@ internal sealed class PreparedParagraph
         if (hyphen is { } drawn)
         {
             var span = SpanOfCluster(end - 1);
-            AddGlyph(span, new PositionedGlyph(drawn.GlyphId, drawn.CodePoint, x, 0));
+            AddGlyph(span, _spanHyphenFonts[span], new PositionedGlyph(drawn.GlyphId, drawn.CodePoint, x, 0));
             Decorate(span, x, x + drawn.Advance, true);
         }
 
         if (glyphs.Count > 0)
         {
-            runs.Add(new GlyphRun(runSpan, glyphs[0].X, glyphs.ToArray()));
+            runs.Add(new GlyphRun(runSpan, glyphs[0].X, glyphs.ToArray(), runFont));
         }
 
         FlushDecoration();
         return (runs, decorations);
 
-        void AddGlyph(int span, PositionedGlyph glyph)
+        void AddGlyph(int span, int font, PositionedGlyph glyph)
         {
-            if (span != runSpan && glyphs.Count > 0)
+            if ((span != runSpan || font != runFont) && glyphs.Count > 0)
             {
-                runs.Add(new GlyphRun(runSpan, glyphs[0].X, glyphs.ToArray()));
+                runs.Add(new GlyphRun(runSpan, glyphs[0].X, glyphs.ToArray(), runFont));
                 glyphs.Clear();
             }
 
             runSpan = span;
+            runFont = font;
             glyphs.Add(glyph);
         }
 
@@ -502,17 +522,17 @@ internal sealed class PreparedParagraph
         return count == 0 ? (-1, -1, 0) : (firstWord, lastWord, stretch / count);
     }
 
-    /// <summary>T-03 and T-07: each code point's span and glyphs.</summary>
-    private static Arrays ResolveCodePoints(string text, IReadOnlyList<TextSpan> spans, int[] spanStarts, List<MissingGlyph> missing)
+    /// <summary>
+    /// T-03 and T-07: each code point's span, its glyphs, and the font of its span's list they come from. Each grapheme
+    /// cluster, part by part where it straddles spans, takes the first font that draws all of it without .notdef, and
+    /// otherwise the span's own font, whose .notdefs are missing (TX-04; P2.20 plan, rulings 2 and 3). A cluster the
+    /// span's own font covers is resolved once, as before.
+    /// </summary>
+    private static Arrays ResolveCodePoints(string text, IReadOnlyList<TextSpan> spans, int[] spanStarts, bool[] clusterStarts, List<MissingGlyph> missing)
     {
         var codePointStarts = new List<int>(text.Length + 1);
         var codePointSpans = new List<int>(text.Length + 1);
         var codePointAt = new int[text.Length + 1];
-        var glyphStarts = new List<int>(text.Length + 1);
-        var glyphs = new List<PreparedGlyph>(text.Length);
-        var seen = new HashSet<MissingGlyph>();
-        Span<int> decomposition = stackalloc int[NormalizationLookup.MaxDecompositionLength];
-
         var span = 0;
         for (var i = 0; i < text.Length;)
         {
@@ -521,16 +541,9 @@ internal sealed class PreparedParagraph
                 span++;
             }
 
-            var codePoint = char.ConvertToUtf32(text, i);
             codePointAt[i] = codePointStarts.Count;
             codePointStarts.Add(i);
             codePointSpans.Add(span);
-            glyphStarts.Add(glyphs.Count);
-            if (Resolve(codePoint, spans[span].Style, glyphs, decomposition) && seen.Add(new MissingGlyph(codePoint, span)))
-            {
-                missing.Add(new MissingGlyph(codePoint, span));
-            }
-
             if (char.IsSurrogatePair(text, i))
             {
                 codePointAt[i + 1] = -1;
@@ -542,19 +555,98 @@ internal sealed class PreparedParagraph
             }
         }
 
-        codePointAt[text.Length] = codePointStarts.Count;
+        var count = codePointStarts.Count;
+        codePointAt[text.Length] = count;
         codePointStarts.Add(text.Length);
         codePointSpans.Add(spans.Count == 0 ? 0 : spans.Count - 1);
-        glyphStarts.Add(glyphs.Count);
+
+        var glyphStarts = new int[count + 1];
+        var codePointFonts = new int[count + 1];
+        var glyphs = new List<PreparedGlyph>(text.Length);
+        var missed = new List<int>();
+        var seen = new HashSet<MissingGlyph>();
+        Span<int> decomposition = stackalloc int[NormalizationLookup.MaxDecompositionLength];
+        for (var start = 0; start < count;)
+        {
+            var partSpan = codePointSpans[start];
+            var end = start + 1;
+            while (end < count && codePointSpans[end] == partSpan && !clusterStarts[codePointStarts[end]])
+            {
+                end++;
+            }
+
+            var style = spans[partSpan].Style;
+            var first = glyphs.Count;
+            var covered = false;
+            for (var f = 0; f < style.Fonts.Count && !covered; f++)
+            {
+                glyphs.RemoveRange(first, glyphs.Count - first);
+                missed.Clear();
+                covered = ResolvePart(text, codePointStarts, start, end, style.Fonts[f], f, style.Size, glyphs, glyphStarts, codePointFonts, missed, decomposition);
+            }
+
+            if (!covered && style.Fonts.Count > 1)
+            {
+                glyphs.RemoveRange(first, glyphs.Count - first);
+                missed.Clear();
+                ResolvePart(text, codePointStarts, start, end, style.Font, 0, style.Size, glyphs, glyphStarts, codePointFonts, missed, decomposition);
+            }
+
+            foreach (var codePoint in missed)
+            {
+                if (seen.Add(new MissingGlyph(codePoint, partSpan)))
+                {
+                    missing.Add(new MissingGlyph(codePoint, partSpan));
+                }
+            }
+
+            start = end;
+        }
+
+        glyphStarts[count] = glyphs.Count;
 
         return new Arrays
         {
             CodePointStarts = [.. codePointStarts],
             CodePointSpans = [.. codePointSpans],
             CodePointAt = codePointAt,
-            GlyphStarts = [.. glyphStarts],
+            CodePointFonts = codePointFonts,
+            ClusterStarts = clusterStarts,
+            GlyphStarts = glyphStarts,
             Glyphs = [.. glyphs],
         };
+    }
+
+    /// <summary>
+    /// Resolves code points <c>[start, end)</c> in <paramref name="font"/>, the span's font <paramref name="fontIndex"/>,
+    /// adding each code point missing from it to <paramref name="missed"/>. Returns whether the font draws all of them.
+    /// </summary>
+    private static bool ResolvePart(
+        string text,
+        List<int> codePointStarts,
+        int start,
+        int end,
+        TrueTypeFont font,
+        int fontIndex,
+        double size,
+        List<PreparedGlyph> glyphs,
+        int[] glyphStarts,
+        int[] codePointFonts,
+        List<int> missed,
+        Span<int> decomposition)
+    {
+        for (var c = start; c < end; c++)
+        {
+            glyphStarts[c] = glyphs.Count;
+            codePointFonts[c] = fontIndex;
+            var codePoint = char.ConvertToUtf32(text, codePointStarts[c]);
+            if (Resolve(codePoint, font, size, glyphs, decomposition))
+            {
+                missed.Add(codePoint);
+            }
+        }
+
+        return missed.Count == 0;
     }
 
     /// <summary>
@@ -563,7 +655,6 @@ internal sealed class PreparedParagraph
     /// </summary>
     private static void FindClusters(string text, IReadOnlyList<TextSpan> spans, Arrays arrays)
     {
-        arrays.ClusterStarts = GraphemeClusters.FindStarts(text);
         var breaks = BreakOpportunities.Find(text);
         var codePointCount = arrays.CodePointStarts.Length - 1;
 
@@ -660,6 +751,7 @@ internal sealed class PreparedParagraph
     private static void MeasureSpans(IReadOnlyList<TextSpan> spans, Arrays arrays)
     {
         arrays.SpanHyphens = new PreparedGlyph?[spans.Count];
+        arrays.SpanHyphenFonts = new int[spans.Count];
         arrays.SpanAbove = new double[spans.Count];
         arrays.SpanBelow = new double[spans.Count];
         arrays.SpanUnderlines = new (double, double)[spans.Count];
@@ -668,13 +760,9 @@ internal sealed class PreparedParagraph
         {
             var style = spans[s].Style;
             var font = style.Font;
-            var hyphen = font.GetGlyphId(Hyphen);
-            if (hyphen == 0)
-            {
-                hyphen = font.GetGlyphId(HyphenMinus);
-            }
-
-            arrays.SpanHyphens[s] = hyphen == 0 ? null : Glyph(font, style.Size, hyphen, SoftHyphen);
+            var (hyphenFont, hyphen) = FindHyphen(style.Fonts);
+            arrays.SpanHyphens[s] = hyphen == 0 ? null : Glyph(style.Fonts[hyphenFont], style.Size, hyphen, SoftHyphen);
+            arrays.SpanHyphenFonts[s] = hyphenFont;
             (arrays.SpanAbove[s], arrays.SpanBelow[s]) = FontLineMetrics.Of(font).Extent(style.Size, style.LineHeight);
 
             // T-11: each stroke's top edge above the baseline, and its thickness, in points, with the fallbacks.
@@ -690,12 +778,34 @@ internal sealed class PreparedParagraph
     }
 
     /// <summary>
+    /// The hyphen a soft hyphen draws (TX-04): from the first font that has U+2010 or U+002D, its U+2010 if it has one,
+    /// else its U+002D (T-07), and none when no font has either (P2.20 review).
+    /// </summary>
+    private static (int Font, ushort Glyph) FindHyphen(IReadOnlyList<TrueTypeFont> fonts)
+    {
+        for (var f = 0; f < fonts.Count; f++)
+        {
+            var glyph = fonts[f].GetGlyphId(Hyphen);
+            if (glyph == 0)
+            {
+                glyph = fonts[f].GetGlyphId(HyphenMinus);
+            }
+
+            if (glyph != 0)
+            {
+                return (f, glyph);
+            }
+        }
+
+        return (0, 0);
+    }
+
+    /// <summary>
     /// Adds the glyphs of one code point by T-07's rules, in order, and returns whether it is missing from the font.
     /// A soft hyphen draws nothing here: filling decides whether its line ends at it.
     /// </summary>
-    private static bool Resolve(int codePoint, SpanStyle style, List<PreparedGlyph> glyphs, Span<int> decomposition)
+    private static bool Resolve(int codePoint, TrueTypeFont font, double size, List<PreparedGlyph> glyphs, Span<int> decomposition)
     {
-        var font = style.Font;
         if (IsBreakCharacter(codePoint) || codePoint == SoftHyphen)
         {
             return false;
@@ -703,7 +813,7 @@ internal sealed class PreparedParagraph
 
         if (codePoint == Tab)
         {
-            AddIfMapped(font, style.Size, Space, Tab, glyphs);
+            AddIfMapped(font, size, Space, Tab, glyphs);
             return false;
         }
 
@@ -717,11 +827,11 @@ internal sealed class PreparedParagraph
         var glyph = font.GetGlyphId(codePoint);
         if (glyph != 0)
         {
-            glyphs.Add(Glyph(font, style.Size, glyph, codePoint));
+            glyphs.Add(Glyph(font, size, glyph, codePoint));
             return false;
         }
 
-        if (CharacterProperties.IsSpaceSeparator(codePoint) && AddIfMapped(font, style.Size, Space, codePoint, glyphs))
+        if (CharacterProperties.IsSpaceSeparator(codePoint) && AddIfMapped(font, size, Space, codePoint, glyphs))
         {
             return false;
         }
@@ -739,14 +849,14 @@ internal sealed class PreparedParagraph
             {
                 for (var k = 0; k < length; k++)
                 {
-                    glyphs.Add(Glyph(font, style.Size, font.GetGlyphId(decomposition[k]), decomposition[k]));
+                    glyphs.Add(Glyph(font, size, font.GetGlyphId(decomposition[k]), decomposition[k]));
                 }
 
                 return false;
             }
         }
 
-        glyphs.Add(Glyph(font, style.Size, 0, codePoint));
+        glyphs.Add(Glyph(font, size, 0, codePoint));
         return true;
     }
 
@@ -774,6 +884,8 @@ internal sealed class PreparedParagraph
         public int[] CodePointSpans { get; init; } = [];
 
         public int[] CodePointAt { get; init; } = [];
+
+        public int[] CodePointFonts { get; init; } = [];
 
         public int[] GlyphStarts { get; init; } = [];
 
@@ -804,6 +916,8 @@ internal sealed class PreparedParagraph
         public bool[] Word { get; set; } = [];
 
         public PreparedGlyph?[] SpanHyphens { get; set; } = [];
+
+        public int[] SpanHyphenFonts { get; set; } = [];
 
         public double[] SpanAbove { get; set; } = [];
 

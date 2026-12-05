@@ -18,4 +18,16 @@ public sealed class TestFontsTests
 
         Assert.Equal(sha256, Convert.ToHexStringLower(SHA256.HashData(bytes)));
     }
+
+    // The checksums of DejaVu Sans 2.37 (dejavu-fonts/dejavu-fonts, release version_2_37), recorded in the P2.20 plan.
+    [Theory]
+    [InlineData("DejaVuSans.ttf", "7da195a74c55bef988d0d48f9508bd5d849425c1770dba5d7bfc6ce9ed848954")]
+    [InlineData("DejaVuSans-Bold.ttf", "e6476c1b80502924294eed40894c5b18e06c181444ca953e5334262df9c27724")]
+    [InlineData("LICENSE", "7a083b136e64d064794c3419751e5c7dd10d2f64c108fe5ba161eae5e5958a93")]
+    public void DejaVuFilesAreTheRecordedRelease(string fileName, string sha256)
+    {
+        var bytes = File.ReadAllBytes(TestFonts.DejaVuFilePath(fileName));
+
+        Assert.Equal(sha256, Convert.ToHexStringLower(SHA256.HashData(bytes)));
+    }
 }

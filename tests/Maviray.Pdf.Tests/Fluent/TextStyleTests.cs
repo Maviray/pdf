@@ -14,7 +14,7 @@ public sealed class TextStyleTests
         Assert.NotSame(plain, styled);
         Assert.Equal(ResolvedTextStyle.BuiltIn, ResolvedTextStyle.Resolve(plain, plain, plain));
         Assert.Equal(
-            new ResolvedTextStyle("Inter", 14, 700, true, Color.White, true, true, 0.05, 1.4),
+            new ResolvedTextStyle("Inter", 14, 700, true, Color.White, true, true, 0.05, 1.4, []),
             ResolvedTextStyle.Resolve(styled, new TextStyle(), new TextStyle()));
     }
 
@@ -55,7 +55,7 @@ public sealed class TextStyleTests
 
     [Fact]
     public void TheBuiltInDefault() =>
-        Assert.Equal(new ResolvedTextStyle("Noto Sans", 12, 400, false, Color.Black, false, false, 0, null), ResolvedTextStyle.BuiltIn);
+        Assert.Equal(new ResolvedTextStyle("Noto Sans", 12, 400, false, Color.Black, false, false, 0, null, []), ResolvedTextStyle.BuiltIn);
 
     [Theory]
     [InlineData(0)]
@@ -83,6 +83,42 @@ public sealed class TextStyleTests
     [Fact]
     public void AcceptsANegativeLetterSpacing() =>
         Assert.Equal(-0.02, ResolvedTextStyle.Resolve(new TextStyle().LetterSpacing(-0.02), new TextStyle(), new TextStyle()).LetterSpacing);
+
+    [Fact]
+    public void AFamilyWithFallbacksResolvesToItsList()
+    {
+        var resolved = ResolvedTextStyle.Resolve(new TextStyle().FontFamily("A", "B", "C"), new TextStyle(), new TextStyle());
+
+        Assert.Equal("A", resolved.Family);
+        Assert.Equal(["B", "C"], resolved.Fallbacks);
+    }
+
+    [Fact]
+    public void AFamilySetWithoutFallbacksDropsTheInheritedOnes()
+    {
+        var resolved = ResolvedTextStyle.Resolve(new TextStyle().FontFamily("X"), new TextStyle(), new TextStyle().FontFamily("A", "B"));
+
+        Assert.Equal("X", resolved.Family);
+        Assert.Empty(resolved.Fallbacks);
+    }
+
+    [Fact]
+    public void AStyleThatSetsNoFamilyInheritsTheList()
+    {
+        var resolved = ResolvedTextStyle.Resolve(new TextStyle().FontSize(9), new TextStyle(), new TextStyle().FontFamily("A", "B"));
+
+        Assert.Equal(("A", 9.0), (resolved.Family, resolved.Size));
+        Assert.Equal(["B"], resolved.Fallbacks);
+        Assert.Empty(ResolvedTextStyle.BuiltIn.Fallbacks);
+    }
+
+    [Fact]
+    public void RefusesFallbacksThatArentFamilies()
+    {
+        Assert.Equal("fallbacks", Assert.Throws<ArgumentNullException>(() => new TextStyle().FontFamily("A", null!)).ParamName);
+        Assert.Equal("fallbacks", Assert.Throws<ArgumentException>(() => new TextStyle().FontFamily("A", "B", null!)).ParamName);
+        Assert.Equal("fallbacks", Assert.Throws<ArgumentException>(() => new TextStyle().FontFamily("A", " ")).ParamName);
+    }
 
     [Theory]
     [InlineData("")]

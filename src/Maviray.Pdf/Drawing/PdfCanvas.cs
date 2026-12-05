@@ -126,7 +126,7 @@ internal sealed class PdfCanvas : ICanvas
             }
 
             var style = spans[run.SpanIndex].Style;
-            var font = Embed(style.Font);
+            var font = Embed(style.Fonts[run.FontIndex]);
             var cids = new ushort[run.Glyphs.Count];
             var extras = new double[run.Glyphs.Count];
             for (var i = 0; i < cids.Length; i++)

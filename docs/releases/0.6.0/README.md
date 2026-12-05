@@ -7,8 +7,8 @@ Release 0.6.0 carries the last part of phase P2 of the [design document](../../d
 | Work item | Scope | Status |
 | --- | --- | --- |
 | P2 text, canvas and rendering spec | Design of the rest of P2 and its five work items | Approved, 2026-12-05, in [#106](https://github.com/Maviray/pdf/pull/106). Design: [P2 Text, canvas and rendering checks](specs/2026-12-05-p2-text-canvas-rendering-design.md) |
-| [#107](https://github.com/Maviray/pdf/issues/107) P2.19 | Justified text, widows and orphans | In review, 2026-12-05, in [#112](https://github.com/Maviray/pdf/pull/112). Plan: [issue 107](plans/2026-12-05-issue-107-justified-text-widows-orphans.md). Log: [issue 107](execution-logs/2026-12-05-issue-107-justified-text-widows-orphans.md) |
-| [#108](https://github.com/Maviray/pdf/issues/108) P2.20 | Font fallback | Not started |
+| [#107](https://github.com/Maviray/pdf/issues/107) P2.19 | Justified text, widows and orphans | Merged, 2026-12-05, in [#112](https://github.com/Maviray/pdf/pull/112). Plan: [issue 107](plans/2026-12-05-issue-107-justified-text-widows-orphans.md). Log: [issue 107](execution-logs/2026-12-05-issue-107-justified-text-widows-orphans.md) |
+| [#108](https://github.com/Maviray/pdf/issues/108) P2.20 | Font fallback | In review, 2026-12-05. Plan: [issue 108](plans/2026-12-05-issue-108-font-fallback.md). Log: [issue 108](execution-logs/2026-12-05-issue-108-font-fallback.md) |
 | [#109](https://github.com/Maviray/pdf/issues/109) P2.21 | Vector canvas | Not started |
 | [#110](https://github.com/Maviray/pdf/issues/110) P2.22 | Rendering checks | Not started |
 | [#111](https://github.com/Maviray/pdf/issues/111) P2.23 | P2 gate | Not started |
