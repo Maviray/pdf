@@ -35,6 +35,8 @@ internal sealed class TextElement : Element
     private readonly FontRegistry _fonts;
     private readonly bool _showsPageNumber;
     private readonly bool _showsPageCount;
+    private readonly int _orphans;
+    private readonly int _widows;
 
     private PreparedText? _prepared;
     private TextLayout? _finite;
@@ -51,13 +53,19 @@ internal sealed class TextElement : Element
     /// <param name="inherited">The style it inherits: the nearest container's default over each outer one, over the page's.</param>
     /// <param name="alignment">How its lines are aligned.</param>
     /// <param name="fonts">The registry its families are matched in.</param>
-    public TextElement(IReadOnlyList<TextRun> runs, TextStyle style, TextStyle inherited, TextAlignment alignment, FontRegistry fonts)
+    /// <param name="orphans">The fewest lines it leaves at the foot of a page when it splits there, at least 1 (TX-03).</param>
+    /// <param name="widows">The fewest lines it carries to the head of the next page, at least 1 (TX-03).</param>
+    public TextElement(IReadOnlyList<TextRun> runs, TextStyle style, TextStyle inherited, TextAlignment alignment, FontRegistry fonts, int orphans = 2, int widows = 2)
         : base("Text")
     {
         ArgumentNullException.ThrowIfNull(runs);
         ArgumentNullException.ThrowIfNull(style);
         ArgumentNullException.ThrowIfNull(inherited);
         ArgumentNullException.ThrowIfNull(fonts);
+        ArgumentOutOfRangeException.ThrowIfLessThan(orphans, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(widows, 1);
+        _orphans = orphans;
+        _widows = widows;
         _runs = [.. runs];
         _style = style;
         _inherited = inherited;
@@ -69,13 +77,19 @@ internal sealed class TextElement : Element
 
     public override bool ShowsPageCount => _showsPageCount;
 
+    /// <summary>
+    /// Whether widow and orphan control can keep lines together, so a page that can place nothing else relaxes it, as it
+    /// relaxes a <c>KeepTogether</c> (TX-03; P2.19 plan, ruling 5). With both counts at 1, it splits as before.
+    /// </summary>
+    public override bool KeepsTogether => _orphans > 1 || _widows > 1;
+
     /// <summary>How many times it has filled its paragraph, for the cache's tests.</summary>
     internal int FillCount { get; private set; }
 
     public override Measurement Measure(Size available, PageContext page)
     {
         var layout = Layout(available, page);
-        var (count, size) = Count(layout, available, page);
+        var (count, size) = Placed(layout, available, page);
         if (count == layout.Lines.Count)
         {
             return Measurement.Full(size, this);
@@ -83,8 +97,11 @@ internal sealed class TextElement : Element
 
         if (count == 0)
         {
+            // No line fits at all, or widow and orphan control keeps the lines that do fit together with the rest.
             var first = layout.Lines[0];
-            return Measurement.None(this, available, new Size(first.Width, first.Height));
+            return Count(layout, available, page).Count == 0
+                ? Measurement.None(this, available, new Size(first.Width, first.Height))
+                : Measurement.None(this, available);
         }
 
         return Measurement.Partial(size, this, available);
@@ -96,7 +113,7 @@ internal sealed class TextElement : Element
         // Only the render pass carries the sink, so a layout pass never throws here.
         if (page.Diagnostics is { RefusesMissingGlyphs: true } && _prepared!.Paragraph.Missing.Count > 0)
         {
-            ThrowIfMissing(layout, Count(layout, available, page).Count, available, page);
+            ThrowIfMissing(layout, Placed(layout, available, page).Count, available, page);
         }
 
         if (page.IsRenderPass && !_reported)
@@ -105,7 +122,7 @@ internal sealed class TextElement : Element
             Report(page);
         }
 
-        var (count, _) = Count(layout, available, page);
+        var (count, _) = Placed(layout, available, page);
         for (var i = 0; i < count; i++)
         {
             canvas.DrawTextLine(layout, i, 0, layout.Lines[i].Top, _prepared!.Colors);
@@ -125,6 +142,43 @@ internal sealed class TextElement : Element
         _cursorSpan = 0;
         _cursorOffset = 0;
         _reported = false;
+    }
+
+    /// <summary>
+    /// The lines of the fill from the cursor that this page takes, and their size: those that fit, trimmed by widow and
+    /// orphan control unless the page relaxes it (TX-03; P2.19 plan, ruling 6). Say k lines fit and r remain, with
+    /// 0 &lt; k &lt; r: when r − k is less than the widows, the page takes r − widows; when that is less than the orphans,
+    /// it takes none.
+    /// </summary>
+    private (int Count, Size Size) Placed(TextLayout layout, Size available, PageContext page)
+    {
+        var (count, size) = Count(layout, available, page);
+        var remaining = layout.Lines.Count;
+        if (count == 0 || count >= remaining || page.Relaxes(this))
+        {
+            return (count, size);
+        }
+
+        var kept = remaining - count < _widows ? remaining - _widows : count;
+        if (kept < _orphans)
+        {
+            return (0, default);
+        }
+
+        if (kept == count)
+        {
+            return (count, size);
+        }
+
+        var width = 0.0;
+        var height = 0.0;
+        for (var i = 0; i < kept; i++)
+        {
+            width = Math.Max(width, layout.Lines[i].Width);
+            height += layout.Lines[i].Height;
+        }
+
+        return (kept, new Size(width, height));
     }
 
     /// <summary>The lines of the fill from the cursor that fit the height, and their size. A line among them wider than the space throws.</summary>
