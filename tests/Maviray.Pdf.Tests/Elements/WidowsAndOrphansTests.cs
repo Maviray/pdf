@@ -50,6 +50,9 @@ public sealed class WidowsAndOrphansTests
             Pages(new Column([Paragraph("A", 2), Paragraph("B", 5, orphans: 3)], 0), FourLines));
 
     [Fact]
+    public void ThreeWidowsCarryThreeLines() => Assert.Equal([2, 3], Counts(Paragraph("A", 5, widows: 3), FourLines));
+
+    [Fact]
     public void TheRuleHoldsAtEveryBreak()
     {
         Assert.Equal([4, 4, 2], Counts(Paragraph("A", 10), FourLines));

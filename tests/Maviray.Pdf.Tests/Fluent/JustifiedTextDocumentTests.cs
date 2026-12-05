@@ -44,14 +44,18 @@ public sealed class JustifiedTextDocumentTests
         Assert.True(lines[^1].Right < Right - 5, $"The last line ends at {lines[^1].Right}.");
     }
 
+    // MaxWidth gives the text at most 300 pt, and the Align draws it at its own measured width, its widest line's, so the
+    // text is filled again at that narrower width and justified to it (P2.19 review).
     [Fact]
     public void AJustifiedTextUnderAlignRightEndsAtItsOwnWidth()
     {
-        var path = GeneratedFiles.Save(Plain(page => page.Content().AlignRight().Width(300).Text(text => text.Justify().Span(Terms))).ToBytes());
+        var path = GeneratedFiles.Save(Plain(page => page.Content().AlignRight().MaxWidth(300).Text(text => text.Justify().Span(Terms))).ToBytes());
 
         var lines = Lines(path);
+        var left = lines[0].Left;
 
-        Assert.All(lines, line => Assert.Equal(Right - 300, line.Left, 0.5));
+        Assert.True(left >= Right - 300 - 0.5, $"The text starts at {left}, more than 300 pt from the right margin.");
+        Assert.All(lines, line => Assert.Equal(left, line.Left, 0.5));
         Assert.All(lines[..^1], line => Assert.Equal(Right, line.Right, 0.5));
     }
 
@@ -63,6 +67,17 @@ public sealed class JustifiedTextDocumentTests
         Assert.Contains("Zeile 3", pages[0], StringComparison.Ordinal);
         Assert.DoesNotContain("Zeile 4", pages[0], StringComparison.Ordinal);
         Assert.Contains("Zeile 4", pages[1], StringComparison.Ordinal);
+        Assert.Contains("Zeile 5", pages[1], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ThreeWidowsCarryThreeLines()
+    {
+        var pages = Split(text => text.Widows(3));
+
+        Assert.Contains("Zeile 2", pages[0], StringComparison.Ordinal);
+        Assert.DoesNotContain("Zeile 3", pages[0], StringComparison.Ordinal);
+        Assert.Contains("Zeile 3", pages[1], StringComparison.Ordinal);
         Assert.Contains("Zeile 5", pages[1], StringComparison.Ordinal);
     }
 

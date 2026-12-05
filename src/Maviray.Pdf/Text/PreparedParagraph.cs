@@ -383,6 +383,7 @@ internal sealed class PreparedParagraph
         {
             var clusterStart = x;
             var clusterEnd = x;
+            var shared = 0.0;
             var lastGlyph = _glyphStarts[_clusterFirst[k + 1]] - 1;
             for (var c = _clusterFirst[k]; c < _clusterFirst[k + 1]; c++)
             {
@@ -392,6 +393,7 @@ internal sealed class PreparedParagraph
                     if (g == lastGlyph && _stretchable[k] && k > firstWord && k < lastWord)
                     {
                         extra += share;
+                        shared = share;
                     }
 
                     AddGlyph(_codePointSpans[c], new PositionedGlyph(_glyphs[g].GlyphId, _glyphs[g].CodePoint, x, extra));
@@ -400,7 +402,8 @@ internal sealed class PreparedParagraph
                 }
             }
 
-            Decorate(SpanOfCluster(k), clusterStart, clusterEnd, lastGlyph >= _glyphStarts[_clusterFirst[k]]);
+            // A stretched space's share is part of its width, so a decoration that ends at it covers the share too.
+            Decorate(SpanOfCluster(k), clusterStart, clusterEnd + shared, lastGlyph >= _glyphStarts[_clusterFirst[k]]);
         }
 
         if (hyphen is { } drawn)

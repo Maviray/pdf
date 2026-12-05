@@ -140,6 +140,19 @@ public sealed class JustifyTests
         Assert.Equal(40, underline.Width, 9);
     }
 
+    // An underlined span that ends at a stretched space: its underline covers the space's share too (TX-02; P2.19
+    // review). Line 1 is "aa bb cc ", 35 pt, and each of its two spaces takes 2.5.
+    [Fact]
+    public void AnUnderlineEndingAtAStretchedSpaceCoversItsShare()
+    {
+        var spans = new[] { new TextSpan("aa ", LayoutTestFont.Style(underline: true)), new TextSpan("bb cc dd ee", LayoutTestFont.Style()) };
+        var layout = PreparedParagraph.Prepare(new Paragraph(spans, TextAlignment.Justify)).Fill(40);
+
+        var underline = Assert.Single(layout.Lines[0].Decorations);
+        Assert.Equal(0, underline.X, 9);
+        Assert.Equal(15, underline.Width, 9);
+    }
+
     [Fact]
     public void ASoftHyphenLineEndsAtTheEdge()
     {
