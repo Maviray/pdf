@@ -74,3 +74,6 @@ The maintainer approved the plan on 2026-12-05. The branch `feature/107-justify-
   - `Measure` runs `Count` twice when the rule trims to nothing, only to decide whether to report the size needed;
   - `Orphans` and `Widows` check their argument before whether the text is built, while the alignments check the state first;
   - no test pins a trailing U+00A0 left out of the share, a justified line across two spans, or an aligned refill that adds lines.
+- **Pull request** [#112](https://github.com/Maviray/pdf/pull/112) into `develop`.
+  - **CI** run [47574177164](https://github.com/Maviray/pdf/actions/runs/47574177164), on `2d0c6be`, passed 2,449 of 2,449, and the text tests without ICU 318 of 318. Its seven gate files have the 0.5.0 SHA-256 values on Linux too.
+  - **The spec's pull request** [#106](https://github.com/Maviray/pdf/pull/106) was squash-merged as `e81c2f5`, with its tree equal to `d33b201`. `develop` was merged into the branch. The 0.6.0 index, which both sides had added, took the branch's version, and the merged tree equals `2d0c6be`'s, so the run covers it.
