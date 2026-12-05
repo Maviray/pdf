@@ -16,15 +16,25 @@ internal sealed class SpanStyle
     /// negative (T-10).</param>
     /// <param name="underline">Whether the span is underlined (T-11).</param>
     /// <param name="strikethrough">Whether the span is struck through (T-11).</param>
+    /// <param name="fallbacks">The fonts a grapheme cluster falls back to, in order, when <paramref name="font"/> can't draw
+    /// all of it (TX-04). None by default.</param>
     public SpanStyle(
         TrueTypeFont font,
         double size,
         double? lineHeight = null,
         double letterSpacing = 0,
         bool underline = false,
-        bool strikethrough = false)
+        bool strikethrough = false,
+        IReadOnlyList<TrueTypeFont>? fallbacks = null)
     {
         ArgumentNullException.ThrowIfNull(font);
+        var fonts = new List<TrueTypeFont>(1 + (fallbacks?.Count ?? 0)) { font };
+        foreach (var fallback in fallbacks ?? [])
+        {
+            fonts.Add(fallback ?? throw new ArgumentException("A fallback font is null.", nameof(fallbacks)));
+        }
+
+        Fonts = fonts;
         if (!double.IsFinite(size) || size <= 0)
         {
             throw new ArgumentOutOfRangeException(nameof(size), size, "The size must be a positive, finite number of points.");
@@ -48,7 +58,11 @@ internal sealed class SpanStyle
         Strikethrough = strikethrough;
     }
 
+    /// <summary>The font: every line metric and decoration of the span comes from it (T-08, T-11, TX-04).</summary>
     public TrueTypeFont Font { get; }
+
+    /// <summary><see cref="Font"/>, then the fallbacks, in the order a grapheme cluster tries them (TX-04).</summary>
+    public IReadOnlyList<TrueTypeFont> Fonts { get; }
 
     public double Size { get; }
 
