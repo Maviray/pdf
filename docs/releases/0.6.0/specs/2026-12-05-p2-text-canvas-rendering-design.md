@@ -1,6 +1,6 @@
 # P2 Text, canvas and rendering checks: design
 
-**Status:** draft, 2026-12-05. Release 0.6.0. The fifth and last spec for phase P2 of the [design document](../../../design/Maviray.Pdf-Design-Document.md) (draft v0.11). It builds on the [P1 text spec](../../0.1.0/specs/2026-11-23-p1-text-design.md), the [P1 layout spec](../../0.1.0/specs/2026-11-23-p1-layout-design.md), the [P2 tables spec](../../0.3.0/specs/2026-12-02-p2-tables-design.md), the [P2 images spec](../../0.4.0/specs/2026-12-03-p2-images-design.md) and the [P2 composition spec](../../0.5.0/specs/2026-12-03-p2-composition-design.md).
+**Status:** approved, 2026-12-05, in [#106](https://github.com/Maviray/pdf/pull/106). Release 0.6.0. The fifth and last spec for phase P2 of the [design document](../../../design/Maviray.Pdf-Design-Document.md) (draft v0.11). It builds on the [P1 text spec](../../0.1.0/specs/2026-11-23-p1-text-design.md), the [P1 layout spec](../../0.1.0/specs/2026-11-23-p1-layout-design.md), the [P2 tables spec](../../0.3.0/specs/2026-12-02-p2-tables-design.md), the [P2 images spec](../../0.4.0/specs/2026-12-03-p2-images-design.md) and the [P2 composition spec](../../0.5.0/specs/2026-12-03-p2-composition-design.md).
 
 ## Intent
 
