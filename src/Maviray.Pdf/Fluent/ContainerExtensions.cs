@@ -1,3 +1,4 @@
+using System.Globalization;
 using Maviray.Pdf.Elements;
 using Maviray.Pdf.Fluent.Nodes;
 using Maviray.Pdf.Imaging;
@@ -20,6 +21,42 @@ public static class ContainerExtensions
         var node = new ColumnNode();
         ContainerSlot.Of(container).Set(node);
         compose(new ColumnBuilder(node));
+    }
+
+    /// <summary>
+    /// Content stacked in layers, such as a watermark over the text or a background under it. The main layer decides the
+    /// size of the stack and how it splits across pages, and every other layer is laid out in the same space on each page
+    /// the main layer draws a part of.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// For a watermark at the same place on every page, put <c>Layers</c> directly in the page's content slot. There the
+    /// other layers get the whole content area on every page, the last included. Inside another container, such as a
+    /// column's item, they get only the space of the main layer's part on each page.
+    /// </para>
+    /// <para>
+    /// The content area is the page less the header and the footer drawn on that page. So a watermark stays put only while
+    /// they keep their heights from page to page. An item that a page condition shows on some pages only changes them:
+    /// give it a fixed height. A watermark hung from the top of its layer with a padding, rather than centred, moves only
+    /// with the header.
+    /// </para>
+    /// </remarks>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="layers">Adds the layers, the first at the bottom, with exactly one <see cref="LayersBuilder.Main"/>.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="layers"/> is null.</exception>
+    /// <exception cref="ArgumentException">The callback made no main layer, or more than one.</exception>
+    public static void Layers(this IContainer container, Action<LayersBuilder> layers)
+    {
+        ArgumentNullException.ThrowIfNull(layers);
+        var node = new LayersNode();
+        ContainerSlot.Of(container).Set(node);
+        layers(new LayersBuilder(node));
+        if (node.MainCount != 1)
+        {
+            throw new ArgumentException(
+                string.Create(CultureInfo.InvariantCulture, $"Layers needs exactly one Main layer, and the callback made {node.MainCount}."),
+                nameof(layers));
+        }
     }
 
     /// <summary>Items side by side.</summary>
@@ -467,6 +504,69 @@ public static class ContainerExtensions
     /// <returns>The container of the content.</returns>
     public static IContainer RequireSpace(this IContainer container, double height, Unit unit) =>
         Wrap(container, new RequireSpaceNode(Units.ToPoints(height, unit, nameof(height)))).Slot;
+
+    /// <summary>
+    /// Shows the content only on the pages <paramref name="condition"/> picks (spec CO-05). In a header, a footer, or a
+    /// table's header and footer rows, it is asked on every page. In the flow of the content, it is asked where the
+    /// content would start: false there, the content is left out; true, it runs to its end, across pages, whatever the
+    /// condition would say later. The condition keeps no state, because it may be asked several times for one page while
+    /// the page count and the last page settle.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="condition">Whether the content shows on a page.</param>
+    /// <returns>The container of the content.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="condition"/> is null.</exception>
+    public static IContainer ShowWhen(this IContainer container, Func<PageInfo, bool> condition)
+    {
+        ArgumentNullException.ThrowIfNull(condition);
+        return Wrap(container, new ShowWhenNode(condition)).Slot;
+    }
+
+    /// <summary>
+    /// Adds <paramref name="amount"/> to <paramref name="key"/>'s tally on the page where the content is drawn in full: on
+    /// the page of its last part, if it splits (spec CO-06). A page component or a page condition reads a page's tally, and
+    /// the tally of the pages before it, from <see cref="PageInfo"/>, as a running subtotal does. Keys compare ordinally,
+    /// and amounts add up exactly. A condition around the tally, or right inside it, hides its amount with its content; a
+    /// condition deeper inside, under another container, hides only the content. A tally adds no name to element paths.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="key">The tally's key: not empty or blank.</param>
+    /// <param name="amount">The amount.</param>
+    /// <returns>The container of the content.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="key"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="key"/> is empty or blank.</exception>
+    public static IContainer Tally(this IContainer container, string key, decimal amount)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(key);
+        return Wrap(container, new TallyNode(key, amount)).Slot;
+    }
+
+    /// <summary>
+    /// Composes a reusable block here, at the call, as if its content had been written in its place (spec CO-02).
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="component">The block.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="component"/> is null.</exception>
+    public static void Component(this IContainer container, IComponent component)
+    {
+        _ = ContainerSlot.Of(container);
+        ArgumentNullException.ThrowIfNull(component);
+        component.Compose(container);
+    }
+
+    /// <summary>
+    /// Places a block that is composed again for every page it stands on (spec CO-03). In the flow of the content, it is
+    /// kept on one page: if it doesn't fit, it moves to the next page whole.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="component">The block.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="component"/> is null.</exception>
+    public static void Component(this IContainer container, IPageComponent component)
+    {
+        var slot = ContainerSlot.Of(container);
+        ArgumentNullException.ThrowIfNull(component);
+        slot.Set(new PageComponentNode(component));
+    }
 
     /// <summary>The text style everything inside inherits, over the one inherited from outside.</summary>
     /// <param name="container">The container to fill.</param>

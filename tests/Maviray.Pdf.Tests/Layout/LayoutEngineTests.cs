@@ -1,3 +1,4 @@
+using Maviray.Pdf.Drawing;
 using Maviray.Pdf.Layout;
 using Maviray.Pdf.Tests.Drawing;
 using Maviray.Pdf.Writer;
@@ -222,6 +223,135 @@ public sealed class LayoutEngineTests
         Assert.True(double.IsNaN(error.AvailableWidth) && double.IsNaN(error.AvailableHeight));
         Assert.Equal("Document: the page count keeps changing the layout: the passes ended with 2, 1 and 2 pages.", error.Message);
     }
+
+    // A footer hidden on the last page only gives that page room, so the second layout pass ends where the first did
+    // (spec CO-04): with a header of 10 and the footer of 22, 7 blocks fit a page, so 16 take three.
+    [Fact]
+    public void AFooterHiddenOnTheLastPageSettlesInTwoPasses()
+    {
+        var probe = new PageProbe("Probe", page => page.IsLast ? 0 : 22);
+
+        var count = LayoutEngine.Generate([InfoSet(Blocks(16), Head(), probe)], new RecordingCanvas());
+
+        Assert.Equal(3, count);
+        Assert.Equal(6, probe.Shown.Count(shown => !shown.Render));
+        Assert.Equal([(1, 3, true, false, true), (2, 3, false, false, true), (3, 3, false, true, true)], probe.Shown.Where(shown => shown.Render));
+    }
+
+    [Fact]
+    public void IsLastComesFromThePassBefore()
+    {
+        var probe = new PageProbe("Probe", page => page.IsLast ? 0 : 22);
+
+        LayoutEngine.Generate([InfoSet(Blocks(16), Head(), probe)], new RecordingCanvas());
+
+        Assert.Equal([(1, 1, true, false, false), (2, 2, false, false, false), (3, 3, false, false, false)], probe.Shown[..3]);
+    }
+
+    // The first pass shows each page its own number, so page 1 gets the short header and 7 blocks, and each later page
+    // the tall one and 3: four pages. The second shows 4 everywhere, so 3 blocks a page: six. The third ends where the
+    // second did.
+    [Fact]
+    public void AConditionOnTheCountSettlesInThreePasses()
+    {
+        var probe = new PageProbe("Probe", page => page.Count >= 2 ? 400 : 10);
+
+        var count = LayoutEngine.Generate([InfoSet(Blocks(16), probe, Foot())], new RecordingCanvas());
+
+        Assert.Equal(6, count);
+        Assert.Equal(16, probe.Shown.Count(shown => !shown.Render));
+        Assert.Equal(Enumerable.Range(1, 6).Select(n => (n, 6, n == 1, n == 6, true)), probe.Shown.Where(shown => shown.Render));
+    }
+
+    // Seven blocks fit a page without the footer. With it, on the page the pass before ended on, one block moves on, and
+    // the next pass, with that page no longer last, fits them all again.
+    [Fact]
+    public void AFooterOnlyOnTheLastPageNeverSettles()
+    {
+        var probe = new PageProbe("Probe", page => page.IsLast ? 100 : 0);
+
+        var error = Assert.Throws<LayoutException>(() => LayoutEngine.Generate([InfoSet(Blocks(7), null, probe)], new RecordingCanvas()));
+
+        Assert.Equal("Document: the page count keeps changing the layout: the passes ended with 1, 2, 1 and 2 pages.", error.Message);
+        Assert.Equal(6, probe.Shown.Count);
+        Assert.DoesNotContain(probe.Shown, shown => shown.Render);
+    }
+
+    // The first set swings between one page and two, and the second, whose header is tall only on page 2, between two
+    // and one, so the count stays 3.
+    [Fact]
+    public void ASetWhoseLastPageSwingsIsNamed()
+    {
+        var first = InfoSet(Blocks(7), null, new PageProbe("Last", page => page.IsLast ? 100 : 0));
+        var second = InfoSet(Blocks(5), new PageProbe("Second", page => page.Number == 2 ? 400 : 10), null);
+
+        var error = Assert.Throws<LayoutException>(() => LayoutEngine.Generate([first, second], new RecordingCanvas()));
+
+        Assert.Equal("Document: the last page of page set 1 keeps changing the layout: the passes ended it on pages 1, 2, 1 and 2.", error.Message);
+    }
+
+    [Fact]
+    public void TheCanvasOpensOnlyAfterThePassesSettle()
+    {
+        var opened = 0;
+        ICanvas Open()
+        {
+            opened++;
+            return new RecordingCanvas();
+        }
+
+        Assert.Throws<LayoutException>(() => LayoutEngine.Generate([InfoSet(Blocks(7), null, new PageProbe("Probe", page => page.IsLast ? 100 : 0))], Open));
+        Assert.Equal(0, opened);
+
+        LayoutEngine.Generate([InfoSet(Blocks(16), Head(), new PageProbe("Probe", page => page.IsLast ? 0 : 22))], Open);
+        Assert.Equal(1, opened);
+    }
+
+    // Each page is told its own tally and the tally before it from the pass before (spec CO-04): 7 blocks fit a page, so
+    // 16 give 7, 7 and 2.
+    [Fact]
+    public void ATallyComesFromThePassBefore()
+    {
+        var probe = new TallyProbe("Probe", "n", _ => 10);
+
+        var count = LayoutEngine.Generate([InfoSet(Tallied(16), Head(), probe)], new RecordingCanvas());
+
+        Assert.Equal(3, count);
+        Assert.Equal(6, probe.Shown.Count(shown => !shown.Render));
+        Assert.Equal([(1, 0m, 0m, false), (2, 0m, 0m, false), (3, 0m, 0m, false)], probe.Shown[..3]);
+        Assert.Equal([(1, 7m, 0m, true), (2, 7m, 7m, true), (3, 2m, 14m, true)], probe.Shown.Where(shown => shown.Render));
+    }
+
+    // A footer that grows when its page's tally is 7 leaves room for 6 blocks, which makes the tally 6, which shrinks it.
+    [Fact]
+    public void ATallyThatKeepsChangingTheLayoutIsNamed()
+    {
+        var probe = new TallyProbe("Probe", "n", page => page.Tally("n") == 7 ? 100 : 10);
+
+        var error = Assert.Throws<LayoutException>(() => LayoutEngine.Generate([InfoSet(Tallied(16), Head(), probe)], new RecordingCanvas()));
+
+        Assert.Equal("Document: the tally 'n' of page 1 keeps changing the layout: the passes ended it at 7, 6, 7 and 6.", error.Message);
+    }
+
+    [Fact]
+    public void ATallyOverflowingBeforeAPageIsNamed()
+    {
+        var probe = new TallyProbe("Probe", "n", _ => 10);
+
+        var error = Assert.Throws<LayoutException>(() => LayoutEngine.Generate([InfoSet(Tallied(3, 700, decimal.MaxValue), Head(), probe)], new RecordingCanvas()));
+
+        Assert.Equal("Document: the tally 'n' overflows a decimal before page 3.", error.Message);
+    }
+
+    private static TestStack Tallied(int count, double height = 100, decimal amount = 1) =>
+        new("Stack", Enumerable.Range(1, count).Select(i => new TallyBlock($"Block {i}", height, "n", amount)));
+
+    private static PageSet InfoSet(Element content, Element? header, Element? footer) =>
+        new(Width, Height, Margins, null, header, content, footer, usesPageInfo: true);
+
+    private static FixedBlock Head() => new("Head", 495, 10, Grey);
+
+    private static FixedBlock Foot() => new("Foot", 495, 10, Grey);
 
     private static PageSet Set(Element content, Element? header = null, Element? footer = null, RgbColor? background = null) =>
         new(Width, Height, Margins, background, header ?? new FixedBlock("Head", 495, 10, Grey), content, footer ?? new FixedBlock("Foot", 495, 10, Grey));

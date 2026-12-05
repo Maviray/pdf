@@ -24,6 +24,9 @@ public sealed class EInvoiceGateTests
         @"^ *(\d+) +(\S.*, Los \d{3}) +([\d,]+) *([^\s\d]+) +([\d.]+,\d\d) *€ +(\d+) *% +([\d.]+,\d\d) *€ *\r?$",
         RegexOptions.CultureInvariant | RegexOptions.Multiline);
 
+    // A subtotal row, Zwischensumme or Übertrag, as pdftotext's physical layout writes it (CO-11).
+    private static readonly Regex SubtotalLine = new(@"^ *(Zwischensumme|Übertrag) +([\d.]+,\d\d) *€ *\r?$", RegexOptions.CultureInvariant | RegexOptions.Multiline);
+
     // The codes of the units, written here again, so the test doesn't take them from the code that writes the XML.
     private static readonly Dictionary<string, string> UnitCodes = new(StringComparer.Ordinal)
     {
@@ -60,6 +63,7 @@ public sealed class EInvoiceGateTests
         // 4. That XML says what the pages print.
         CheckHeader(root, pages[0], invoice.Bank);
         CheckItems(root, pages);
+        CheckSubtotals(root, pages);
         CheckTotals(root, pages[^1], invoice.Bank);
         Assert.All(pages.Skip(1).SkipLast(1), page => Assert.Empty(OtherLines(page, invoice.Bank)));
 
@@ -141,6 +145,37 @@ public sealed class EInvoiceGateTests
         Assert.Equal(lines, printed);
     }
 
+    // The subtotal rows print the sums of the XML's line totals over the positions printed so far: every page but the first
+    // starts with the pages before, and every page but the last ends with the pages through it (CO-11).
+    private static void CheckSubtotals(XElement root, IReadOnlyList<string> pages)
+    {
+        var amounts = root.Descendants(Ram + "IncludedSupplyChainTradeLineItem")
+            .ToDictionary(line => Text(line, "LineID"), line => Number(line, "LineTotalAmount"), StringComparer.Ordinal);
+        var sums = new List<decimal>();
+        var sum = 0m;
+        foreach (var page in pages)
+        {
+            sum += ItemLine.Matches(page).Sum(match => amounts[match.Groups[1].Value]);
+            sums.Add(sum);
+        }
+
+        for (var n = 1; n <= pages.Count; n++)
+        {
+            List<(string Label, string Amount)> expected = [];
+            if (n > 1)
+            {
+                expected.Add(("Übertrag", InvoiceAmounts.Format(sums[n - 2])));
+            }
+
+            if (n < pages.Count)
+            {
+                expected.Add(("Zwischensumme", InvoiceAmounts.Format(sums[n - 1])));
+            }
+
+            Assert.Equal(expected, SubtotalLine.Matches(pages[n - 1]).Select(match => (match.Groups[1].Value, match.Groups[2].Value + " €")));
+        }
+    }
+
     // The totals are printed, in their order, and no other line is beside them.
     private static void CheckTotals(XElement root, string page, string footer)
     {
@@ -162,9 +197,9 @@ public sealed class EInvoiceGateTests
         Assert.Equal(Number(sums, "GrandTotalAmount"), Number(sums, "TaxBasisTotalAmount") + Number(sums, "TaxTotalAmount"));
     }
 
-    // What stands between the header's date and the footer and is neither the items' headings nor an item, without its
-    // spaces, which the layout mode may drop. The headings are the table's header row, below the addresses on page 1
-    // (TB-10).
+    // What stands between the header's date and the footer and is neither the items' headings, nor an item, nor a subtotal
+    // row, without its spaces, which the layout mode may drop. The headings are the table's header row, below the
+    // addresses on page 1 (TB-10). CheckSubtotals checks the subtotal rows.
     private static IEnumerable<string> OtherLines(string page, string footer)
     {
         var lines = page.Split('\n').Select(line => line.Trim()).ToList();
@@ -172,7 +207,7 @@ public sealed class EInvoiceGateTests
         var last = lines.FindIndex(line => line.StartsWith(footer, StringComparison.Ordinal));
         Assert.True(first > 0 && last > first, "The page has no date or no footer.");
         return lines[first..last]
-            .Where(line => line.Length > 0 && !line.StartsWith("Pos.", StringComparison.Ordinal) && !ItemLine.IsMatch(line))
+            .Where(line => line.Length > 0 && !line.StartsWith("Pos.", StringComparison.Ordinal) && !ItemLine.IsMatch(line) && !SubtotalLine.IsMatch(line))
             .Select(Packed);
     }
 

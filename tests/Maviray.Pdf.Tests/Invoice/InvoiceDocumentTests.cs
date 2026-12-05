@@ -6,13 +6,15 @@ namespace Maviray.Pdf.Tests.Invoice;
 // The driving invoice's data and amounts (L-17), before the gate checks the document they make.
 public sealed class InvoiceDocumentTests
 {
-    // 392 items put 37 on page 10. Below them the totals' first line fits, but not all four, so they move to page 11
-    // whole (TB-10).
+    // 402 items put 37 on page 10. Below them and the page's Zwischensumme the totals' first line fits, but not all four, so
+    // they move to page 11 whole (TB-10). Page 10 then isn't the last page, so it keeps its Zwischensumme, and page 11,
+    // without the table, has no Übertrag (P2.18 plan, ruling 5).
     [Fact]
     public void TheTotalsMoveToTheNextPageWhole()
     {
         var seen = new List<Diagnostic>();
-        var bytes = InvoiceDocument.Create(InvoiceSample.Create(392), new FontRegistry().RegisterNotoSans(), onDiagnostic: seen.Add).ToBytes();
+        var invoice = InvoiceSample.Create(402);
+        var bytes = InvoiceDocument.Create(invoice, new FontRegistry().RegisterNotoSans(), onDiagnostic: seen.Add).ToBytes();
         var path = GeneratedFiles.Save(bytes);
 
         var pages = Poppler.ExtractText(path, physicalLayout: true).Split('\f');
@@ -23,6 +25,10 @@ public sealed class InvoiceDocumentTests
             label => Assert.Contains(label, pages[10], StringComparison.Ordinal));
         Assert.DoesNotContain(", Los ", pages[10], StringComparison.Ordinal);
         Assert.DoesNotContain("Nettobetrag", pages[9], StringComparison.Ordinal);
+        Assert.Equal(37, pages[9].Split(", Los ").Length - 1);
+        var subtotal = pages[9].Split('\n').Single(line => line.Contains("Zwischensumme", StringComparison.Ordinal));
+        Assert.Equal("Zwischensumme" + InvoiceAmounts.Format(invoice.Net).Replace(" ", "", StringComparison.Ordinal), subtotal.Trim().Replace(" ", "", StringComparison.Ordinal));
+        Assert.DoesNotContain("Übertrag", pages[10], StringComparison.Ordinal);
         Assert.Empty(seen);
     }
 

@@ -7,8 +7,9 @@ namespace Maviray.Pdf.Tests.Invoice;
 
 /// <summary>
 /// What L-17 checks on the driving invoice's file, with TB-10's checks of the table's headings and IM-11's of its logo.
-/// The plain invoice's gate and the e-invoice's (E-10) both do. Keep it in step with <c>docs/qa/checklists/viewer-check.md</c>: it pins the items
-/// on each page and the totals the checklist states.
+/// The plain invoice's gate and the e-invoice's (E-10) both do, with CO-11's checks of the subtotal rows. Keep it in step
+/// with <c>docs/qa/checklists/viewer-check.md</c>: it pins the items on each page, the subtotals and the totals the
+/// checklist states.
 /// </summary>
 internal static class InvoiceChecks
 {
@@ -24,9 +25,20 @@ internal static class InvoiceChecks
     // The device pixels page 1's check compares: those that map to a logo pixel inside a uniform 5 × 5 neighbourhood.
     private const int LogoPixelsCompared = 7356;
 
+    // Less than the pitch of the items, 2 pt above each line of 9 pt Noto Sans: a hidden subtotal row that left a gap would
+    // leave at least this much (P2.18 plan, ruling 3).
+    private const double ItemRow = 14;
+
     // Each page's first and last item, as the checklist states them.
     private static readonly (int First, int Last)[] PageItems =
-        [(1, 35), (36, 75), (76, 115), (116, 155), (156, 195), (196, 235), (236, 275), (276, 315), (316, 355), (356, 385)];
+        [(1, 37), (38, 78), (79, 119), (120, 160), (161, 201), (202, 242), (243, 283), (284, 324), (325, 365), (366, 385)];
+
+    // Each page's Zwischensumme, but the last's, as the checklist states them. Page n + 1 carries page n's as Übertrag.
+    private static readonly string[] Subtotals =
+        ["12.111,00 €", "24.679,20 €", "37.616,00 €", "50.167,20 €", "62.902,00 €", "75.608,50 €", "90.861,30 €", "103.438,60 €", "116.019,40 €"];
+
+    // A subtotal row as pdftotext's physical layout writes it, which may drop the space before the euro sign.
+    private static readonly Regex SubtotalLine = new(@"^ *(Zwischensumme|Übertrag) +([\d.]+,\d\d) *€ *\r?$", RegexOptions.CultureInvariant | RegexOptions.Multiline);
 
     // The totals on page 10, as the checklist states them.
     private static readonly string[] Totals =
@@ -80,7 +92,7 @@ internal static class InvoiceChecks
             from = at + item.Description.Length;
         }
 
-        var lots = pages.Select(page => Lot.Matches(page).Select(match => int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture)).ToList());
+        var lots = pages.Select(page => Lot.Matches(page).Select(match => int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture)).ToList()).ToList();
         Assert.Equal(PageItems, lots.Select(page => (page[0], page[^1])));
         Assert.All(Totals, total => Assert.Contains(total, pages[^1], StringComparison.Ordinal));
         Assert.Contains(InvoiceAmounts.Format(invoice.Gross), pages[^1], StringComparison.Ordinal);
@@ -120,6 +132,10 @@ internal static class InvoiceChecks
         // 7. The logo (IM-11): the same image and soft mask on every page, each page with its transparency group, and
         //    nothing outside its box. Each gate compares it with Pillow's reading at its end (CheckLogoAgainstPillow).
         CheckLogo(path, renders);
+
+        // 8. The subtotal rows (CO-11): every page but the last ends its items with the sum so far, and every page but the
+        //    first starts them, below the headings, with the sum of the pages before. The sums come from the data.
+        CheckSubtotals(path, pages, lots, invoice);
 
         return pages;
     }
@@ -176,6 +192,75 @@ internal static class InvoiceChecks
 
         Assert.True(failures.Count == 0, $"{failures.Count} of the logo's pixels differ. The first: {string.Join(" | ", failures.Take(5))}");
         Assert.Equal(LogoPixelsCompared, compared);
+    }
+
+    // CO-11's checks of the two rows (P2.18 plan, ruling 3).
+    private static void CheckSubtotals(string path, IReadOnlyList<string> pages, IReadOnlyList<List<int>> lots, InvoiceData invoice)
+    {
+        // Each page's sum, from the data: every item up to the last one printed on that page.
+        var sums = lots.Select(page => invoice.Items.Where(item => item.Position <= page[^1]).Sum(item => item.Net)).ToList();
+        Assert.Equal(Subtotals, sums.Take(Pages - 1).Select(InvoiceAmounts.Format));
+
+        for (var n = 1; n <= Pages; n++)
+        {
+            var page = pages[n - 1];
+            var rows = SubtotalLine.Matches(page).Select(match => (Label: match.Groups[1].Value, Amount: match.Groups[2].Value + " €", At: match.Index)).ToList();
+            List<(string Label, string Amount)> expected = [];
+            if (n > 1)
+            {
+                expected.Add(("Übertrag", Subtotals[n - 2]));
+            }
+
+            if (n < Pages)
+            {
+                expected.Add(("Zwischensumme", Subtotals[n - 1]));
+            }
+
+            Assert.Equal(expected, rows.Select(row => (row.Label, row.Amount)));
+            foreach (var row in rows)
+            {
+                var (after, before) = row.Label == "Übertrag"
+                    ? (HeadingLine.Match(page).Index, page.IndexOf(", Los ", StringComparison.Ordinal))
+                    : (page.LastIndexOf(", Los ", StringComparison.Ordinal), page.IndexOf(invoice.Bank, StringComparison.Ordinal));
+                Assert.True(row.At > after && row.At < before, $"Page {n}'s {row.Label} stands out of its place.");
+            }
+        }
+
+        // The last Übertrag and the last page's items make the net amount that page prints.
+        var carried = decimal.Parse(Subtotals[^1].Replace(" €", "", StringComparison.Ordinal).Replace(".", "", StringComparison.Ordinal).Replace(',', '.'), CultureInfo.InvariantCulture);
+        Assert.Equal(invoice.Net, carried + invoice.Items.Where(item => item.Position >= lots[^1][0]).Sum(item => item.Net));
+        var net = pages[^1].Split('\n').Single(line => line.Contains("Nettobetrag", StringComparison.Ordinal));
+        Assert.Equal("Nettobetrag" + InvoiceAmounts.Format(invoice.Net).Replace(" ", "", StringComparison.Ordinal), net.Trim().Replace(" ", "", StringComparison.Ordinal));
+
+        for (var n = 1; n <= Pages; n++)
+        {
+            var words = Poppler.Words(path, n);
+
+            // Each row's amount ends where the items' amounts end, the rightmost on the page.
+            var euros = words.Where(word => word.Text == "€").ToList();
+            var right = euros.Max(word => word.XMax);
+            foreach (var label in words.Where(word => word.Text is "Zwischensumme" or "Übertrag"))
+            {
+                var euro = euros.Single(word => Math.Abs(word.YMin - label.YMin) < 1);
+                Assert.True(Math.Abs(euro.XMax - right) <= 0.5, $"Page {n}'s {label.Text} ends at {euro.XMax}, its items' amounts at {right}.");
+            }
+
+            // A hidden row leaves no gap: page 1's first item right below the headings, and page 10's totals right below its
+            // last item.
+            if (n == 1)
+            {
+                var headings = words.Single(word => word.Text == "Pos.");
+                var first = words.Where(word => word.YMin > headings.YMax).MinBy(word => word.YMin)!;
+                Assert.True(first.YMin - headings.YMax < ItemRow, $"Page 1's first item starts {first.YMin - headings.YMax} pt below the headings.");
+            }
+
+            if (n == Pages)
+            {
+                var item = words.Where(word => word.Text == "Los").MaxBy(word => word.YMax)!;
+                var totals = words.Single(word => word.Text == "Nettobetrag");
+                Assert.True(totals.YMin - item.YMax < ItemRow, $"Page {Pages}'s totals start {totals.YMin - item.YMax} pt below its last item.");
+            }
+        }
     }
 
     // The logo's checks that need no Python (P2.14 plan, rulings 3 and 4).

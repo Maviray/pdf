@@ -73,14 +73,19 @@ static class Maviray.Pdf.ContainerExtensions
   static Maviray.Pdf.IContainer PaddingVertical(this Maviray.Pdf.IContainer container, double vertical, Maviray.Pdf.Unit unit)
   static Maviray.Pdf.IContainer RequireSpace(this Maviray.Pdf.IContainer container, double height)
   static Maviray.Pdf.IContainer RequireSpace(this Maviray.Pdf.IContainer container, double height, Maviray.Pdf.Unit unit)
+  static Maviray.Pdf.IContainer ShowWhen(this Maviray.Pdf.IContainer container, System.Func<Maviray.Pdf.PageInfo, bool> condition)
+  static Maviray.Pdf.IContainer Tally(this Maviray.Pdf.IContainer container, string key, decimal amount)
   static Maviray.Pdf.IContainer Width(this Maviray.Pdf.IContainer container, double width)
   static Maviray.Pdf.IContainer Width(this Maviray.Pdf.IContainer container, double width, Maviray.Pdf.Unit unit)
   static Maviray.Pdf.TextSpanBuilder Text(this Maviray.Pdf.IContainer container, string text)
   static void Column(this Maviray.Pdf.IContainer container, System.Action<Maviray.Pdf.ColumnBuilder> compose)
+  static void Component(this Maviray.Pdf.IContainer container, Maviray.Pdf.IComponent component)
+  static void Component(this Maviray.Pdf.IContainer container, Maviray.Pdf.IPageComponent component)
   static void HorizontalLine(this Maviray.Pdf.IContainer container, double thickness, Maviray.Pdf.Color color)
   static void HorizontalLine(this Maviray.Pdf.IContainer container, double thickness, Maviray.Pdf.Unit unit, Maviray.Pdf.Color color)
   static void Image(this Maviray.Pdf.IContainer container, byte[] data, Maviray.Pdf.ImageFit fit = Maviray.Pdf.ImageFit.Width)
   static void Image(this Maviray.Pdf.IContainer container, string path, Maviray.Pdf.ImageFit fit = Maviray.Pdf.ImageFit.Width)
+  static void Layers(this Maviray.Pdf.IContainer container, System.Action<Maviray.Pdf.LayersBuilder> layers)
   static void PageBreak(this Maviray.Pdf.IContainer container)
   static void Row(this Maviray.Pdf.IContainer container, System.Action<Maviray.Pdf.RowBuilder> compose)
   static void Table(this Maviray.Pdf.IContainer container, System.Action<Maviray.Pdf.TableBuilder> compose)
@@ -125,11 +130,18 @@ enum Maviray.Pdf.FontWeight : int
   Normal = 400
   SemiBold = 600
   Thin = 100
+interface Maviray.Pdf.IComponent
+  void Compose(Maviray.Pdf.IContainer container)
 interface Maviray.Pdf.IContainer
+interface Maviray.Pdf.IPageComponent
+  void Compose(Maviray.Pdf.IContainer container, Maviray.Pdf.PageInfo page)
 enum Maviray.Pdf.ImageFit : int
   Contain = 1
   Stretch = 2
   Width = 0
+sealed class Maviray.Pdf.LayersBuilder
+  Maviray.Pdf.IContainer Layer()
+  Maviray.Pdf.IContainer Main()
 sealed class Maviray.Pdf.LayoutException : System.Exception, System.Runtime.Serialization.ISerializable
   .ctor()
   .ctor(string message)
@@ -167,6 +179,13 @@ sealed class Maviray.Pdf.PageBuilder
   Maviray.Pdf.PageBuilder MarginVertical(double vertical, Maviray.Pdf.Unit unit)
   Maviray.Pdf.PageBuilder Size(Maviray.Pdf.PageSize size)
   Maviray.Pdf.PageBuilder Size(double width, double height, Maviray.Pdf.Unit unit = Maviray.Pdf.Unit.Point)
+sealed class Maviray.Pdf.PageInfo
+  bool IsFirst { get; }
+  bool IsLast { get; }
+  decimal Tally(string key)
+  decimal TallyBefore(string key)
+  int Count { get; }
+  int Number { get; }
 readonly struct Maviray.Pdf.PageSize
   Maviray.Pdf.PageSize Landscape()
   double Height { get; }
