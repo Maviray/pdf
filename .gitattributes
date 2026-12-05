@@ -39,6 +39,10 @@ tests/Maviray.Pdf.Tests/Fuzz/Corpus/** binary
 # so it keeps LF line endings on every platform.
 src/Maviray.Pdf.Fonts.Default/Fonts/OFL.txt text eol=lf
 
+# The DejaVu licence beside the test font (P2.20 plan, ruling 10) is kept as the DejaVu project distributes it, and
+# its checksum is pinned in a test.
+tests/Maviray.Pdf.Tests/Fonts/DejaVu/LICENSE text eol=lf
+
 # The Unicode licence is kept exactly as unicode.org distributes it, and its checksum is pinned in a test.
 tests/Maviray.Pdf.Tests/Text/Unicode/Data/16.0.0/license.txt text eol=lf
 

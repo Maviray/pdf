@@ -13,6 +13,7 @@ namespace Maviray.Pdf.Elements;
 /// <param name="Strikethrough">Whether it is struck through.</param>
 /// <param name="LetterSpacing">The letter spacing in em.</param>
 /// <param name="LineHeight">The line height as a multiple of the size, or null for the font's normal one.</param>
+/// <param name="Fallbacks">The families a character falls back to, in order (TX-04): none for the built-in default.</param>
 internal sealed record ResolvedTextStyle(
     string Family,
     double Size,
@@ -22,11 +23,29 @@ internal sealed record ResolvedTextStyle(
     bool Underline,
     bool Strikethrough,
     double LetterSpacing,
-    double? LineHeight)
+    double? LineHeight,
+    IReadOnlyList<string> Fallbacks)
 {
     /// <summary>The built-in default: Noto Sans, 12 pt, weight 400, upright, black, no decoration, no letter spacing,
     /// and the font's normal line height.</summary>
-    public static ResolvedTextStyle BuiltIn { get; } = new("Noto Sans", 12, 400, false, Color.Black, false, false, 0, null);
+    public static ResolvedTextStyle BuiltIn { get; } = new("Noto Sans", 12, 400, false, Color.Black, false, false, 0, null, []);
+
+    /// <summary>Whether every value is the same, the fallbacks compared name by name rather than as one list object.</summary>
+    public bool Equals(ResolvedTextStyle? other) =>
+        other is not null
+        && string.Equals(Family, other.Family, StringComparison.Ordinal)
+        && Size.Equals(other.Size)
+        && Weight == other.Weight
+        && Italic == other.Italic
+        && Color == other.Color
+        && Underline == other.Underline
+        && Strikethrough == other.Strikethrough
+        && LetterSpacing.Equals(other.LetterSpacing)
+        && Nullable.Equals(LineHeight, other.LineHeight)
+        && Fallbacks.SequenceEqual(other.Fallbacks, StringComparer.Ordinal);
+
+    public override int GetHashCode() =>
+        HashCode.Combine(HashCode.Combine(Family, Size, Weight, Italic, Color), Underline, Strikethrough, LetterSpacing, LineHeight, Fallbacks.Count);
 
     public static ResolvedTextStyle Resolve(TextStyle span, TextStyle element, TextStyle inherited)
     {
@@ -43,6 +62,7 @@ internal sealed record ResolvedTextStyle(
             style.IsUnderlined ?? BuiltIn.Underline,
             style.IsStruckThrough ?? BuiltIn.Strikethrough,
             style.LetterSpacingEm ?? BuiltIn.LetterSpacing,
-            style.LineHeightMultiple ?? BuiltIn.LineHeight);
+            style.LineHeightMultiple ?? BuiltIn.LineHeight,
+            style.Family is null ? BuiltIn.Fallbacks : style.Fallbacks ?? []);
     }
 }
