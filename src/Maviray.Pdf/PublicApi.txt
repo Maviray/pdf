@@ -9,6 +9,20 @@ enum Maviray.Pdf.AttachmentRelationship : int
   Source = 1
   Supplement = 4
   Unspecified = 0
+sealed class Maviray.Pdf.CanvasBuilder
+  Maviray.Pdf.CanvasShape Ellipse(double x, double y, double width, double height)
+  Maviray.Pdf.CanvasShape Line(double x1, double y1, double x2, double y2)
+  Maviray.Pdf.CanvasShape Path(System.Action<Maviray.Pdf.PathBuilder> path)
+  Maviray.Pdf.CanvasShape Rectangle(double x, double y, double width, double height, double cornerRadius = 0)
+  double Height { get; }
+  double Width { get; }
+  void Clip(System.Action<Maviray.Pdf.PathBuilder> path, System.Action<Maviray.Pdf.CanvasBuilder> draw)
+sealed class Maviray.Pdf.CanvasShape
+  Maviray.Pdf.CanvasShape Cap(Maviray.Pdf.LineCap cap)
+  Maviray.Pdf.CanvasShape Dash(params double[] pattern)
+  Maviray.Pdf.CanvasShape Fill(Maviray.Pdf.Color color, double opacity = 1)
+  Maviray.Pdf.CanvasShape Join(Maviray.Pdf.LineJoin join)
+  Maviray.Pdf.CanvasShape Stroke(Maviray.Pdf.Color color, double width = 1, double opacity = 1)
 readonly struct Maviray.Pdf.Color : System.IEquatable<Maviray.Pdf.Color>
   bool Equals(Maviray.Pdf.Color other)
   byte B { get; }
@@ -149,6 +163,14 @@ sealed class Maviray.Pdf.LayoutException : System.Exception, System.Runtime.Seri
   double AvailableHeight { get; }
   double AvailableWidth { get; }
   string ElementPath { get; }
+enum Maviray.Pdf.LineCap : int
+  Butt = 0
+  Round = 1
+  Square = 2
+enum Maviray.Pdf.LineJoin : int
+  Bevel = 2
+  Miter = 0
+  Round = 1
 sealed class Maviray.Pdf.MetadataBuilder
   Maviray.Pdf.MetadataBuilder Author(string author)
   Maviray.Pdf.MetadataBuilder CreationDate(System.DateTimeOffset date)
@@ -195,6 +217,14 @@ readonly struct Maviray.Pdf.PageSize
   static Maviray.Pdf.PageSize A5 { get; }
   static Maviray.Pdf.PageSize Legal { get; }
   static Maviray.Pdf.PageSize Letter { get; }
+sealed class Maviray.Pdf.PathBuilder
+  Maviray.Pdf.PathBuilder Arc(double centerX, double centerY, double radiusX, double radiusY, double startAngle, double sweepAngle)
+  Maviray.Pdf.PathBuilder Close()
+  Maviray.Pdf.PathBuilder CurveTo(double x1, double y1, double x2, double y2, double x, double y)
+  Maviray.Pdf.PathBuilder Ellipse(double x, double y, double width, double height)
+  Maviray.Pdf.PathBuilder LineTo(double x, double y)
+  Maviray.Pdf.PathBuilder MoveTo(double x, double y)
+  Maviray.Pdf.PathBuilder Rectangle(double x, double y, double width, double height, double cornerRadius = 0)
 enum Maviray.Pdf.PdfConformance : int
   None = 0
   PdfA2b = 1
