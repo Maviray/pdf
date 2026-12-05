@@ -1,0 +1,25 @@
+# Release 0.6.0: Text, canvas and rendering checks
+
+**Status:** in progress, updated 2026-12-05.
+
+Release 0.6.0 carries the last part of phase P2 of the [design document](../../design/Maviray.Pdf-Design-Document.md): justified text, widow and orphan control, font fallback, the vector canvas, and the rendering checks that P2's gate asks for. With it, P2 is complete. Work items are GitHub issues in the milestone [v0.6.0](https://github.com/Maviray/pdf/milestone/6).
+
+| Work item | Scope | Status |
+| --- | --- | --- |
+| P2 text, canvas and rendering spec | Design of the rest of P2 and its five work items | Approved, 2026-12-05, in [#106](https://github.com/Maviray/pdf/pull/106). Design: [P2 Text, canvas and rendering checks](specs/2026-12-05-p2-text-canvas-rendering-design.md) |
+| [#107](https://github.com/Maviray/pdf/issues/107) P2.19 | Justified text, widows and orphans | Not started |
+| [#108](https://github.com/Maviray/pdf/issues/108) P2.20 | Font fallback | Not started |
+| [#109](https://github.com/Maviray/pdf/issues/109) P2.21 | Vector canvas | Not started |
+| [#110](https://github.com/Maviray/pdf/issues/110) P2.22 | Rendering checks | Not started |
+| [#111](https://github.com/Maviray/pdf/issues/111) P2.23 | P2 gate | Not started |
+
+Before the release:
+
+- The [viewer check](../../qa/checklists/viewer-check.md) is run on every gate document, the typography and canvas samplers among them. It is the last part of P2's gate (GT-02). The 0.5.0 check is still owed, and a 0.6.0 run covers every 0.5.0 file that kept its hash.
+- `main` is merged into `release/v0.6.0` before its pull request is opened, unless `main` is an ancestor of `develop` by then, because the 0.5.0 release and its back-merge were squash-merged.
+
+## Layout
+
+- `specs/`: designs for this release.
+- `plans/`: the steps for each work item.
+- `execution-logs/`: what happened when a plan was carried out.
