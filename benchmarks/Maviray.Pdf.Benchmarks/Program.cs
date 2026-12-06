@@ -34,8 +34,4 @@ static int Sizes()
     return 0;
 }
 
-static int Benchmarks(string[] args)
-{
-    BenchmarkRunner.Run<ScenarioBenchmarks>(args: args);
-    return 0;
-}
+static int Benchmarks(string[] args) => BenchmarkExitCode.Of(BenchmarkRunner.Run<ScenarioBenchmarks>(args: args));
