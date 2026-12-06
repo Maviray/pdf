@@ -103,7 +103,8 @@ internal static class GlyphLigatures
 
     /// <summary>
     /// The chain of candidate clusters being gathered, and the ligatures formed so far. It is made at a paragraph's first
-    /// candidate, and its buffers are allocated once, when a chain first reaches two clusters.
+    /// candidate. Its buffers grow with its longest chain, from 16 clusters, so a paragraph pays for its longest word,
+    /// not its length (the P3.4 review's Important 1).
     /// </summary>
     private sealed class Chain(IReadOnlyList<TextSpan> spans, PreparedGlyph[] glyphs, int codePointCount)
     {
@@ -121,6 +122,8 @@ internal static class GlyphLigatures
 
         private (int First, int End, int Glyph) _pending;
         private int _length;
+        // How many glyphs the ligatures formed so far take the place of, beside their own.
+        private int _removed;
         private int _span;
         private int _font;
         private bool _endsAtNonJoiner;
@@ -141,18 +144,13 @@ internal static class GlyphLigatures
             }
             else
             {
+                if (_length >= _first.Length)
+                {
+                    Grow();
+                }
+
                 if (_length == 1)
                 {
-                    if (_first.Length == 0)
-                    {
-                        _first = new int[codePointCount];
-                        _end = new int[codePointCount];
-                        _glyph = new int[codePointCount];
-                        _ids = new ushort[codePointCount];
-                        _itemFirst = new int[codePointCount];
-                        _itemSize = new int[codePointCount];
-                    }
-
                     (_first[0], _end[0], _glyph[0]) = _pending;
                 }
 
@@ -183,11 +181,12 @@ internal static class GlyphLigatures
 
             var starts = new int[codePointCount + 1];
             var continues = new bool[codePointCount];
-            var result = new List<PreparedGlyph>(glyphs.Length);
+            var result = new PreparedGlyph[glyphs.Length - _removed];
+            var written = 0;
             var next = 0;
             for (var c = 0; c < codePointCount; c++)
             {
-                starts[c] = result.Count;
+                starts[c] = written;
                 if (next < _formed.Count && c >= _formed[next].ContinueFirst)
                 {
                     continues[c] = true;
@@ -204,12 +203,24 @@ internal static class GlyphLigatures
                         glyph = new PreparedGlyph(formed.Glyph, glyph.CodePoint, formed.Advance) { Ligature = formed.Text };
                     }
 
-                    result.Add(glyph);
+                    result[written++] = glyph;
                 }
             }
 
-            starts[codePointCount] = result.Count;
-            return new LigatedGlyphs(starts, [.. result], continues, [.. _texts!]);
+            starts[codePointCount] = written;
+            return new LigatedGlyphs(starts, result, continues, [.. _texts!]);
+        }
+
+        // Doubles the buffers, from 16 clusters, up to the paragraph's code points.
+        private void Grow()
+        {
+            var size = Math.Min(codePointCount, Math.Max(16, 2 * _first.Length));
+            Array.Resize(ref _first, size);
+            Array.Resize(ref _end, size);
+            Array.Resize(ref _glyph, size);
+            Array.Resize(ref _ids, size);
+            Array.Resize(ref _itemFirst, size);
+            Array.Resize(ref _itemSize, size);
         }
 
         // Each lookup walks the chain once, writing what it leaves behind over what it has read.
@@ -301,6 +312,7 @@ internal static class GlyphLigatures
             _formed ??= [];
             var advance = font.GetAdvanceWidth(ligature) * size / font.UnitsPerEm;
             _formed.Add(new Formed(_glyph[first], _first[first + 1], _end[first + count - 1], ligature, advance, index));
+            _removed += count - 1;
         }
     }
 }

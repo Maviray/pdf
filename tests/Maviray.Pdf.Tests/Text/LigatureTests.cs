@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using Maviray.Pdf.Fonts;
 using Maviray.Pdf.Tests.Fonts;
@@ -304,6 +306,56 @@ public sealed class LigatureTests
         }
     }
 
+    // The P3.4 review's Critical 1: a GSUB whose lookups share one large subtable would make matching try every ligature
+    // at every glyph, in every lookup. It is refused, so the font draws without ligatures, and says why (KL-03).
+    [Fact]
+    public void AGsubThatWouldMatchSlowlyIsIgnored()
+    {
+        var ligatures = Enumerable.Range(0, 400).Select(k => (new[] { F, (ushort)(1000 + k) }, FF)).ToArray();
+        var gsub = new TestLayoutTable()
+            .LookupsSharingOneSubtable(400, 4, 0, TestLayoutBytes.Ligatures(ligatures))
+            .Feature("liga", [.. Enumerable.Range(0, 400).Select(i => (ushort)i)], "latn")
+            .Build();
+        var font = LigatureTestFont.Create(gsub);
+
+        var glyphs = Glyphs(Fill("ff ff", font, double.PositiveInfinity).Lines[0]);
+
+        Assert.Equal(["GSUB"], font.Layout.IgnoredTables);
+        Assert.All(glyphs, glyph => Assert.Equal(0, glyph.Ligature));
+    }
+
+    // The P3.4 review's Important 1: where no ligature forms, ligatures cost a chain's buffers, sized to its longest
+    // chain, not to the text. Where one forms, they cost the arrays it changes, written once. CI runs these in Release.
+    [Fact]
+    public void ParagraphsWithoutLigaturesCostLittleMore()
+    {
+        SkipUnlessOptimized();
+        var text = string.Concat(Enumerable.Repeat("abc ", 2_500));
+
+        var allocated = Allocated(text, ligatures: true) - Allocated(text, ligatures: false);
+
+        Assert.True(allocated < 2_048, $"Ligatures cost {allocated} bytes more over {text.Length} letters, where none forms.");
+    }
+
+    [Fact]
+    public void ALigatureCostsOnlyTheArraysItChanges()
+    {
+        SkipUnlessOptimized();
+        var text = "fi" + string.Concat(Enumerable.Repeat("abc ", 2_500));
+        var count = text.Length;
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var arrays = (new int[count + 1], new bool[count], new PreparedGlyph[count - 1], new bool[count]);
+        var expected = GC.GetAllocatedBytesForCurrentThread() - before;
+        GC.KeepAlive(arrays.Item1);
+        GC.KeepAlive(arrays.Item2);
+        GC.KeepAlive(arrays.Item3);
+        GC.KeepAlive(arrays.Item4);
+
+        var allocated = Allocated(text, ligatures: true) - Allocated(text, ligatures: false);
+
+        Assert.True(allocated < expected + 2_048, $"One ligature cost {allocated} bytes, where its arrays take {expected}.");
+    }
+
     // The ligature's index fits in the glyph records' padding, so they keep their size (ruling 4).
     [Fact]
     public void GlyphRecordsKeepTheirSize()
@@ -326,4 +378,21 @@ public sealed class LigatureTests
             alignment)).Fill(width);
 
     internal static PositionedGlyph[] Glyphs(TextLine line) => [.. line.Runs.SelectMany(run => run.Glyphs)];
+
+    // What preparing the text allocates, after a warm-up.
+    private static long Allocated(string text, bool ligatures)
+    {
+        var paragraph = new Paragraph([new TextSpan(text, LayoutTestFont.Style(font: LigatureTestFont.Font, ligatures: ligatures))]);
+        _ = PreparedParagraph.Prepare(paragraph);
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var prepared = PreparedParagraph.Prepare(paragraph);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        GC.KeepAlive(prepared);
+        return allocated;
+    }
+
+    private static void SkipUnlessOptimized() =>
+        Assert.SkipWhen(
+            typeof(GlyphLigatures).Assembly.GetCustomAttribute<DebuggableAttribute>()?.IsJITOptimizerDisabled == true,
+            "Maviray.Pdf was built without optimization; run the tests with -c Release to measure allocations.");
 }
