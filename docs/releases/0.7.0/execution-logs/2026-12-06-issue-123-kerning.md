@@ -81,4 +81,10 @@ Issue [#123](https://github.com/Maviray/pdf/issues/123). Plan: [2026-12-06-issue
 
     The guard has about 13 MB of headroom on the report.
 - **P3.2's CI record,** which #127 merged before, is added to its log, and #122 is marked merged.
-- **The records** (this commit): this log, the plan, P3.2's log and the release index.
+- **The records** (`fcef9b7`): this log, the plan, P3.2's log and the release index.
+- **CI** on pull request [#128](https://github.com/Maviray/pdf/pull/128):
+
+  | Run | Commit | Result |
+  | --- | --- | --- |
+  | [47673078173](https://github.com/Maviray/pdf/actions/runs/47673078173) | `fcef9b7` | Build passed: 2,766 of 2,766, 350 of 350 without ICU, and the allocation guard within its ceilings, the report at 133,136,152 bytes |
+  | [47673078238](https://github.com/Maviray/pdf/actions/runs/47673078238) | `fcef9b7` | Fuzz passed: `font`, `jpeg` and `png` each an hour, from 16:26 to 17:27 UTC, with no finding |
