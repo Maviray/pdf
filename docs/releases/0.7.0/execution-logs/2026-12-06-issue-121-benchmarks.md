@@ -36,6 +36,7 @@ The maintainer approved the plan on 2026-12-06. The branch `feature/121-benchmar
     | --- | --- | --- |
     | [47646590954](https://github.com/Maviray/pdf/actions/runs/47646590954) | `2922e77` | The suite passed 2,578 of 2,578. The guard failed, as planned, with no ceilings, giving the figures: invoice 1,147,776, report 133,034,576, table 300,257,784 and catalogue 617,564,576 bytes. The step without ICU was skipped, after the guard's |
     | [47647078780](https://github.com/Maviray/pdf/actions/runs/47647078780) | `5e9d4f8`, the ceilings | Passed: 2,578 of 2,578, the guard within its ceilings with the same figures within 0.02%, and 331 of 331 without ICU |
+    | [47649871646](https://github.com/Maviray/pdf/actions/runs/47649871646) | `07935ea`, with the review's fixes and the records | Passed: 2,579 of 2,579, the guard within its ceilings, and 331 of 331 without ICU |
 
   - **The ceilings** are CI's figures times 1.1, rounded up: invoice 1,262,554, report 146,338,034, table 330,283,563 and catalogue 679,321,034 bytes.
   - **The baseline,** on 0.6.0's engine, took 12 minutes 51 seconds on the maintainer's machine. The library's time, against MigraDoc's:
