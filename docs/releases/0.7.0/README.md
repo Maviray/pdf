@@ -7,7 +7,7 @@ Release 0.7.0 starts phase P3 of the [design document](../../design/Maviray.Pdf-
 | Work item | Scope | Status |
 | --- | --- | --- |
 | P3 kerning, ligatures and benchmarks spec | Design of 0.7.0 and its five work items | Approved, 2026-12-06, in [#120](https://github.com/Maviray/pdf/pull/120). Design: [P3 Kerning, ligatures and benchmarks](specs/2026-12-06-p3-kerning-ligatures-benchmarks-design.md) |
-| [#121](https://github.com/Maviray/pdf/issues/121) P3.1 | Benchmarks | Not started |
+| [#121](https://github.com/Maviray/pdf/issues/121) P3.1 | Benchmarks | In review, 2026-12-06, in [#126](https://github.com/Maviray/pdf/pull/126). Plan: [issue 121](plans/2026-12-06-issue-121-benchmarks.md). Log: [issue 121](execution-logs/2026-12-06-issue-121-benchmarks.md). Guide: [benchmarks](../../qa/guides/benchmarks.md). Baseline: [benchmark run](../../qa/reports/2026-12-06-benchmark-run.md) |
 | [#122](https://github.com/Maviray/pdf/issues/122) P3.2 | OpenType layout tables | Not started |
 | [#123](https://github.com/Maviray/pdf/issues/123) P3.3 | Kerning | Not started |
 | [#124](https://github.com/Maviray/pdf/issues/124) P3.4 | Ligatures | Not started |
