@@ -17,10 +17,11 @@ internal static class GlyphKerning
     /// <param name="codePointFonts">Each code point's font, as an index in its span's fonts, with a sentinel at the end.</param>
     /// <param name="glyphStarts">Where each code point's glyphs start, with the glyph count at the end.</param>
     /// <param name="glyphs">The paragraph's glyphs.</param>
-    /// <returns>For each glyph, the kerning after it in points, 0 for none.</returns>
+    /// <returns>For each glyph, the kerning after it in points, 0 for none; empty when no glyph is kerned, so text that
+    /// doesn't kern allocates nothing more.</returns>
     public static double[] Measure(IReadOnlyList<TextSpan> spans, int[] codePointSpans, int[] codePointFonts, int[] glyphStarts, PreparedGlyph[] glyphs)
     {
-        var kerning = new double[glyphs.Length];
+        double[]? kerning = null;
         var codePointCount = glyphStarts.Length - 1;
         int[]? units = null;
         for (var start = 0; start < codePointCount;)
@@ -46,6 +47,7 @@ internal static class GlyphKerning
                 {
                     if (units[g] != 0)
                     {
+                        kerning ??= new double[glyphs.Length];
                         kerning[g] = units[g] * scale;
                     }
                 }
@@ -54,7 +56,7 @@ internal static class GlyphKerning
             start = end;
         }
 
-        return kerning;
+        return kerning ?? [];
     }
 
     // Adds the run's kerning, in font units, after each of glyphs [first, last).

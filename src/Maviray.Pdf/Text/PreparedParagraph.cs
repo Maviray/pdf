@@ -258,7 +258,7 @@ internal sealed class PreparedParagraph
         var plain = PlainWidth(start, end);
         var lastDrawn = _lastDrawnBefore[Math.Max(start, _contentEnd[end])];
         return lastDrawn >= start
-            ? plain + Math.Min(0, LowestGiveBack(_clusterSpacing[lastDrawn], _clusterKerning[lastDrawn])) + _negativeAfter[lastDrawn + 1]
+            ? plain + Math.Min(0, LowestGiveBack(_clusterSpacing[lastDrawn], ClusterKerning(lastDrawn))) + _negativeAfter[lastDrawn + 1]
             : plain + _negativeAfter[start];
     }
 
@@ -309,7 +309,7 @@ internal sealed class PreparedParagraph
             // KL-02: the cluster before the hyphen keeps its letter spacing, but its kerning pairs with the next line.
             var width = _prefixWidth[end] - _prefixWidth[start] + hyphen.Advance;
             var before = _lastDrawnBefore[end - 1];
-            return _clusterKerning[before] == 0 ? width : width - _clusterKerning[before];
+            return ClusterKerning(before) == 0 ? width : width - ClusterKerning(before);
         }
 
         return PlainWidth(start, end);
@@ -324,7 +324,7 @@ internal sealed class PreparedParagraph
         var width = _prefixWidth[contentEnd] - _prefixWidth[start] - spacing;
 
         // KL-02: the line's last drawn cluster gives back its kerning with the glyph that starts the next line.
-        return lastDrawn >= start && _clusterKerning[lastDrawn] != 0 ? width - _clusterKerning[lastDrawn] : width;
+        return lastDrawn >= start && ClusterKerning(lastDrawn) != 0 ? width - ClusterKerning(lastDrawn) : width;
     }
 
     /// <summary>
@@ -335,6 +335,11 @@ internal sealed class PreparedParagraph
         end > start && end < ClusterCount && _clusterKinds[end - 1] == ClusterKind.SoftHyphen && _lastDrawnBefore[end - 1] >= start;
 
     private int SpanOfCluster(int cluster) => _codePointSpans[_clusterFirst[cluster]];
+
+    // KL-02: the kerning after a glyph, and after a cluster's last glyph. Both arrays are empty when nothing is kerned.
+    private double KerningAfter(int glyph) => _kerningAfter.Length == 0 ? 0 : _kerningAfter[glyph];
+
+    private double ClusterKerning(int cluster) => _clusterKerning.Length == 0 ? 0 : _clusterKerning[cluster];
 
     /// <summary>The cluster that starts at UTF-16 index <paramref name="index"/>, or the cluster count at the text's end.</summary>
     private int ClusterAt(int index)
@@ -429,9 +434,10 @@ internal sealed class PreparedParagraph
 
                     // KL-02: the kerning after a glyph, but after the line's last drawn cluster, which gives it back, and
                     // the cluster before a drawn hyphen, whose kerning pairs with the next line.
-                    if (_kerningAfter[g] != 0 && (g != lastGlyph || (k != lastDrawn && k != beforeHyphen)))
+                    var kerning = KerningAfter(g);
+                    if (kerning != 0 && (g != lastGlyph || (k != lastDrawn && k != beforeHyphen)))
                     {
-                        extra += _kerningAfter[g];
+                        extra += kerning;
                     }
 
                     var codePoint = _glyphs[g].CodePoint;
@@ -704,7 +710,8 @@ internal sealed class PreparedParagraph
         first.Add(codePointCount);
         var kinds = new ClusterKind[count];
         var spacing = new double[count];
-        var kerning = new double[count];
+        var kerned = arrays.KerningAfter.Length > 0;
+        var kerning = kerned ? new double[count] : [];
         var breakBefore = new LineBreakKind[count + 1];
         var prefix = new double[count + 1];
         var lastDrawn = new int[count + 1];
@@ -724,7 +731,7 @@ internal sealed class PreparedParagraph
                     advance += arrays.Glyphs[g].Advance;
 
                     // KL-02: kerning inside the cluster is part of its width; after its last glyph, it is the cluster's.
-                    if (g != lastGlyph && arrays.KerningAfter[g] != 0)
+                    if (kerned && g != lastGlyph && arrays.KerningAfter[g] != 0)
                     {
                         advance += arrays.KerningAfter[g];
                     }
@@ -741,13 +748,18 @@ internal sealed class PreparedParagraph
                 : firstCodePoint == SoftHyphen && !drawn ? ClusterKind.SoftHyphen
                 : ClusterKind.Other;
             spacing[k] = drawn ? spans[arrays.CodePointSpans[first[k]]].Style.LetterSpacing : 0;
-            kerning[k] = drawn ? arrays.KerningAfter[lastGlyph] : 0;
+            if (kerned)
+            {
+                kerning[k] = drawn ? arrays.KerningAfter[lastGlyph] : 0;
+            }
+
+            var clusterKerning = kerned ? kerning[k] : 0;
 
             // TX-02: a space that stretches is a lone U+0020 or U+00A0; a word is a drawn cluster that isn't a space.
             stretchable[k] = drawn && first[k + 1] - first[k] == 1 && firstCodePoint is Space or NoBreakSpace;
             word[k] = drawn && firstCodePoint != Tab && !CharacterProperties.IsSpaceSeparator(firstCodePoint);
             breakBefore[k] = k == 0 ? LineBreakKind.None : breaks[arrays.CodePointStarts[first[k]]];
-            prefix[k + 1] = prefix[k] + (drawn ? Width(advance, spacing[k], kerning[k]) : 0);
+            prefix[k + 1] = prefix[k] + (drawn ? Width(advance, spacing[k], clusterKerning) : 0);
             lastDrawn[k + 1] = drawn ? k : lastDrawn[k];
             contentEnd[k + 1] = kinds[k] is ClusterKind.Break or ClusterKind.HangingSpace ? contentEnd[k] : k + 1;
         }
@@ -761,7 +773,7 @@ internal sealed class PreparedParagraph
         {
             var contribution = prefix[k + 1] - prefix[k];
             negativeSum += Math.Min(0, contribution);
-            lowestSpacing = Math.Min(lowestSpacing, LowestGiveBack(spacing[k], kerning[k]));
+            lowestSpacing = Math.Min(lowestSpacing, LowestGiveBack(spacing[k], kerned ? kerning[k] : 0));
             negativeAfter[k] = negativeSum + lowestSpacing;
         }
 
