@@ -9,6 +9,9 @@ namespace Maviray.Pdf.Benchmarks;
 /// </summary>
 public static class AllocationGuard
 {
+    /// <summary>The guide that says how a ceiling is set, from the repository's root. Every failure points to it.</summary>
+    public const string Guide = "docs/qa/guides/benchmarks.md";
+
     /// <summary>
     /// One line for each scenario over its ceiling or without one, and for each ceiling no scenario has, by name.
     /// </summary>
@@ -56,10 +59,32 @@ public static class AllocationGuard
     }
 
     /// <summary>
+    /// Writes each failure on a line of its own, then where the guide is; nothing when there are none. With
+    /// <paramref name="annotate"/>, as on GitHub Actions, each failure is an error annotation, which the checks show.
+    /// </summary>
+    public static void WriteFailures(IReadOnlyList<string> failures, TextWriter output, bool annotate)
+    {
+        ArgumentNullException.ThrowIfNull(failures);
+        ArgumentNullException.ThrowIfNull(output);
+        if (failures.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var failure in failures)
+        {
+            output.WriteLine((annotate ? "::error title=Allocation guard::" : "Failed: ") + failure);
+        }
+
+        output.WriteLine($"See {Guide} for how a ceiling is set.");
+    }
+
+    /// <summary>
     /// Measures every scenario of the library, prints each figure and every failure to <paramref name="output"/>, and
     /// returns the exit code: 1 when something failed and <paramref name="failOnExcess"/> is set, as in CI, and 0 otherwise.
+    /// <paramref name="annotate"/> writes the failures as GitHub's error annotations.
     /// </summary>
-    public static int Run(string ceilingsPath, TextWriter output, bool failOnExcess)
+    public static int Run(string ceilingsPath, TextWriter output, bool failOnExcess, bool annotate)
     {
         ArgumentNullException.ThrowIfNull(output);
         var ceilings = AllocationCeilings.Read(ceilingsPath);
@@ -73,11 +98,7 @@ public static class AllocationGuard
         }
 
         var failures = Failures(allocated, ceilings);
-        foreach (var failure in failures)
-        {
-            output.WriteLine("Failed: " + failure);
-        }
-
+        WriteFailures(failures, output, annotate);
         return failures.Count > 0 && failOnExcess ? 1 : 0;
     }
 }
