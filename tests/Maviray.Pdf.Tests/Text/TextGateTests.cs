@@ -189,10 +189,6 @@ public sealed class TextGateTests
         Renders.Check(path, "text-gate", Renderer.Poppler, Renderer.Pdfium);
     }
 
-    // At the gate's widths each no-break sequence sits mid-line, where a breakable space of the same advance would give
-    // the same lines. At 100, 130 and 190 points they reach a line's end, and must stay whole. The same prose with
-    // breakable spaces of the same advance, U+0020 for U+00A0 and U+2009 for U+202F, does break inside one at these
-    // widths, so the widths can't miss the sequences.
     // KL-04: the gate's paragraphs with kerning and ligatures off write 0.6.0's gate file, byte for byte; kerned, they
     // write another. The prose holds no ff, fi or fl, so ligatures alone don't change it (P3.4 plan, ruling 9).
     [Fact]
@@ -204,6 +200,10 @@ public sealed class TextGateTests
         Assert.NotEqual(off, GateFile(kerning: true, ligatures: false));
     }
 
+    // At the gate's widths each no-break sequence sits mid-line, where a breakable space of the same advance would give
+    // the same lines. At 100, 130 and 190 points they reach a line's end, and must stay whole. The same prose with
+    // breakable spaces of the same advance, U+0020 for U+00A0 and U+2009 for U+202F, does break inside one at these
+    // widths, so the widths can't miss the sequences.
     [Fact]
     public void NoBreakSpacesKeepTheirNeighboursOnOneLine()
     {

@@ -1,6 +1,7 @@
 using System.Globalization;
 using Maviray.Pdf.Drawing;
 using Maviray.Pdf.Fonts;
+using Maviray.Pdf.Fonts.Layout;
 using Maviray.Pdf.Layout;
 using Maviray.Pdf.Text;
 using Maviray.Pdf.Writer;
@@ -412,7 +413,7 @@ internal sealed class TextElement : Element
                 var font = style.Fonts[f];
                 foreach (var table in font.Layout.IgnoredTables)
                 {
-                    if (IgnoredTableEffect(table, style, font.Layout.LegacyKerning is not null) is { } effect)
+                    if (IgnoredTableEffect(table, style, font.Layout) is { } effect)
                     {
                         sink.FontFeaturesIgnored(font, table, path, page.PageNumber, $"{FontName(font)}'s {table} table can't be read, so {effect}.");
                     }
@@ -422,12 +423,12 @@ internal sealed class TextElement : Element
     }
 
     // What the span's kerning or ligatures lose without the table (KL-03), or null for a table they don't use. Ligatures
-    // skip nothing, so they don't use GDEF (P3.4 plan, ruling 8).
-    private static string? IgnoredTableEffect(string table, SpanStyle style, bool kernsByLegacyTable) => table switch
+    // skip nothing, so they don't use GDEF (P3.4 plan, ruling 8), and kerning uses it only through GPOS's kern lookups.
+    private static string? IgnoredTableEffect(string table, SpanStyle style, FontLayout layout) => table switch
     {
-        "GDEF" when style.Kerning => "its kerning skips no marks",
+        "GDEF" when style.Kerning && layout.KerningLookups.Count > 0 => "its kerning skips no marks",
         "GSUB" when style.Ligatures => "its text has no ligatures",
-        "GPOS" when style.Kerning => kernsByLegacyTable ? "its text is kerned by its kern table" : "its text isn't kerned",
+        "GPOS" when style.Kerning => layout.LegacyKerning is not null ? "its text is kerned by its kern table" : "its text isn't kerned",
         "kern" when style.Kerning => "its text isn't kerned",
         _ => null,
     };

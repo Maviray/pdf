@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Reflection;
 using Maviray.Pdf.Fonts;
 using Maviray.Pdf.Tests.Fonts;
 using Maviray.Pdf.Tests.Fonts.Layout;
@@ -106,6 +108,58 @@ public sealed class KerningTests
 
         Assert.Equal(2, line.Runs.Count);
         Assert.All(Glyphs(line), glyph => Assert.Equal(0, glyph.ExtraAdvance));
+    }
+
+    // P3.3's deferred minor (P3.4 plan, Task 7): a soft hyphen has no glyph, so it resolves to the span's own font, which
+    // maps only the space, A and B. It doesn't end the run of the kerned fallback that draws a and W, so they kern.
+    [Fact]
+    public void AFallbackRunKernsAcrossASoftHyphen()
+    {
+        var style = new SpanStyle(TrueTypeFont.Load(new TestFontBuilder().Build()), 10, fallbacks: [Kerned], kerning: true);
+
+        var line = Assert.Single(PreparedParagraph.Prepare(new Paragraph([new TextSpan("a\u00ADW", style)])).Fill(double.PositiveInfinity).Lines);
+
+        var glyphs = Glyphs(line);
+        Assert.Equal([Letter, W], glyphs.Select(glyph => glyph.GlyphId));
+        Assert.Equal(-1, glyphs[0].ExtraAdvance, 9);
+    }
+
+    // P3.3's deferred minor (P3.4 plan, Task 7): kerning a font with no kerning data allocates nothing, and kerning one
+    // with it allocates only the units and the result. CI runs these in Release, which the package ships.
+    [Fact]
+    public void MeasuringAFontWithoutKerningAllocatesNothing()
+    {
+        SkipUnlessOptimized();
+        var (spans, codePointSpans, codePointFonts, glyphStarts, glyphs) = TwoLetters(LayoutTestFont.Font);
+        _ = GlyphKerning.Measure(spans, codePointSpans, codePointFonts, glyphStarts, glyphs);
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var kerning = GlyphKerning.Measure(spans, codePointSpans, codePointFonts, glyphStarts, glyphs);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Empty(kerning);
+        Assert.Equal(0, allocated);
+    }
+
+    [Fact]
+    public void MeasuringAllocatesOnlyItsArrays()
+    {
+        SkipUnlessOptimized();
+        var (spans, codePointSpans, codePointFonts, glyphStarts, glyphs) = TwoLetters(Kerned);
+        _ = GlyphKerning.Measure(spans, codePointSpans, codePointFonts, glyphStarts, glyphs);
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var kerning = GlyphKerning.Measure(spans, codePointSpans, codePointFonts, glyphStarts, glyphs);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        before = GC.GetAllocatedBytesForCurrentThread();
+        var units = new int[2];
+        var points = new double[2];
+        var expected = GC.GetAllocatedBytesForCurrentThread() - before;
+        GC.KeepAlive(units);
+        GC.KeepAlive(points);
+
+        Assert.Equal(-1, kerning[0], 9);
+        Assert.Equal(expected, allocated);
     }
 
     // A span that doesn't kern lays out exactly as a font without layout tables does.
@@ -243,6 +297,15 @@ public sealed class KerningTests
 
         Assert.Equal(["a", "W\u0131a", "aaaaa", "aa"], layout.Lines.Select(line => layout.Source.Text.Substring(line.Start, line.Length)));
     }
+
+    // a then W, prepared by hand as preparation would, in a span that kerns in font.
+    private static (TextSpan[] Spans, int[] CodePointSpans, int[] CodePointFonts, int[] GlyphStarts, PreparedGlyph[] Glyphs) TwoLetters(TrueTypeFont font) =>
+        ([new TextSpan("aW", LayoutTestFont.Style(font: font, kerning: true))], [0, 0, 0], [0, 0, 0], [0, 1, 2], [new(Letter, 'a', 5), new(W, 'W', 9)]);
+
+    private static void SkipUnlessOptimized() =>
+        Assert.SkipWhen(
+            typeof(GlyphKerning).Assembly.GetCustomAttribute<DebuggableAttribute>()?.IsJITOptimizerDisabled == true,
+            "Maviray.Pdf was built without optimization; run the tests with -c Release to measure allocations.");
 
     internal static TrueTypeFont WithGpos(byte[] subtable) =>
         LayoutTestFont.Create(b => b.Table("GPOS", new TestLayoutTable().Lookup(2, 0, subtable).Feature("kern", [0], "latn").Build()));

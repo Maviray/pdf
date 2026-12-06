@@ -5,10 +5,11 @@ namespace Maviray.Pdf.Text;
 /// <summary>
 /// Kerning (spec KL-02; P3.3 plan, ruling 2): for each glyph of a prepared paragraph, the points added after it. It works
 /// on runs of consecutive code points with one span and one font, in a span that kerns; code points without glyphs don't
-/// end a run. Each of the font's <c>kern</c> lookups walks the run in turn, skipping the glyphs its flags ignore, and
-/// their values add up. A pair's first advance goes after the glyph just before its second glyph, so a mark the lookup
-/// skips stays over its base, and its second advance after the second glyph. A font without those lookups takes its
-/// legacy <c>kern</c> table's value for each pair of adjacent glyphs. Values are summed in font units, then scaled once.
+/// end a run, whatever font they resolved to, so a fallback font's letters kern across a soft hyphen. Each of the font's
+/// <c>kern</c> lookups walks the run in turn, skipping the glyphs its flags ignore, and their values add up. A pair's
+/// first advance goes after the glyph just before its second glyph, so a mark the lookup skips stays over its base, and
+/// its second advance after the second glyph. A font without those lookups takes its legacy <c>kern</c> table's value
+/// for each pair of adjacent glyphs. Values are summed in font units, then scaled once.
 /// </summary>
 internal static class GlyphKerning
 {
@@ -26,10 +27,17 @@ internal static class GlyphKerning
         int[]? units = null;
         for (var start = 0; start < codePointCount;)
         {
+            if (glyphStarts[start] == glyphStarts[start + 1])
+            {
+                start++;
+                continue;
+            }
+
             var span = codePointSpans[start];
             var font = codePointFonts[start];
             var end = start + 1;
-            while (end < codePointCount && codePointSpans[end] == span && codePointFonts[end] == font)
+            while (end < codePointCount
+                && (glyphStarts[end] == glyphStarts[end + 1] || (codePointSpans[end] == span && codePointFonts[end] == font)))
             {
                 end++;
             }
@@ -37,10 +45,12 @@ internal static class GlyphKerning
             var style = spans[span].Style;
             var first = glyphStarts[start];
             var last = glyphStarts[end];
-            if (style.Kerning && last - first > 1)
+            var typeface = style.Fonts[font];
+
+            // A font without kerning data allocates nothing.
+            if (style.Kerning && last - first > 1 && (typeface.Layout.KerningLookups.Count > 0 || typeface.Layout.LegacyKerning is not null))
             {
                 units ??= new int[glyphs.Length];
-                var typeface = style.Fonts[font];
                 Kern(typeface, glyphs, first, last, units);
                 var scale = style.Size / typeface.UnitsPerEm;
                 for (var g = first; g < last; g++)
@@ -65,8 +75,10 @@ internal static class GlyphKerning
         var layout = font.Layout;
         if (layout.KerningLookups.Count > 0)
         {
-            foreach (var lookup in layout.KerningLookups)
+            // By index, so no enumerator is allocated for each run.
+            for (var l = 0; l < layout.KerningLookups.Count; l++)
             {
+                var lookup = layout.KerningLookups[l];
                 var previous = -1;
                 for (var g = first; g < last; g++)
                 {
