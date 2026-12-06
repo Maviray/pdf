@@ -91,7 +91,7 @@ internal static class InvoiceDocument
         });
 
         content.Item().Table(table => Items(table, invoice));
-        content.Item().KeepTogether().PaddingTop(6).BorderTop(0.75, Color.FromHex("#555555")).PaddingTop(4).Column(totals =>
+        content.Item().KeepTogether().PaddingTop(6).BorderTop(0.75, Color.Black).PaddingTop(4).Column(totals =>
         {
             totals.Spacing(2);
             Total(totals, "Nettobetrag", invoice.Net, bold: false);
