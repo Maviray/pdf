@@ -107,6 +107,46 @@ internal static class TestLayoutBytes
     public static byte[] KernClasses(ushort[] coverage, byte[] classDefinition1, byte[] classDefinition2, short[,] advances) =>
         ClassPairs(4, 0, coverage, classDefinition1, classDefinition2, (ushort)advances.GetLength(0), (ushort)advances.GetLength(1), (c1, c2) => ([advances[c1, c2]], []));
 
+    /// <summary>
+    /// A ligature substitution: <paramref name="coverage"/>, as given, and a ligature set for each entry of
+    /// <paramref name="sets"/>, its ligatures in the order given. A ligature's component count is its components'
+    /// length, the first among them.
+    /// </summary>
+    public static byte[] LigatureSets(ushort[] coverage, params (ushort[] Components, ushort Ligature)[][] sets)
+    {
+        var setBytes = sets.Select(set =>
+        {
+            var ligatures = set.Select(l => Words([l.Ligature, (ushort)l.Components.Length, .. l.Components.Skip(1)])).ToList();
+            var position = 2 + (2 * ligatures.Count);
+            var offsets = new List<ushort>();
+            foreach (var ligature in ligatures)
+            {
+                offsets.Add((ushort)position);
+                position += ligature.Length;
+            }
+
+            return (byte[])[.. Words([(ushort)ligatures.Count, .. offsets]), .. ligatures.SelectMany(l => l)];
+        }).ToList();
+        var headerLength = 6 + (2 * sets.Length);
+        var coverageBytes = Coverage(coverage);
+        var setPosition = headerLength + coverageBytes.Length;
+        var setOffsets = new List<ushort>();
+        foreach (var set in setBytes)
+        {
+            setOffsets.Add((ushort)setPosition);
+            setPosition += set.Length;
+        }
+
+        return [.. Words([1, (ushort)headerLength, (ushort)sets.Length, .. setOffsets]), .. coverageBytes, .. setBytes.SelectMany(s => s)];
+    }
+
+    /// <summary>A ligature substitution of <paramref name="ligatures"/>, grouped by first glyph, each group in the order given.</summary>
+    public static byte[] Ligatures(params (ushort[] Components, ushort Ligature)[] ligatures)
+    {
+        var groups = ligatures.GroupBy(l => l.Components[0]).OrderBy(g => g.Key).ToList();
+        return LigatureSets([.. groups.Select(g => g.Key)], [.. groups.Select(g => g.ToArray())]);
+    }
+
     /// <summary>An extension subtable (GSUB type 7, GPOS type 9) of <paramref name="type"/>, with the subtable after it.</summary>
     public static byte[] Extension(ushort type, byte[] subtable) => [.. Words(1, type, 0, 8), .. subtable];
 
