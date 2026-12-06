@@ -16,7 +16,7 @@ Guide: [benchmarks.md](../guides/benchmarks.md). This is P3.1's baseline (spec B
 
 ## Results
 
-Each time is the mean, with its standard deviation. Allocated is the bytes one run allocates, and size is the file's.
+Each time is the mean, with its standard deviation. Allocated is what one run allocates, in BenchmarkDotNet's MB of 1,048,576 bytes, and size is the file's. The last column is BenchmarkDotNet's ratio: the mean of the runs' ratios, so it differs a little from the ratio of the two means.
 
 | Scenario | Maviray.Pdf: time | allocated | size | MigraDoc: time | allocated | size | Time, MigraDoc ÷ Maviray.Pdf |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -31,14 +31,14 @@ Each time is the mean, with its standard deviation. Allocated is the bytes one r
   - run [47646590954](https://github.com/Maviray/pdf/actions/runs/47646590954): invoice 1,147,776, report 133,034,576, table 300,257,784 and catalogue 617,564,576 bytes;
   - the next run, [47647078780](https://github.com/Maviray/pdf/actions/runs/47647078780), measured the same figures within 0.02%.
 
-  BenchmarkDotNet's figures above are the same within rounding.
+  BenchmarkDotNet's figures above, on Windows, are the same within about 0.06%.
 
 ## Where the scenarios differ
 
-- **The report:** MigraDoc has no tally, so its footer has the page fields only, and no running total of words. Its page count is its own.
+- **The report:** MigraDoc has no tally, so its footer has the page fields only, and no running total of words. Its page count is its own: 95 pages, against the library's 100.
 - **The invoice:** MigraDoc sets the two addresses in a table without borders. The library sets them in a row.
-- **The catalogue:** MigraDoc reads images from files, so the PNGs are written to a temporary folder once per process. That time isn't measured.
-- **The table** is the same in both.
+- **The catalogue:** MigraDoc reads images from files, so for this run the PNGs were written to a temporary folder once per process. That time isn't measured. Since `856dece` they are written to `generated-images` in the build output, and only when missing or different.
+- **The table** has the same rows in both. MigraDoc sets them on 97 pages, and the library on 99.
 
 ## Notes
 
