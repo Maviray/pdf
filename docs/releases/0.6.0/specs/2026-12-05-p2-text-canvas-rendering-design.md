@@ -144,6 +144,7 @@ page.Content().Column(column =>
 - **The lines don't change.** A justified fill makes the same lines as a left-aligned fill, and measures the same width. So the measured width still round-trips (T-09).
 - **Infinite width, and a line wider than W:** the line is aligned left. T-10 already puts such a line at offset 0.
 - **Drawing:** each stretchable space is drawn as its glyph, with its share as the extra advance after it in the `TJ` array (T-13). The text therefore copies out with the spaces it has, and no more.
+  *Amended 2026-12-06, during [P2.23](../execution-logs/2026-12-06-issue-111-p2-gate.md):* a widened U+00A0 keeps its glyph, but copies out as U+0020. PDFium, the engine of Chrome's viewer, copies a wide gap beside anything but a U+0020 with a space of its own, so a widened U+00A0 that copied as itself would copy as two spaces. A U+00A0 that isn't widened copies as U+00A0.
 - **Decorations** run across the stretched spaces, as they run across any inner space (T-11).
 
 ### TX-03 Widow and orphan control

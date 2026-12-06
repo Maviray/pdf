@@ -3,8 +3,8 @@ using System.Globalization;
 namespace Maviray.Pdf.Tests.Validation;
 
 /// <summary>
-/// Renders pages with PDFium, through pypdfium2 and <c>pdfium_render.py</c> (spec VR-02). Python counts as installed
-/// only when <c>import pypdfium2</c> succeeds. A missing pypdfium2 skips the check, or fails it when
+/// Renders pages with PDFium, and reads their text, through pypdfium2 and <c>pdfium_render.py</c> (spec VR-02). Python
+/// counts as installed only when <c>import pypdfium2</c> succeeds. A missing pypdfium2 skips the check, or fails it when
 /// <c>MAVIRAY_PDF_REQUIRE_VALIDATORS</c> is <c>true</c>.
 /// </summary>
 internal static class Pdfium
@@ -33,6 +33,22 @@ internal static class Pdfium
         }
 
         return PpmImage.Parse(File.ReadAllBytes(output));
+    }
+
+    /// <summary>
+    /// The text of page <paramref name="page"/>, counted from 1, of the PDF at <paramref name="path"/>, as PDFium reads it:
+    /// what Chrome's viewer copies, with the spaces PDFium generates where it sees a gap. The test fails if PDFium can't
+    /// read it.
+    /// </summary>
+    public static string Text(string path, int page)
+    {
+        var result = ExternalTool.RunFile(Python(), "-I", Script, "text", path, page.ToString(CultureInfo.InvariantCulture));
+        if (result.ExitCode != 0)
+        {
+            Assert.Fail($"PDFium couldn't read the text of page {page} of {path} (exit code {result.ExitCode}):\n{result.StandardError}");
+        }
+
+        return result.StandardOutput;
     }
 
     /// <summary>pypdfium2's version and PDFium's, as they report them, or empty when pypdfium2 isn't installed.</summary>
