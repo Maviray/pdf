@@ -1,3 +1,5 @@
+using Maviray.Pdf.Fonts.Layout;
+
 namespace Maviray.Pdf.Fonts;
 
 /// <summary>
@@ -5,7 +7,7 @@ namespace Maviray.Pdf.Fonts;
 /// F-06). It keeps its own copy of the file. All values are in font units. Loading throws only
 /// <see cref="NotSupportedException"/>, for a font the library can't embed correctly, and
 /// <see cref="InvalidDataException"/>, for a damaged one; once the <c>name</c> table is read, each message starts with
-/// the font's PostScript name.
+/// the font's PostScript name. Its layout tables are read on first use (spec OT-01), so loading reads none of them.
 /// </summary>
 internal sealed class TrueTypeFont
 {
@@ -17,11 +19,13 @@ internal sealed class TrueTypeFont
     private readonly CharacterMap _characterMap;
     private readonly HorizontalMetricsTable _metrics;
     private readonly GlyphLocationTable _locations;
+    private readonly Lazy<FontLayout> _layout;
 
     private TrueTypeFont(byte[] file, TableDirectory directory, NamingTable names)
     {
         _file = file;
         _directory = directory;
+        _layout = new Lazy<FontLayout>(() => FontLayout.Read(this), LazyThreadSafetyMode.ExecutionAndPublication);
         (PostScriptName, FamilyName, SubfamilyName) = (names.PostScriptName, names.FamilyName, names.SubfamilyName);
 
         if (directory.SfntVersion == TableDirectory.CffVersion)
@@ -132,6 +136,12 @@ internal sealed class TrueTypeFont
     public int UnderlinePosition { get; }
 
     public int UnderlineThickness { get; }
+
+    /// <summary>
+    /// The font's layout tables, read on its first use by one thread and then shared (spec OT-01, KL-03; P3.2 plan, ruling
+    /// 13). A damaged table is ignored, and named there; reading never throws for one.
+    /// </summary>
+    public FontLayout Layout => _layout.Value;
 
     /// <summary>The font's own copy of its file, for embedding a font that may not be subset whole (F-11).</summary>
     public ReadOnlyMemory<byte> FileData => _file;

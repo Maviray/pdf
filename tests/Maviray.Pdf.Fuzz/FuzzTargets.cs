@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using Maviray.Pdf.Fonts;
+using Maviray.Pdf.Fonts.Layout;
 using Maviray.Pdf.Imaging;
 
 namespace Maviray.Pdf.Fuzz;
@@ -8,12 +9,15 @@ namespace Maviray.Pdf.Fuzz;
 /// The fuzz targets and their contract (spec IM-09): a file is accepted, or refused with
 /// <see cref="InvalidDataException"/> or <see cref="NotSupportedException"/>, and anything else escapes as a finding.
 /// For an image, accepted means that the call reads it and a one-page document that draws it is written. For a font,
-/// that it loads, every lookup works, and a subset of its glyphs builds. A target tells whether its file was accepted,
+/// that it loads, its layout shapes a fixed text, every lookup works, and a subset of its glyphs builds. A target tells whether its file was accepted,
 /// so the tests can tell an accepted file from a refused one. The test project compiles this file too, so its corpus
 /// replay applies the same contract.
 /// </summary>
 internal static class FuzzTargets
 {
+    // Kerned pairs, ligatures and three scripts, for the font target's layout (P3.2 plan, ruling 15).
+    private const string ShapingText = "AVATAR Toffee Waffle office affluent fjord Ту ТА Τά";
+
     /// <summary>The targets, as the harness and the corpus folders name them.</summary>
     public static IReadOnlyList<string> Names { get; } = ["font", "jpeg", "png"];
 
@@ -68,6 +72,7 @@ internal static class FuzzTargets
     public static bool ExerciseFont(TrueTypeFont font)
     {
         ArgumentNullException.ThrowIfNull(font);
+        ExerciseLayout(font);
         for (var codePoint = 0; codePoint <= 0x2FF; codePoint++)
         {
             _ = font.GetGlyphId(codePoint);
@@ -101,6 +106,85 @@ internal static class FuzzTargets
         }
 
         return font.Embedding != FontEmbedding.Subset || ExerciseSubset(font);
+    }
+
+    /// <summary>
+    /// Applies the font's layout to a fixed text, and to glyphs 0 to 63, as shaping will (spec OT-02; P3.2 plan, ruling
+    /// 15): each ligature lookup at each position, each kerning lookup over each pair its filter doesn't skip, the legacy
+    /// table over each pair, and GDEF's classes for each glyph. Reading the layout never throws for a damaged table. A
+    /// ligature outside the font, or taking no glyph or more than remain or than 16, throws
+    /// <see cref="InvalidOperationException"/>, which is a finding.
+    /// </summary>
+    /// <returns>How many ligatures formed, and how many pairs kerned.</returns>
+    public static (int Ligatures, int KernedPairs) ExerciseLayout(TrueTypeFont font)
+    {
+        ArgumentNullException.ThrowIfNull(font);
+        var layout = font.Layout;
+        ushort[] text = [.. ShapingText.Select(c => font.GetGlyphId(c))];
+        ushort[] first = [.. Enumerable.Range(0, Math.Min(64, font.GlyphCount)).Select(g => (ushort)g)];
+        var ligatures = 0;
+        var kernedPairs = 0;
+        foreach (var glyphs in new[] { text, first })
+        {
+            if (layout.GlyphDefinitions is { } definitions)
+            {
+                foreach (var glyph in glyphs)
+                {
+                    _ = definitions.GlyphClass(glyph);
+                    _ = definitions.MarkAttachmentClass(glyph);
+                    _ = definitions.IsInMarkSet(0, glyph);
+                }
+            }
+
+            foreach (var lookup in layout.LigatureLookups)
+            {
+                for (var i = 0; i < glyphs.Length; i++)
+                {
+                    if (!lookup.TryMatch(glyphs.AsSpan(i), out var ligature, out var length))
+                    {
+                        continue;
+                    }
+
+                    if (ligature >= font.GlyphCount || length < 1 || length > Math.Min(16, glyphs.Length - i))
+                    {
+                        throw new InvalidOperationException(
+                            $"ligature lookup {lookup.Index} formed glyph {ligature} over {length} glyphs at {i} of {glyphs.Length}, in a font of {font.GlyphCount} glyphs");
+                    }
+
+                    ligatures++;
+                }
+            }
+
+            foreach (var lookup in layout.KerningLookups)
+            {
+                var previous = -1;
+                foreach (var glyph in glyphs)
+                {
+                    if (lookup.Filter.Ignores(glyph))
+                    {
+                        continue;
+                    }
+
+                    if (previous >= 0 && lookup.TryGetAdjustment((ushort)previous, glyph, out var firstAdvance, out var secondAdvance)
+                        && (firstAdvance != 0 || secondAdvance != 0))
+                    {
+                        kernedPairs++;
+                    }
+
+                    previous = glyph;
+                }
+            }
+
+            for (var i = 1; i < glyphs.Length && layout.LegacyKerning is { } legacy; i++)
+            {
+                if (legacy.Adjustment(glyphs[i - 1], glyphs[i]) != 0)
+                {
+                    kernedPairs++;
+                }
+            }
+        }
+
+        return (ligatures, kernedPairs);
     }
 
     /// <summary>Puts every chunk's CRC right, as far as the chunks' lengths let the walk go.</summary>
