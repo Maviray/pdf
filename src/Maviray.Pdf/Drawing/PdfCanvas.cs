@@ -126,7 +126,7 @@ internal sealed class PdfCanvas : ICanvas
             }
 
             var style = spans[run.SpanIndex].Style;
-            var font = Embed(style.Font);
+            var font = Embed(style.Fonts[run.FontIndex]);
             var cids = new ushort[run.Glyphs.Count];
             var extras = new double[run.Glyphs.Count];
             for (var i = 0; i < cids.Length; i++)
@@ -146,6 +146,107 @@ internal sealed class PdfCanvas : ICanvas
         foreach (var decoration in line.Decorations)
         {
             FillRectangle(x + decoration.X, y + decoration.Top, decoration.Width, decoration.Thickness, spanColors[decoration.SpanIndex]);
+        }
+    }
+
+    /// <remarks>
+    /// The drawing goes in a <c>q</c> and <c>Q</c> of its own (P2.21 plan, ruling 6). One <c>cm</c> maps its unit and its
+    /// top-left origin, y downward, onto the page, so its stroke widths and dash lengths scale with it. A clip keeps it in
+    /// its box, and each shape and clip gets a <c>q</c> and <c>Q</c> of its own, so nothing carries over to the next.
+    /// </remarks>
+    public void DrawVector(VectorDrawing drawing, double x, double y)
+    {
+        ArgumentNullException.ThrowIfNull(drawing);
+        var page = Page();
+        var content = page.Content;
+        content.SaveState()
+            .Transform(drawing.Scale, 0, 0, -drawing.Scale, _x + x, page.Height - (_y + y))
+            .Rectangle(0, 0, drawing.Width, drawing.Height)
+            .ClipAndEndPath();
+        DrawItems(content, drawing.Items);
+        content.RestoreState();
+    }
+
+    // A shape or a clip with no path draws nothing: there is nothing to paint, and nothing inside an empty clip shows.
+    private static void DrawItems(ContentStreamBuilder content, IReadOnlyList<VectorItem> items)
+    {
+        foreach (var item in items)
+        {
+            switch (item)
+            {
+                case VectorShape shape when shape.Path.Commands.Count > 0:
+                    content.SaveState();
+                    DrawShape(content, shape);
+                    content.RestoreState();
+                    break;
+                case VectorClip clip when clip.Path.Commands.Count > 0:
+                    content.SaveState();
+                    WritePath(content, clip.Path);
+                    content.ClipAndEndPath();
+                    DrawItems(content, clip.Items);
+                    content.RestoreState();
+                    break;
+            }
+        }
+    }
+
+    private static void DrawShape(ContentStreamBuilder content, VectorShape shape)
+    {
+        content.SetOpacity(shape.Fill is null ? 1 : shape.FillOpacity, shape.Stroke is null ? 1 : shape.StrokeOpacity);
+        if (shape.Fill is { } fill)
+        {
+            content.SetFillColor(fill);
+        }
+
+        if (shape.Stroke is { } stroke)
+        {
+            content.SetStrokeColor(stroke).SetLineWidth(shape.StrokeWidth);
+            if (shape.Dash.Count > 0)
+            {
+                content.SetDash([.. shape.Dash]);
+            }
+
+            if (shape.Cap != LineCap.Butt)
+            {
+                content.SetLineCap(shape.Cap);
+            }
+
+            if (shape.Join != LineJoin.Miter)
+            {
+                content.SetLineJoin(shape.Join);
+            }
+        }
+
+        // B paints fill and stroke as one knockout group, which viewers blend differently under a translucent stroke. Then
+        // the fill is painted first and the stroke over it, as VG-03 has it; with an opaque stroke the pixels are the same.
+        WritePath(content, shape.Path);
+        if (shape.Fill is not null && shape.Stroke is not null && shape.StrokeOpacity < 1)
+        {
+            content.Fill();
+            WritePath(content, shape.Path);
+            content.Stroke();
+            return;
+        }
+
+        _ = (shape.Fill, shape.Stroke) switch
+        {
+            (not null, not null) => content.FillAndStroke(),
+            (not null, null) => content.Fill(),
+            _ => content.Stroke(),
+        };
+    }
+
+    private static void WritePath(ContentStreamBuilder content, VectorPath path)
+    {
+        foreach (var command in path.Commands)
+        {
+            _ = command.Kind switch
+            {
+                PathCommandKind.MoveTo => content.MoveTo(command.X1, command.Y1),
+                PathCommandKind.LineTo => content.LineTo(command.X1, command.Y1),
+                PathCommandKind.CurveTo => content.CurveTo(command.X1, command.Y1, command.X2, command.Y2, command.X3, command.Y3),
+                _ => content.ClosePath(),
+            };
         }
     }
 

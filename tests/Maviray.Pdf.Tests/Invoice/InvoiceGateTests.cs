@@ -30,5 +30,8 @@ public sealed class InvoiceGateTests
 
         // The logo against Pillow's reading, last, so a machine without Pillow runs everything above (IM-11).
         InvoiceChecks.CheckLogoAgainstPillow(path);
+
+        // Its renders against the approved ones (VR-01).
+        Renders.Check(path, "invoice", Renderer.Poppler, Renderer.Pdfium);
     }
 }

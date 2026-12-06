@@ -18,6 +18,7 @@ public sealed class TextStyle
     private TextStyle(TextStyle source)
     {
         Family = source.Family;
+        Fallbacks = source.Fallbacks;
         Size = source.Size;
         WeightValue = source.WeightValue;
         IsItalic = source.IsItalic;
@@ -29,6 +30,9 @@ public sealed class TextStyle
     }
 
     internal string? Family { get; private init; }
+
+    /// <summary>The families each character falls back to, set with <see cref="Family"/> and inherited with it (TX-04).</summary>
+    internal IReadOnlyList<string>? Fallbacks { get; private init; }
 
     internal double? Size { get; private init; }
 
@@ -46,13 +50,43 @@ public sealed class TextStyle
 
     internal double? LineHeightMultiple { get; private init; }
 
-    /// <summary>The font family, as registered in the document's font registry.</summary>
+    /// <summary>
+    /// The font family, as registered in the document's font registry, with no fallback families: the family replaces
+    /// an inherited one together with its fallbacks.
+    /// </summary>
     /// <param name="family">The family's name, such as <c>Noto Sans</c>.</param>
     /// <exception cref="ArgumentException"><paramref name="family"/> is blank.</exception>
     public TextStyle FontFamily(string family)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(family);
-        return new(this) { Family = family };
+        return new(this) { Family = family, Fallbacks = [] };
+    }
+
+    /// <summary>
+    /// The font family and the families its characters fall back to, in order, each as registered in the document's
+    /// font registry. Each character, with any marks on it, comes from the first family that has all of it, in the
+    /// nearest face for the style's weight and slant; one that no family has draws as <paramref name="family"/>'s empty
+    /// box. Line height, underline and strikethrough come from <paramref name="family"/> alone, so a fallback doesn't
+    /// change the spacing of lines. The family and its fallbacks are inherited as one value: a style that sets a
+    /// family sets its fallbacks with it, or none.
+    /// </summary>
+    /// <param name="family">The family's name, such as <c>Noto Sans</c>.</param>
+    /// <param name="fallbacks">The fallback families' names, in the order they are tried, such as <c>DejaVu Sans</c>.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="fallbacks"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="family"/>, or a name in <paramref name="fallbacks"/>, is null or blank.</exception>
+    public TextStyle FontFamily(string family, params string[] fallbacks)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(family);
+        ArgumentNullException.ThrowIfNull(fallbacks);
+        foreach (var fallback in fallbacks)
+        {
+            if (string.IsNullOrWhiteSpace(fallback))
+            {
+                throw new ArgumentException("A fallback family is null or blank.", nameof(fallbacks));
+            }
+        }
+
+        return new(this) { Family = family, Fallbacks = [.. fallbacks] };
     }
 
     /// <summary>The font size.</summary>
@@ -133,6 +167,7 @@ public sealed class TextStyle
         return new(this)
         {
             Family = Family ?? parent.Family,
+            Fallbacks = Family is null ? parent.Fallbacks : Fallbacks,
             Size = Size ?? parent.Size,
             WeightValue = WeightValue ?? parent.WeightValue,
             IsItalic = IsItalic ?? parent.IsItalic,

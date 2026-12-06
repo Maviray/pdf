@@ -100,6 +100,21 @@ internal sealed class PdfDocumentWriter : IDisposable
             resources.Set(new PdfName("XObject"), images);
         }
 
+        // The opacity states this page set, each a direct dictionary, named in order of first use (VG-03).
+        if (page.Content.ExtGStatesUsed.Count > 0)
+        {
+            var states = new PdfDictionary();
+            foreach (var (name, fill, stroke) in page.Content.ExtGStatesUsed)
+            {
+                states.Set(name, new PdfDictionary()
+                    .Set(PdfName.Type, new PdfName("ExtGState"))
+                    .Set(new PdfName("ca"), new PdfReal(fill))
+                    .Set(new PdfName("CA"), new PdfReal(stroke)));
+            }
+
+            resources.Set(new PdfName("ExtGState"), states);
+        }
+
         var mediaBox = new PdfArray(new PdfInteger(0), new PdfInteger(0), new PdfReal(page.Width), new PdfReal(page.Height));
         var dictionary = new PdfDictionary()
             .Set(PdfName.Type, PdfName.Page)
@@ -107,8 +122,9 @@ internal sealed class PdfDocumentWriter : IDisposable
             .Set(PdfName.MediaBox, mediaBox)
             .Set(PdfName.Resources, resources);
 
-        // A page that draws a soft mask blends in one colour space, RGB, whichever viewer draws it (spec IM-07).
-        if (page.Content.DrewSoftMask)
+        // A page that draws a soft mask (spec IM-07) or paints with opacity (VG-03) blends in one colour space, RGB,
+        // whichever viewer draws it.
+        if (page.Content.NeedsTransparencyGroup)
         {
             dictionary.Set(new PdfName("Group"), new PdfDictionary()
                 .Set(PdfName.Type, new PdfName("Group"))

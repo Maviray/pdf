@@ -1,10 +1,10 @@
 # Documentation
 
-Status: 2026-12-03
+Status: 2026-12-06
 
 This folder holds two kinds of document. **Living docs** describe the library and its processes as they are today, and are corrected whenever that changes. **Records** describe one piece of work on the date they were written: a spec, a plan, an execution log, a test-run report. A record isn't rewritten after its work ships.
 
-The published release is [0.5.0](releases/0.5.0/README.md). The one before it was [0.4.0](releases/0.4.0/README.md).
+The published release is [0.6.0](releases/0.6.0/README.md). The one before it was [0.5.0](releases/0.5.0/README.md).
 
 ## Layout
 

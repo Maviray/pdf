@@ -18,6 +18,7 @@ internal sealed class ContentStreamBuilder : IDisposable
     private readonly ImageResources? _images;
     private readonly List<PdfFont> _fontsUsed = [];
     private readonly List<(PdfName Name, PdfReference Reference)> _imagesUsed = [];
+    private readonly List<(PdfName Name, double FillOpacity, double StrokeOpacity)> _extGStatesUsed = [];
     private readonly Stack<GraphicsState> _saved = new();
 
     // Every tracked value starts unknown (null), so the first setting on a page is always written. The font belongs to
@@ -50,8 +51,17 @@ internal sealed class ContentStreamBuilder : IDisposable
     /// <summary>The fonts this content stream set, each once, for the page's <c>/Resources</c>.</summary>
     public IReadOnlyCollection<PdfFont> FontsUsed => _fontsUsed;
 
-    /// <summary>Whether it drew an image with a soft mask, so its page needs a transparency group (spec IM-07).</summary>
-    public bool DrewSoftMask { get; private set; }
+    /// <summary>
+    /// Whether it drew an image with a soft mask (spec IM-07), or set an opacity below 1 (VG-03), so its page needs a
+    /// transparency group.
+    /// </summary>
+    public bool NeedsTransparencyGroup { get; private set; }
+
+    /// <summary>
+    /// The opacity states this content stream set, each once, in order of first use, for the page's <c>/ExtGState</c>
+    /// resources (VG-03). Each is written with both <c>/ca</c> and <c>/CA</c>, so one that restores full opacity works too.
+    /// </summary>
+    public IReadOnlyCollection<(PdfName Name, double FillOpacity, double StrokeOpacity)> ExtGStatesUsed => _extGStatesUsed;
 
     /// <summary>The images this content stream drew, each once, for the page's <c>/Resources</c>.</summary>
     public IReadOnlyCollection<(PdfName Name, PdfReference Reference)> ImagesUsed => _imagesUsed;
@@ -102,7 +112,7 @@ internal sealed class ContentStreamBuilder : IDisposable
         }
 
         var used = _images.Use(image);
-        DrewSoftMask |= image.HasSoftMask;
+        NeedsTransparencyGroup |= image.HasSoftMask;
         if (!_imagesUsed.Contains(used))
         {
             _imagesUsed.Add(used);
@@ -161,6 +171,133 @@ internal sealed class ContentStreamBuilder : IDisposable
         _state = _state with { Stroke = color };
         Operands(color.Red, color.Green, color.Blue);
         return Operator("RG"u8);
+    }
+
+    /// <summary>Writes <c>m</c>: starts a subpath of the current path, which stays open until it is painted or clipped.</summary>
+    public ContentStreamBuilder MoveTo(double x, double y)
+    {
+        ThrowIfInText("MoveTo (m)");
+        Check(x, nameof(x));
+        Check(y, nameof(y));
+        Operands(x, y);
+        _pathOpen = true;
+        return Operator("m"u8);
+    }
+
+    /// <summary>Writes <c>l</c>: a straight line from the current point.</summary>
+    /// <exception cref="InvalidOperationException">No path is open.</exception>
+    public ContentStreamBuilder LineTo(double x, double y)
+    {
+        ThrowIfNoPath("LineTo (l)");
+        Check(x, nameof(x));
+        Check(y, nameof(y));
+        Operands(x, y);
+        return Operator("l"u8);
+    }
+
+    /// <summary>Writes <c>c</c>: a cubic Bézier curve from the current point, with handles (x1, y1) and (x2, y2).</summary>
+    /// <exception cref="InvalidOperationException">No path is open.</exception>
+    public ContentStreamBuilder CurveTo(double x1, double y1, double x2, double y2, double x3, double y3)
+    {
+        ThrowIfNoPath("CurveTo (c)");
+        CheckMatrix(x1, y1, x2, y2, x3, y3);
+        Operands(x1, y1, x2, y2);
+        Operands(x3, y3);
+        return Operator("c"u8);
+    }
+
+    /// <summary>Writes <c>h</c>: closes the current subpath. The path stays open.</summary>
+    /// <exception cref="InvalidOperationException">No path is open.</exception>
+    public ContentStreamBuilder ClosePath()
+    {
+        ThrowIfNoPath("ClosePath (h)");
+        return Operator("h"u8);
+    }
+
+    /// <summary>Writes <c>W n</c>: intersects the clip with the current path, by the nonzero rule, and ends the path.</summary>
+    /// <exception cref="InvalidOperationException">No path is open.</exception>
+    public ContentStreamBuilder ClipAndEndPath()
+    {
+        ThrowIfNoPath("ClipAndEndPath (W n)");
+        _pathOpen = false;
+        return Operator("W n"u8);
+    }
+
+    /// <summary>Writes <c>d</c>: the dash pattern, from phase 0. An empty pattern draws solid lines.</summary>
+    public ContentStreamBuilder SetDash(ReadOnlySpan<double> pattern)
+    {
+        ThrowIfPathOpen();
+        foreach (var length in pattern)
+        {
+            Check(length, nameof(pattern));
+        }
+
+        _output.WriteByte((byte)'[');
+        for (var i = 0; i < pattern.Length; i++)
+        {
+            if (i > 0)
+            {
+                _output.WriteByte((byte)' ');
+            }
+
+            _output.WriteNumber(pattern[i]);
+        }
+
+        _output.Write("] 0 "u8);
+        return Operator("d"u8);
+    }
+
+    /// <summary>Writes <c>J</c>: the line cap.</summary>
+    public ContentStreamBuilder SetLineCap(LineCap cap)
+    {
+        ThrowIfPathOpen();
+        Operands((int)cap);
+        return Operator("J"u8);
+    }
+
+    /// <summary>Writes <c>j</c>: the line join.</summary>
+    public ContentStreamBuilder SetLineJoin(LineJoin join)
+    {
+        ThrowIfPathOpen();
+        Operands((int)join);
+        return Operator("j"u8);
+    }
+
+    /// <summary>
+    /// Writes <c>/GSn gs</c> for the opacity pair, unless it is already current: full opacity is current at the start.
+    /// Each distinct pair gets the next name, <c>GS1</c> first, in order of first use (VG-03).
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">An opacity isn't from 0 to 1.</exception>
+    public ContentStreamBuilder SetOpacity(double fill, double stroke)
+    {
+        ThrowIfPathOpen();
+        if (!(fill >= 0 && fill <= 1))
+        {
+            throw new ArgumentOutOfRangeException(nameof(fill), fill, "An opacity runs from 0 to 1.");
+        }
+
+        if (!(stroke >= 0 && stroke <= 1))
+        {
+            throw new ArgumentOutOfRangeException(nameof(stroke), stroke, "An opacity runs from 0 to 1.");
+        }
+
+        if ((_state.Opacity ?? (1, 1)) == (fill, stroke))
+        {
+            return this;
+        }
+
+        _state = _state with { Opacity = (fill, stroke) };
+        var index = _extGStatesUsed.FindIndex(used => used.FillOpacity == fill && used.StrokeOpacity == stroke);
+        if (index < 0)
+        {
+            index = _extGStatesUsed.Count;
+            _extGStatesUsed.Add((new PdfName($"GS{index + 1}"), fill, stroke));
+        }
+
+        NeedsTransparencyGroup |= fill < 1 || stroke < 1;
+        _extGStatesUsed[index].Name.WriteTo(_output);
+        _output.WriteByte((byte)' ');
+        return Operator("gs"u8);
     }
 
     /// <summary>Writes <c>re</c>: adds a rectangle to the current path, which stays open until it is painted.</summary>
@@ -419,7 +556,7 @@ internal sealed class ContentStreamBuilder : IDisposable
         ThrowIfInText("Painting a path");
         if (!_pathOpen)
         {
-            throw new InvalidOperationException("There is no path to paint. Build one with Rectangle first.");
+            throw new InvalidOperationException("There is no path to paint. Build one with MoveTo or Rectangle first.");
         }
 
         _pathOpen = false;
@@ -503,6 +640,15 @@ internal sealed class ContentStreamBuilder : IDisposable
         }
     }
 
+    private void ThrowIfNoPath(string operation)
+    {
+        ThrowIfInText(operation);
+        if (!_pathOpen)
+        {
+            throw new InvalidOperationException($"{operation} needs an open path. Start one with MoveTo or Rectangle.");
+        }
+    }
+
     private void ThrowIfPathOpenOrInText(string operation)
     {
         ThrowIfPathOpen();
@@ -527,5 +673,6 @@ internal sealed class ContentStreamBuilder : IDisposable
     }
 
     // The values the builder tracks; null means not known yet.
-    private record struct GraphicsState(RgbColor? Fill, RgbColor? Stroke, double? LineWidth, PdfFont? Font, double? FontSize);
+    // Opacity is null at the start, which is full opacity for fill and stroke.
+    private record struct GraphicsState(RgbColor? Fill, RgbColor? Stroke, double? LineWidth, PdfFont? Font, double? FontSize, (double Fill, double Stroke)? Opacity);
 }

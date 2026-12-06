@@ -23,7 +23,7 @@ env:
 jobs:
   build:
     name: Build and test
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
 
     steps:
@@ -43,16 +43,23 @@ jobs:
       - name: Build
         run: dotnet build --no-restore -c "$CONFIGURATION"
 
-      # The tests check every generated PDF, and every font and image the parsers read, with tools we didn't write
-      # (spec D-11, F-13, IM-11).
-      - name: Install the PDF and font validators
+      # Each package ships its XML docs, so an editor shows every public member's summary and checks (spec GT-03,
+      # NFR-09). The listing is read whole before grep sees it, so grep stopping early can't fail the step.
+      - name: Check that the packages hold their XML docs
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends qpdf poppler-utils python3-fonttools python3-pil
-          qpdf --version
-          pdftoppm -v
-          python3 -c "import fontTools; print('fontTools', fontTools.version)"
-          python3 -c "import PIL; print('Pillow', PIL.__version__)"
+          dotnet pack --no-build -c "$CONFIGURATION" -o "$RUNNER_TEMP/packages"
+          for package in Maviray.Pdf Maviray.Pdf.Fonts.Default; do
+            listing=$(unzip -Z1 "$RUNNER_TEMP/packages/$package".[0-9]*.nupkg)
+            if ! grep -qxF "lib/net10.0/$package.xml" <<< "$listing"; then
+              echo "::error::The $package package lacks lib/net10.0/$package.xml, its XML docs."
+              exit 1
+            fi
+          done
+
+      # The tests check every generated PDF, and every font and image the parsers read, with tools we didn't write
+      # (spec D-11, F-13, IM-11), and compare the gate documents' renders with approved ones (VR-01 to VR-04).
+      - name: Install the PDF, font and render validators
+        uses: ./.github/actions/install-pdf-validators
 
       - name: Install veraPDF and Mustang
         uses: ./.github/actions/install-java-validators

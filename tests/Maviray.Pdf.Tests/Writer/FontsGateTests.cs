@@ -102,6 +102,9 @@ public sealed class FontsGateTests
             Assert.Matches(@"^[A-Z]{6}\+", font.Name);
         });
         Assert.Equal(Styles.Select(style => $"NotoSans-{style}").Order(), fonts.Select(font => font.Name[7..]).Order());
+
+        // Its renders against the approved ones (VR-01).
+        Renders.Check(path, "fonts-gate", Renderer.Poppler, Renderer.Pdfium);
     }
 
     /// <summary>

@@ -11,7 +11,7 @@ namespace Maviray.Pdf.Elements;
 internal sealed class PreparedText(
     PreparedParagraph paragraph,
     RgbColor[] colors,
-    IReadOnlyList<(ResolvedTextStyle Style, FontFace Face)> substitutions,
+    IReadOnlyList<FaceSubstitution> substitutions,
     int number,
     int total)
 {
@@ -19,7 +19,8 @@ internal sealed class PreparedText(
 
     public RgbColor[] Colors { get; } = colors;
 
-    public IReadOnlyList<(ResolvedTextStyle Style, FontFace Face)> Substitutions { get; } = substitutions;
+    /// <summary>Each family whose face was substituted, with the span and the index in its fonts it stands at (TX-04).</summary>
+    public IReadOnlyList<FaceSubstitution> Substitutions { get; } = substitutions;
 
     public int Number { get; } = number;
 

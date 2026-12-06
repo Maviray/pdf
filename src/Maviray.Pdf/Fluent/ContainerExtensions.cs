@@ -424,6 +424,57 @@ public static class ContainerExtensions
         slot.Set(new ImageNode(RasterImage.Read(File.ReadAllBytes(path)), fit));
     }
 
+    /// <summary>
+    /// A canvas of a fixed size, in points, drawn by <paramref name="draw"/>: lines, rectangles with rounded corners,
+    /// ellipses, arcs and paths, filled and stroked, with dashes, caps, joins, opacity and clipping. Coordinates run from its
+    /// top-left corner, with y growing downward, and everything is clipped to its box. The callback runs once, here, and
+    /// every save draws what it recorded. The canvas never splits: like an image, it moves to the next page whole when it
+    /// doesn't fit, and a canvas that can never fit throws <see cref="LayoutException"/> with its path.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="width">The width in points, positive and finite.</param>
+    /// <param name="height">The height in points, positive and finite.</param>
+    /// <param name="draw">Draws on the canvas, at this call.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="width"/> or <paramref name="height"/> isn't positive and finite.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="draw"/> is null.</exception>
+    /// <exception cref="ArgumentException">A shape is neither filled nor stroked.</exception>
+    public static void Canvas(this IContainer container, double width, double height, Action<CanvasBuilder> draw) =>
+        Canvas(container, width, height, Unit.Point, draw);
+
+    /// <summary>
+    /// A canvas of a fixed size in <paramref name="unit"/>, drawn by <paramref name="draw"/> in the same unit: its
+    /// coordinates, sizes, stroke widths and dash lengths. Otherwise as
+    /// <see cref="Canvas(IContainer, double, double, Action{CanvasBuilder})"/>.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="width">The width in <paramref name="unit"/>, positive and finite.</param>
+    /// <param name="height">The height in <paramref name="unit"/>, positive and finite.</param>
+    /// <param name="unit">The canvas's unit.</param>
+    /// <param name="draw">Draws on the canvas, at this call.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="width"/> or <paramref name="height"/> isn't positive and
+    /// finite, or <paramref name="unit"/> isn't a defined value.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="draw"/> is null.</exception>
+    /// <exception cref="ArgumentException">A shape is neither filled nor stroked.</exception>
+    public static void Canvas(this IContainer container, double width, double height, Unit unit, Action<CanvasBuilder> draw)
+    {
+        var slot = ContainerSlot.Of(container);
+        var scale = Units.ToPoints(1, unit, nameof(unit));
+        if (!(double.IsFinite(width) && width > 0))
+        {
+            throw new ArgumentOutOfRangeException(nameof(width), width, "A canvas's width must be positive and finite.");
+        }
+
+        if (!(double.IsFinite(height) && height > 0))
+        {
+            throw new ArgumentOutOfRangeException(nameof(height), height, "A canvas's height must be positive and finite.");
+        }
+
+        ArgumentNullException.ThrowIfNull(draw);
+        var canvas = new CanvasBuilder(width, height, scale);
+        draw(canvas);
+        slot.Set(new CanvasNode(canvas.Finish()));
+    }
+
     /// <summary>A horizontal rule across the width it is drawn at.</summary>
     /// <param name="container">The container to fill.</param>
     /// <param name="thickness">The rule's thickness in points.</param>

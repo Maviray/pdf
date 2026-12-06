@@ -1,6 +1,6 @@
 # Viewer check
 
-Status: 2026-12-04
+Status: 2026-12-06
 
 A check by hand that the gate files open cleanly and read correctly in the viewers CI can't run. It is repeated for each release (design document, Testing and validation).
 - **The hello-world file** is the P0 gate.
@@ -10,6 +10,8 @@ A check by hand that the gate files open cleanly and read correctly in the viewe
 - **The e-invoice file**, the P2 e-invoice gate (e-invoices spec E-10), joins the 0.2.0 release check.
 - **The image sampler**, a test document with every kind of JPEG and PNG the library reads (images spec IM-11), joins the 0.4.0 release check.
 - **The composition sampler**, a test document with components, page conditions, tallies and layers (composition spec CO-11), joins the 0.5.0 release check.
+- **The typography sampler**, a test document with justified text, widow and orphan control and fallback fonts (P2 text, canvas and rendering spec, GT-02), joins the 0.6.0 release check.
+- **The canvas sampler**, a test document with every shape, paint and clip of the vector canvas (GT-02), joins it too.
 - **Since 0.4.0, the invoice and e-invoice files carry a logo** with transparency (images spec IM-11), the image viewers differ most on.
 - **Since 0.5.0, they carry their subtotal from page to page** (composition spec CO-11): a `Zwischensumme` row at the end of every page but the last, and an `Übertrag` row at the start of every page but the first.
 
@@ -27,6 +29,8 @@ This checklist is never ticked. For each run, copy the report template at the en
    - The e-invoice file: `EInvoiceGateTests/EInvoiceGatePassesEveryCheck.pdf`. Beside it are the strings its first page must copy out, `EInvoiceGatePassesEveryCheck.txt`, and the XML it carries, `EInvoiceGatePassesEveryCheck.xml`.
    - The image sampler: `ImageSamplerTests/EachImageRendersAsPillowReadsIt.pdf`, the copy whose renders the tests compare with Pillow. It has no text.
    - The composition sampler: `CompositionSamplerTests/TheCompositionSamplerPassesItsChecks.pdf`.
+   - The typography sampler: `TypographySamplerTests/TheTypographySamplerPassesItsChecks.pdf`. Its first page's words, one to a line, `TheTypographySamplerPassesItsChecks.txt`, are beside it.
+   - The canvas sampler: `CanvasSamplerTests/TheCanvasSamplerPassesItsChecks.pdf`.
 4. Note each PDF's SHA-256 for the report: `Get-FileHash <path> -Algorithm SHA256` in PowerShell. The writer's output is deterministic, so a later commit that produces the same hash is covered by the same verdicts.
 
 The other files in the artifact belong to other tests. Some are broken on purpose, to prove that the validators catch errors, so don't use them for this check.
@@ -182,6 +186,70 @@ Four pages of 420 × 600 pt, about 14.8 × 21.2 cm, in Noto Sans at 10 pt, insid
   - The light blue-grey area is under the text, not over it.
   - No table row is missing or repeated where a page ends.
 
+## What the typography sampler should look like
+
+Seven A5 pages in portrait, 148 × 210 mm, white, in Noto Sans at 10 pt, inside a margin of 36 pt, about 1.3 cm.
+- **Page 1,** headed `Justified text` in bold:
+  - **Four paragraphs,** under small grey labels: `German`, `Turkish`, `Russian` and `Greek`. Their lines reach both margins, but for each paragraph's last line. In the German paragraph, the lines that end with `vierzehn Tagen.` and with `Umbruch.` end short too, because a line break follows each.
+  - **The underline:** in the German paragraph, `Zahlungen sind innerhalb von dreißig Tagen ohne Abzug fällig` is underlined across two lines. The underline runs on under the widened spaces between its words.
+  - **The spaces:** in `12 345,67 €`, the gap inside `12 345` stays narrow, while the other spaces on its line widen. The gap in `z. B.` widens like the others on its line.
+  - **The narrow column,** under `A narrow column, 160 pt wide`, about 5.6 cm wide:
+    - `Versicherungssumme` stands alone on its line, short of the column's edge;
+    - `1 234 567 890 123 456 789 Euro für`: the number's groups keep their narrow gaps, while the spaces before `Euro` and `für` widen to reach the edge;
+    - `alle Verträge dieser Art und jede` reaches the edge;
+    - `Laufzeit.` ends the column.
+- **Page 2,** headed `Fallback fonts` in bold:
+  - **A paragraph in German** with ✓, ✗, ≤, ≥ and → in it. Those after `Fett:` are bold. It also holds `v` with a small arrow above it, and `中` as an empty box, because neither font has it.
+  - **A table** of three columns, `Leistung`, `Standard` and `Premium`, with ✓, ✗, ≤, ≥ and → in its cells. Its header and its last row, `Empfehlung`, `✗ nein` and `✓ ja`, are bold.
+  - **The symbols** come from another font, DejaVu Sans, so they look a little different from the text around them. They sit on the same baseline, and the lines that hold them are as far apart as the lines that don't.
+- **Pages 3 to 7:** four cases of a paragraph that meets a page break. Each case starts with a light grey box that fills most of a page, with its label at the top. Its lines, `Case n, line k of m`, follow the box:
+
+  | Page | What it holds |
+  | --- | --- |
+  | 3 | Case 1's box, and its lines 1 to 4 at the foot |
+  | 4 | Case 1's lines 5 and 6, then case 2's box, and its lines 1 to 5 |
+  | 5 | Case 2's line 6, then case 3's box, with nothing below it |
+  | 6 | Case 3's lines 1 to 6, then case 4's box, with nothing below it |
+  | 7 | Case 4's lines 1 to 3 |
+
+- **What to look out for:**
+  - No character shows as an empty box or a question mark, but `中`.
+  - Every accent sits on its own letter: the dot of `İ`, `ı` with no dot, the cedilla of `ş`, the breve of `ğ`, the two dots of `ё`, and the Greek tonos.
+  - No line of a case is missing or repeated where a page ends.
+
+## What the canvas sampler should look like
+
+Two A5 pages in portrait, white, inside a margin of 36 pt. Page 1 holds six rows of drawings, each under a bold label, and page 2 one framed drawing.
+- **`Lines: caps, joins and dashes`:**
+  - **Caps:** three thick black bars, one above the other, between two thin red guides. The first ends square at the guides, the second in half circles past them, and the third square, past them by half its thickness.
+  - **Joins:** three thick blue peaks, each an upturned V. The first has a sharp tip, the second a rounded one, and the third a tip cut straight across.
+  - **Dashes:** three lines across the row: black dashes, black dots, and blue dashes that alternate long and short.
+- **`Shapes: rectangles, ellipses and arcs`:**
+  - a blue rectangle;
+  - a pale rectangle with rounded corners and a blue outline;
+  - a tall, narrow red bar whose ends are half circles;
+  - a green circle above an ellipse outlined in black;
+  - four arcs: a quarter circle at the lower right of its centre, in black; an upper half circle, in black; three quarters of a circle, in blue; and a yellow wedge, three eighths of a circle, outlined in black.
+- **`Paths: closed, and with curves`:** a yellow five-pointed star with a black outline, a blue wave with round ends, and a red heart.
+- **`Opacity: overlapping fills and strokes`:**
+  - three see-through circles, red, green and blue, whose overlaps mix their colours;
+  - a blue rectangle with a see-through yellow band across it, olive where the two overlap;
+  - a see-through green square inside a see-through red frame, darker where the frame lies over the square.
+- **`Clipping: by an ellipse, nested, and at the canvas's edge`:**
+  - blue stripes inside an oval;
+  - a red shape with straight sides and round ends, where a circle and a narrower rectangle overlap;
+  - a yellow rectangle cut off by the row's bottom edge;
+  - a green oval cut off by the row's right and bottom edges.
+- **`A canvas of 60 × 15 mm`:** a thin black frame, 6 cm wide and 1.5 cm tall, with five ticks along its top, 1 cm apart, and a pale band along its bottom.
+- **Page 1 ends** with `The next canvas is taller than the rest of this page, so it starts page 2.`, with nothing drawn below it.
+- **Page 2,** at its top: a blue frame with rounded corners, about 11.7 × 5.4 cm, a dashed blue frame inside it, and a red disc with a yellow ring towards its right.
+- **What to look out for:**
+  - the round and square caps reach past the red guides, and the butt cap doesn't;
+  - the three peaks' tips differ: sharp, rounded and cut;
+  - the narrow red bar's ends are half circles: its corner radius is cut to half its width;
+  - each overlap of the three circles shows a mix of their colours, not one circle's colour;
+  - nothing is drawn past the clipping row's right edge, or below its bottom edge.
+
 ## Viewers
 
 | Viewer | Engine | Make sure that |
@@ -195,14 +263,14 @@ Four pages of 420 × 600 pt, about 14.8 × 21.2 cm, in Noto Sans at 10 pt, insid
 
 1. **Opens cleanly.** The file opens with no error, warning or "repaired" message. Acrobat's PDF/A bar on the e-invoice file is neither.
 2. **Looks right.**
-   - The page matches its description above. For the hello-world file, that's the four elements, their sizes, positions and colours, and nothing else. For the fonts file, it's the 24 lines in their styles, with every character and accent drawn. For the text file, it's the six paragraphs, their alignment and their decorations. For the invoice, it's the ten pages, with the header, its logo and the footer on each and the totals on the last. For the e-invoice, it's the same ten pages. For the image sampler, it's the five pages: each image at its size and place, upright, in its colours, the CMYK ones not inverted, and white where a PNG is transparent. For the composition sampler, it's the four pages: the header's, the footer's and the content's lines on each as listed, the blue-grey area under the text, and `SAMPLE` over it at the same place on every page.
+   - The page matches its description above. For the hello-world file, that's the four elements, their sizes, positions and colours, and nothing else. For the fonts file, it's the 24 lines in their styles, with every character and accent drawn. For the text file, it's the six paragraphs, their alignment and their decorations. For the invoice, it's the ten pages, with the header, its logo and the footer on each and the totals on the last. For the e-invoice, it's the same ten pages. For the image sampler, it's the five pages: each image at its size and place, upright, in its colours, the CMYK ones not inverted, and white where a PNG is transparent. For the composition sampler, it's the four pages: the header's, the footer's and the content's lines on each as listed, the blue-grey area under the text, and `SAMPLE` over it at the same place on every page. For the typography sampler, it's the seven pages: page 1's lines flush at both edges but for those that end short, its spaces, page 2's symbols on their baselines, and each case's lines on the pages listed. For the canvas sampler, it's the two pages: each row's drawings as listed, the caps, joins and overlaps as described, and the framed drawing at the top of page 2.
    - Check the page size in the viewer's document properties:
      - Acrobat: *File › Properties › Page Size*;
      - Chrome: *⋮ › Document properties*;
      - Firefox: *» › Document Properties*.
 
-     The size is A4, 210 × 297 mm (8.27 × 11.69 in), portrait. The image sampler's 595 × 842 pt may show as 209.9 × 297 mm. The composition sampler isn't A4: its 420 × 600 pt show as 148.2 × 211.7 mm (5.83 × 8.33 in), portrait.
-3. **Text copies out exactly.** The image sampler has no text, and the composition sampler is checked by its look, so this check applies to neither.
+     The size is A4, 210 × 297 mm (8.27 × 11.69 in), portrait. The image sampler's 595 × 842 pt may show as 209.9 × 297 mm. The composition sampler isn't A4: its 420 × 600 pt show as 148.2 × 211.7 mm (5.83 × 8.33 in), portrait. The typography and canvas samplers are A5: 148 × 210 mm (5.83 × 8.27 in), 419.5 × 595.3 pt, portrait.
+3. **Text copies out exactly.** The image sampler has no text, and the composition and canvas samplers are checked by their look, so this check applies to none of them. For the typography sampler, it applies to page 1 only.
    - Select all the text on the page, copy it, then run the file's snippet below in PowerShell. Both compare character by character (ordinal), so a lookalike or a decomposed accent, such as `o` followed by U+0308 instead of `ö`, counts as a difference. PowerShell's own `-ceq` and `Compare-Object` treat those as equal.
    - For the hello-world file, the snippet holds the two lines:
 
@@ -235,6 +303,22 @@ Four pages of 420 × 600 pt, about 14.8 × 21.2 cm, in Noto Sans at 10 pt, insid
 
      It prints `Exact` when all 18 strings occur. Otherwise it prints each missing string with its character codes.
    - For the e-invoice file, use the invoice file's snippet with the path of `EInvoiceGatePassesEveryCheck.txt`. It holds the same 18 strings.
+   - For the typography sampler, select the text of page 1 and copy it. The snippet compares the copied words with the 204 words of `TheTypographySamplerPassesItsChecks.txt`, in order, so line breaks and the kind of space don't count: a viewer may paste U+00A0 and U+202F as plain spaces. It also lists every copied line that holds two spaces in a row, the sign of a viewer that copied a widened space twice. Put the `.txt`'s path in the first line:
+
+     ```powershell
+     $expected = @(Get-Content -Encoding UTF8 -LiteralPath '<path>\TheTypographySamplerPassesItsChecks.txt')
+     $lines = @(Get-Clipboard)
+     $actual = @(($lines -join "`n") -split '\s+' | Where-Object { $_ })
+     $first = 0..([Math]::Max($expected.Count, $actual.Count) - 1) | Where-Object { -not [string]::Equals($expected[$_], $actual[$_], [StringComparison]::Ordinal) } | Select-Object -First 1
+     $doubled = @($lines | Where-Object { $_.Trim() -match '\s\s' })
+     if ($expected.Count -gt 0 -and $null -eq $first -and $doubled.Count -eq 0) { 'Exact' }
+     else {
+       if ($null -ne $first) { "Word $($first + 1): '$($actual[$first])', expected '$($expected[$first])'"; (([string]$actual[$first]).ToCharArray() | ForEach-Object { 'U+{0:X4}' -f [int]$_ }) -join ' ' }
+       $doubled | ForEach-Object { "Two spaces: $_" }
+     }
+     ```
+
+     It prints `Exact` when every word matches and no line holds two spaces in a row. Otherwise it prints the first word that differs, with its character codes, and each line with two spaces. Either fails the file.
    - Line breaks, blank lines and spaces at the end of a line don't count, because viewers paste them differently. Every character within each line must match.
 4. **Acrobat only: no repair.** Close the file. Acrobat must not ask whether to save changes, because asking means it repaired the file.
 5. **Acrobat and the e-invoice file only: the PDF/A bar and the attachment.**
@@ -331,6 +415,28 @@ Checklist: [viewer-check.md](../checklists/viewer-check.md). Files from the `gen
 ## Composition sampler
 
 `CompositionSamplerTests/TheCompositionSamplerPassesItsChecks.pdf`, SHA-256 `<hash>`.
+
+| Viewer | Version | Opens cleanly | Looks right | No repair (Acrobat) | Verdict |
+| --- | --- | --- | --- | --- | --- |
+| Adobe Acrobat Reader | | | | | |
+| Google Chrome | | | | n/a | |
+| Mozilla Firefox | | | | n/a | |
+| macOS Preview | | | | n/a | |
+
+## Typography sampler
+
+`TypographySamplerTests/TheTypographySamplerPassesItsChecks.pdf`, SHA-256 `<hash>`.
+
+| Viewer | Version | Opens cleanly | Looks right | Text copies exactly (page 1) | No repair (Acrobat) | Verdict |
+| --- | --- | --- | --- | --- | --- | --- |
+| Adobe Acrobat Reader | | | | | | |
+| Google Chrome | | | | | n/a | |
+| Mozilla Firefox | | | | | n/a | |
+| macOS Preview | | | | | n/a | |
+
+## Canvas sampler
+
+`CanvasSamplerTests/TheCanvasSamplerPassesItsChecks.pdf`, SHA-256 `<hash>`.
 
 | Viewer | Version | Opens cleanly | Looks right | No repair (Acrobat) | Verdict |
 | --- | --- | --- | --- | --- | --- |

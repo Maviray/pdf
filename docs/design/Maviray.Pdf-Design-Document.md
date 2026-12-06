@@ -1,6 +1,6 @@
 # Maviray.Pdf — Fully Managed .NET PDF Generation Library
 
-**Design Document · Draft v0.10** · Dec 3, 2026 · Yan Doldonov
+**Design Document · Draft v0.12** · Dec 5, 2026 · Yan Doldonov
 
 ## Summary
 
@@ -15,7 +15,7 @@ Why fully managed:
 
 The trade-off is that we own the hard parts that Skia and HarfBuzz would otherwise provide: font subsetting, text shaping and line breaking. Scope control is therefore the main risk, and the roadmap is built around it.
 
-This is draft v0.10. Draft v0.2 recorded four decisions: the name Maviray.Pdf, a revenue-gated licence, a public source repository, and net10.0 as the only target framework. Draft v0.3 settled the questions that were still open:
+This is draft v0.12. Draft v0.2 recorded four decisions: the name Maviray.Pdf, a revenue-gated licence, a public source repository, and net10.0 as the only target framework. Draft v0.3 settled the questions that were still open:
 
 - the one document that defines v1;
 - API naming, the default unit and a default font;
@@ -36,6 +36,10 @@ Draft v0.9 takes in the [P2 images spec](../releases/0.4.0/specs/2026-12-03-p2-i
 
 Draft v0.10 takes in the [P2 composition spec](../releases/0.5.0/specs/2026-12-03-p2-composition-design.md). Release 0.5.0 carries components, page conditions, tallies and layers. The page conditions get one name of our own, `ShowWhen`, in place of ShowOnce, SkipOnce and ShowIf, and the primary layer becomes the main layer. A page component is composed again for each page, from a `PageInfo`, and the layout passes settle the last page of each set and the tallies as they settle the page count.
 
+Draft v0.11 takes in the [P2 text, canvas and rendering spec](../releases/0.6.0/specs/2026-12-05-p2-text-canvas-rendering-design.md). Release 0.6.0 completes P2. Justified text spreads a line between its words, and a paragraph that splits keeps two lines on each side of the break unless it sets other counts. A style names its fallback families with `FontFamily`, each grapheme cluster comes from the first family that covers it, and the first family alone sets the line metrics. The `Canvas` element records its drawing through fluent builders, clips it to its box, and gives each fill and stroke its own opacity. The rendering checks compare every page of every gate document with renders approved under the renderers, packages and platform CI pins.
+
+Draft v0.12 adds to the roadmap what QuestPDF offers and this document didn't plan, at the maintainer's request of 2026-12-05 (FR-26 to FR-38). P3 gains transformations, multi-column and inline flow, page layers and pages that grow with their content, rounded corners and shadows, richer paragraphs and spans, page numbers per section, and the system fonts package. P4 gains image downsampling and more image formats, and P5 colour fonts and emoji. A new phase, P6, holds operations on existing PDFs and output as images, SVG and XPS. Each is a separate package, so the core stays small and free of native code.
+
 It is the input for the functional specification and, later, the implementation plan. Open questions records every answer, and the questions deferred to the phase that needs them.
 
 ## Goals and non-goals
@@ -55,8 +59,8 @@ Version 1 targets data-driven business documents in European languages: invoices
 **Non-goals for v1**
 
 - HTML or CSS to PDF conversion.
-- Reading, editing, merging or splitting existing PDFs. That is a separate parser product.
-- Rendering PDFs to images, or a viewer.
+- Reading, editing, merging or splitting existing PDFs. They need a parser of their own, which follows after v1 in a separate package (P6, FR-37).
+- Rendering existing PDFs to images, or a viewer. Documents built with the library can be written as images, SVG or XPS after v1, in a separate package (P6, FR-38).
 - Complex-script shaping (Arabic, Hebrew right-to-left, Indic). The text pipeline leaves room for it, but it is not built in v1.
 - AcroForm fields, form filling and digital signatures.
 - A visual (WYSIWYG) designer.
@@ -111,6 +115,19 @@ There are 35 starting requirements, each with an ID that the spec and the tests 
 | FR-23 | Encryption and permissions (AES-256) | Could | P5 |
 | FR-24 | SVG subset | Could | P5 |
 | FR-25 | Right-to-left text and complex-script shaping | Could | P5 |
+| FR-26 | Transformations: rotate, scale, translate, flip, scale to fit, aspect ratio | Should | P3 |
+| FR-27 | Multi-column flow, as in a newspaper, and an inline flow of items that wrap like words | Should | P3 |
+| FR-28 | Page layers: a background and a foreground over the whole page, margins included; a page whose height grows with its content, such as a receipt | Should | P3 |
+| FR-29 | Rounded corners and shadows on Border and Background | Should | P3 |
+| FR-30 | Paragraphs: elements inline in the text, paragraph spacing, first-line indent, and a line limit that ends with an ellipsis | Should | P3 |
+| FR-31 | Spans: subscript and superscript, a background colour, and underline and strikethrough styles (dotted, dashed, wavy, double) with colours of their own | Should | P3 |
+| FR-32 | Page numbers in other formats, such as Roman numerals, and counted per section | Should | P3 |
+| FR-33 | Installed system fonts, found by the `Maviray.Pdf.Fonts.System` package | Could | P3 |
+| FR-34 | Images downsampled to a target resolution and compressed again as JPEG | Could | P4 |
+| FR-35 | WebP, GIF, BMP and TIFF images, in optional decoder packages | Could | P4 |
+| FR-36 | Colour fonts and emoji | Could | P5 |
+| FR-37 | Operations on existing PDFs: merge, overlay and underlay, select pages, encrypt and decrypt, in a separate package with a managed reader | Could | P6 |
+| FR-38 | Output other than PDF: pages as PNG images, SVG and XPS, drawn from the element tree through new canvases, in a separate package | Could | P6 |
 
 **Non-functional**
 
@@ -153,7 +170,7 @@ flowchart TD
 
 Arrows run from caller to callee. The canvas is the seam between layout and output: the null canvas serves the layout pass, the recording canvas serves tests, and the PDF canvas produces the file.
 
-**Only the fluent API is public.** The element tree, layout engine, canvas, writer and the three shared services are `internal`. Tests reach them through `InternalsVisibleTo`. A type below the fluent layer becomes public only where the API needs it, such as the drawing surface of the Canvas element in P2. P0 therefore ships no public API, and the first public API arrives with P1.
+**Only the fluent API is public.** The element tree, layout engine, canvas, writer and the three shared services are `internal`. Tests reach them through `InternalsVisibleTo`. A type below the fluent layer becomes public only where the API needs it. The Canvas element of P2 needed none: it records its drawing through fluent builders. P0 therefore ships no public API, and the first public API arrives with P1.
 
 ## Public API design
 
@@ -291,7 +308,7 @@ A page that ends with a partial fit loops back for the next page. Content that c
 | ShowWhen | Shows its child only on the pages a condition picks | Follows the child; in the content flow, decided where the child starts | P2 |
 | Page component | Content composed again for each page it stands on | Kept on one page | P2 |
 | Tally | Adds an amount to the tally of the page its child is drawn on | Follows the child | P2 |
-| Canvas | User-drawn vector content of a fixed size | Never splits | P2 |
+| Canvas | User-drawn vector content of a fixed size, clipped to its box | Never splits; moves to the next page | P2 |
 | Section, Hyperlink | Named location for links and contents; clickable area | Follows the child | P3 |
 
 **Key algorithms**
@@ -316,16 +333,16 @@ Text is the largest engineering cost in a fully managed library, so v1 limits it
     - P3: pair kerning from GPOS (or the legacy `kern` table) and standard ligatures from GSUB.
     - P5: contextual shaping for Arabic and Hebrew behind the same `IShaper` interface.
 4. **Break lines.** Break opportunities follow the default rules of Unicode UAX #14 (line breaking). v1 uses greedy filling, and breaks a word too wide for its line between grapheme clusters. Soft hyphens work from P1; hyphenation (Liang patterns) arrives in P3. Optimal Knuth–Plass breaking is a later option.
-5. **Lay out lines.** Alignment, letter spacing, baseline and line height. The metrics come from `OS/2`'s typographic values when the font sets `USE_TYPO_METRICS`, and from `hhea` otherwise. Letter spacing, and from P2 justification, position glyphs explicitly with `TJ`, because the PDF word-spacing operator (`Tw`) does not work with two-byte glyph encodings.
-6. **Page.** Lines are the unit of splitting across pages; widow and orphan control comes with P2.
+5. **Lay out lines.** Alignment, letter spacing, baseline and line height. The metrics come from `OS/2`'s typographic values when the font sets `USE_TYPO_METRICS`, and from `hhea` otherwise. Letter spacing, and from P2 justification, position glyphs explicitly with `TJ`, because the PDF word-spacing operator (`Tw`) does not work with two-byte glyph encodings. Justification shares a line's extra width equally among its U+0020 and U+00A0 spaces, and leaves the last line, and a line that ends at a required break, aligned left (P2 text, canvas and rendering spec, TX-02).
+6. **Page.** Lines are the unit of splitting across pages. A paragraph that splits leaves at least two lines at the foot of a page and carries at least two to the next, unless it sets other counts with `Orphans` and `Widows` (TX-03).
 
 **Fonts**
 
 - **Registration only.** Fonts are registered from a stream, byte array or file path. The core never scans system fonts; that is a separate optional package. This is what keeps behaviour identical on servers, containers and WebAssembly.
 - **Matching.** Family, weight (100 to 900) and style, resolved to the nearest available face with CSS-style weight matching. P1 synthesizes nothing: a missing face falls back to the nearest one and raises a diagnostic. Synthetic bold and italic may follow later.
-- **Fallback.** A style can name an ordered list of families, and each grapheme falls back to the first family that covers it. A glyph no font covers renders as `.notdef` and raises a diagnostic event.
+- **Fallback.** A style names an ordered list of families, `FontFamily(family, fallbacks)`, inherited as one value. Each grapheme cluster comes from the first family that covers it, and the first family alone sets the line metrics and decorations. A cluster no font covers renders as `.notdef` and raises a diagnostic event (TX-04).
 - **Parsed once.** A loaded font is immutable and shared across documents and threads. Subset state belongs to each document.
-- **Not in v1:** variable-font instancing, TrueType Collections (`.ttc`) and colour fonts. Each throws a clear `NotSupportedException`.
+- **Not in v1:** variable-font instancing, TrueType Collections (`.ttc`) and colour fonts. Each throws a clear `NotSupportedException`. Colour fonts and emoji follow in P5 (FR-36).
 
 ## Font subsetting and embedding
 
@@ -395,11 +412,11 @@ Images are passed through in their original encoding wherever PDF allows it. Dec
 | PNG with an alpha channel or `tRNS` | Decoded, then split into a colour image and an `/SMask` alpha image, both Flate-compressed | P2 |
 | PNG, 16-bit or interlaced | 16-bit kept at 16 bits per component; Adam7 interlacing decoded fully | P2 |
 | Embedded ICC profile | Written as an ICCBased colour space. Until P4, PDF/A mode refuses a CMYK image, because it doesn't match the sRGB OutputIntent | P4 |
-| BMP, GIF, WebP, TIFF | Optional decoder packages, not in the core | Later |
+| BMP, GIF, WebP, TIFF | Optional decoder packages, not in the core (FR-35) | P4 |
 
-**Image options.** Fit modes are `Width`, `Contain` and `Stretch` (P2 images spec, IM-03). An image without a resolution of its own is drawn at 96 pixels to the inch. A PNG whose decoded samples and soft mask take more than 256 MiB is refused. An optional target DPI for downsampling large photos needs a managed JPEG encoder, so it is deferred.
+**Image options.** Fit modes are `Width`, `Contain` and `Stretch` (P2 images spec, IM-03). An image without a resolution of its own is drawn at 96 pixels to the inch. A PNG whose decoded samples and soft mask take more than 256 MiB is refused. An optional target DPI for downsampling large photos needs a managed JPEG encoder, so it comes in P4 (FR-34).
 
-**Vector drawing (P2).** The canvas API covers lines, rectangles, rounded rectangles, ellipses and arcs (converted to Bezier curves), and arbitrary paths. It also supports fill and stroke, dashes, caps and joins, opacity through ExtGState, and clipping. Users get it through a `Canvas` element with a fixed size. Gradients (axial and radial shadings) come later.
+**Vector drawing (P2).** The canvas API covers lines, rectangles, rounded rectangles, ellipses and arcs (converted to Bezier curves), and arbitrary paths. It also supports fill and stroke, dashes, caps and joins, opacity through ExtGState, and clipping. Users get it through a `Canvas` element with a fixed size, which records shapes through `CanvasBuilder`, `PathBuilder` and `CanvasShape`, and clips them to its box. Opacity belongs to each fill and stroke; a page that uses it gets a transparency group in RGB (VG-01 to VG-04). Gradients (axial and radial shadings) come later.
 
 **SVG (P5).** A subset renderer is planned: paths, basic shapes, transforms, groups, fill and stroke. Text in SVG is out of scope at first.
 
@@ -464,7 +481,7 @@ Every layer is tested on its own, and every generated file is checked by tools w
 | Font subsetter | Subset loads and matches original glyph outlines | Re-parse with our parser and with fontTools (`ttx`) in CI |
 | Layout engine | Positions and sizes of every element | A recording canvas captures draw calls; assertions run without any PDF |
 | Whole documents | No unintended change in output | Deterministic mode plus snapshot tests (Verify) on the PDF bytes |
-| Rendering | Same look across viewers | Pages rasterized with pdftoppm and PDFium, compared to approved PNGs |
+| Rendering | Same look across viewers | Every page of every gate document rasterized with pdftoppm and PDFium in CI, and compared to PNGs approved under the renderers, Ubuntu packages and platform CI pins (VR-01 to VR-04). The viewer check covers Acrobat, Firefox and Preview |
 | Text engine | NFC normalization and line-break opportunities | Unicode's `NormalizationTest.txt` and `LineBreakTest.txt`, every test, in both globalization modes |
 | Text extraction | ToUnicode correctness for German, Turkish, Cyrillic, Greek | `pdftotext` output compared to the source strings |
 | Conformance | PDF/A and PDF/UA rules; Factur-X metadata and XML | veraPDF in CI from P2, and Mustang for e-invoices |
@@ -480,9 +497,10 @@ Maviray.Pdf ships as one core NuGet package with no runtime dependencies. Option
 **Packages**
 
 - `Maviray.Pdf`: API, layout, text, fonts, images, PDF writer.
-- `Maviray.Pdf.Fonts.System`: optional discovery of installed system fonts, for desktop and server only.
+- `Maviray.Pdf.Fonts.System`: optional discovery of installed system fonts, for desktop and server only. It arrives with P3 (FR-33).
 - `Maviray.Pdf.Fonts.Default`: optional Noto Sans in regular, bold, italic and bold italic, under the SIL Open Font License, with the licence file in the package. A first document then works with zero setup. It arrives with P1.
-- Later: `Maviray.Pdf.Svg`, extra image decoders, and a previewer tool with hot reload.
+- Later: `Maviray.Pdf.Svg` (P5), extra image decoders (P4), and a previewer tool with hot reload (P5).
+- After v1, in P6: `Maviray.Pdf.Operations`, which reads existing PDFs with its own managed, fuzzed parser to merge, overlay, select and encrypt them (FR-37), and `Maviray.Pdf.Export`, which draws a document's pages as PNG, SVG or XPS through canvases of its own (FR-38).
 
 Every package carries `THIRD-PARTY-NOTICES.md`. It holds the Unicode License for the Unicode data that the text engine's tables are generated from.
 
@@ -562,18 +580,19 @@ Every question that blocks P0, P1 or P2 is decided. The three still open are def
 
 ## Roadmap
 
-Six phases take Maviray.Pdf from a spike to a full-featured library. Each phase ends at a gate with a testable criterion. The implementation plan should split each phase into issues and add estimates once the open questions are settled.
+Seven phases take Maviray.Pdf from a spike to a full-featured library. Each phase ends at a gate with a testable criterion. The implementation plan should split each phase into issues and add estimates once the open questions are settled.
 
 | Phase | Scope | Gate |
 | --- | --- | --- |
 | **P0 · Foundations** | PDF object model and streaming writer; content-stream builder; standard-14 Helvetica text and rectangles. Solution layout and CI with qpdf checks and pdftoppm renders. | Hello-world opens cleanly in Acrobat, Chrome and Firefox; qpdf reports no errors. macOS Preview is checked with release 0.1.0, if a Mac is available |
 | **P1 · MVP layout** | Fluent API; page with header, content and footer; metadata; deterministic mode. Column, Row, Padding, Align, Background, Border, Line, PageBreak. Rich text wrapping across pages; TrueType subsetting with ToUnicode; page numbers. The `Maviray.Pdf.Fonts.Default` package. | The driving invoice, built from Columns and Rows, runs to 10 pages; its German, Turkish and Cyrillic text copies out correctly |
 | **P2 · Business documents** | Table with repeated headers, spans and split rows; JPEG and PNG images. KeepTogether, RequireSpace, components, font fallback, justified text, vector canvas. PDF/A-2b and 3b with XMP, sRGB OutputIntent and embedded files (ZUGFeRD / Factur-X). Visual regression suite, veraPDF and parser fuzzing in CI; public API documented. | The driving invoice matches its approved renders in every viewer, and its PDF/A-3b version with embedded XML passes veraPDF |
-| **P3 · Typography and navigation** | Kerning and ligatures, hyphenation, CFF (.otf) fonts. Hyperlinks, bookmarks, table of contents; benchmark baseline and targets. | Performance targets met on all four benchmark scenarios |
-| **P4 · Output and colour** | Cross-reference streams and object streams. ICC profiles embedded from images; CMYK colour. | Every sample passes qpdf and veraPDF with cross-reference and object streams on |
-| **P5 · Advanced** | Tagged PDF and PDF/UA, AES-256 encryption, SVG subset. Right-to-left and complex scripts; previewer tool. | PDF/UA machine checks pass in veraPDF |
+| **P3 · Typography, navigation and layout** | Kerning and ligatures, hyphenation, CFF (.otf) fonts. Hyperlinks, bookmarks, table of contents; benchmark baseline and targets. Transformations; multi-column and inline flow; page layers and pages that grow with their content; rounded corners and shadows. Inline elements, paragraph spacing and indent, line limits; subscript, superscript, span backgrounds and underline styles; page numbers per section. The `Maviray.Pdf.Fonts.System` package. | Performance targets met on all four benchmark scenarios |
+| **P4 · Output and colour** | Cross-reference streams and object streams. ICC profiles embedded from images; CMYK colour. Images downsampled to a target resolution; WebP, GIF, BMP and TIFF decoders. | Every sample passes qpdf and veraPDF with cross-reference and object streams on |
+| **P5 · Advanced** | Tagged PDF and PDF/UA, AES-256 encryption, SVG subset. Right-to-left and complex scripts; colour fonts and emoji; previewer tool. | PDF/UA machine checks pass in veraPDF |
+| **P6 · Existing documents and other outputs** | `Maviray.Pdf.Operations`: a managed, fuzzed reader for existing PDFs; merge, overlay and underlay, select pages, encrypt and decrypt. `Maviray.Pdf.Export`: pages as PNG, SVG and XPS through canvases of its own. | The driving invoice merged with an existing PDF and encrypted passes qpdf, and its PNG pages match its approved renders |
 
-P1 is the first release worth dogfooding. Release 0.1.0 carries P0 and P1 together, because P0 has no public API. P2 ships in several releases. 0.2.0 carries its PDF/A and e-invoice part, which needs no tables or images and has a date: the German e-invoice rules of January 2027. 0.3.0 carries tables and keep-together, 0.4.0 images and the fuzzing of the parsers, and 0.5.0 components, page conditions, tallies and layers. P2's gate is checked when its last part ships. The phases have no dates yet. Size them after P0, when the real pace of the writer and font work is known.
+P1 is the first release worth dogfooding. Release 0.1.0 carries P0 and P1 together, because P0 has no public API. P2 ships in several releases. 0.2.0 carries its PDF/A and e-invoice part, which needs no tables or images and has a date: the German e-invoice rules of January 2027. 0.3.0 carries tables and keep-together, 0.4.0 images and the fuzzing of the parsers, 0.5.0 components, page conditions, tallies and layers, and 0.6.0 justified text, widow and orphan control, font fallback, the vector canvas and the rendering checks. P2's gate is checked when its last part, 0.6.0, ships. P3 ships in several releases too, because it has grown with the layout and text work of draft v0.12. The phases have no dates yet. Size them after P0, when the real pace of the writer and font work is known.
 
 ## References
 

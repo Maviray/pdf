@@ -29,6 +29,16 @@ public sealed class TextSpanBuilder
     /// <exception cref="ArgumentException"><paramref name="family"/> is blank.</exception>
     public TextSpanBuilder FontFamily(string family) => Set(Style.FontFamily(family));
 
+    /// <summary>
+    /// The span's font family and the families its characters fall back to, in order, as
+    /// <see cref="TextStyle.FontFamily(string, string[])"/> describes them.
+    /// </summary>
+    /// <param name="family">The family's name.</param>
+    /// <param name="fallbacks">The fallback families' names, in the order they are tried.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="fallbacks"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="family"/>, or a name in <paramref name="fallbacks"/>, is null or blank.</exception>
+    public TextSpanBuilder FontFamily(string family, params string[] fallbacks) => Set(Style.FontFamily(family, fallbacks));
+
     /// <summary>The span's font size.</summary>
     /// <param name="size">The size in points, greater than 0 and at most 1,000.</param>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="size"/> is out of range.</exception>

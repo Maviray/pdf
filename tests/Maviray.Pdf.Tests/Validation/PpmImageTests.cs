@@ -16,6 +16,15 @@ public sealed class PpmImageTests
     }
 
     [Fact]
+    public void WritesItselfBack()
+    {
+        var image = PpmImage.Parse([.. "P6 2 1 255 "u8, 1, 2, 3, 4, 5, 6]);
+
+        Assert.Equal("P6\n2 1\n255\n"u8.ToArray().Concat(new byte[] { 1, 2, 3, 4, 5, 6 }), image.ToBytes());
+        Assert.True(PpmImage.Parse(image.ToBytes()).IsSameAs(image));
+    }
+
+    [Fact]
     public void ComparesSizesAndPixels()
     {
         static PpmImage Image(string size, params byte[] pixels) =>

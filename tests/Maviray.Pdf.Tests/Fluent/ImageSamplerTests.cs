@@ -64,6 +64,9 @@ public sealed class ImageSamplerTests
         var rgb = images[Orientations.Length + Array.IndexOf(ColourSpaces, "rgb.jpg")].Object;
         Assert.Equal([rgb, rgb, rgb], images.Where(image => image.Page == 3).Take(3).Select(image => image.Object));
         Assert.Equal(Orientations.Length + ColourSpaces.Length + 1, images.Select(image => image.Object).Distinct().Count());
+
+        // Its renders against the approved ones (VR-01).
+        Renders.Check(path, "image-sampler", Renderer.Poppler, Renderer.Pdfium);
     }
 
     [Fact]

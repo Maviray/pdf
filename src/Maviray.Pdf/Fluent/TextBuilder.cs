@@ -4,7 +4,10 @@ using Maviray.Pdf.Text;
 
 namespace Maviray.Pdf;
 
-/// <summary>Builds a paragraph of spans: text, the page number and the page count, and how its lines are aligned.</summary>
+/// <summary>
+/// Builds a paragraph of spans: text, the page number and the page count, how its lines are aligned, and how many of
+/// them it keeps on each side of a page break.
+/// </summary>
 public sealed class TextBuilder
 {
     private readonly TextNode _node;
@@ -34,6 +37,47 @@ public sealed class TextBuilder
 
     /// <summary>Lines end at the right edge.</summary>
     public TextBuilder AlignRight() => Align(TextAlignment.Right);
+
+    /// <summary>
+    /// Lines reach both edges: the spaces between the words of each line share what the line lacks of the width. The
+    /// last line, a line that ends at a line feed, and a line with no space between words start at the left edge.
+    /// </summary>
+    public TextBuilder Justify() => Align(TextAlignment.Justify);
+
+    /// <summary>
+    /// The fewest lines the paragraph leaves at the foot of a page when it splits there: 2 unless set. A paragraph that
+    /// would leave fewer moves to the next page whole, unless the page can place nothing else.
+    /// </summary>
+    /// <param name="lines">At least 1; 1 lets the paragraph leave a single line.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="lines"/> is less than 1.</exception>
+    public TextBuilder Orphans(int lines)
+    {
+        _node.Orphans = Lines(lines);
+        return this;
+    }
+
+    /// <summary>
+    /// The fewest lines the paragraph carries to the head of the next page when it splits: 2 unless set. When fewer would
+    /// go on, more lines move with them, unless the page can place nothing else.
+    /// </summary>
+    /// <param name="lines">At least 1; 1 lets a single line go on alone.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="lines"/> is less than 1.</exception>
+    public TextBuilder Widows(int lines)
+    {
+        _node.Widows = Lines(lines);
+        return this;
+    }
+
+    private int Lines(int lines)
+    {
+        if (lines < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(lines), lines, "A paragraph keeps at least one line on each side of a page break.");
+        }
+
+        _node.ThrowIfBuilt();
+        return lines;
+    }
 
     private TextBuilder Align(TextAlignment alignment)
     {

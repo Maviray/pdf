@@ -22,6 +22,8 @@
     <!-- The fontTools check script runs from the test output (spec F-13). It sits inside this project, so every build
          that compiles the tests has it. -->
     <None Update="Validation\*.py" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The approved renders of the gate documents and their manifest (spec VR-03). -->
+    <None Update="Renders\**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
