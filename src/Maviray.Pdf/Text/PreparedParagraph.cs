@@ -148,10 +148,8 @@ internal sealed class PreparedParagraph
         // KL-02: ligatures form first, and the result is kerned.
         if (GlyphLigatures.Form(spans, arrays.CodePointStarts, arrays.CodePointSpans, arrays.CodePointFonts, arrays.ClusterStarts, breaks, text, arrays.GlyphStarts, arrays.Glyphs) is { } ligated)
         {
-            arrays.GlyphStarts = ligated.GlyphStarts;
-            arrays.Glyphs = ligated.Glyphs;
             arrays.LigatureTexts = ligated.Texts;
-            arrays.LigatureContinues = ligated.Continues;
+            arrays.LigatureContinuing = ligated.Continuing;
         }
 
         arrays.KerningAfter = GlyphKerning.Measure(spans, arrays.CodePointSpans, arrays.CodePointFonts, arrays.GlyphStarts, arrays.Glyphs);
@@ -843,12 +841,18 @@ internal sealed class PreparedParagraph
         arrays.NegativeAfter = negativeAfter;
         arrays.Stretchable = stretchable;
         arrays.Word = word;
-        if (arrays.LigatureContinues.Length > 0)
+        var continuing = arrays.LigatureContinuing;
+        if (continuing.Length > 0)
         {
             arrays.Continues = new bool[count];
-            for (var k = 0; k < count; k++)
+            for (int k = 0, range = 0; k < count; k++)
             {
-                arrays.Continues[k] = arrays.LigatureContinues[first[k]];
+                while (range < continuing.Length && first[k] >= continuing[range].End)
+                {
+                    range++;
+                }
+
+                arrays.Continues[k] = range < continuing.Length && first[k] >= continuing[range].First;
             }
         }
     }
@@ -1005,15 +1009,16 @@ internal sealed class PreparedParagraph
 
         public int[] CodePointFonts { get; init; } = [];
 
-        public int[] GlyphStarts { get; set; } = [];
+        public int[] GlyphStarts { get; init; } = [];
 
-        public PreparedGlyph[] Glyphs { get; set; } = [];
+        /// <summary>The glyphs, which ligatures rewrite in place, so past the last code point's end it may hold stale ones.</summary>
+        public PreparedGlyph[] Glyphs { get; init; } = [];
 
         /// <summary>Each ligature's text (KL-02).</summary>
         public string[] LigatureTexts { get; set; } = [];
 
-        /// <summary>Per code point, whether its cluster continues a ligature (KL-02).</summary>
-        public bool[] LigatureContinues { get; set; } = [];
+        /// <summary>Each ligature's code points after its first cluster, as [first, end) (KL-02).</summary>
+        public (int First, int End)[] LigatureContinuing { get; set; } = [];
 
         /// <summary>Per cluster, whether it continues a ligature (KL-02).</summary>
         public bool[] Continues { get; set; } = [];

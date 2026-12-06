@@ -7,13 +7,14 @@ namespace Maviray.Pdf.Fonts.Layout;
 /// </summary>
 internal sealed class GlyphDefinitionTable
 {
-    private readonly ClassDefinitionTable _glyphClasses;
+    // Each glyph's class, which every lookup filter reads for every glyph it matches (P3.5 plan, Task 6a).
+    private readonly ushort[] _glyphClasses;
     private readonly ClassDefinitionTable _attachmentClasses;
     private readonly CoverageTable[] _markSets;
 
     private GlyphDefinitionTable(ClassDefinitionTable glyphClasses, ClassDefinitionTable attachmentClasses, CoverageTable[] markSets)
     {
-        _glyphClasses = glyphClasses;
+        _glyphClasses = glyphClasses.ToArray();
         _attachmentClasses = attachmentClasses;
         _markSets = markSets;
     }
@@ -44,7 +45,7 @@ internal sealed class GlyphDefinitionTable
     }
 
     /// <summary>The glyph's class: 1 base, 2 ligature, 3 mark, 4 component, and 0 for none.</summary>
-    public ushort GlyphClass(ushort glyph) => _glyphClasses.ClassOf(glyph);
+    public ushort GlyphClass(ushort glyph) => glyph < _glyphClasses.Length ? _glyphClasses[glyph] : (ushort)0;
 
     /// <summary>The mark's attachment class, or 0.</summary>
     public ushort MarkAttachmentClass(ushort glyph) => _attachmentClasses.ClassOf(glyph);

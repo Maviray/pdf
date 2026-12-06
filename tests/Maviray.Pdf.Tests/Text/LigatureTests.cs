@@ -325,7 +325,8 @@ public sealed class LigatureTests
     }
 
     // The P3.4 review's Important 1: where no ligature forms, ligatures cost a chain's buffers, sized to its longest
-    // chain, not to the text. Where one forms, they cost the arrays it changes, written once. CI runs these in Release.
+    // chain, not to the text. Where one forms, the glyphs are rewritten in place, and only each cluster's flag that it
+    // continues a ligature is new (P3.5 plan, Task 6a). CI runs these in Release.
     [Fact]
     public void ParagraphsWithoutLigaturesCostLittleMore()
     {
@@ -344,12 +345,9 @@ public sealed class LigatureTests
         var text = "fi" + string.Concat(Enumerable.Repeat("abc ", 2_500));
         var count = text.Length;
         var before = GC.GetAllocatedBytesForCurrentThread();
-        var arrays = (new int[count + 1], new bool[count], new PreparedGlyph[count - 1], new bool[count]);
+        var continues = new bool[count];
         var expected = GC.GetAllocatedBytesForCurrentThread() - before;
-        GC.KeepAlive(arrays.Item1);
-        GC.KeepAlive(arrays.Item2);
-        GC.KeepAlive(arrays.Item3);
-        GC.KeepAlive(arrays.Item4);
+        GC.KeepAlive(continues);
 
         var allocated = Allocated(text, ligatures: true) - Allocated(text, ligatures: false);
 
@@ -429,16 +427,23 @@ public sealed class LigatureTests
 
     internal static PositionedGlyph[] Glyphs(TextLine line) => [.. line.Runs.SelectMany(run => run.Glyphs)];
 
-    // What preparing the text allocates, after a warm-up.
+    // What preparing the text allocates: the least of three runs, after two that warm up, so a one-time cost elsewhere
+    // in the process, such as the JIT's, can't land in it.
     private static long Allocated(string text, bool ligatures)
     {
         var paragraph = new Paragraph([new TextSpan(text, LayoutTestFont.Style(font: LigatureTestFont.Font, ligatures: ligatures))]);
         _ = PreparedParagraph.Prepare(paragraph);
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        var prepared = PreparedParagraph.Prepare(paragraph);
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-        GC.KeepAlive(prepared);
-        return allocated;
+        _ = PreparedParagraph.Prepare(paragraph);
+        var least = long.MaxValue;
+        for (var run = 0; run < 3; run++)
+        {
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            var prepared = PreparedParagraph.Prepare(paragraph);
+            least = Math.Min(least, GC.GetAllocatedBytesForCurrentThread() - before);
+            GC.KeepAlive(prepared);
+        }
+
+        return least;
     }
 
     private static void SkipUnlessOptimized() =>
