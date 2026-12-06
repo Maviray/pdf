@@ -18,6 +18,7 @@ internal sealed class PairAdjustmentLookup
     /// <summary>The lookup's index in GPOS's lookup list.</summary>
     public int Index { get; }
 
+    /// <summary>The glyphs the lookup's flags skip when its pairs are matched.</summary>
     public LookupFilter Filter { get; }
 
     /// <summary>

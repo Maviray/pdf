@@ -3,7 +3,8 @@ namespace Maviray.Pdf.Fonts.Layout;
 /// <summary>
 /// The legacy <c>kern</c> table, Microsoft's version 0 (spec OT-01; P3.2 plan, ruling 12). Its subtables that are version
 /// 0, horizontal, neither minimums nor cross-stream, and of format 0 are read; the others are stepped over. A format-0
-/// subtable's extent comes from its pair count, since its 16-bit length overflows past 10,922 pairs. The values of the
+/// subtable is stepped over by its length when that holds its pairs, and by its pairs' extent when the length is that
+/// extent modulo 65,536, since the 16-bit length overflows past 10,922 pairs; any other length is damage. The values of the
 /// subtables read add up, in order, and a subtable with the override bit replaces its pairs' sums.
 /// </summary>
 internal sealed class LegacyKerningTable
@@ -77,7 +78,22 @@ internal sealed class LegacyKerningTable
                 sums[key] = (coverage & Override) != 0 ? value : sums.GetValueOrDefault(key) + value;
             }
 
-            position = pairs + (6 * pairCount);
+            // The length steps over a padded subtable, as fontTools reads it; an overflowed one, which past 10,922 pairs is
+            // the extent modulo 65,536, is stepped over by the pairs' extent (P3.3 plan, ruling 9).
+            var extent = 14 + (6 * pairCount);
+            if (length >= extent)
+            {
+                _ = table.Slice(position, length);
+                position += length;
+            }
+            else if (length == extent % 65536)
+            {
+                position += extent;
+            }
+            else
+            {
+                throw table.Error($"has a subtable {i} of length {length}, which fits neither its {pairCount} pairs' {extent} bytes nor their overflow");
+            }
         }
 
         var keys = sums.Keys.Order().ToArray();

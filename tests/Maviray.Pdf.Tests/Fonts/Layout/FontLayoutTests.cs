@@ -150,6 +150,18 @@ public sealed class FontLayoutTests
         Assert.Equal(["GPOS"], font.Layout.IgnoredTables);
     }
 
+    // A font's layout is shared, so its lists can't be changed through a cast (P3.3 plan, ruling 9). The font is loaded
+    // afresh, so a list that could be changed changes no other test's font.
+    [Fact]
+    public void TheLayoutsListsCantBeChanged()
+    {
+        var layout = TrueTypeFont.Load(File.ReadAllBytes(TestFonts.NotoSansPath("Regular"))).Layout;
+
+        Assert.Throws<NotSupportedException>(() => ((IList<PairAdjustmentLookup>)layout.KerningLookups)[0] = layout.KerningLookups[1]);
+        Assert.Throws<NotSupportedException>(() => ((IList<LigatureLookup>)layout.LigatureLookups).Add(layout.LigatureLookups[0]));
+        Assert.Throws<NotSupportedException>(() => ((IList<string>)layout.IgnoredTables).Add("GPOS"));
+    }
+
     [Fact]
     public void TheLayoutIsReadOnce()
     {

@@ -25,7 +25,7 @@ internal sealed class TrueTypeFont
     {
         _file = file;
         _directory = directory;
-        _layout = new Lazy<FontLayout>(() => FontLayout.Read(this), LazyThreadSafetyMode.ExecutionAndPublication);
+        _layout = new Lazy<FontLayout>(() => FontLayout.Read(this), LazyThreadSafetyMode.PublicationOnly);
         (PostScriptName, FamilyName, SubfamilyName) = (names.PostScriptName, names.FamilyName, names.SubfamilyName);
 
         if (directory.SfntVersion == TableDirectory.CffVersion)
@@ -138,8 +138,10 @@ internal sealed class TrueTypeFont
     public int UnderlineThickness { get; }
 
     /// <summary>
-    /// The font's layout tables, read on its first use by one thread and then shared (spec OT-01, KL-03; P3.2 plan, ruling
-    /// 13). A damaged table is ignored, and named there; reading never throws for one.
+    /// The font's layout tables, read on first use and then shared (spec OT-01, KL-03; P3.2 plan, ruling 13). Threads that
+    /// first read it together may each read the tables, and all get the one layout published first; an exception isn't
+    /// kept, so a failed read is tried again (P3.3 plan, ruling 9). A damaged table is ignored, and named there; reading
+    /// never throws for one.
     /// </summary>
     public FontLayout Layout => _layout.Value;
 

@@ -10,9 +10,9 @@ namespace Maviray.Pdf.Fuzz;
 /// The fuzz targets and their contract (spec IM-09): a file is accepted, or refused with
 /// <see cref="InvalidDataException"/> or <see cref="NotSupportedException"/>, and anything else escapes as a finding.
 /// For an image, accepted means that the call reads it and a one-page document that draws it is written. For a font,
-/// that it loads, its layout shapes a fixed text, every lookup works, and a subset of its glyphs builds. A target tells whether its file was accepted,
-/// so the tests can tell an accepted file from a refused one. The test project compiles this file too, so its corpus
-/// replay applies the same contract.
+/// that it loads, its layout shapes a fixed text, every lookup works, and a subset of its glyphs builds. A target tells
+/// whether its file was accepted, so the tests can tell an accepted file from a refused one. The test project compiles
+/// this file too, so its corpus replay applies the same contract.
 /// </summary>
 internal static class FuzzTargets
 {

@@ -19,6 +19,7 @@ internal sealed class LigatureLookup
     /// <summary>The lookup's index in GSUB's lookup list.</summary>
     public int Index { get; }
 
+    /// <summary>The glyphs the lookup's flags ignore, which a ligature never takes.</summary>
     public LookupFilter Filter { get; }
 
     /// <summary>

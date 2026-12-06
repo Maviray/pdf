@@ -60,6 +60,29 @@ public sealed class LegacyKerningTableTests
         Assert.Equal(-7, kern.Adjustment(A, V));
     }
 
+    // A format-0 subtable whose length is 4 more than its pairs need is stepped over by its length, as fontTools reads
+    // it, so the subtable after it is read too (P3.3 plan, ruling 9).
+    [Fact]
+    public void APaddedSubtableIsSteppedOverByItsLength()
+    {
+        var padded = TestLayoutBytes.Words(1, 0, 0, 0, A, V, unchecked((ushort)-80), 0, 0);
+
+        var kern = Read(new TestKernBuilder().RawSubtable(Horizontal, padded).Subtable(Horizontal, (A, W, -60)));
+
+        Assert.Equal(-80, kern.Adjustment(A, V));
+        Assert.Equal(-60, kern.Adjustment(A, W));
+    }
+
+    // One pair needs 20 bytes: a length of 18 is neither that nor that modulo 65,536, so the table is refused.
+    [Fact]
+    public void ALengthThatFitsNeitherWayIsRefused()
+    {
+        var kern = new TestKernBuilder().Subtable(Horizontal, (A, V, -80)).Build();
+        kern[7] = 18;
+
+        Assert.Throws<InvalidDataException>(() => LegacyKerningTable.Read(kern));
+    }
+
     [Fact]
     public void ApplesVersion1IsntRead() =>
         Assert.Null(LegacyKerningTable.Read(new TestKernBuilder().Version(0x00010000).Subtable(Horizontal, (A, V, -80)).Build()));

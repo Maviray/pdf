@@ -1,10 +1,13 @@
+using System.Collections.ObjectModel;
+
 namespace Maviray.Pdf.Fonts.Layout;
 
 /// <summary>
 /// A font's layout tables, as the library shapes with them (spec OT-01 and KL-03; P3.2 plan, rulings 3 and 13): GDEF,
 /// then GSUB and GPOS with it, then the legacy <c>kern</c> table when GPOS has no <c>kern</c> feature. A table that can't
 /// be read is ignored as a whole, and named in <see cref="IgnoredTables"/>; without GDEF the lookups' flags ignore
-/// nothing. Only <see cref="InvalidDataException"/> is caught: anything else is a bug, and escapes.
+/// nothing. Only <see cref="InvalidDataException"/> is caught: anything else is a bug, and escapes. A layout is shared by
+/// every document that uses its font, so its lists are read-only, even through a cast.
 /// </summary>
 internal sealed class FontLayout
 {
@@ -16,10 +19,10 @@ internal sealed class FontLayout
         IReadOnlyList<string> ignoredTables)
     {
         GlyphDefinitions = glyphDefinitions;
-        KerningLookups = kerningLookups;
+        KerningLookups = new ReadOnlyCollection<PairAdjustmentLookup>([.. kerningLookups]);
         LegacyKerning = legacyKerning;
-        LigatureLookups = ligatureLookups;
-        IgnoredTables = ignoredTables;
+        LigatureLookups = new ReadOnlyCollection<LigatureLookup>([.. ligatureLookups]);
+        IgnoredTables = new ReadOnlyCollection<string>([.. ignoredTables]);
     }
 
     /// <summary>GDEF, or null when the font has none or it can't be read.</summary>
@@ -37,6 +40,7 @@ internal sealed class FontLayout
     /// <summary>The tags of the tables that couldn't be read, in the order GDEF, GSUB, GPOS, <c>kern</c>.</summary>
     public IReadOnlyList<string> IgnoredTables { get; }
 
+    /// <summary>Reads the layout tables of <paramref name="font"/>, ignoring each that can't be read.</summary>
     public static FontLayout Read(TrueTypeFont font)
     {
         ArgumentNullException.ThrowIfNull(font);
