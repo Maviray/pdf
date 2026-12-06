@@ -78,6 +78,9 @@ public sealed class CompositionSamplerTests
         var marks = Enumerable.Range(1, 4).Select(page => Assert.Single(Poppler.Words(path, page), word => word.Text == "SAMPLE")).ToList();
         Assert.All(marks, mark => Assert.Equal(marks[0], mark));
         CheckRender(Poppler.Render(path));
+
+        // Its renders against the approved ones (VR-01).
+        Renders.Check(path, "composition-sampler", Renderer.Poppler, Renderer.Pdfium);
     }
 
     // A footer block shown only on the last page, whose height pushes the last line onto a new page, which is then the

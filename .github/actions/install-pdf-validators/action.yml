@@ -1,0 +1,46 @@
+# Installs the validators that aren't Java programs, at pinned versions, for every workflow (spec D-11, F-13, IM-11,
+# VR-02). The workflow must run on ubuntu-24.04 (noble).
+# - qpdf, poppler, fontTools, Pillow and pip are Ubuntu packages from Ubuntu's snapshot archive at one date, so they,
+#   and every dependency the step installs, change only when the date moves. Libraries already on the runner's image
+#   stay as the image has them, so the step prints the ones poppler draws with.
+# - pypdfium2 comes from PyPI, pinned by its version and its Linux wheel's checksum.
+# The approved renders were made with these (VR-03), so a new date or pypdfium2 comes in a pull request of its own that
+# approves every render again. The date reaches the tests in MAVIRAY_PDF_UBUNTU_SNAPSHOT.
+name: Install the PDF, font and render validators
+description: Installs qpdf, poppler, fontTools, Pillow and pypdfium2 at pinned versions, and tells the tests the snapshot date.
+
+runs:
+  using: composite
+  steps:
+    - name: Take Ubuntu packages from the snapshot archive
+      shell: bash
+      env:
+        SNAPSHOT: 20261201T000000Z
+      run: |
+        sudo rm -f /etc/apt/sources.list /etc/apt/sources.list.d/*
+        sudo tee /etc/apt/sources.list.d/ubuntu-snapshot.sources > /dev/null <<EOF
+        Types: deb
+        URIs: https://snapshot.ubuntu.com/ubuntu/$SNAPSHOT
+        Suites: noble noble-updates noble-security
+        Components: main universe
+        Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+        Check-Valid-Until: no
+        EOF
+        echo "MAVIRAY_PDF_UBUNTU_SNAPSHOT=$SNAPSHOT" >> "$GITHUB_ENV"
+
+    - name: Install and print the versions
+      shell: bash
+      env:
+        PYPDFIUM2: 5.15.2
+        PYPDFIUM2_SHA256: dc31aea5b0fb9fefc9b537a65f4113980b2c40798445736a7e6565bc85161e37
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends qpdf poppler-utils python3-fonttools python3-pil python3-pip
+        echo "pypdfium2==$PYPDFIUM2 --hash=sha256:$PYPDFIUM2_SHA256" > "$RUNNER_TEMP/pypdfium2.txt"
+        sudo python3 -m pip install --break-system-packages --no-deps --only-binary=:all: --require-hashes -r "$RUNNER_TEMP/pypdfium2.txt"
+        qpdf --version
+        pdftoppm -v
+        dpkg-query -W 'libpoppler[0-9]*' libfreetype6 libcairo2 liblcms2-2 libjpeg-turbo8 libopenjp2-7 libpng16-16t64
+        python3 -c "import fontTools; print('fontTools', fontTools.version)"
+        python3 -c "import PIL; print('Pillow', PIL.__version__)"
+        python3 -I "$GITHUB_WORKSPACE/tests/Maviray.Pdf.Tests/Validation/pdfium_render.py" version

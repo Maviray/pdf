@@ -48,6 +48,10 @@ public sealed class HelloWorldTests
             .Where(line => line.Length > 0)
             .ToArray();
         Assert.Equal([Greeting, Latin1Line], lines);
+
+        // Its renders against the approved ones, by PDFium only: poppler would draw the Helvetica it doesn't embed with
+        // whatever font the runner has (VR-01).
+        Renders.Check(path, "hello-world", Renderer.Pdfium);
     }
 
     // PDF puts the origin at the bottom left and the render at the top left; at 72 dpi one point is one pixel.
