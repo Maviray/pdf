@@ -1,0 +1,13 @@
+<Project>
+  <!-- Settings shared by the benchmark projects in benchmarks/ (P3 kerning, ligatures and benchmarks spec, BM-02). They are
+       tooling: never packed, and never referenced by a package. -->
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+</Project>

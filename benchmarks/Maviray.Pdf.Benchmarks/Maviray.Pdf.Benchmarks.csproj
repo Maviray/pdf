@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The design document's four benchmark scenarios, built with the library and with PDFsharp/MigraDoc, measured by
+    BenchmarkDotNet on demand, and the allocation guard that CI runs (P3 kerning, ligatures and benchmarks spec, BM-01 to
+    BM-04). See docs/qa/guides/benchmarks.md.
+  -->
+
+  <ItemGroup>
+    <PackageReference Include="BenchmarkDotNet" />
+    <PackageReference Include="PDFsharp-MigraDoc" />
+    <!-- Pinned above PDFsharp-MigraDoc's own, which has advisories (see Directory.Packages.props). -->
+    <PackageReference Include="System.Security.Cryptography.Pkcs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Maviray.Pdf\Maviray.Pdf.csproj" />
+    <ProjectReference Include="..\..\src\Maviray.Pdf.Fonts.Default\Maviray.Pdf.Fonts.Default.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The guard's ceilings (spec BM-04), read from the build output. -->
+    <None Include="..\allocation-ceilings.json" Link="allocation-ceilings.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The catalogue's JPEGs, which make_jpegs.py made. -->
+    <None Update="Images\*.jpg" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Noto Sans, for PDFsharp's font resolver, from the default fonts package's sources. -->
+    <None Include="..\..\src\Maviray.Pdf.Fonts.Default\Fonts\*.ttf" Link="Fonts\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>
