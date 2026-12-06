@@ -96,3 +96,9 @@ Issue [#124](https://github.com/Maviray/pdf/issues/124). Plan: [2026-12-06-issue
     - `TextStyle`'s first summary sentence names kerning but not ligatures;
     - `Ligatures`' doc should say "such as `fi`, `fl`…", and that U+200C keeps two letters apart.
 - **The records:** this log, the plan, and the release index.
+- **CI** on pull request [#129](https://github.com/Maviray/pdf/pull/129):
+
+  | Run | Commit | Result |
+  | --- | --- | --- |
+  | [47701467172](https://github.com/Maviray/pdf/actions/runs/47701467172) | `7c80493` | Build passed: 2,808 of 2,808, 382 of 382 without ICU, and the allocation guard within its ceilings, the report at 133,140,208 bytes |
+  | [47701467055](https://github.com/Maviray/pdf/actions/runs/47701467055) | `7c80493` | Fuzz passed: `font`, `jpeg` and `png` each an hour, from 21:03 to 22:04 UTC, with no finding |
