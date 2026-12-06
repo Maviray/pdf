@@ -395,7 +395,40 @@ internal sealed class TextElement : Element
                 page.PageNumber,
                 $"No {Slant(substitution.Italic)} face of weight {substitution.Weight} in '{substitution.Family}'; {face.Family} {face.Weight} {Slant(face.Italic)} is used instead.");
         }
+
+        // KL-03: each font that text which kerns draws with names the layout tables it can't read. Text that doesn't kern
+        // never reads them. GSUB's comes with ligatures.
+        var spans = prepared.Paragraph.Source.Spans;
+        for (var s = 0; s < spans.Count; s++)
+        {
+            var style = spans[s].Style;
+            for (var f = 0; style.Kerning && f < style.Fonts.Count; f++)
+            {
+                if (!prepared.Paragraph.UsesFont(s, f))
+                {
+                    continue;
+                }
+
+                var font = style.Fonts[f];
+                foreach (var table in font.Layout.IgnoredTables)
+                {
+                    if (IgnoredTableEffect(table, font.Layout.LegacyKerning is not null) is { } effect)
+                    {
+                        sink.FontFeaturesIgnored(font, table, path, page.PageNumber, $"{FontName(font)}'s {table} table can't be read, so {effect}.");
+                    }
+                }
+            }
+        }
     }
+
+    // What kerning loses without the table (KL-03), or null for a table it doesn't use.
+    private static string? IgnoredTableEffect(string table, bool kernsByLegacyTable) => table switch
+    {
+        "GDEF" => "its kerning skips no marks",
+        "GPOS" => kernsByLegacyTable ? "its text is kerned by its kern table" : "its text isn't kerned",
+        "kern" => "its text isn't kerned",
+        _ => null,
+    };
 
     private static string FontName(TrueTypeFont font) => font.PostScriptName ?? font.FamilyName ?? "The font";
 
