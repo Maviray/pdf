@@ -210,6 +210,52 @@ The library attaches the XML as `factur-x.xml`, names its profile in the metadat
 
 For PDF/A without an e-invoice, set `Conformance(PdfConformance.PdfA2b)` or `PdfA3b` in `document.Settings`. `document.Attachment` attaches other files.
 
+### Justified text, fallback fonts and a canvas
+
+This method writes a page of terms, with the same two packages:
+- **`Justify()`** fills a paragraph's lines to both edges, but for its last line. A paragraph that breaks across pages keeps at least two lines on each side of the break, which `Orphans` and `Widows` change.
+- **`FontFamily`** can name fallback families. Noto Sans lacks ✓, ✗ and ≤, so they come from the first fallback that has them. The method is given the path of such a font, such as DejaVu Sans, and registers both families in a registry of the document's own.
+- **`Canvas`** draws lines, rectangles, ellipses, arcs and paths in a box of a fixed size, filled and stroked, with dashes, opacity and clipping.
+
+```csharp
+static void SaveTerms(string path, string symbolFontPath)
+{
+    var fonts = new FontRegistry().RegisterNotoSans().Register("DejaVu Sans", symbolFontPath);
+
+    Document.Create(document =>
+    {
+        document.Settings(settings => settings.Fonts(fonts));
+        document.Page(page =>
+        {
+            page.Size(PageSize.A4);
+            page.Margin(20, Unit.Millimetre);
+            page.DefaultTextStyle(style => style.FontFamily("Noto Sans", "DejaVu Sans").FontSize(10));
+
+            page.Content().Column(column =>
+            {
+                column.Spacing(12);
+                column.Item().Text(text =>
+                {
+                    text.Justify();
+                    text.Span("The contractor performs the agreed services with due care and to the state of the art. "
+                        + "Changes to their scope must be agreed in writing, and are invoiced separately. "
+                        + "Invoices are due within thirty days of receipt, without deduction.");
+                });
+                column.Item().Text("Delivery ✓, installation ✗, payment ≤ 30 days");
+                column.Item().Canvas(160, 60, canvas =>
+                {
+                    canvas.Rectangle(0.5, 0.5, 159, 59, cornerRadius: 6)
+                        .Fill(Color.FromHex("#EEF2F7"))
+                        .Stroke(Color.FromHex("#3366AA"));
+                    canvas.Line(12, 40, 148, 40).Stroke(Color.Black, 0.5).Dash(3, 2);
+                    canvas.Ellipse(112, 6, 36, 36).Fill(Color.FromHex("#CC3333"), opacity: 0.6);
+                });
+            });
+        });
+    }).Save(path);
+}
+```
+
 ## Repository layout
 
 | Path | Contents |
