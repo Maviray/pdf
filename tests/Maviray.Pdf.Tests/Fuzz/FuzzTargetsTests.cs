@@ -63,25 +63,24 @@ public sealed class FuzzTargetsTests
         Assert.False(FuzzTargets.Run("png", broken));
     }
 
-    // The font target applies the layout to a fixed text, as shaping will (P3.2 plan, ruling 15): in Noto Sans the text's
-    // ff, ffl, ffi and fl ligatures form, and its pairs such as AV, To and Wa kern.
+    // The font target shapes a fixed text through the text engine (P3.4 plan, ruling 11): in Noto Sans the text's ff, ffl,
+    // ffi and ffl ligatures form, and its pairs such as AV, To and Wa kern.
     [Fact]
     public void TheFontTargetShapesTheFixedText()
     {
-        var (ligatures, kernedPairs, _, _) = FuzzTargets.ExerciseLayout(TestFonts.NotoSans("Regular"));
+        var layout = FuzzTargets.ExerciseLayout(TestFonts.NotoSans("Regular"));
 
-        Assert.True(ligatures >= 4, $"{ligatures} ligatures formed.");
-        Assert.True(kernedPairs >= 5, $"{kernedPairs} pairs kerned.");
+        Assert.True(layout.Ligatures >= 4, $"{layout.Ligatures} ligatures formed.");
+        Assert.True(layout.KernedPairs >= 5, $"{layout.KernedPairs} pairs kerned.");
     }
 
-    // The target also fills the fixed text through the text engine, kerned and not (P3.3 plan, ruling 8): Noto Sans
-    // kerns it narrower.
+    // Shaped, kerned and ligated, the fixed text is narrower in Noto Sans than plain (P3.3 plan, ruling 8).
     [Fact]
-    public void TheFontTargetFillsTheFixedTextKerned()
+    public void TheFontTargetFillsTheFixedTextShaped()
     {
-        var (_, _, kernedWidth, plainWidth) = FuzzTargets.ExerciseLayout(TestFonts.NotoSans("Regular"));
+        var layout = FuzzTargets.ExerciseLayout(TestFonts.NotoSans("Regular"));
 
-        Assert.True(kernedWidth < plainWidth - 1, $"Kerned, the text is {kernedWidth} pt wide; not kerned, {plainWidth}.");
+        Assert.True(layout.ShapedWidth < layout.PlainWidth - 1, $"Shaped, the text is {layout.ShapedWidth} pt wide; plain, {layout.PlainWidth}.");
     }
 
     // A damaged layout table is ignored, not refused: the font is accepted (KL-03).

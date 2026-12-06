@@ -33,7 +33,7 @@ public sealed class EmbeddedFontObjectsTests
             DictionaryOf(file.ObjectText(4)));
         Assert.StartsWith("<</Type /FontDescriptor /FontName /WVQWOF+TestFont-Regular ", DictionaryOf(file.ObjectText(3)), StringComparison.Ordinal);
         Assert.Contains("/FontFile2 2 0 R>>", DictionaryOf(file.ObjectText(3)), StringComparison.Ordinal);
-        Assert.Equal(ToUnicodeCMap.Build([0, 'A', 'B', ' ']), DataOf(file.ObjectText(5)));
+        Assert.Equal(ToUnicodeCMap.Build(["", "A", "B", " "]), DataOf(file.ObjectText(5)));
     }
 
     [Fact]
@@ -60,7 +60,7 @@ public sealed class EmbeddedFontObjectsTests
         Assert.Equal(bytes, DataOf(file.ObjectText(2)));
         Assert.Equal([0x00, 0x00, 0x00, 0x02, 0x00, 0x03], DataOf(file.ObjectText(4)));
         Assert.Contains("/FontDescriptor 3 0 R /W [0 [500 600 650]] /CIDToGIDMap 4 0 R>>", DictionaryOf(file.ObjectText(5)), StringComparison.Ordinal);
-        Assert.Equal(ToUnicodeCMap.Build([0, 'A', 'B']), DataOf(file.ObjectText(6)));
+        Assert.Equal(ToUnicodeCMap.Build(["", "A", "B"]), DataOf(file.ObjectText(6)));
     }
 
     [Fact]

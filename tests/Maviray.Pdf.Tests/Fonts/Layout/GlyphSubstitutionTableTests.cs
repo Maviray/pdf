@@ -102,6 +102,22 @@ public sealed class GlyphSubstitutionTableTests
         Assert.True(allocated < 4L * table.Length, $"Reading {table.Length} bytes allocated {allocated}.");
     }
 
+    // 200 lookups that share one subtable of 200 ligatures would try all 200 at each glyph, in each lookup: each lookup
+    // pays for the ligatures it would try, so the table is refused, though one such lookup reads (the P3.4 review's
+    // Critical 1). Matching then stays linear in the table's size, as OT-02 bounds it.
+    [Fact]
+    public void LookupsSharingASubtablePayForItsLigaturesEachTime()
+    {
+        var ligatures = Enumerable.Range(0, 200).Select(k => (new[] { F, (ushort)(100 + k) }, Fi)).ToArray();
+        var lookups = Enumerable.Range(0, 200).Select(i => (ushort)i).ToArray();
+
+        var one = Read(new TestLayoutTable().LookupsSharingOneSubtable(1, 4, 0, TestLayoutBytes.Ligatures(ligatures)));
+        var error = Assert.Throws<InvalidDataException>(() => Read(new TestLayoutTable().LookupsSharingOneSubtable(200, 4, 0, TestLayoutBytes.Ligatures(ligatures)), null, lookups));
+
+        Assert.Equal((true, Fi, 2), Match(Assert.Single(one.LigatureLookups), F, 299));
+        Assert.Contains("overlap or repeat", error.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void AnExtensionReadsTheSame()
     {

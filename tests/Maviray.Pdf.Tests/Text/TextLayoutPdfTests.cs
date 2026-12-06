@@ -41,7 +41,28 @@ public sealed class TextLayoutPdfTests
         Qpdf.Check(path);
     }
 
-    private static byte[] Write(TextLayout layout, TrueTypeFont font) => PdfDocumentWriterTests.Write(
+    // KL-02: a ligated paragraph copies out as its text in pdftotext and PDFium, and U+FB01, which Noto Sans draws with the
+    // fi ligature's glyph, copies out as itself in pdftotext, from a CID of its own. PDFium folds U+FB01 into fi itself,
+    // as it does for any file. The ToUnicode maps a CID to several code points (P3.4 plan, Task 3; Review Focus 4).
+    [Fact]
+    public void ALigatedParagraphCopiesOutAsItsText()
+    {
+        const string Text = "fit flat off office waffle \uFB01x";
+        var regular = TestFonts.NotoSans("Regular");
+        var layout = PreparedParagraph.Prepare(new Paragraph([new TextSpan(Text, new SpanStyle(regular, 10, ligatures: true))])).Fill(400);
+
+        Assert.Equal(5, layout.Lines.SelectMany(line => line.Runs).SelectMany(run => run.Glyphs).Count(glyph => glyph.Ligature != 0));
+        var file = Write(layout, regular, CompressionLevel.NoCompression);
+        var path = GeneratedFiles.Save(file);
+        Qpdf.Check(path);
+        Assert.Equal(Text, Poppler.ExtractText(path));
+        Assert.Equal(Text.Replace("\uFB01", "fi", StringComparison.Ordinal).Split(' '), Pdfium.Text(path, 1).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        var objects = System.Text.Encoding.Latin1.GetString(file);
+        Assert.Contains("> <006600660069>\n", objects, StringComparison.Ordinal);
+        Assert.Contains("> <FB01>\n", objects, StringComparison.Ordinal);
+    }
+
+    private static byte[] Write(TextLayout layout, TrueTypeFont font, CompressionLevel compression = CompressionLevel.Optimal) => PdfDocumentWriterTests.Write(
         document =>
         {
             var fonts = new Dictionary<TrueTypeFont, EmbeddedFont> { [font] = document.EmbedFont(font) };
@@ -49,7 +70,7 @@ public sealed class TextLayoutPdfTests
             LayoutPainter.Paint(page, layout, fonts, 72, 72);
             document.EndPage(page);
         },
-        CompressionLevel.Optimal);
+        compression);
 
     private static string German(string text) => text
         .Replace("{ae}", char.ConvertFromUtf32(0x00E4), StringComparison.Ordinal)

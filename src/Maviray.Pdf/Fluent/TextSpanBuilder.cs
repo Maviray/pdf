@@ -82,6 +82,11 @@ public sealed class TextSpanBuilder
     /// <param name="value">True to kern, false for none.</param>
     public TextSpanBuilder Kerning(bool value = true) => Set(Style.Kerning(value));
 
+    /// <summary>Standard ligatures, or none to undo inherited ones, as <see cref="TextStyle.Ligatures(bool)"/> describes
+    /// them.</summary>
+    /// <param name="value">True for ligatures, false for none.</param>
+    public TextSpanBuilder Ligatures(bool value = true) => Set(Style.Ligatures(value));
+
     private TextSpanBuilder Set(TextStyle style)
     {
         _node.ThrowIfBuilt();

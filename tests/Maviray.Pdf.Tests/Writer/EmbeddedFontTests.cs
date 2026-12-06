@@ -49,6 +49,36 @@ public sealed class EmbeddedFontTests : IDisposable
         Assert.Equal(1, font.Encode(2, 'A'));
     }
 
+    // F-07 amended (KL-02): a CID per glyph and text. Noto Sans draws the fi ligature and U+FB01 with glyph 1654, and each
+    // copies out as itself; text of one code point is that code point's CID (P3.4 plan, ruling 6; Review Focus 4).
+    [Fact]
+    public void ALigatureGetsACidOfItsOwn()
+    {
+        var font = new FontResources(_file).Embed(TestFonts.NotoSans("Regular"));
+
+        Assert.Equal(1, font.Encode(1654, "fi"));
+        Assert.Equal(2, font.Encode(1654, 0xFB01));
+        Assert.Equal(1, font.Encode(1654, "fi"));
+        Assert.Equal(3, font.Encode(73, 'f'));
+        Assert.Equal(3, font.Encode(73, "f"));
+        Assert.Equal(4, font.Encode(1654, "\U0001F600"));
+        Assert.Equal(4, font.Encode(1654, 0x1F600));
+    }
+
+    [Fact]
+    public void EncodeRefusesABadText()
+    {
+        var font = Embed(new TestFontBuilder());
+
+        Assert.Throws<ArgumentNullException>(() => font.Encode(2, (string)null!));
+        Assert.Throws<ArgumentException>(() => font.Encode(2, ""));
+        Assert.Throws<ArgumentException>(() => font.Encode(2, "\uD800"));
+        Assert.Throws<ArgumentException>(() => font.Encode(2, "a\uDC00"));
+        Assert.Throws<ArgumentException>(() => font.Encode(2, new string('a', 257)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => font.Encode(4, "AB"));
+        Assert.Equal(1, font.Encode(2, new string('a', 256)));
+    }
+
     [Fact]
     public void TheLastCidIs65534()
     {

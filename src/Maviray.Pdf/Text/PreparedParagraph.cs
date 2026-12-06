@@ -29,6 +29,9 @@ internal sealed class PreparedParagraph
     private readonly PreparedGlyph[] _glyphs;
     private readonly double[] _kerningAfter;
 
+    // Each ligature's text, by its glyph's index less one (KL-02); empty when none formed.
+    private readonly string[] _ligatureTexts;
+
     // Per UTF-16 boundary: the code point that starts there (−1 inside a surrogate pair), and cluster starts.
     private readonly int[] _codePointAt;
     private readonly bool[] _clusterStarts;
@@ -46,6 +49,9 @@ internal sealed class PreparedParagraph
     private readonly double[] _negativeAfter;
     private readonly bool[] _stretchable;
     private readonly bool[] _word;
+
+    // Per cluster: whether it continues a ligature, drawing nothing (KL-02); empty when no ligature formed.
+    private readonly bool[] _continues;
 
     // Per span.
     private readonly PreparedGlyph?[] _spanHyphens;
@@ -67,6 +73,7 @@ internal sealed class PreparedParagraph
         _glyphStarts = arrays.GlyphStarts;
         _glyphs = arrays.Glyphs;
         _kerningAfter = arrays.KerningAfter;
+        _ligatureTexts = arrays.LigatureTexts;
         _codePointAt = arrays.CodePointAt;
         _clusterStarts = arrays.ClusterStarts;
         _clusterFirst = arrays.ClusterFirst;
@@ -81,6 +88,7 @@ internal sealed class PreparedParagraph
         _negativeAfter = arrays.NegativeAfter;
         _stretchable = arrays.Stretchable;
         _word = arrays.Word;
+        _continues = arrays.Continues;
         _spanHyphens = arrays.SpanHyphens;
         _spanHyphenFonts = arrays.SpanHyphenFonts;
         _spanAbove = arrays.SpanAbove;
@@ -134,14 +142,28 @@ internal sealed class PreparedParagraph
         var text = builder.ToString();
 
         var missing = new List<MissingGlyph>();
+        var breaks = BreakOpportunities.Find(text);
         var arrays = ResolveCodePoints(text, spans, spanStarts, GraphemeClusters.FindStarts(text), missing);
+
+        // KL-02: ligatures form first, and the result is kerned.
+        if (GlyphLigatures.Form(spans, arrays.CodePointStarts, arrays.CodePointSpans, arrays.CodePointFonts, arrays.ClusterStarts, breaks, text, arrays.GlyphStarts, arrays.Glyphs) is { } ligated)
+        {
+            arrays.GlyphStarts = ligated.GlyphStarts;
+            arrays.Glyphs = ligated.Glyphs;
+            arrays.LigatureTexts = ligated.Texts;
+            arrays.LigatureContinues = ligated.Continues;
+        }
+
         arrays.KerningAfter = GlyphKerning.Measure(spans, arrays.CodePointSpans, arrays.CodePointFonts, arrays.GlyphStarts, arrays.Glyphs);
-        FindClusters(text, spans, arrays);
+        FindClusters(text, spans, breaks, arrays);
         MeasureSpans(spans, arrays);
         return new PreparedParagraph(paragraph, text, spanStarts, [.. missing], arrays);
     }
 
-    /// <summary>The glyphs of the code point that starts at UTF-16 index <paramref name="index"/> of the text.</summary>
+    /// <summary>
+    /// The glyphs of the code point that starts at UTF-16 index <paramref name="index"/> of the text. A ligature's glyph is
+    /// its first letter's, and the letters that continue it have none (KL-02).
+    /// </summary>
     public IReadOnlyList<PreparedGlyph> GlyphsAt(int index)
     {
         if ((uint)index >= (uint)Text.Length || _codePointAt[index] < 0)
@@ -152,6 +174,14 @@ internal sealed class PreparedParagraph
         var codePoint = _codePointAt[index];
         return new ArraySegment<PreparedGlyph>(_glyphs, _glyphStarts[codePoint], _glyphStarts[codePoint + 1] - _glyphStarts[codePoint]);
     }
+
+    /// <summary>The text a ligature copies out as: its letters (KL-02).</summary>
+    /// <param name="ligature">A glyph's <see cref="PreparedGlyph.Ligature"/>, from 1.</param>
+    /// <exception cref="ArgumentOutOfRangeException">The paragraph has no ligature of that index.</exception>
+    public string LigatureText(ushort ligature) =>
+        ligature >= 1 && ligature <= _ligatureTexts.Length
+            ? _ligatureTexts[ligature - 1]
+            : throw new ArgumentOutOfRangeException(nameof(ligature), ligature, "The paragraph has no ligature of that index.");
 
     /// <summary>Whether a grapheme cluster starts at UTF-16 boundary <paramref name="index"/>, 0 to <c>Text.Length</c>.</summary>
     public bool IsClusterStart(int index) => _clusterStarts[index];
@@ -181,7 +211,8 @@ internal sealed class PreparedParagraph
     /// Lays out what is left of the paragraph from UTF-16 index <paramref name="from"/>, which starts a line of an
     /// earlier fill, at <paramref name="width"/> points: the lines a fill of the whole would give from there, wrapped at
     /// this width (T-14, amended in P1.11). A paragraph split across pages fills its rest at each page part's width.
-    /// The first line's top is 0.
+    /// The first line's top is 0. A fill from inside a ligature starts at its first letter, so it is drawn whole (KL-02;
+    /// P3.4 plan, ruling 5).
     /// </summary>
     /// <param name="width">Positive and finite, or positive infinity.</param>
     /// <param name="from">Where a grapheme cluster starts, from 0 to the text's length.</param>
@@ -267,7 +298,10 @@ internal sealed class PreparedParagraph
     /// without its hyphen, which a cut doesn't draw, and otherwise the most clusters that fit, at least one, which may
     /// then overflow. In a kerned paragraph the scan stops once no longer prefix can fit, by the bound a line's fill uses,
     /// since kerning can make a prefix narrower than a shorter one. Without kerning it stops at the first prefix that doesn't
-    /// fit, as in 0.6.0, so text that doesn't kern is cut as before (KL-04); a long word at a tiny width stays linear.
+    /// fit, as in 0.6.0, so text that doesn't kern is cut as before (KL-04); a long word at a tiny width stays linear. The
+    /// shortest cut takes the whole ligature its first cluster starts, since a line never ends inside one (KL-02). A longer
+    /// cut never ends inside one either: the clusters that continue a ligature add no width, so the end after it ties with
+    /// any end inside it, and the scan keeps the later (P3.4 plan, ruling 5).
     /// </summary>
     private (int End, double Width, bool Cut) Cut(int start, int segmentEnd, double limit)
     {
@@ -278,6 +312,11 @@ internal sealed class PreparedParagraph
         }
 
         var end = start + 1;
+        while (end < segmentEnd && Continues(end))
+        {
+            end++;
+        }
+
         var width = PlainWidth(start, end);
         var kerned = _clusterKerning.Length > 0;
         for (var x = start + 2; x < segmentEnd; x++)
@@ -341,6 +380,9 @@ internal sealed class PreparedParagraph
 
     private double ClusterKerning(int cluster) => _clusterKerning.Length == 0 ? 0 : _clusterKerning[cluster];
 
+    // KL-02: whether a cluster continues a ligature. The array is empty when no ligature formed.
+    private bool Continues(int cluster) => _continues.Length > 0 && _continues[cluster];
+
     /// <summary>The cluster that starts at UTF-16 index <paramref name="index"/>, or the cluster count at the text's end.</summary>
     private int ClusterAt(int index)
     {
@@ -351,6 +393,11 @@ internal sealed class PreparedParagraph
 
         var codePoint = (uint)index < (uint)Text.Length && _clusterStarts[index] ? _codePointAt[index] : -1;
         var cluster = codePoint < 0 ? -1 : Array.BinarySearch(_clusterFirst, 0, ClusterCount, codePoint);
+        while (cluster > 0 && Continues(cluster))
+        {
+            cluster--;
+        }
+
         return cluster >= 0
             ? cluster
             : throw new ArgumentOutOfRangeException(nameof(index), index, "A fill starts where a grapheme cluster of the text starts.");
@@ -454,7 +501,7 @@ internal sealed class PreparedParagraph
                         }
                     }
 
-                    AddGlyph(_codePointSpans[c], _codePointFonts[c], new PositionedGlyph(_glyphs[g].GlyphId, codePoint, x, extra));
+                    AddGlyph(_codePointSpans[c], _codePointFonts[c], new PositionedGlyph(_glyphs[g].GlyphId, codePoint, x, extra) { Ligature = _glyphs[g].Ligature });
                     clusterEnd = x + _glyphs[g].Advance;
                     x = clusterEnd + extra;
                 }
@@ -692,9 +739,8 @@ internal sealed class PreparedParagraph
     /// T-05, T-06 and what filling needs per cluster: its kind, its letter spacing, the break before it, and the
     /// running sums that make each candidate line's width a constant-time lookup.
     /// </summary>
-    private static void FindClusters(string text, IReadOnlyList<TextSpan> spans, Arrays arrays)
+    private static void FindClusters(string text, IReadOnlyList<TextSpan> spans, LineBreakKind[] breaks, Arrays arrays)
     {
-        var breaks = BreakOpportunities.Find(text);
         var codePointCount = arrays.CodePointStarts.Length - 1;
 
         var first = new List<int>(codePointCount + 1);
@@ -797,6 +843,14 @@ internal sealed class PreparedParagraph
         arrays.NegativeAfter = negativeAfter;
         arrays.Stretchable = stretchable;
         arrays.Word = word;
+        if (arrays.LigatureContinues.Length > 0)
+        {
+            arrays.Continues = new bool[count];
+            for (var k = 0; k < count; k++)
+            {
+                arrays.Continues[k] = arrays.LigatureContinues[first[k]];
+            }
+        }
     }
 
     // The least a cluster gives back where a line ends: its letter spacing and kerning after the line's last drawn
@@ -951,9 +1005,18 @@ internal sealed class PreparedParagraph
 
         public int[] CodePointFonts { get; init; } = [];
 
-        public int[] GlyphStarts { get; init; } = [];
+        public int[] GlyphStarts { get; set; } = [];
 
-        public PreparedGlyph[] Glyphs { get; init; } = [];
+        public PreparedGlyph[] Glyphs { get; set; } = [];
+
+        /// <summary>Each ligature's text (KL-02).</summary>
+        public string[] LigatureTexts { get; set; } = [];
+
+        /// <summary>Per code point, whether its cluster continues a ligature (KL-02).</summary>
+        public bool[] LigatureContinues { get; set; } = [];
+
+        /// <summary>Per cluster, whether it continues a ligature (KL-02).</summary>
+        public bool[] Continues { get; set; } = [];
 
         /// <summary>Each glyph's kerning after it, in points (KL-02).</summary>
         public double[] KerningAfter { get; set; } = [];

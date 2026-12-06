@@ -17,9 +17,10 @@ public enum DiagnosticKind
     KeepTogetherBroken,
 
     /// <summary>
-    /// A font's OpenType layout table (GDEF, GPOS or <c>kern</c>) that can't be read, so text that asks for kerning is
-    /// drawn without what the table gives: unkerned, or kerned without skipping marks. The font still draws, in PDF/A too.
-    /// Reported once for each font and table, the first time text that kerns draws in the font.
+    /// A font's OpenType layout table (GDEF, GSUB, GPOS or <c>kern</c>) that can't be read, so text that asks for kerning
+    /// or ligatures is drawn without what the table gives: unkerned, without ligatures, or kerned without skipping marks.
+    /// The font still draws, in PDF/A too. Reported once for each font and table, the first time text that uses the table
+    /// draws in the font.
     /// </summary>
     FontFeaturesIgnored,
 }

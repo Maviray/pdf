@@ -30,7 +30,7 @@ public sealed class ToUnicodeCMapTests
     [Fact]
     public void WritesTheStandardFormWithASurrogatePair()
     {
-        var text = Encoding.ASCII.GetString(ToUnicodeCMap.Build([0, 'A', 'B', 0x1F600]));
+        var text = Encoding.ASCII.GetString(ToUnicodeCMap.Build(["", "A", "B", "\U0001F600"]));
 
         Assert.Equal(
             Header
@@ -48,7 +48,7 @@ public sealed class ToUnicodeCMapTests
     [Fact]
     public void SpacesAreMapped()
     {
-        var text = Encoding.ASCII.GetString(ToUnicodeCMap.Build([0, 0x20, 0xA0, 0x202F, 0x2009, 'A']));
+        var text = Encoding.ASCII.GetString(ToUnicodeCMap.Build(["", " ", "\u00A0", "\u202F", "\u2009", "A"]));
 
         Assert.Equal(
             Header
@@ -66,9 +66,9 @@ public sealed class ToUnicodeCMapTests
     [Fact]
     public void SplitsIntoBlocksOf100()
     {
-        int[] codePoints = [0, .. Enumerable.Range(1, 250).Select(cid => 0x4E00 + cid)];
+        string[] texts = ["", .. Enumerable.Range(1, 250).Select(cid => char.ConvertFromUtf32(0x4E00 + cid))];
 
-        var text = Encoding.ASCII.GetString(ToUnicodeCMap.Build(codePoints));
+        var text = Encoding.ASCII.GetString(ToUnicodeCMap.Build(texts));
 
         var headers = text.Split('\n').Where(line => line.EndsWith(" beginbfchar", StringComparison.Ordinal)).ToArray();
         Assert.Equal(["100 beginbfchar", "100 beginbfchar", "50 beginbfchar"], headers);
@@ -82,10 +82,20 @@ public sealed class ToUnicodeCMapTests
             entries);
     }
 
+    // KL-02: a ligature maps to its letters, their UTF-16 units run together, a surrogate pair among them.
+    [Fact]
+    public void ALigatureMapsToItsLetters()
+    {
+        var text = Encoding.ASCII.GetString(ToUnicodeCMap.Build(["", "A", "fi", "\U0001F600x"]));
+
+        Assert.Contains("<0002> <00660069>\n", text, StringComparison.Ordinal);
+        Assert.Contains("<0003> <D83DDE000078>\n", text, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void WithOnlyNotdefThereAreNoEntries()
     {
-        var text = Encoding.ASCII.GetString(ToUnicodeCMap.Build([0]));
+        var text = Encoding.ASCII.GetString(ToUnicodeCMap.Build([""]));
 
         Assert.Equal(Header + Footer, text);
     }

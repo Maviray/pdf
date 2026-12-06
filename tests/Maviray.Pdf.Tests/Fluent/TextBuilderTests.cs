@@ -6,6 +6,7 @@ using Maviray.Pdf.Tests.Drawing;
 using Maviray.Pdf.Tests.Elements;
 using Maviray.Pdf.Tests.Fonts;
 using Maviray.Pdf.Tests.Layout;
+using Maviray.Pdf.Tests.Validation;
 using Maviray.Pdf.Text;
 
 namespace Maviray.Pdf.Tests.Fluent;
@@ -67,6 +68,39 @@ public sealed class TextBuilderTests
         Assert.Equal(-2.2, kernedSize.Size.Width - plainSize.Size.Width, 2);
         Assert.True(kernedCalls[0].Layout!.Source.Source.Spans[0].Style.Kerning);
         Assert.False(plainCalls[0].Layout!.Source.Source.Spans[0].Style.Kerning);
+    }
+
+    // KL-01: Noto Sans ligates office's ffi as glyph 1656, so it draws four glyphs, not six.
+    [Fact]
+    public void ALigatedSpanDrawsLigatures()
+    {
+        var ligated = new ContainerSlot();
+        ligated.Text("office").FontSize(10).Ligatures();
+        var plain = new ContainerSlot();
+        plain.Text("office").FontSize(10);
+
+        var (_, ligatedCalls) = ElementCanvas.Draw(Build(ligated), Space);
+        var (_, plainCalls) = ElementCanvas.Draw(Build(plain), Space);
+
+        var glyphs = ligatedCalls[0].Layout!.Lines[0].Runs.SelectMany(run => run.Glyphs).ToArray();
+        Assert.Equal(4, glyphs.Length);
+        Assert.Equal(1656, glyphs[1].GlyphId);
+        Assert.Equal(6, plainCalls[0].Layout!.Lines[0].Runs.SelectMany(run => run.Glyphs).Count());
+        Assert.True(ligatedCalls[0].Layout!.Source.Source.Spans[0].Style.Ligatures);
+        Assert.False(plainCalls[0].Layout!.Source.Source.Spans[0].Style.Ligatures);
+    }
+
+    // KL-02: drawn by the document, the ligatures copy out as their letters, through the font's ToUnicode.
+    [Fact]
+    public void ALigatedSpanCopiesOut()
+    {
+        var path = GeneratedFiles.Save(Document.Create(document =>
+        {
+            document.Settings(settings => settings.Fonts(Fonts).Deterministic());
+            document.Page(page => page.Content().Text("office waffle").Ligatures());
+        }).ToBytes());
+
+        Assert.Equal("office waffle", Poppler.ExtractText(path));
     }
 
     [Fact]

@@ -2,7 +2,9 @@ namespace Maviray.Pdf.Fonts.Layout;
 
 /// <summary>
 /// What the library reads of GSUB (spec OT-01): the ligature substitution lookups of the <c>liga</c> feature, type 4 or
-/// type 7 extensions of it; lookups of other types are skipped.
+/// type 7 extensions of it; lookups of other types are skipped. A subtable that several lookups share is read once, but
+/// each lookup that shares it pays for its ligatures, since matching may try them all at each glyph, in each lookup: so
+/// matching stays linear in the table's size (OT-02; the P3.4 review's Critical 1).
 /// </summary>
 internal sealed class GlyphSubstitutionTable
 {
@@ -38,6 +40,10 @@ internal sealed class GlyphSubstitutionTable
                 if (!subtablesRead.TryGetValue(offset, out var subtable))
                 {
                     subtablesRead[offset] = subtable = ReadLigatureSubtable(table, offset, glyphCount);
+                }
+                else
+                {
+                    table.Spend(subtable.LigatureCount);
                 }
 
                 subtables[i] = subtable;

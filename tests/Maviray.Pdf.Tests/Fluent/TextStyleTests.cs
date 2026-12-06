@@ -14,7 +14,7 @@ public sealed class TextStyleTests
         Assert.NotSame(plain, styled);
         Assert.Equal(ResolvedTextStyle.BuiltIn, ResolvedTextStyle.Resolve(plain, plain, plain));
         Assert.Equal(
-            new ResolvedTextStyle("Inter", 14, 700, true, Color.White, true, true, 0.05, 1.4, [], false),
+            new ResolvedTextStyle("Inter", 14, 700, true, Color.White, true, true, 0.05, 1.4, [], false, false),
             ResolvedTextStyle.Resolve(styled, new TextStyle(), new TextStyle()));
     }
 
@@ -55,7 +55,7 @@ public sealed class TextStyleTests
 
     [Fact]
     public void TheBuiltInDefault() =>
-        Assert.Equal(new ResolvedTextStyle("Noto Sans", 12, 400, false, Color.Black, false, false, 0, null, [], false), ResolvedTextStyle.BuiltIn);
+        Assert.Equal(new ResolvedTextStyle("Noto Sans", 12, 400, false, Color.Black, false, false, 0, null, [], false, false), ResolvedTextStyle.BuiltIn);
 
     [Theory]
     [InlineData(0)]
@@ -67,6 +67,20 @@ public sealed class TextStyleTests
 
     // KL-01: kerning is inherited like any value, a span's Kerning(false) undoes it, and nothing set means none until
     // the 0.7.0 gate turns it on (RG-01).
+    // KL-01: ligatures are inherited like any value, a span's Ligatures(false) undoes them, and nothing set means none
+    // until the 0.7.0 gate turns them on (RG-01).
+    [Fact]
+    public void LigaturesAreInheritedAndUndone()
+    {
+        var inherited = new TextStyle().Ligatures();
+
+        Assert.True(ResolvedTextStyle.Resolve(new TextStyle(), new TextStyle(), inherited).Ligatures);
+        Assert.False(ResolvedTextStyle.Resolve(new TextStyle().Ligatures(false), new TextStyle(), inherited).Ligatures);
+        Assert.True(ResolvedTextStyle.Resolve(new TextStyle(), new TextStyle().Ligatures(true), new TextStyle()).Ligatures);
+        Assert.False(ResolvedTextStyle.Resolve(new TextStyle(), new TextStyle(), new TextStyle()).Ligatures);
+        Assert.NotEqual(ResolvedTextStyle.BuiltIn, ResolvedTextStyle.Resolve(new TextStyle().Ligatures(), new TextStyle(), new TextStyle()));
+    }
+
     [Fact]
     public void KerningIsInheritedAndUndone()
     {

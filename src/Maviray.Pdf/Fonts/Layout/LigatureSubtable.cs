@@ -113,6 +113,9 @@ internal sealed class LigatureSubtable
         return new LigatureSubtable(coverage, setStarts, setEnds, [.. ligatures], [.. componentStarts], [.. componentCounts], [.. components]);
     }
 
+    /// <summary>How many ligatures it holds: the most it may try for one glyph.</summary>
+    public int LigatureCount => _ligatures.Length;
+
     /// <summary>
     /// The first ligature, in the font's order, whose components are the glyphs from <paramref name="glyphs"/>[0], and how
     /// many it takes.
