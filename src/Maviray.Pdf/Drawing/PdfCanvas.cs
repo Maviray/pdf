@@ -103,7 +103,7 @@ internal sealed class PdfCanvas : ICanvas
     /// <remarks>
     /// Each glyph run is one text object: its colour, its font and size, one text matrix at the run's start on the
     /// baseline, and its glyphs with their extra advances (T-13). Each glyph's CID comes from its embedded font (F-07),
-    /// and each font is embedded on first use.
+    /// by its character, or a ligature's by its letters (KL-02), and each font is embedded on first use.
     /// </remarks>
     /// <exception cref="ArgumentException"><paramref name="spanColors"/> doesn't hold a colour for every span.</exception>
     public void DrawTextLine(TextLayout layout, int lineIndex, double x, double y, IReadOnlyList<RgbColor> spanColors)
@@ -131,7 +131,10 @@ internal sealed class PdfCanvas : ICanvas
             var extras = new double[run.Glyphs.Count];
             for (var i = 0; i < cids.Length; i++)
             {
-                cids[i] = font.Encode(run.Glyphs[i].GlyphId, run.Glyphs[i].CodePoint);
+                var glyph = run.Glyphs[i];
+                cids[i] = glyph.Ligature == 0
+                    ? font.Encode(glyph.GlyphId, glyph.CodePoint)
+                    : font.Encode(glyph.GlyphId, layout.Source.LigatureText(glyph.Ligature));
                 extras[i] = run.Glyphs[i].ExtraAdvance;
             }
 
