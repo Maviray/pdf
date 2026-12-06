@@ -32,6 +32,9 @@ internal sealed class PpmImage
         return (_pixels[index], _pixels[index + 1], _pixels[index + 2]);
     }
 
+    /// <summary>The image as a binary PPM, which <see cref="Parse"/> reads back.</summary>
+    public byte[] ToBytes() => [.. Encoding.ASCII.GetBytes($"P6\n{Width} {Height}\n255\n"), .. _pixels];
+
     /// <summary>Whether the other image has the same size and the same pixels.</summary>
     public bool IsSameAs(PpmImage other) =>
         Width == other.Width && Height == other.Height && _pixels.AsSpan().SequenceEqual(other._pixels);

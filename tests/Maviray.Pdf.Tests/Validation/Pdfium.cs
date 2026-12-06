@@ -35,6 +35,25 @@ internal static class Pdfium
         return PpmImage.Parse(File.ReadAllBytes(output));
     }
 
+    /// <summary>pypdfium2's version and PDFium's, as they report them, or empty when pypdfium2 isn't installed.</summary>
+    public static (string Pypdfium2, string Pdfium) Versions()
+    {
+        if (Interpreter.Value is not { } python)
+        {
+            return ("", "");
+        }
+
+        var result = ExternalTool.RunFile(python, "-I", Script, "version");
+        if (result.ExitCode != 0)
+        {
+            Assert.Fail($"pdfium_render.py version exited with {result.ExitCode}:\n{result.StandardError}");
+        }
+
+        var lines = result.StandardOutput.Split('\n', StringSplitOptions.TrimEntries);
+        string Version(string name) => lines.FirstOrDefault(line => line.StartsWith(name + " ", StringComparison.Ordinal))?[(name.Length + 1)..] ?? "";
+        return (Version("pypdfium2"), Version("pdfium"));
+    }
+
     private static string Python()
     {
         if (Interpreter.Value is { } path)

@@ -2,11 +2,14 @@
 
 Usage:
     pillow_check.py ppm <image> <out.ppm> [--inverted]
+    pillow_check.py png <image> <out.png>
 
 ppm reads the image, turns it by its Exif orientation (ImageOps.exif_transpose), and writes it as RGB to a binary PPM.
 With --inverted, a CMYK image's values are inverted first: what a reader that takes CMYK JPEGs as stored would show.
 An image with transparency, an alpha channel or tRNS, is composited on white, as a page shows it. A 16-bit grey image is
 read as its high byte, because Pillow's convert clips it (P2.12 plan, Task 4).
+
+png writes the image as an RGB PNG, as the approved renders are kept (P2.22 plan, ruling 4).
 
 Any failure is printed to stderr, and the script exits with 1.
 """
@@ -30,7 +33,14 @@ def ppm(path, out, inverted):
     image.convert('RGB').save(out, 'PPM')
 
 
+def png(path, out):
+    Image.open(path).convert('RGB').save(out, 'PNG', optimize=True)
+
+
 def main(arguments):
+    if len(arguments) == 3 and arguments[0] == 'png':
+        png(arguments[1], arguments[2])
+        return 0
     if len(arguments) in (3, 4) and arguments[0] == 'ppm' and arguments[3:] in ([], ['--inverted']):
         ppm(arguments[1], arguments[2], arguments[3:] == ['--inverted'])
         return 0
