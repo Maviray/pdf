@@ -85,6 +85,9 @@ public sealed class EInvoiceGateTests
         // 8. The validators, last, so a machine without Java runs everything above.
         VeraPdf.Check(path, "3b");
         Mustang.Check(path, xml);
+
+        // 9. Its renders against the approved ones (VR-01).
+        Renders.Check(path, "e-invoice", Renderer.Poppler, Renderer.Pdfium);
     }
 
     private static void CheckHeader(XElement root, string page, string footer)

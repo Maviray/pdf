@@ -184,6 +184,9 @@ public sealed class TextGateTests
             Assert.Matches(@"^[A-Z]{6}\+", font.Name);
         });
         Assert.Equal(["NotoSans-Bold", "NotoSans-Italic", "NotoSans-Regular"], fonts.Select(font => font.Name[7..]).Order());
+
+        // Its renders against the approved ones (VR-01).
+        Renders.Check(path, "text-gate", Renderer.Poppler, Renderer.Pdfium);
     }
 
     // At the gate's widths each no-break sequence sits mid-line, where a breakable space of the same advance would give

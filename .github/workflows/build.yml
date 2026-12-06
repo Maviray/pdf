@@ -23,7 +23,7 @@ env:
 jobs:
   build:
     name: Build and test
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
 
     steps:
@@ -44,15 +44,9 @@ jobs:
         run: dotnet build --no-restore -c "$CONFIGURATION"
 
       # The tests check every generated PDF, and every font and image the parsers read, with tools we didn't write
-      # (spec D-11, F-13, IM-11).
-      - name: Install the PDF and font validators
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends qpdf poppler-utils python3-fonttools python3-pil
-          qpdf --version
-          pdftoppm -v
-          python3 -c "import fontTools; print('fontTools', fontTools.version)"
-          python3 -c "import PIL; print('Pillow', PIL.__version__)"
+      # (spec D-11, F-13, IM-11), and compare the gate documents' renders with approved ones (VR-01 to VR-04).
+      - name: Install the PDF, font and render validators
+        uses: ./.github/actions/install-pdf-validators
 
       - name: Install veraPDF and Mustang
         uses: ./.github/actions/install-java-validators
