@@ -9,7 +9,7 @@ The library reads three kinds of file that come from its users: TrueType fonts, 
 A file is accepted, or refused with `InvalidDataException` or `NotSupportedException`. Anything else is a finding: another exception, a crash, more than 10 seconds or more than 2 GB on one file.
 
 - **An image** is accepted when the call reads it and a one-page document that draws it is written. Only the read may refuse it.
-- **A font** is accepted when it loads, every lookup works, and a subset of all its glyphs builds. A damaged glyph may refuse the subset.
+- **A font** is accepted when it loads, its layout tables shape a fixed text, every lookup works, and a subset of all its glyphs builds. A damaged glyph may refuse the subset. A damaged layout table is ignored, not refused, so it can't refuse the font; what its lookups give is checked instead.
 
 ## Where it lives
 
@@ -99,7 +99,8 @@ The two-dash options, `--target_path` and `--target_arg`, are the driver's. The 
 - The damage tests' files, from their builders;
 - three real JPEGs from the test images;
 - a PNG whose zlib header asks for a preset dictionary;
-- the four Noto Sans test fonts.
+- the four Noto Sans test fonts;
+- DejaVu Sans, for its legacy `kern` table, which no Noto Sans face has.
 
 `TheSeedsAreTheBuildersFiles` checks each seed byte for byte against its source. When a builder changes, write the seeds again with:
 
