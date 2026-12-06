@@ -1,5 +1,5 @@
 # Installs the validators that aren't Java programs, at pinned versions, for every workflow (spec D-11, F-13, IM-11,
-# VR-02). The workflow must run on ubuntu-24.04 (noble).
+# VR-02). The workflows pin the runner, ubuntu-26.04, and the snapshot's suites follow the runner's release.
 # - qpdf, poppler, fontTools, Pillow and pip are Ubuntu packages from Ubuntu's snapshot archive at one date, so they,
 #   and every dependency the step installs, change only when the date moves. Libraries already on the runner's image
 #   stay as the image has them, so the step prints the ones poppler draws with.
@@ -17,11 +17,12 @@ runs:
       env:
         SNAPSHOT: 20261201T000000Z
       run: |
+        . /etc/os-release
         sudo rm -f /etc/apt/sources.list /etc/apt/sources.list.d/*
         sudo tee /etc/apt/sources.list.d/ubuntu-snapshot.sources > /dev/null <<EOF
         Types: deb
         URIs: https://snapshot.ubuntu.com/ubuntu/$SNAPSHOT
-        Suites: noble noble-updates noble-security
+        Suites: $VERSION_CODENAME $VERSION_CODENAME-updates $VERSION_CODENAME-security
         Components: main universe
         Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
         Check-Valid-Until: no
@@ -40,7 +41,7 @@ runs:
         sudo python3 -m pip install --break-system-packages --no-deps --only-binary=:all: --require-hashes -r "$RUNNER_TEMP/pypdfium2.txt"
         qpdf --version
         pdftoppm -v
-        dpkg-query -W 'libpoppler[0-9]*' libfreetype6 libcairo2 liblcms2-2 libjpeg-turbo8 libopenjp2-7 libpng16-16t64
+        dpkg-query -W -f '${db:Status-Abbrev}${Package} ${Version}\n' 'libpoppler*' 'libfreetype*' 'libcairo2*' 'liblcms2*' 'libjpeg*' 'libopenjp2*' 'libpng16*' | grep '^ii' || true
         python3 -c "import fontTools; print('fontTools', fontTools.version)"
         python3 -c "import PIL; print('Pillow', PIL.__version__)"
         python3 -I "$GITHUB_WORKSPACE/tests/Maviray.Pdf.Tests/Validation/pdfium_render.py" version
