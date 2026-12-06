@@ -1,0 +1,61 @@
+using System.Globalization;
+
+namespace Maviray.Pdf.Tests.Validation;
+
+/// <summary>
+/// Renders pages with PDFium, through pypdfium2 and <c>pdfium_render.py</c> (spec VR-02). Python counts as installed
+/// only when <c>import pypdfium2</c> succeeds. A missing pypdfium2 skips the check, or fails it when
+/// <c>MAVIRAY_PDF_REQUIRE_VALIDATORS</c> is <c>true</c>.
+/// </summary>
+internal static class Pdfium
+{
+    private const string Missing =
+        "pypdfium2 is not installed. Install it with 'pip install pypdfium2==5.15.2' to run this check.";
+
+    private static readonly Lazy<string?> Interpreter = new(FindPython);
+
+    private static string Script => Path.Combine(AppContext.BaseDirectory, "Validation", "pdfium_render.py");
+
+    /// <summary>
+    /// Page <paramref name="page"/>, counted from 1, of the PDF at <paramref name="path"/>, rendered at
+    /// <paramref name="resolution"/> dots per inch. The render is kept next to the PDF. The test fails if PDFium can't
+    /// render it.
+    /// </summary>
+    public static PpmImage RenderPage(string path, int page, int resolution)
+    {
+        var python = Python();
+        var directory = Path.GetDirectoryName(Path.GetFullPath(path))!;
+        var output = Path.Combine(directory, $"{Path.GetFileNameWithoutExtension(path)}@pdfium-{resolution}dpi-p{page}.ppm");
+        var result = ExternalTool.RunFile(python, "-I", Script, "render", path, page.ToString(CultureInfo.InvariantCulture), resolution.ToString(CultureInfo.InvariantCulture), output);
+        if (result.ExitCode != 0)
+        {
+            Assert.Fail($"PDFium couldn't render page {page} of {path} (exit code {result.ExitCode}):\n{result.StandardError}");
+        }
+
+        return PpmImage.Parse(File.ReadAllBytes(output));
+    }
+
+    private static string Python()
+    {
+        if (Interpreter.Value is { } path)
+        {
+            return path;
+        }
+
+        ExternalTool.Unavailable(Missing);
+        throw new InvalidOperationException(Missing);
+    }
+
+    private static string? FindPython()
+    {
+        foreach (var name in new[] { "python3", "python" })
+        {
+            if (ExternalTool.Find(name) is { } path && ExternalTool.RunFile(path, "-I", "-c", "import pypdfium2").ExitCode == 0)
+            {
+                return path;
+            }
+        }
+
+        return null;
+    }
+}
