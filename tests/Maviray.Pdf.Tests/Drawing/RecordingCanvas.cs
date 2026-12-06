@@ -75,5 +75,8 @@ internal sealed class RecordingCanvas : ICanvas
     public void DrawImage(RasterImage image, double x, double y, double width, double height) =>
         Page().Calls.Add(new CanvasCall("Image", _x + x, _y + y, width, height, Image: image));
 
+    public void DrawVector(VectorDrawing drawing, double x, double y) =>
+        Page().Calls.Add(new CanvasCall("Vector", _x + x, _y + y, drawing.Width * drawing.Scale, drawing.Height * drawing.Scale, Drawing: drawing));
+
     private RecordedPage Page() => _page ?? throw new InvalidOperationException("No page is open.");
 }

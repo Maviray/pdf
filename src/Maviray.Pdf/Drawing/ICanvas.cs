@@ -37,4 +37,10 @@ internal interface ICanvas
     /// <paramref name="width"/> × <paramref name="height"/> as seen, turned by its Exif orientation (spec IM-05).
     /// </summary>
     void DrawImage(RasterImage image, double x, double y, double width, double height);
+
+    /// <summary>
+    /// Draws a canvas's recorded <paramref name="drawing"/> with its top-left corner at (<paramref name="x"/>,
+    /// <paramref name="y"/>), scaled from its unit to points and clipped to its box (spec VG-02 to VG-04).
+    /// </summary>
+    void DrawVector(VectorDrawing drawing, double x, double y);
 }

@@ -191,6 +191,77 @@ public sealed class ContentStreamBuilderTests
         Assert.False(builder.IsEmpty);
     }
 
+    // The canvas's operators (spec VG-02, VG-03; P2.21 plan, ruling 5).
+    [Theory]
+    [InlineData("m l c h f", "1 2 m\n3 4 l\n1 2 3 4 5 6 c\nh\nf\n")]
+    [InlineData("re W n", "0 0 10 10 re\nW n\n")]
+    [InlineData("d", "[3 2] 0 d\n")]
+    [InlineData("J", "1 J\n")]
+    [InlineData("j", "2 j\n")]
+    public void WritesEachPathOperator(string operators, string expected)
+    {
+        Assert.Equal(expected, Written(builder => _ = operators switch
+        {
+            "m l c h f" => builder.MoveTo(1, 2).LineTo(3, 4).CurveTo(1, 2, 3, 4, 5, 6).ClosePath().Fill(),
+            "re W n" => builder.Rectangle(0, 0, 10, 10).ClipAndEndPath(),
+            "d" => builder.SetDash([3, 2]),
+            "J" => builder.SetLineCap(LineCap.Round),
+            "j" => builder.SetLineJoin(LineJoin.Bevel),
+            _ => throw new ArgumentOutOfRangeException(nameof(operators)),
+        }));
+    }
+
+    [Fact]
+    public void PathSegmentsNeedAPath()
+    {
+        Assert.Throws<InvalidOperationException>(() => Written(builder => builder.LineTo(1, 1)));
+        Assert.Throws<InvalidOperationException>(() => Written(builder => builder.CurveTo(1, 1, 2, 2, 3, 3)));
+        Assert.Throws<InvalidOperationException>(() => Written(builder => builder.ClosePath()));
+        Assert.Throws<InvalidOperationException>(() => Written(builder => builder.ClipAndEndPath()));
+        Assert.Throws<InvalidOperationException>(() => Written(builder => builder.MoveTo(1, 1).SaveState()));
+    }
+
+    [Fact]
+    public void OpacityNamesEachPairOnce()
+    {
+        using var builder = new ContentStreamBuilder();
+        builder.SetOpacity(0.5, 1).SaveState().SetOpacity(1, 0.25).RestoreState().SetOpacity(1, 0.25).SetOpacity(0.5, 1).SetOpacity(1, 1);
+
+        Assert.Equal("/GS1 gs\nq\n/GS2 gs\nQ\n/GS2 gs\n/GS1 gs\n/GS3 gs\n", Encoding.Latin1.GetString(builder.Finish()));
+        Assert.Equal([("GS1", 0.5, 1.0), ("GS2", 1.0, 0.25), ("GS3", 1.0, 1.0)], builder.ExtGStatesUsed.Select(state => (state.Name.Value, state.FillOpacity, state.StrokeOpacity)));
+        Assert.True(builder.NeedsTransparencyGroup);
+    }
+
+    [Fact]
+    public void TheCurrentOpacityIsntWrittenAgain()
+    {
+        using var builder = new ContentStreamBuilder();
+        builder.SetOpacity(0.5, 1).SetOpacity(0.5, 1).SaveState().SetOpacity(0.5, 1).RestoreState();
+
+        Assert.Equal("/GS1 gs\nq\nQ\n", Encoding.Latin1.GetString(builder.Finish()));
+    }
+
+    [Fact]
+    public void FullOpacityAtTheStartWritesNothing()
+    {
+        using var builder = new ContentStreamBuilder();
+        builder.SetOpacity(1, 1);
+
+        Assert.Empty(builder.ExtGStatesUsed);
+        Assert.False(builder.NeedsTransparencyGroup);
+        Assert.True(builder.IsEmpty);
+    }
+
+    [Fact]
+    public void OpacityIsChecked()
+    {
+        using var builder = new ContentStreamBuilder();
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => builder.SetOpacity(-0.1, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => builder.SetOpacity(1, 2));
+        Assert.Throws<ArgumentOutOfRangeException>(() => builder.SetOpacity(double.NaN, 1));
+    }
+
     private static string Written(Action<ContentStreamBuilder> build)
     {
         using var builder = new ContentStreamBuilder();

@@ -1,3 +1,4 @@
+using Maviray.Pdf.Drawing;
 using Maviray.Pdf.Imaging;
 using Maviray.Pdf.Text;
 using Maviray.Pdf.Writer;
@@ -18,4 +19,5 @@ internal sealed record CanvasCall(
     TextLayout? Layout = null,
     int LineIndex = -1,
     IReadOnlyList<RgbColor>? SpanColors = null,
-    RasterImage? Image = null);
+    RasterImage? Image = null,
+    VectorDrawing? Drawing = null);
