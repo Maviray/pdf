@@ -68,10 +68,20 @@ public sealed class FuzzTargetsTests
     [Fact]
     public void TheFontTargetShapesTheFixedText()
     {
-        var (ligatures, kernedPairs) = FuzzTargets.ExerciseLayout(TestFonts.NotoSans("Regular"));
+        var (ligatures, kernedPairs, _, _) = FuzzTargets.ExerciseLayout(TestFonts.NotoSans("Regular"));
 
         Assert.True(ligatures >= 4, $"{ligatures} ligatures formed.");
         Assert.True(kernedPairs >= 5, $"{kernedPairs} pairs kerned.");
+    }
+
+    // The target also fills the fixed text through the text engine, kerned and not (P3.3 plan, ruling 8): Noto Sans
+    // kerns it narrower.
+    [Fact]
+    public void TheFontTargetFillsTheFixedTextKerned()
+    {
+        var (_, _, kernedWidth, plainWidth) = FuzzTargets.ExerciseLayout(TestFonts.NotoSans("Regular"));
+
+        Assert.True(kernedWidth < plainWidth - 1, $"Kerned, the text is {kernedWidth} pt wide; not kerned, {plainWidth}.");
     }
 
     // A damaged layout table is ignored, not refused: the font is accepted (KL-03).

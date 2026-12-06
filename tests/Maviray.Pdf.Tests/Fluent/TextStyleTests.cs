@@ -14,7 +14,7 @@ public sealed class TextStyleTests
         Assert.NotSame(plain, styled);
         Assert.Equal(ResolvedTextStyle.BuiltIn, ResolvedTextStyle.Resolve(plain, plain, plain));
         Assert.Equal(
-            new ResolvedTextStyle("Inter", 14, 700, true, Color.White, true, true, 0.05, 1.4, []),
+            new ResolvedTextStyle("Inter", 14, 700, true, Color.White, true, true, 0.05, 1.4, [], false),
             ResolvedTextStyle.Resolve(styled, new TextStyle(), new TextStyle()));
     }
 
@@ -55,7 +55,7 @@ public sealed class TextStyleTests
 
     [Fact]
     public void TheBuiltInDefault() =>
-        Assert.Equal(new ResolvedTextStyle("Noto Sans", 12, 400, false, Color.Black, false, false, 0, null, []), ResolvedTextStyle.BuiltIn);
+        Assert.Equal(new ResolvedTextStyle("Noto Sans", 12, 400, false, Color.Black, false, false, 0, null, [], false), ResolvedTextStyle.BuiltIn);
 
     [Theory]
     [InlineData(0)]
@@ -64,6 +64,20 @@ public sealed class TextStyleTests
     [InlineData(double.NaN)]
     [InlineData(double.PositiveInfinity)]
     public void RefusesABadSize(double size) => Assert.Throws<ArgumentOutOfRangeException>(() => new TextStyle().FontSize(size));
+
+    // KL-01: kerning is inherited like any value, a span's Kerning(false) undoes it, and nothing set means none until
+    // the 0.7.0 gate turns it on (RG-01).
+    [Fact]
+    public void KerningIsInheritedAndUndone()
+    {
+        var inherited = new TextStyle().Kerning();
+
+        Assert.True(ResolvedTextStyle.Resolve(new TextStyle(), new TextStyle(), inherited).Kerning);
+        Assert.False(ResolvedTextStyle.Resolve(new TextStyle().Kerning(false), new TextStyle(), inherited).Kerning);
+        Assert.True(ResolvedTextStyle.Resolve(new TextStyle(), new TextStyle().Kerning(true), new TextStyle()).Kerning);
+        Assert.False(ResolvedTextStyle.Resolve(new TextStyle(), new TextStyle(), new TextStyle()).Kerning);
+        Assert.NotEqual(ResolvedTextStyle.BuiltIn, ResolvedTextStyle.Resolve(new TextStyle().Kerning(), new TextStyle(), new TextStyle()));
+    }
 
     [Fact]
     public void AcceptsTheLargestSize() => Assert.Equal(1000, ResolvedTextStyle.Resolve(new TextStyle().FontSize(1000), new TextStyle(), new TextStyle()).Size);

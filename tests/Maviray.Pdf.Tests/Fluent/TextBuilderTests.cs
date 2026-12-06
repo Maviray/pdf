@@ -51,6 +51,24 @@ public sealed class TextBuilderTests
         Assert.Equal("Seite 1 von 1", LineText(canvas.Pages[0].Calls.Single(call => call.Kind == "TextLine")));
     }
 
+    // KL-01, KL-02: Noto Sans Regular kerns AVATAR's pairs by -220 units of 1,000 in all, so at 10 pt the kerned span is
+    // 2.2 pt narrower, and its style says it kerns.
+    [Fact]
+    public void AKernedSpanDrawsNarrower()
+    {
+        var kerned = new ContainerSlot();
+        kerned.Text("AVATAR").FontSize(10).Kerning();
+        var plain = new ContainerSlot();
+        plain.Text("AVATAR").FontSize(10);
+
+        var (kernedSize, kernedCalls) = ElementCanvas.Draw(Build(kerned), Space);
+        var (plainSize, plainCalls) = ElementCanvas.Draw(Build(plain), Space);
+
+        Assert.Equal(-2.2, kernedSize.Size.Width - plainSize.Size.Width, 2);
+        Assert.True(kernedCalls[0].Layout!.Source.Source.Spans[0].Style.Kerning);
+        Assert.False(plainCalls[0].Layout!.Source.Source.Spans[0].Style.Kerning);
+    }
+
     [Fact]
     public void AlignmentApplies()
     {

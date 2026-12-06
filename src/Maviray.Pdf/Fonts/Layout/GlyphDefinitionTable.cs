@@ -18,6 +18,7 @@ internal sealed class GlyphDefinitionTable
         _markSets = markSets;
     }
 
+    /// <summary>Reads the GDEF table's classes and mark glyph sets.</summary>
     /// <exception cref="InvalidDataException">The table is damaged.</exception>
     public static GlyphDefinitionTable Read(ReadOnlySpan<byte> gdef)
     {
