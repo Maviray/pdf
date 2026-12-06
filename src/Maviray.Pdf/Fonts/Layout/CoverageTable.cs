@@ -32,6 +32,7 @@ internal sealed class CoverageTable
     {
         var format = table.UInt16(offset);
         var count = table.UInt16(offset + 2);
+        table.Spend(count);
         switch (format)
         {
             case 1:

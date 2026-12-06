@@ -114,6 +114,7 @@ internal static class LayoutCommon
         var type = table.UInt16(lookup);
         var flags = table.UInt16(lookup + 2);
         var count = table.UInt16(lookup + 4);
+        table.Spend(count);
         var offsets = new int[count];
         for (var i = 0; i < count; i++)
         {

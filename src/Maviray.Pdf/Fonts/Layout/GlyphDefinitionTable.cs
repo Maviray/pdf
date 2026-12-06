@@ -21,7 +21,7 @@ internal sealed class GlyphDefinitionTable
     /// <exception cref="InvalidDataException">The table is damaged.</exception>
     public static GlyphDefinitionTable Read(ReadOnlySpan<byte> gdef)
     {
-        var table = new FontTableReader(gdef, "GDEF");
+        var table = new FontTableReader(gdef, "GDEF", ReadBudget.For(gdef.Length));
         var major = table.UInt16(0);
         var minor = table.UInt16(2);
         if (major != 1)
@@ -60,6 +60,7 @@ internal sealed class GlyphDefinitionTable
         }
 
         var count = table.UInt16(offset + 2);
+        table.Spend(count);
         var sets = new CoverageTable[count];
         for (var i = 0; i < count; i++)
         {

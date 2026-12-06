@@ -23,8 +23,94 @@ internal static class TestLayoutBytes
     public static byte[] ClassRanges(params (ushort Start, ushort End, ushort Class)[] ranges) =>
         Words([2, (ushort)ranges.Length, .. ranges.SelectMany(r => new[] { r.Start, r.End, r.Class })]);
 
+    /// <summary>
+    /// A format-1 pair adjustment: <paramref name="coverage"/>, as given, and a pair set for each entry of
+    /// <paramref name="sets"/>, each record with one value for each field its value format sets.
+    /// </summary>
+    public static byte[] PairSets(ushort valueFormat1, ushort valueFormat2, ushort[] coverage, params (ushort Second, short[] Value1, short[] Value2)[][] sets)
+    {
+        var setBytes = sets.Select(set => Words([(ushort)set.Length, .. set.SelectMany(r => new[] { r.Second }.Concat(Values(r.Value1)).Concat(Values(r.Value2)))])).ToList();
+        var headerLength = 10 + (2 * sets.Length);
+        var coverageBytes = Coverage(coverage);
+        var position = headerLength + coverageBytes.Length;
+        var offsets = new List<ushort>();
+        foreach (var set in setBytes)
+        {
+            offsets.Add((ushort)position);
+            position += set.Length;
+        }
+
+        return [.. Words([1, (ushort)headerLength, valueFormat1, valueFormat2, (ushort)sets.Length, .. offsets]), .. coverageBytes, .. setBytes.SelectMany(s => s)];
+    }
+
+    /// <summary>Format-1 pairs that adjust the first glyph's advance only (value formats 4 and 0), grouped by first glyph.</summary>
+    public static byte[] KernPairs(params (ushort First, ushort Second, short Advance)[] pairs)
+    {
+        var groups = pairs.GroupBy(p => p.First).OrderBy(g => g.Key).ToList();
+        return PairSets(4, 0, [.. groups.Select(g => g.Key)], [.. groups.Select(g => g.Select(p => (p.Second, new[] { p.Advance }, Array.Empty<short>())).ToArray())]);
+    }
+
+    /// <summary>A format-1 pair adjustment whose first glyphs all share one pair set, at one offset.</summary>
+    public static byte[] KernPairsSharingOneSet(ushort[] firstGlyphs, params (ushort Second, short Advance)[] set)
+    {
+        var headerLength = 10 + (2 * firstGlyphs.Length);
+        var coverageBytes = Coverage(firstGlyphs);
+        var setOffset = (ushort)(headerLength + coverageBytes.Length);
+        return
+        [
+            .. Words([1, (ushort)headerLength, 4, 0, (ushort)firstGlyphs.Length, .. Enumerable.Repeat(setOffset, firstGlyphs.Length)]),
+            .. coverageBytes,
+            .. Words([(ushort)set.Length, .. set.SelectMany(r => new[] { r.Second, (ushort)r.Advance })]),
+        ];
+    }
+
+    /// <summary>
+    /// A format-2 pair adjustment: its header, its records, each from <paramref name="values"/> by its two classes,
+    /// then its coverage and class definitions.
+    /// </summary>
+    public static byte[] ClassPairs(
+        ushort valueFormat1,
+        ushort valueFormat2,
+        ushort[] coverage,
+        byte[] classDefinition1,
+        byte[] classDefinition2,
+        ushort class1Count,
+        ushort class2Count,
+        Func<int, int, (short[] Value1, short[] Value2)> values)
+    {
+        var coverageBytes = Coverage(coverage);
+        var records = new List<byte>();
+        for (var c1 = 0; c1 < class1Count && (valueFormat1 | valueFormat2) != 0; c1++)
+        {
+            for (var c2 = 0; c2 < class2Count; c2++)
+            {
+                var (value1, value2) = values(c1, c2);
+                records.AddRange(Words([.. Values(value1), .. Values(value2)]));
+            }
+        }
+
+        // The records follow the header, as OpenType places them; the coverage and class definitions come after.
+        var coverageOffset = 16 + records.Count;
+        var classDefinition1Offset = coverageOffset + coverageBytes.Length;
+        var classDefinition2Offset = classDefinition1Offset + classDefinition1.Length;
+        return
+        [
+            .. Words(2, (ushort)coverageOffset, valueFormat1, valueFormat2, (ushort)classDefinition1Offset, (ushort)classDefinition2Offset, class1Count, class2Count),
+            .. records,
+            .. coverageBytes,
+            .. classDefinition1,
+            .. classDefinition2,
+        ];
+    }
+
+    /// <summary>Format-2 pairs that adjust the first glyph's advance only: <paramref name="advances"/>[class1, class2].</summary>
+    public static byte[] KernClasses(ushort[] coverage, byte[] classDefinition1, byte[] classDefinition2, short[,] advances) =>
+        ClassPairs(4, 0, coverage, classDefinition1, classDefinition2, (ushort)advances.GetLength(0), (ushort)advances.GetLength(1), (c1, c2) => ([advances[c1, c2]], []));
+
     /// <summary>An extension subtable (GSUB type 7, GPOS type 9) of <paramref name="type"/>, with the subtable after it.</summary>
     public static byte[] Extension(ushort type, byte[] subtable) => [.. Words(1, type, 0, 8), .. subtable];
+
+    private static IEnumerable<ushort> Values(short[] values) => values.Select(v => (ushort)v);
 
     /// <summary>Each value as a big-endian uint16.</summary>
     public static byte[] Words(params ushort[] values)

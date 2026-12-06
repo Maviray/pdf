@@ -69,6 +69,14 @@ internal sealed class TestLayoutTable
     public TestLayoutTable Lookup(ushort type, ushort flags, ushort markFilteringSet, params byte[][] subtables) =>
         AddLookup(type, flags, markFilteringSet, subtables);
 
+    /// <summary>A lookup whose <paramref name="times"/> subtable offsets all point to one copy of <paramref name="subtable"/>.</summary>
+    public TestLayoutTable LookupRepeating(ushort type, ushort flags, byte[] subtable, int times)
+    {
+        var headerLength = 6 + (2 * times);
+        _lookups.Add([.. TestLayoutBytes.Words([type, flags, (ushort)times, .. Enumerable.Repeat(Offset16(headerLength), times)]), .. subtable]);
+        return this;
+    }
+
     public TestLayoutTable Version(ushort major, ushort minor)
     {
         (_major, _minor) = (major, minor);
