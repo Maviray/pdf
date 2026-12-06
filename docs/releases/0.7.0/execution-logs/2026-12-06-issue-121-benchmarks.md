@@ -37,6 +37,8 @@ The maintainer approved the plan on 2026-12-06. The branch `feature/121-benchmar
     | [47646590954](https://github.com/Maviray/pdf/actions/runs/47646590954) | `2922e77` | The suite passed 2,578 of 2,578. The guard failed, as planned, with no ceilings, giving the figures: invoice 1,147,776, report 133,034,576, table 300,257,784 and catalogue 617,564,576 bytes. The step without ICU was skipped, after the guard's |
     | [47647078780](https://github.com/Maviray/pdf/actions/runs/47647078780) | `5e9d4f8`, the ceilings | Passed: 2,578 of 2,578, the guard within its ceilings with the same figures within 0.02%, and 331 of 331 without ICU |
     | [47649871646](https://github.com/Maviray/pdf/actions/runs/47649871646) | `07935ea`, with the review's fixes and the records | Passed: 2,579 of 2,579, the guard within its ceilings, and 331 of 331 without ICU |
+    | [47650328175](https://github.com/Maviray/pdf/actions/runs/47650328175) | `c3881d7`, the CI record | Passed: 2,579 of 2,579, the guard within its ceilings, and 331 of 331 without ICU |
+    | [47651814770](https://github.com/Maviray/pdf/actions/runs/47651814770) | `75f2816`, the fixed minors | Passed: 2,586 of 2,586, 331 of 331 without ICU, then the guard within its ceilings. The `generated-pdfs` artifact was 45,786,754 bytes, against 93,710,856 before |
 
   - **The ceilings** are CI's figures times 1.1, rounded up: invoice 1,262,554, report 146,338,034, table 330,283,563 and catalogue 679,321,034 bytes.
   - **The baseline,** on 0.6.0's engine, took 12 minutes 51 seconds on the maintainer's machine. The library's time, against MigraDoc's:
@@ -75,7 +77,7 @@ The maintainer approved the plan on 2026-12-06. The branch `feature/121-benchmar
   - long lines;
   - 507 words a page against the spec's "about 450", which the maintainer may ask to change;
   - the 100-page assertion, which P3.5 updates, keeping 664 paragraphs.
-- **Deferred minors:**
+- **Deferred minors,** all fixed later, as below:
   - **The guard step's place:** it runs before the step without ICU, so a guard failure skips that unrelated step.
   - **One thread only:** `GC.GetAllocatedBytesForCurrentThread` counts the calling thread. `GC.GetTotalAllocatedBytes(precise: true)` would keep counting work moved to other threads.
   - **Ceilings only go up:** the guide says how to raise a ceiling, not to lower one after an optimisation.
@@ -93,4 +95,31 @@ The maintainer approved the plan on 2026-12-06. The branch `feature/121-benchmar
     - the guide's "a test fails if the version moves" should say "moves past 6.2";
     - `AllocationGuardTests` names its files from a randomised hash;
     - `Program` returns 0 when BenchmarkDotNet reports failed benchmarks.
-- **The records** (this commit): this log, the plan and the release index.
+- **The records** (`07935ea`): this log, the plan and the release index.
+- **The deferred minors, fixed** at the maintainer's request, one commit each:
+  - **Every thread** (`961072c`): the guard measures with `GC.GetTotalAllocatedBytes(precise: true)`.
+    - **Red:** `AllocationsOnAnotherThreadAreCounted` counted 224 bytes of a 1,000,000-byte array made on another thread.
+    - **Green:** 10 of 10.
+    - The local figures moved by under 0.1%, so the ceilings stand.
+  - **Pointers to the guide** (`f545bde`): the failures end with `See docs/qa/guides/benchmarks.md for how a ceiling is set.` Where `GITHUB_ACTIONS` is true, each failure is an `::error title=Allocation guard::` annotation.
+    - **Red:** a build failure on `WriteFailures` and `Guide`.
+    - **Green:** 14 of 14. A test checks that the guide exists.
+    - **End to end,** with the invoice's ceiling set to 1,000: with `CI` and `GITHUB_ACTIONS` true, the guard printed the annotation and exited 1. Without them, it printed `Failed:` and exited 0.
+  - **The exit code** (`ef50a67`): `BenchmarkExitCode.Of` gives 1 when BenchmarkDotNet refused the run or a benchmark failed. The tests run a benchmark that throws and one that passes, in-process, with a dry job, no log file, and the power plan left alone.
+    - **Red:** against a stub that returned 0, `AFailedBenchmarkExitsWithOne` failed.
+    - **Green:** 2 of 2, in Release and in Debug.
+    - `--list flat` still exits 0. So does a filter that matches nothing, since BenchmarkDotNet then runs nothing and reports no failure.
+  - **Stable names, and Pkcs** (`1d7b1fa`):
+    - the guard tests' files are named by their content's SHA-256, so two runs leave the same 5 files, where 45 had piled up;
+    - the benchmark tests' project references Pkcs 10.0.15 itself, and it resolves as a top-level package.
+  - **The guard's place, and the artifact** (`28ac7cf`): the guard step runs last, after the step without ICU, whenever the build passed. The `generated-pdfs` artifact leaves out `tests/Maviray.Pdf.Benchmarks.Tests/**`.
+  - **The publish workflow** (`ec735ab`): before the restore, it drops the benchmark projects from its copy of the solution, with `dotnet sln Maviray.Pdf.slnx remove`.
+    - **Checked** on a throwaway worktree, with the workflow's commands: three projects restored, the build had no warnings, 2,560 tests were found, and both packages packed.
+    - Its first real run is 0.7.0's release.
+  - **The docs** (`75f2816`): the baseline report, the guide and `CONTRIBUTING.md`, as the minors list them.
+    - **The guide's rule for lowering a ceiling** is my call: lower it when a change allocates 5% or more below the figure the ceiling came from.
+  - **Checks:** the benchmark tests passed 26 of 26 in Release, with qpdf required. actionlint passes both workflows, apart from not knowing the runner label `ubuntu-26.04`.
+  - **CI,** run [47651814770](https://github.com/Maviray/pdf/actions/runs/47651814770):
+    - the suite passed 2,586 of 2,586, and the step without ICU 331 of 331;
+    - the guard then ran last, within its ceilings;
+    - the artifact shrank by 47.9 MB, to 45,786,754 bytes.
