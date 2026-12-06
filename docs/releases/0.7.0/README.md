@@ -1,0 +1,25 @@
+# Release 0.7.0: Kerning, ligatures and benchmarks
+
+**Status:** in progress, updated 2026-12-06.
+
+Release 0.7.0 starts phase P3 of the [design document](../../design/Maviray.Pdf-Design-Document.md). It benchmarks four scenarios against PDFsharp/MigraDoc, with a baseline and a guard on allocations, and kerns and ligates text, on by default. Work items will be GitHub issues in a milestone v0.7.0.
+
+| Work item | Scope | Status |
+| --- | --- | --- |
+| P3 kerning, ligatures and benchmarks spec | Design of 0.7.0 and its five work items | In review, 2026-12-06. Design: [P3 Kerning, ligatures and benchmarks](specs/2026-12-06-p3-kerning-ligatures-benchmarks-design.md) |
+| P3.1 | Benchmarks | Not started |
+| P3.2 | OpenType layout tables | Not started |
+| P3.3 | Kerning | Not started |
+| P3.4 | Ligatures | Not started |
+| P3.5 | 0.7.0 gate | Not started |
+
+Before the release:
+
+- The [viewer check](../../qa/checklists/viewer-check.md) is run on every gate document, the shaping sampler among them.
+- `main` is an ancestor of `develop`, since 0.6.0's release and back-merge were merged with merge commits. Check it again at the cut: if it no longer holds, `main` is merged into `release/v0.7.0` with the strategy `ours`.
+
+## Layout
+
+- `specs/`: designs for this release.
+- `plans/`: the steps for each work item.
+- `execution-logs/`: what happened when a plan was carried out.
