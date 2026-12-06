@@ -220,6 +220,90 @@ public sealed class LigatureTests
         Assert.Equal(plain.Width, ligated.Width, 9);
     }
 
+    // ffib has no break opportunity, so at width 3 it is cut: the first line takes the whole ffi ligature, overflowing,
+    // not one f that would leave the next line starting where nothing is drawn (ruling 5; Review Focus 1).
+    [Fact]
+    public void ACutTakesAWholeLigatureAtLeast()
+    {
+        var layout = Fill("ffib", LigatureTestFont.Font, 3);
+
+        Assert.Equal([(0, 3), (3, 1)], layout.Lines.Select(line => (line.Start, line.Length)));
+        Assert.Equal(9, layout.Lines[0].Width, 9);
+    }
+
+    // A fill from the second f of ffi starts at the first, so the ligature is drawn whole (ruling 5).
+    [Fact]
+    public void AFillFromInsideALigatureStartsAtIt()
+    {
+        var paragraph = PreparedParagraph.Prepare(new Paragraph([new TextSpan("a ffi", LayoutTestFont.Style(font: LigatureTestFont.Font, ligatures: true))]));
+
+        var line = Assert.Single(paragraph.Fill(100, 3).Lines);
+
+        Assert.Equal((2, 3), (line.Start, line.Length));
+        Assert.Equal([FFI], Glyphs(line).Select(glyph => glyph.GlyphId));
+    }
+
+    // The controls below pass without ruling 5's code: the clusters that continue a ligature add no width, so an end
+    // inside a ligature ties with the end after it, and the fill or cut takes the later one.
+    [Fact]
+    public void ALineNeverBreaksInsideALigature()
+    {
+        var layout = Fill("ffiffiffi", LigatureTestFont.Font, 20);
+
+        Assert.Equal([(0, 6), (6, 3)], layout.Lines.Select(line => (line.Start, line.Length)));
+        Assert.Equal(18, layout.Lines[0].Width, 9);
+        Assert.Equal(9, layout.Lines[1].Width, 9);
+    }
+
+    [Fact]
+    public void ACutEndsAfterALigatureThatFits()
+    {
+        var layout = Fill("aaffib", LigatureTestFont.Font, 20);
+
+        Assert.Equal([(0, 5), (5, 1)], layout.Lines.Select(line => (line.Start, line.Length)));
+        Assert.Equal(19, layout.Lines[0].Width, 9);
+    }
+
+    [Fact]
+    public void ACutFallsBeforeALigatureThatDoesntFit()
+    {
+        var layout = Fill("aaffib", LigatureTestFont.Font, 15);
+
+        Assert.Equal([(0, 2), (2, 4)], layout.Lines.Select(line => (line.Start, line.Length)));
+        Assert.Equal(10, layout.Lines[0].Width, 9);
+        Assert.Equal(14, layout.Lines[1].Width, 9);
+    }
+
+    [Fact]
+    public void AnUnderlineRunsUnderALigature()
+    {
+        var line = Assert.Single(Fill("ffi", LigatureTestFont.Font, double.PositiveInfinity, underline: true).Lines);
+
+        var decoration = Assert.Single(line.Decorations);
+        Assert.Equal(0, decoration.X, 9);
+        Assert.Equal(9, decoration.Width, 9);
+    }
+
+    // ffi then W kerns -1 pt, so each word ffiWa is 22 pt: two words and a space fit in 60, three don't. Each justified
+    // line but the last ends at the edge (Review Focus 3).
+    [Fact]
+    public void AJustifiedLineOfKernedLigaturesEndsAtTheEdge()
+    {
+        var font = LigatureTestFont.Create(
+            LigatureTestFont.StandardGsub,
+            b => b.Table("GPOS", new TestLayoutTable().Lookup(2, 0, TestLayoutBytes.KernPairs((FFI, W, -100))).Feature("kern", [0], "latn").Build()));
+
+        var layout = Fill("ffiWa ffiWa ffiWa ffiWa ffiWa", font, 60, kerning: true, alignment: TextAlignment.Justify);
+
+        Assert.Equal(3, layout.Lines.Count);
+        Assert.Equal(46.5, layout.Lines[0].Width, 9);
+        foreach (var line in layout.Lines.Take(2))
+        {
+            var glyphs = Glyphs(line);
+            Assert.Equal(60, glyphs[^1].X + 5, 9);
+        }
+    }
+
     // The ligature's index fits in the glyph records' padding, so they keep their size (ruling 4).
     [Fact]
     public void GlyphRecordsKeepTheirSize()
