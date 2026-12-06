@@ -3,6 +3,7 @@
 Usage:
     fonttools_check.py dump <font>
     fonttools_check.py subset <original font> <subset> <glyph ids file>
+    fonttools_check.py layout <font>
 
 dump prints, as JSON, the font's unitsPerEm, numGlyphs, hhea ascender and descender, OS/2 fsType, yStrikeoutSize,
 yStrikeoutPosition and USE_TYPO_METRICS (fsSelection bit 7), and the glyph ID
@@ -12,6 +13,11 @@ subset loads the subset with checksum errors raised and decompiles every table. 
 the original glyph ID of each subset glyph. Every subset glyph is compared with its original: the contour count, the
 outline with components resolved, the components and their transforms, the instructions and the hmtx entry. maxp
 numGlyphs and hhea numberOfHMetrics must equal the number of IDs. It prints {"glyphs": n}.
+
+layout prints, as JSON, the font's layout tables as the P3.2 plan reads them (P3 kerning, ligatures and benchmarks
+spec, OT-02): the selected kern and liga lookups; every non-zero pair of the kern lookups, the first subtable that
+applies deciding in each and the lookups adding up; the legacy kern table's pairs, used or not; the result of the
+ligature rule on each listed ligature's glyphs; and GDEF's glyph classes, attachment classes and mark sets.
 
 Any failure is printed to stderr, and the script exits with 1.
 """
@@ -104,11 +110,176 @@ def check_subset(original_path, subset_path, ids_path):
     json.dump({"glyphs": len(ids)}, sys.stdout)
 
 
+SCRIPTS = ("DFLT", "latn", "cyrl", "grek")
+
+
+def layout(path):
+    """What fontTools reads of a font's layout tables, with the P3.2 plan's rules applied (rulings 3, 6 to 10, 12, 14)."""
+    font = TTFont(path)
+    order = font.getGlyphOrder()
+    ids = {name: i for i, name in enumerate(order)}
+
+    gdef = font["GDEF"].table if "GDEF" in font else None
+    classes = {ids[n]: c for n, c in gdef.GlyphClassDef.classDefs.items()} if gdef is not None and gdef.GlyphClassDef else {}
+    attachments = {ids[n]: c for n, c in gdef.MarkAttachClassDef.classDefs.items()} if gdef is not None and gdef.MarkAttachClassDef else {}
+    mark_sets = []
+    if gdef is not None and getattr(gdef, "MarkGlyphSetsDef", None) is not None:
+        mark_sets = [sorted(ids[n] for n in coverage.glyphs) for coverage in gdef.MarkGlyphSetsDef.Coverage]
+    set_members = [set(s) for s in mark_sets]
+
+    def ignores(flags, mark_set, glyph):
+        if gdef is None:
+            return False
+        glyph_class = classes.get(glyph, 0)
+        if glyph_class == 1:
+            return bool(flags & 0x0002)
+        if glyph_class == 2:
+            return bool(flags & 0x0004)
+        if glyph_class == 3:
+            if flags & 0x0008:
+                return True
+            if flags & 0x0010:
+                return not (mark_set < len(set_members) and glyph in set_members[mark_set])
+            attachment = flags >> 8
+            return attachment != 0 and attachments.get(glyph, 0) != attachment
+        return False
+
+    def selected(table, feature_tag):
+        features = table.FeatureList.FeatureRecord
+        lookups = set()
+        for record in table.ScriptList.ScriptRecord:
+            system = record.Script.DefaultLangSys
+            if record.ScriptTag not in SCRIPTS or system is None:
+                continue
+            indices = list(system.FeatureIndex)
+            if system.ReqFeatureIndex != 0xFFFF:
+                indices.append(system.ReqFeatureIndex)
+            for index in indices:
+                if features[index].FeatureTag == feature_tag:
+                    lookups.update(features[index].Feature.LookupListIndex)
+        return sorted(lookups)
+
+    def behind_extension(lookup, extension):
+        if lookup.LookupType != extension:
+            return lookup.LookupType, list(lookup.SubTable)
+        subtables = [s.ExtSubTable for s in lookup.SubTable]
+        return (lookup.SubTable[0].ExtensionLookupType if lookup.SubTable else extension), subtables
+
+    def x_advance(value):
+        return (getattr(value, "XAdvance", 0) or 0) if value is not None else 0
+
+    kern_lookups, pairs = [], {}
+    if "GPOS" in font:
+        gpos = font["GPOS"].table
+        for index in selected(gpos, "kern"):
+            kind, subtables = behind_extension(gpos.LookupList.Lookup[index], 9)
+            if kind != 2:
+                continue
+            kern_lookups.append(index)
+            # A pair is decided by the first subtable that applies: format 1 for the pairs it lists, format 2 for every
+            # pair whose first glyph its coverage holds. Only non-zero values are kept, and format 2 visits only the
+            # second glyphs of classes with a value.
+            listed, covered, values = set(), set(), {}
+            for subtable in subtables:
+                coverage = [ids[n] for n in subtable.Coverage.glyphs]
+                if subtable.Format == 1:
+                    for i, first in enumerate(coverage):
+                        if first in covered:
+                            continue
+                        for record in subtable.PairSet[i].PairValueRecord:
+                            key = (first, ids[record.SecondGlyph])
+                            if key in listed:
+                                continue
+                            listed.add(key)
+                            value = (x_advance(record.Value1), x_advance(record.Value2))
+                            if value != (0, 0):
+                                values[key] = value
+                else:
+                    first_classes = subtable.ClassDef1.classDefs
+                    second_classes = subtable.ClassDef2.classDefs
+                    members = {}
+                    for glyph, name in enumerate(order):
+                        members.setdefault(second_classes.get(name, 0), []).append(glyph)
+                    for first in coverage:
+                        if first in covered:
+                            continue
+                        row = subtable.Class1Record[first_classes.get(order[first], 0)].Class2Record
+                        for second_class, record in enumerate(row):
+                            value = (x_advance(record.Value1), x_advance(record.Value2))
+                            if value == (0, 0):
+                                continue
+                            for second in members.get(second_class, []):
+                                if (first, second) not in listed:
+                                    values[(first, second)] = value
+                        covered.add(first)
+            for key, (a, b) in values.items():
+                total = pairs.get(key, (0, 0))
+                pairs[key] = (total[0] + a, total[1] + b)
+
+    legacy = None
+    if "kern" in font and getattr(font["kern"], "version", None) == 0:
+        sums = {}
+        for subtable in font["kern"].kernTables:
+            coverage = getattr(subtable, "coverage", 0)
+            if subtable.format != 0 or getattr(subtable, "version", 0) != 0 or (coverage & 0x07) != 0x01:
+                continue
+            for (left, right), value in subtable.kernTable.items():
+                key = (ids[left], ids[right])
+                sums[key] = value if coverage & 0x08 else sums.get(key, 0) + value
+        legacy = [[l, r, v] for (l, r), v in sorted(sums.items()) if v]
+
+    liga_lookups, ligatures = [], []
+    if "GSUB" in font:
+        gsub = font["GSUB"].table
+        for index in selected(gsub, "liga"):
+            lookup = gsub.LookupList.Lookup[index]
+            kind, subtables = behind_extension(lookup, 7)
+            if kind != 4:
+                continue
+            liga_lookups.append(index)
+            flags = lookup.LookupFlag
+            mark_set = getattr(lookup, "MarkFilteringSet", 0) or 0
+            sets = [{ids[first]: [([ids[first]] + [ids[c] for c in l.Component], ids[l.LigGlyph]) for l in ligs]
+                     for first, ligs in s.ligatures.items()} for s in subtables]
+            for subtable in sets:
+                for listed in subtable.values():
+                    for components, _ in listed:
+                        usable = 0
+                        while usable < min(len(components), 16) and not ignores(flags, mark_set, components[usable]):
+                            usable += 1
+                        glyphs = components[:usable]
+                        result = [-1, 0]
+                        for candidates in sets:
+                            for candidate, made in candidates.get(glyphs[0], []) if glyphs else []:
+                                if len(candidate) <= 16 and len(candidate) <= len(glyphs) and glyphs[:len(candidate)] == candidate:
+                                    result = [made, len(candidate)]
+                                    break
+                            if result[0] >= 0:
+                                break
+                        ligatures.append([index, components, result[0], result[1]])
+
+    result = {
+        "kernLookups": kern_lookups,
+        "ligaLookups": liga_lookups,
+        "pairs": [[f, s, a, b] for (f, s), (a, b) in sorted(pairs.items())],
+        "legacy": legacy,
+        "ligatures": ligatures,
+        "gdef": None if gdef is None else {
+            "classes": {str(g): c for g, c in sorted(classes.items()) if c},
+            "attachments": {str(g): c for g, c in sorted(attachments.items()) if c},
+            "markSets": mark_sets,
+        },
+    }
+    json.dump(result, sys.stdout, ensure_ascii=True)
+
+
 def main(argv):
     if len(argv) == 3 and argv[1] == "dump":
         command = lambda: dump(argv[2])
     elif len(argv) == 5 and argv[1] == "subset":
         command = lambda: check_subset(argv[2], argv[3], argv[4])
+    elif len(argv) == 3 and argv[1] == "layout":
+        command = lambda: layout(argv[2])
     else:
         print(__doc__, file=sys.stderr)
         return 2
