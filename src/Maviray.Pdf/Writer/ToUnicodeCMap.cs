@@ -4,10 +4,11 @@ using System.Text;
 namespace Maviray.Pdf.Writer;
 
 /// <summary>
-/// The ToUnicode CMap of an embedded font (spec F-09): it maps each CID to its character, so text copies out and
-/// searches exactly. It follows the standard form of Adobe's ToUnicode mapping files: one two-byte code space,
-/// <c>bfchar</c> entries in CID order, at most 100 per block as the format allows, and UTF-16BE destinations, so a
-/// character above U+FFFF is its surrogate pair. CID 0, <c>.notdef</c>, has no entry.
+/// The ToUnicode CMap of an embedded font (spec F-09): it maps each CID to its text, so text copies out and searches
+/// exactly, and a ligature as its letters (KL-02). It follows the standard form of Adobe's ToUnicode mapping files: one
+/// two-byte code space, <c>bfchar</c> entries in CID order, at most 100 per block as the format allows, and UTF-16BE
+/// destinations, so a character above U+FFFF is its surrogate pair, and a text of several characters their units run
+/// together. CID 0, <c>.notdef</c>, has no entry.
 /// </summary>
 internal static class ToUnicodeCMap
 {
@@ -30,25 +31,23 @@ internal static class ToUnicodeCMap
         + "end\n"
         + "end\n";
 
-    /// <param name="codePoints">The character of each CID, from CID 0, whose entry is ignored. Each is a Unicode
-    /// scalar value.</param>
+    /// <param name="texts">The text of each CID, from CID 0, whose entry is ignored. Each is well-formed UTF-16, of 1 to
+    /// 256 units.</param>
     /// <returns>The CMap as ASCII, every line ending with LF.</returns>
-    public static byte[] Build(IReadOnlyList<int> codePoints)
+    public static byte[] Build(IReadOnlyList<string> texts)
     {
-        ArgumentNullException.ThrowIfNull(codePoints);
+        ArgumentNullException.ThrowIfNull(texts);
         var text = new StringBuilder(Header);
-        Span<char> utf16 = stackalloc char[2];
-        for (var first = 1; first < codePoints.Count; first += EntriesPerBlock)
+        for (var first = 1; first < texts.Count; first += EntriesPerBlock)
         {
-            var count = Math.Min(EntriesPerBlock, codePoints.Count - first);
+            var count = Math.Min(EntriesPerBlock, texts.Count - first);
             text.Append(CultureInfo.InvariantCulture, $"{count} beginbfchar\n");
             for (var cid = first; cid < first + count; cid++)
             {
                 text.Append(CultureInfo.InvariantCulture, $"<{cid:X4}> <");
-                var length = new Rune(codePoints[cid]).EncodeToUtf16(utf16);
-                for (var i = 0; i < length; i++)
+                foreach (var unit in texts[cid])
                 {
-                    text.Append(CultureInfo.InvariantCulture, $"{(int)utf16[i]:X4}");
+                    text.Append(CultureInfo.InvariantCulture, $"{(int)unit:X4}");
                 }
 
                 text.Append(">\n");

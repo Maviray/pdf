@@ -31,7 +31,11 @@ internal static class LayoutPainter
                 var extras = new double[run.Glyphs.Count];
                 for (var i = 0; i < cids.Length; i++)
                 {
-                    cids[i] = font.Encode(run.Glyphs[i].GlyphId, run.Glyphs[i].CodePoint);
+                    // KL-02: a ligature copies out as its letters.
+                    var glyph = run.Glyphs[i];
+                    cids[i] = glyph.Ligature == 0
+                        ? font.Encode(glyph.GlyphId, glyph.CodePoint)
+                        : font.Encode(glyph.GlyphId, layout.Source.LigatureText(glyph.Ligature));
                     extras[i] = run.Glyphs[i].ExtraAdvance;
                 }
 
