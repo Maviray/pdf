@@ -1,0 +1,245 @@
+using System.Runtime.CompilerServices;
+using Maviray.Pdf.Fonts;
+using Maviray.Pdf.Tests.Fonts;
+using Maviray.Pdf.Tests.Fonts.Layout;
+using Maviray.Pdf.Text;
+
+namespace Maviray.Pdf.Tests.Text;
+
+// Ligatures in a prepared paragraph (P3 kerning, ligatures and benchmarks spec, KL-02; P3.4 plan, rulings 2 to 4), at
+// size 10 on the ligature test font: f is 4 pt, i and l 2 pt, ff 7.5 pt, fi and fl 5.5 pt, ffi and ffl 9 pt, a letter
+// 5 pt and W 9 pt.
+public sealed class LigatureTests
+{
+    private const ushort F = LigatureTestFont.F;
+    private const ushort I = LigatureTestFont.I;
+    private const ushort FF = LigatureTestFont.FF;
+    private const ushort FI = LigatureTestFont.FI;
+    private const ushort FL = LigatureTestFont.FL;
+    private const ushort FFI = LigatureTestFont.FFI;
+    private const ushort FFL = LigatureTestFont.FFL;
+    private const ushort Letter = LayoutTestFont.Letter;
+    private const ushort W = LayoutTestFont.WideW;
+
+    [Fact]
+    public void EachLigatureForms()
+    {
+        var layout = Fill("fi fl ff ffi ffl", LigatureTestFont.Font, double.PositiveInfinity);
+
+        var glyphs = Glyphs(layout.Lines[0]).Where(glyph => glyph.GlyphId != LayoutTestFont.Space).ToArray();
+        Assert.Equal([FI, FL, FF, FFI, FFL], glyphs.Select(glyph => glyph.GlyphId));
+        Assert.Equal(["fi", "fl", "ff", "ffi", "ffl"], glyphs.Select(glyph => layout.Source.LigatureText(glyph.Ligature)));
+    }
+
+    [Fact]
+    public void LigatureTextRefusesAnIndexItDoesntHave()
+    {
+        var paragraph = Fill("fi", LigatureTestFont.Font, double.PositiveInfinity).Source;
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => paragraph.LigatureText(0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => paragraph.LigatureText(2));
+    }
+
+    [Fact]
+    public void ALigatureBelongsToItsFirstCluster()
+    {
+        var layout = Fill("afib", LigatureTestFont.Font, double.PositiveInfinity);
+
+        var line = Assert.Single(layout.Lines);
+        var glyphs = Glyphs(line);
+        Assert.Equal([Letter, FI, Letter], glyphs.Select(glyph => glyph.GlyphId));
+        Assert.Equal(0, glyphs[0].X, 9);
+        Assert.Equal(5, glyphs[1].X, 9);
+        Assert.Equal(10.5, glyphs[2].X, 9);
+        Assert.Equal(15.5, line.Width, 9);
+        Assert.Equal([FI], layout.Source.GlyphsAt(1).Select(glyph => glyph.GlyphId));
+        Assert.Empty(layout.Source.GlyphsAt(2));
+    }
+
+    // OpenType applies lookups in turn: the second joins the first's ff with an i.
+    [Fact]
+    public void ALaterLookupJoinsALigature()
+    {
+        var font = LigatureTestFont.Create(LigatureTestFont.Gsub(
+            TestLayoutBytes.Ligatures(([F, F], FF)),
+            TestLayoutBytes.Ligatures(([FF, I], FFI))));
+
+        var layout = Fill("ffi", font, double.PositiveInfinity);
+
+        var glyph = Assert.Single(Glyphs(layout.Lines[0]));
+        Assert.Equal(FFI, glyph.GlyphId);
+        Assert.Equal("ffi", layout.Source.LigatureText(glyph.Ligature));
+    }
+
+    // Lookups that double a ligature of f's each time: 16 f's become one glyph, 18, but the last lookup's 17-letter
+    // ligature isn't formed (Review Focus 2).
+    [Fact]
+    public void ALigatureTakesAtMostSixteenLetters()
+    {
+        var font = LigatureTestFont.Create(
+            LigatureTestFont.Gsub(
+                TestLayoutBytes.Ligatures(([F, F], 15)),
+                TestLayoutBytes.Ligatures(([15, 15], 16)),
+                TestLayoutBytes.Ligatures(([16, 16], 17)),
+                TestLayoutBytes.Ligatures(([17, 17], 18)),
+                TestLayoutBytes.Ligatures(([18, F], 19))),
+            b =>
+            {
+                for (var g = 15; g <= 19; g++)
+                {
+                    b.SimpleGlyph(1000, 0, 0, 1000, 700);
+                }
+            });
+
+        var sixteen = Fill(new string('f', 16), font, double.PositiveInfinity);
+        var seventeen = Fill(new string('f', 17), font, double.PositiveInfinity);
+
+        var glyph = Assert.Single(Glyphs(sixteen.Lines[0]));
+        Assert.Equal(18, glyph.GlyphId);
+        Assert.Equal(new string('f', 16), sixteen.Source.LigatureText(glyph.Ligature));
+        Assert.Equal([18, F], Glyphs(seventeen.Lines[0]).Select(g => g.GlyphId));
+    }
+
+    // A soft hyphen and U+200C keep f and i apart, and so does a mark on either, which makes its cluster two glyphs.
+    [Theory]
+    [InlineData("f\u00ADi", 2)]
+    [InlineData("f\u200Ci", 2)]
+    [InlineData("f\u0301i", 3)]
+    [InlineData("fi\u0301", 3)]
+    public void NoLigatureForms(string text, int glyphCount)
+    {
+        var glyphs = Glyphs(Assert.Single(Fill(text, LigatureTestFont.Font, double.PositiveInfinity).Lines));
+
+        Assert.Equal(glyphCount, glyphs.Length);
+        Assert.All(glyphs, glyph => Assert.Equal(0, glyph.Ligature));
+    }
+
+    // A line may break after the hyphen-minus, so the font's ligature of it and f doesn't form.
+    [Fact]
+    public void NoLigatureFormsWhereALineCanBreak()
+    {
+        var font = LigatureTestFont.Create(LigatureTestFont.Gsub(TestLayoutBytes.Ligatures(([LayoutTestFont.HyphenMinus, F], FI))));
+
+        var glyphs = Glyphs(Fill("a-f", font, double.PositiveInfinity).Lines[0]);
+
+        Assert.Equal(LineBreakKind.Allowed, BreakOpportunities.Find("a-f")[2]);
+        Assert.Equal([Letter, LayoutTestFont.HyphenMinus, F], glyphs.Select(glyph => glyph.GlyphId));
+    }
+
+    // The test font has no alpha, so it draws as .notdef, with no break opportunity before it. A ligature whose glyph is
+    // .notdef doesn't form either.
+    [Fact]
+    public void NoLigatureFormsWithANotdef()
+    {
+        var component = LigatureTestFont.Create(LigatureTestFont.Gsub(TestLayoutBytes.Ligatures(([F, 0], FI))));
+        var result = LigatureTestFont.Create(LigatureTestFont.Gsub(TestLayoutBytes.Ligatures(([F, I], 0))));
+
+        var glyphs = Glyphs(Fill("f\u03B1", component, double.PositiveInfinity).Lines[0]);
+
+        Assert.Equal(LineBreakKind.None, BreakOpportunities.Find("f\u03B1")[1]);
+        Assert.Equal([F, 0], glyphs.Select(glyph => glyph.GlyphId));
+        Assert.Equal([F, I], Glyphs(Fill("fi", result, double.PositiveInfinity).Lines[0]).Select(glyph => glyph.GlyphId));
+    }
+
+    // A ligature of one glyph would substitute f for ff, which the second lookup could then join with i: neither forms.
+    [Fact]
+    public void ALigatureOfOneGlyphDoesntForm()
+    {
+        var font = LigatureTestFont.Create(LigatureTestFont.Gsub(
+            TestLayoutBytes.Ligatures(([F], FF)),
+            TestLayoutBytes.Ligatures(([FF, I], FFI))));
+
+        Assert.Equal([F, I], Glyphs(Fill("fi", font, double.PositiveInfinity).Lines[0]).Select(glyph => glyph.GlyphId));
+    }
+
+    [Fact]
+    public void NoLigatureFormsAcrossSpansOrFontsOrWithLetterSpacing()
+    {
+        var style = LayoutTestFont.Style(font: LigatureTestFont.Font, ligatures: true);
+        var spans = PreparedParagraph.Prepare(new Paragraph([new TextSpan("f", style), new TextSpan("i", style)])).Fill(double.PositiveInfinity);
+        var spaced = Fill("fi", LigatureTestFont.Font, double.PositiveInfinity, letterSpacing: 0.1);
+
+        // The span's own font draws f as glyph 2 but not i, which falls back to the ligature font as glyph 8. The own
+        // font's ligature of glyphs 2 and 8 doesn't form: its glyph 8 isn't that i.
+        var own = TrueTypeFont.Load(new TestFontBuilder().Map('f', 2).Table("GSUB", LigatureTestFont.Gsub(TestLayoutBytes.Ligatures(([2, I], 3)))).Build());
+        var fallback = new SpanStyle(own, 10, fallbacks: [LigatureTestFont.Font], ligatures: true);
+        var fonts = PreparedParagraph.Prepare(new Paragraph([new TextSpan("fi", fallback)])).Fill(double.PositiveInfinity);
+
+        Assert.Equal([F, I], Glyphs(spans.Lines[0]).Select(glyph => glyph.GlyphId));
+        Assert.Equal([F, I], Glyphs(spaced.Lines[0]).Select(glyph => glyph.GlyphId));
+        Assert.Equal([2, I], Glyphs(fonts.Lines[0]).Select(glyph => glyph.GlyphId));
+    }
+
+    // A span without ligatures lays out exactly as a font without a GSUB does.
+    [Fact]
+    public void ASpanWithoutLigaturesIsUntouched()
+    {
+        const string Text = "office affluent fifty f\u00ADi";
+        var without = LigatureTestFont.Create(gsub: null);
+        foreach (var width in new[] { 12.0, 20, 31.5, double.PositiveInfinity })
+        {
+            var off = Fill(Text, LigatureTestFont.Font, width, ligatures: false);
+            var none = Fill(Text, without, width, ligatures: false);
+
+            Assert.Equal(none.Width, off.Width);
+            Assert.Equal(none.Lines.Select(l => (l.Start, l.Length, l.Width)), off.Lines.Select(l => (l.Start, l.Length, l.Width)));
+            Assert.Equal(none.Lines.SelectMany(Glyphs), off.Lines.SelectMany(Glyphs));
+        }
+    }
+
+    // Ligatures are formed first, and the result kerned (KL-02): the fi ligature kerns with W as one glyph.
+    [Fact]
+    public void ALigatureIsKernedAsOneGlyph()
+    {
+        var font = LigatureTestFont.Create(
+            LigatureTestFont.StandardGsub,
+            b => b.Table("GPOS", new TestLayoutTable().Lookup(2, 0, TestLayoutBytes.KernPairs((FI, W, -100))).Feature("kern", [0], "latn").Build()));
+
+        var line = Assert.Single(Fill("fiW", font, double.PositiveInfinity, kerning: true).Lines);
+
+        var glyphs = Glyphs(line);
+        Assert.Equal([FI, W], glyphs.Select(glyph => glyph.GlyphId));
+        Assert.Equal(-1, glyphs[0].ExtraAdvance, 9);
+        Assert.Equal(4.5, glyphs[1].X, 9);
+        Assert.Equal(13.5, line.Width, 9);
+    }
+
+    // Noto Sans Regular's fi, fl, ff, ffi and ffl are glyphs 1654, 1655, 1653, 1656 and 1657, each as wide as its letters
+    // (ruling 1).
+    [Fact]
+    public void NotoSansMakesItsFiveLigatures()
+    {
+        var font = TestFonts.NotoSans("Regular");
+
+        var ligated = Fill("fit flat off office waffle", font, double.PositiveInfinity);
+        var plain = Fill("fit flat off office waffle", font, double.PositiveInfinity, ligatures: false);
+
+        var ligatures = Glyphs(ligated.Lines[0]).Where(glyph => glyph.Ligature != 0).ToArray();
+        Assert.Equal([1654, 1655, 1653, 1656, 1657], ligatures.Select(glyph => (int)glyph.GlyphId));
+        Assert.Equal(["fi", "fl", "ff", "ffi", "ffl"], ligatures.Select(glyph => ligated.Source.LigatureText(glyph.Ligature)));
+        Assert.Equal(plain.Width, ligated.Width, 9);
+    }
+
+    // The ligature's index fits in the glyph records' padding, so they keep their size (ruling 4).
+    [Fact]
+    public void GlyphRecordsKeepTheirSize()
+    {
+        Assert.Equal(16, Unsafe.SizeOf<PreparedGlyph>());
+        Assert.Equal(24, Unsafe.SizeOf<PositionedGlyph>());
+    }
+
+    internal static TextLayout Fill(
+        string text,
+        TrueTypeFont font,
+        double width,
+        double letterSpacing = 0,
+        bool kerning = false,
+        bool ligatures = true,
+        TextAlignment alignment = TextAlignment.Left,
+        bool underline = false) =>
+        PreparedParagraph.Prepare(new Paragraph(
+            [new TextSpan(text, LayoutTestFont.Style(font: font, letterSpacing: letterSpacing, underline: underline, kerning: kerning, ligatures: ligatures))],
+            alignment)).Fill(width);
+
+    internal static PositionedGlyph[] Glyphs(TextLine line) => [.. line.Runs.SelectMany(run => run.Glyphs)];
+}

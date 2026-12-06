@@ -19,6 +19,7 @@ internal sealed class SpanStyle
     /// <param name="fallbacks">The fonts a grapheme cluster falls back to, in order, when <paramref name="font"/> can't draw
     /// all of it (TX-04). None by default.</param>
     /// <param name="kerning">Whether the span is kerned by its fonts' pair adjustments (KL-02). Off by default.</param>
+    /// <param name="ligatures">Whether the span forms its fonts' standard ligatures (KL-02). Off by default.</param>
     public SpanStyle(
         TrueTypeFont font,
         double size,
@@ -27,7 +28,8 @@ internal sealed class SpanStyle
         bool underline = false,
         bool strikethrough = false,
         IReadOnlyList<TrueTypeFont>? fallbacks = null,
-        bool kerning = false)
+        bool kerning = false,
+        bool ligatures = false)
     {
         ArgumentNullException.ThrowIfNull(font);
         var fonts = new List<TrueTypeFont>(1 + (fallbacks?.Count ?? 0)) { font };
@@ -59,6 +61,7 @@ internal sealed class SpanStyle
         Underline = underline;
         Strikethrough = strikethrough;
         Kerning = kerning;
+        Ligatures = ligatures;
     }
 
     /// <summary>The font: every line metric and decoration of the span comes from it (T-08, T-11, TX-04).</summary>
@@ -79,4 +82,10 @@ internal sealed class SpanStyle
 
     /// <summary>Whether the span is kerned (KL-02): pairs of its glyphs, in one font, by that font's layout tables.</summary>
     public bool Kerning { get; }
+
+    /// <summary>
+    /// Whether the span forms standard ligatures (KL-02): its fonts' <c>liga</c> lookups, over whole clusters of one glyph
+    /// each, where no line can break. None forms with letter spacing.
+    /// </summary>
+    public bool Ligatures { get; }
 }

@@ -29,6 +29,9 @@ internal sealed class PreparedParagraph
     private readonly PreparedGlyph[] _glyphs;
     private readonly double[] _kerningAfter;
 
+    // Each ligature's text, by its glyph's index less one (KL-02); empty when none formed.
+    private readonly string[] _ligatureTexts;
+
     // Per UTF-16 boundary: the code point that starts there (−1 inside a surrogate pair), and cluster starts.
     private readonly int[] _codePointAt;
     private readonly bool[] _clusterStarts;
@@ -67,6 +70,7 @@ internal sealed class PreparedParagraph
         _glyphStarts = arrays.GlyphStarts;
         _glyphs = arrays.Glyphs;
         _kerningAfter = arrays.KerningAfter;
+        _ligatureTexts = arrays.LigatureTexts;
         _codePointAt = arrays.CodePointAt;
         _clusterStarts = arrays.ClusterStarts;
         _clusterFirst = arrays.ClusterFirst;
@@ -134,14 +138,27 @@ internal sealed class PreparedParagraph
         var text = builder.ToString();
 
         var missing = new List<MissingGlyph>();
+        var breaks = BreakOpportunities.Find(text);
         var arrays = ResolveCodePoints(text, spans, spanStarts, GraphemeClusters.FindStarts(text), missing);
+
+        // KL-02: ligatures form first, and the result is kerned.
+        if (GlyphLigatures.Form(spans, arrays.CodePointStarts, arrays.CodePointSpans, arrays.CodePointFonts, arrays.ClusterStarts, breaks, text, arrays.GlyphStarts, arrays.Glyphs) is { } ligated)
+        {
+            arrays.GlyphStarts = ligated.GlyphStarts;
+            arrays.Glyphs = ligated.Glyphs;
+            arrays.LigatureTexts = ligated.Texts;
+        }
+
         arrays.KerningAfter = GlyphKerning.Measure(spans, arrays.CodePointSpans, arrays.CodePointFonts, arrays.GlyphStarts, arrays.Glyphs);
-        FindClusters(text, spans, arrays);
+        FindClusters(text, spans, breaks, arrays);
         MeasureSpans(spans, arrays);
         return new PreparedParagraph(paragraph, text, spanStarts, [.. missing], arrays);
     }
 
-    /// <summary>The glyphs of the code point that starts at UTF-16 index <paramref name="index"/> of the text.</summary>
+    /// <summary>
+    /// The glyphs of the code point that starts at UTF-16 index <paramref name="index"/> of the text. A ligature's glyph is
+    /// its first letter's, and the letters that continue it have none (KL-02).
+    /// </summary>
     public IReadOnlyList<PreparedGlyph> GlyphsAt(int index)
     {
         if ((uint)index >= (uint)Text.Length || _codePointAt[index] < 0)
@@ -152,6 +169,14 @@ internal sealed class PreparedParagraph
         var codePoint = _codePointAt[index];
         return new ArraySegment<PreparedGlyph>(_glyphs, _glyphStarts[codePoint], _glyphStarts[codePoint + 1] - _glyphStarts[codePoint]);
     }
+
+    /// <summary>The text a ligature copies out as: its letters (KL-02).</summary>
+    /// <param name="ligature">A glyph's <see cref="PreparedGlyph.Ligature"/>, from 1.</param>
+    /// <exception cref="ArgumentOutOfRangeException">The paragraph has no ligature of that index.</exception>
+    public string LigatureText(ushort ligature) =>
+        ligature >= 1 && ligature <= _ligatureTexts.Length
+            ? _ligatureTexts[ligature - 1]
+            : throw new ArgumentOutOfRangeException(nameof(ligature), ligature, "The paragraph has no ligature of that index.");
 
     /// <summary>Whether a grapheme cluster starts at UTF-16 boundary <paramref name="index"/>, 0 to <c>Text.Length</c>.</summary>
     public bool IsClusterStart(int index) => _clusterStarts[index];
@@ -454,7 +479,7 @@ internal sealed class PreparedParagraph
                         }
                     }
 
-                    AddGlyph(_codePointSpans[c], _codePointFonts[c], new PositionedGlyph(_glyphs[g].GlyphId, codePoint, x, extra));
+                    AddGlyph(_codePointSpans[c], _codePointFonts[c], new PositionedGlyph(_glyphs[g].GlyphId, codePoint, x, extra) { Ligature = _glyphs[g].Ligature });
                     clusterEnd = x + _glyphs[g].Advance;
                     x = clusterEnd + extra;
                 }
@@ -692,9 +717,8 @@ internal sealed class PreparedParagraph
     /// T-05, T-06 and what filling needs per cluster: its kind, its letter spacing, the break before it, and the
     /// running sums that make each candidate line's width a constant-time lookup.
     /// </summary>
-    private static void FindClusters(string text, IReadOnlyList<TextSpan> spans, Arrays arrays)
+    private static void FindClusters(string text, IReadOnlyList<TextSpan> spans, LineBreakKind[] breaks, Arrays arrays)
     {
-        var breaks = BreakOpportunities.Find(text);
         var codePointCount = arrays.CodePointStarts.Length - 1;
 
         var first = new List<int>(codePointCount + 1);
@@ -951,9 +975,12 @@ internal sealed class PreparedParagraph
 
         public int[] CodePointFonts { get; init; } = [];
 
-        public int[] GlyphStarts { get; init; } = [];
+        public int[] GlyphStarts { get; set; } = [];
 
-        public PreparedGlyph[] Glyphs { get; init; } = [];
+        public PreparedGlyph[] Glyphs { get; set; } = [];
+
+        /// <summary>Each ligature's text (KL-02).</summary>
+        public string[] LigatureTexts { get; set; } = [];
 
         /// <summary>Each glyph's kerning after it, in points (KL-02).</summary>
         public double[] KerningAfter { get; set; } = [];

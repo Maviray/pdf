@@ -154,8 +154,10 @@ internal sealed class TestFontBuilder
         return this;
     }
 
+    /// <summary>Maps <paramref name="codePoint"/> to <paramref name="glyphId"/>, replacing an earlier mapping of it.</summary>
     public TestFontBuilder Map(int codePoint, ushort glyphId)
     {
+        _map.RemoveAll(m => m.CodePoint == codePoint);
         _map.Add((codePoint, glyphId));
         return this;
     }
