@@ -41,6 +41,7 @@ jobs:
         run: dotnet restore
 
       - name: Build
+        id: build
         run: dotnet build --no-restore -c "$CONFIGURATION"
 
       # Each package ships its XML docs, so an editor shows every public member's summary and checks (spec GT-03,
@@ -70,12 +71,6 @@ jobs:
           MAVIRAY_PDF_REQUIRE_VALIDATORS: true
         run: dotnet test --no-build -c "$CONFIGURATION"
 
-      # Each of the library's benchmark scenarios may allocate no more than its ceiling in benchmarks/allocation-ceilings.json
-      # (P3 kerning, ligatures and benchmarks spec, BM-04). Allocations are steady from run to run, where timings on a
-      # shared runner aren't. docs/qa/guides/benchmarks.md says how a ceiling is set.
-      - name: Check the benchmark scenarios' allocations
-        run: dotnet run -c "$CONFIGURATION" --no-build --project benchmarks/Maviray.Pdf.Benchmarks -- guard
-
       # The text engine must not depend on ICU (spec T-01), so its tests run a second time with globalization
       # invariant. A namespace filter matches exactly, so the text namespace and its sub-namespaces are both named. The
       # run names the main test project, because a test project with no test in the filter exits with code 8.
@@ -88,12 +83,23 @@ jobs:
           --filter-namespace "Maviray.Pdf.Tests.Text"
           --filter-namespace "Maviray.Pdf.Tests.Text.*"
 
-      # The PDFs and renders the tests wrote, for checking by hand in Acrobat, Chrome and Firefox (spec D-13).
+      # Each of the library's benchmark scenarios may allocate no more than its ceiling in benchmarks/allocation-ceilings.json
+      # (P3 kerning, ligatures and benchmarks spec, BM-04). Allocations are steady from run to run, where timings on a
+      # shared runner aren't. docs/qa/guides/benchmarks.md says how a ceiling is set. It runs whenever the build passed,
+      # whatever the tests did, and after them, so its failure skips no other check.
+      - name: Check the benchmark scenarios' allocations
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: dotnet run -c "$CONFIGURATION" --no-build --project benchmarks/Maviray.Pdf.Benchmarks -- guard
+
+      # The PDFs and renders the tests wrote, for checking by hand in Acrobat, Chrome and Firefox (spec D-13). The
+      # benchmark tests' documents are left out: they are measurements, about 48 MB a run, not documents to check.
       - name: Upload the generated PDFs
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: generated-pdfs
-          path: tests/**/bin/**/generated/
+          path: |
+            tests/**/bin/**/generated/
+            !tests/Maviray.Pdf.Benchmarks.Tests/**
           if-no-files-found: warn
           retention-days: 14
