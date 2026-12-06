@@ -258,15 +258,17 @@ internal sealed class PreparedParagraph
         var plain = PlainWidth(start, end);
         var lastDrawn = _lastDrawnBefore[Math.Max(start, _contentEnd[end])];
         return lastDrawn >= start
-            ? plain + Math.Min(0, _clusterSpacing[lastDrawn]) + _negativeAfter[lastDrawn + 1]
+            ? plain + Math.Min(0, LowestGiveBack(_clusterSpacing[lastDrawn], _clusterKerning[lastDrawn])) + _negativeAfter[lastDrawn + 1]
             : plain + _negativeAfter[start];
     }
 
     /// <summary>
     /// When no segment end fits, the first segment is cut between clusters (T-09): the whole segment when it fits
     /// without its hyphen, which a cut doesn't draw, and otherwise the most clusters that fit, at least one, which may
-    /// then overflow. The scan stops at the first prefix that doesn't fit, so a cut costs time in proportion to its own
-    /// line, and a long word at a tiny width stays linear.
+    /// then overflow. The scan stops once no longer prefix can fit, by the bound a line's fill uses: kerning, or letter
+    /// spacing more negative than a glyph, can make a prefix narrower than a shorter one. Without them the bound is the
+    /// prefix's own width, so the scan stops at the first prefix that doesn't fit, and a long word at a tiny width stays
+    /// linear.
     /// </summary>
     private (int End, double Width, bool Cut) Cut(int start, int segmentEnd, double limit)
     {
@@ -280,13 +282,16 @@ internal sealed class PreparedParagraph
         var width = PlainWidth(start, end);
         for (var x = start + 2; x < segmentEnd; x++)
         {
-            var candidate = PlainWidth(start, x);
-            if (candidate > limit)
+            if (LowestWidthFrom(start, x) > limit)
             {
                 break;
             }
 
-            (end, width) = (x, candidate);
+            var candidate = PlainWidth(start, x);
+            if (candidate <= limit)
+            {
+                (end, width) = (x, candidate);
+            }
         }
 
         return (end, width, true);
@@ -301,7 +306,10 @@ internal sealed class PreparedParagraph
     {
         if (EndsAtSoftHyphen(start, end) && _spanHyphens[SpanOfCluster(end - 1)] is { } hyphen)
         {
-            return _prefixWidth[end] - _prefixWidth[start] + hyphen.Advance;
+            // KL-02: the cluster before the hyphen keeps its letter spacing, but its kerning pairs with the next line.
+            var width = _prefixWidth[end] - _prefixWidth[start] + hyphen.Advance;
+            var before = _lastDrawnBefore[end - 1];
+            return _clusterKerning[before] == 0 ? width : width - _clusterKerning[before];
         }
 
         return PlainWidth(start, end);
@@ -313,7 +321,10 @@ internal sealed class PreparedParagraph
         var contentEnd = Math.Max(start, _contentEnd[end]);
         var lastDrawn = _lastDrawnBefore[contentEnd];
         var spacing = lastDrawn >= start ? _clusterSpacing[lastDrawn] : 0;
-        return _prefixWidth[contentEnd] - _prefixWidth[start] - spacing;
+        var width = _prefixWidth[contentEnd] - _prefixWidth[start] - spacing;
+
+        // KL-02: the line's last drawn cluster gives back its kerning with the glyph that starts the next line.
+        return lastDrawn >= start && _clusterKerning[lastDrawn] != 0 ? width - _clusterKerning[lastDrawn] : width;
     }
 
     /// <summary>
@@ -391,6 +402,7 @@ internal sealed class PreparedParagraph
         var contentEnd = Math.Max(start, _contentEnd[end]);
         var hyphen = !cut && EndsAtSoftHyphen(start, end) ? _spanHyphens[SpanOfCluster(end - 1)] : null;
         var lastDrawn = hyphen is null ? _lastDrawnBefore[contentEnd] : -1;
+        var beforeHyphen = hyphen is null ? -1 : _lastDrawnBefore[end - 1];
         var (firstWord, lastWord, share) = Shares(start, contentEnd, stretch);
 
         var runs = new List<GlyphRun>();
@@ -415,8 +427,9 @@ internal sealed class PreparedParagraph
                 {
                     var extra = g == lastGlyph && k != lastDrawn ? _clusterSpacing[k] : 0;
 
-                    // KL-02: the kerning after a glyph, but after the line's last drawn cluster, which gives it back.
-                    if (_kerningAfter[g] != 0 && (g != lastGlyph || k != lastDrawn))
+                    // KL-02: the kerning after a glyph, but after the line's last drawn cluster, which gives it back, and
+                    // the cluster before a drawn hyphen, whose kerning pairs with the next line.
+                    if (_kerningAfter[g] != 0 && (g != lastGlyph || (k != lastDrawn && k != beforeHyphen)))
                     {
                         extra += _kerningAfter[g];
                     }
@@ -740,7 +753,7 @@ internal sealed class PreparedParagraph
         }
 
         // How much the clusters from each one on could narrow a line at most: their negative contributions, and
-        // the most negative letter spacing among them, which a line's last drawn cluster gives back.
+        // the most negative letter spacing and kerning among them, which a line's last drawn cluster gives back.
         var negativeAfter = new double[count + 1];
         var lowestSpacing = 0.0;
         var negativeSum = 0.0;
@@ -748,7 +761,7 @@ internal sealed class PreparedParagraph
         {
             var contribution = prefix[k + 1] - prefix[k];
             negativeSum += Math.Min(0, contribution);
-            lowestSpacing = Math.Min(lowestSpacing, spacing[k]);
+            lowestSpacing = Math.Min(lowestSpacing, LowestGiveBack(spacing[k], kerning[k]));
             negativeAfter[k] = negativeSum + lowestSpacing;
         }
 
@@ -773,6 +786,10 @@ internal sealed class PreparedParagraph
         arrays.Stretchable = stretchable;
         arrays.Word = word;
     }
+
+    // The least a cluster gives back where a line ends: its letter spacing and kerning after the line's last drawn
+    // cluster, or its letter spacing alone before a drawn hyphen, which drops its kerning (T-10, KL-02).
+    private static double LowestGiveBack(double spacing, double kerning) => kerning == 0 ? spacing : Math.Min(spacing, spacing + kerning);
 
     // A drawn cluster's width in a line: its advances, its letter spacing, and its kerning, added only when there is some,
     // so text that isn't kerned measures exactly as before (KL-04).

@@ -136,6 +136,102 @@ public sealed class KerningTests
         Assert.Equal(-2.2, kerned - plain, 2);
     }
 
+    // The line ends at the zero-width space after W: W's kerning with the a that starts the next line is given back.
+    [Fact]
+    public void ALineGivesBackItsLastKerning()
+    {
+        var layout = Fill("aW\u200Ba", Kerned, kerning: true, 13);
+
+        Assert.Equal(2, layout.Lines.Count);
+        Assert.Equal(13, layout.Lines[0].Width, 9);
+        Assert.Equal(0, Glyphs(layout.Lines[0])[1].ExtraAdvance);
+    }
+
+    // a, a soft hyphen and W, with letter spacing 1: broken at the soft hyphen, the hyphen follows a with its spacing but
+    // without the pair's -1 pt, which belongs to the W on the next line (Review Focus 2). Unbroken, they cancel out.
+    [Fact]
+    public void ASoftHyphenBetweenAPairDropsItsKerning()
+    {
+        var broken = Fill("a\u00ADW", Kerned, kerning: true, 10, letterSpacing: 1);
+        var whole = Fill("a\u00ADW", Kerned, kerning: true, double.PositiveInfinity, letterSpacing: 1);
+
+        var first = Glyphs(broken.Lines[0]);
+        Assert.Equal(1, first[0].ExtraAdvance, 9);
+        Assert.Equal(6, first[1].X, 9);
+        Assert.Equal(9.2, broken.Lines[0].Width, 9);
+        Assert.Equal(0, Glyphs(whole.Lines[0])[0].ExtraAdvance, 9);
+        Assert.Equal(14, whole.Lines[0].Width, 9);
+    }
+
+    // A space then a letter kerns -30 units: a stretched space keeps its -0.3 pt and takes its share on top, and the
+    // justified line ends at the edge, with letter spacing or without (Review Focus 4).
+    [Theory]
+    [InlineData(0)]
+    [InlineData(0.5)]
+    public void JustificationSharesTheWidthOnTopOfKerning(double letterSpacing)
+    {
+        var font = WithGpos(TestLayoutBytes.KernPairs((LayoutTestFont.Space, Letter, -30), (Letter, W, -100)));
+
+        var layout = Fill("aW aW aW", font, kerning: true, 40, letterSpacing, TextAlignment.Justify);
+
+        var line = layout.Lines[0];
+        var glyphs = Glyphs(line);
+        var natural = 5 + letterSpacing - 1 + 9 + letterSpacing + 2.5 + letterSpacing - 0.3 + 5 + letterSpacing - 1 + 9;
+        Assert.Equal(natural, line.Width, 9);
+        Assert.Equal(letterSpacing - 1, glyphs[0].ExtraAdvance, 9);
+        Assert.Equal(letterSpacing - 0.3 + (40 - natural), glyphs[2].ExtraAdvance, 9);
+        Assert.Equal(40, glyphs[^1].X + 9, 9);
+    }
+
+    // a then a space kerns -2 pt, given back where a line ends, and a then W -4 pt: a word aWa is 15 pt, and k words take
+    // 15k + 0.5(k - 1). Every line holds the most words that fit, at each width (Review Focus 3).
+    [Fact]
+    public void EachLineHoldsTheMostKernedWordsThatFit()
+    {
+        var font = WithGpos(TestLayoutBytes.KernPairs((Letter, LayoutTestFont.Space, -200), (Letter, W, -400)));
+        var text = string.Join(' ', Enumerable.Repeat("aWa", 6));
+        var problems = new List<string>();
+        for (var width = 15.0; width <= 80; width += 0.5)
+        {
+            var most = 1;
+            while (most < 6 && (15 * (most + 1)) + (0.5 * most) <= width)
+            {
+                most++;
+            }
+
+            var first = Fill(text, font, kerning: true, width).Lines[0];
+            var expected = (15 * most) + (0.5 * (most - 1));
+            if (first.Length != (4 * most) || Math.Abs(first.Width - expected) > 1e-9)
+            {
+                problems.Add($"at {width}: {first.Length} UTF-16 units, {first.Width} wide, where {most} words are {expected}");
+            }
+        }
+
+        Assert.Empty(problems);
+    }
+
+    // W then a kerns -8 pt, so W alone is 9 pt and W, a zero-width space and a only 6: at width 8 the line takes both,
+    // which the fill finds only if its early stop counts negative kerning.
+    [Fact]
+    public void ALineThatNarrowsAsItGrowsIsFound()
+    {
+        var font = WithGpos(TestLayoutBytes.KernPairs((W, Letter, -800)));
+
+        var line = Assert.Single(Fill("W\u200Ba", font, kerning: true, 8).Lines);
+
+        Assert.Equal(6, line.Width, 9);
+    }
+
+    // aWaWaW has no break opportunity, so at width 10 it is cut after its first a, whose -1 pt with W is given back.
+    [Fact]
+    public void ACutLineGivesBackItsKerning()
+    {
+        var layout = Fill("aWaWaW", Kerned, kerning: true, 10);
+
+        Assert.Equal(5, layout.Lines[0].Width, 9);
+        Assert.Equal(0, Glyphs(layout.Lines[0])[0].ExtraAdvance);
+    }
+
     internal static TrueTypeFont WithGpos(byte[] subtable) =>
         LayoutTestFont.Create(b => b.Table("GPOS", new TestLayoutTable().Lookup(2, 0, subtable).Feature("kern", [0], "latn").Build()));
 
