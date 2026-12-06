@@ -7,8 +7,10 @@ namespace Maviray.Pdf.Tests.Text;
 /// <summary>
 /// Checks that a layout's lines are correct greedy lines (spec T-15), without the filler. The text is rebuilt from the
 /// spans with <see cref="TextNormalizer"/>, opportunities come from <see cref="LineBreaker"/>, clusters from
-/// <see cref="StringInfo"/>, and every width is measured from the fonts' advances by T-07, T-09 and T-10. The layout
-/// is read only for its lines' ranges, widths and offsets, which are what this checks.
+/// <see cref="StringInfo"/>, and every width is measured from the fonts' advances by T-07, T-09 and T-10. A span that
+/// kerns adds its pairs' kerning by KL-02's rule, read from its font's layout tables here, and a line gives back the
+/// kerning after its last glyph (P3.5 plan, Task 2). The layout is read only for its lines' ranges, widths and offsets,
+/// which are what this checks, and for whether it holds a ligature, which the check doesn't measure.
 /// </summary>
 /// <remarks>
 /// It handles what the text gate holds: mapped characters, spaces, tabs, soft hyphens and break characters. Any other
@@ -53,6 +55,9 @@ internal static class GreedyLineCheck
         private LineBreakKind[] _breaks = [];
         private bool[] _clusterStarts = [];
 
+        // Per UTF-16 index: the kerning after the glyph the code point there draws, in points (KL-02).
+        private double[] _kerningAfter = [];
+
         public Checker(TextLayout layout, double width)
         {
             _layout = layout;
@@ -68,6 +73,13 @@ internal static class GreedyLineCheck
             }
 
             CheckCharacters();
+            if (_layout.Lines.SelectMany(line => line.Runs).SelectMany(run => run.Glyphs).Any(glyph => glyph.Ligature != 0))
+            {
+                _problems.Add("The layout holds a ligature, which is outside what the check handles.");
+                return _problems;
+            }
+
+            MeasureKerning();
             _breaks = LineBreaker.FindBreaks(_text);
             _clusterStarts = new bool[_text.Length + 1];
             for (var i = 0; i < _text.Length; i += StringInfo.GetNextTextElementLength(_text, i))
@@ -144,6 +156,82 @@ internal static class GreedyLineCheck
                 {
                     _problems.Add($"U+{codePoint:X4} at {i} isn't mapped by its span's font.");
                 }
+            }
+        }
+
+        /// <summary>
+        /// KL-02's kerning, over runs of one span that kerns: each of its font's kern lookups, in turn, adds each pair of
+        /// glyphs its filter doesn't skip, the first advance after the glyph just before the second, and the second after
+        /// it; a font without them takes its legacy table's value after the first. Soft hyphens and break characters draw
+        /// nothing, and don't end a run.
+        /// </summary>
+        private void MeasureKerning()
+        {
+            _kerningAfter = new double[_text.Length];
+            for (var from = 0; from < _text.Length;)
+            {
+                var to = from;
+                while (to < _text.Length && _spanOf[to] == _spanOf[from])
+                {
+                    to++;
+                }
+
+                if (_spans[_spanOf[from]].Style.Kerning)
+                {
+                    Kern(from, to, _spans[_spanOf[from]].Style);
+                }
+
+                from = to;
+            }
+        }
+
+        private void Kern(int from, int to, SpanStyle style)
+        {
+            var font = style.Font;
+            var drawn = new List<(int Index, ushort Glyph)>();
+            for (var i = from; i < to; i += char.IsSurrogatePair(_text, i) ? 2 : 1)
+            {
+                var codePoint = char.ConvertToUtf32(_text, i);
+                if (codePoint != SoftHyphen && !IsBreakCharacter(codePoint))
+                {
+                    drawn.Add((i, font.GetGlyphId(codePoint == '\t' ? ' ' : codePoint)));
+                }
+            }
+
+            var units = new int[drawn.Count];
+            if (font.Layout.KerningLookups.Count > 0)
+            {
+                foreach (var lookup in font.Layout.KerningLookups)
+                {
+                    var previous = -1;
+                    for (var k = 0; k < drawn.Count; k++)
+                    {
+                        if (lookup.Filter.Ignores(drawn[k].Glyph))
+                        {
+                            continue;
+                        }
+
+                        if (previous >= 0 && lookup.TryGetAdjustment(drawn[previous].Glyph, drawn[k].Glyph, out var first, out var second))
+                        {
+                            units[k - 1] += first;
+                            units[k] += second;
+                        }
+
+                        previous = k;
+                    }
+                }
+            }
+            else if (font.Layout.LegacyKerning is { } legacy)
+            {
+                for (var k = 1; k < drawn.Count; k++)
+                {
+                    units[k - 1] += legacy.Adjustment(drawn[k - 1].Glyph, drawn[k].Glyph);
+                }
+            }
+
+            for (var k = 0; k < drawn.Count; k++)
+            {
+                _kerningAfter[drawn[k].Index] = units[k] * style.Size / font.UnitsPerEm;
             }
         }
 
@@ -225,7 +313,8 @@ internal static class GreedyLineCheck
         /// <summary>
         /// The width of a line over [<paramref name="start"/>, <paramref name="end"/>) as drawn (T-09, T-10): no
         /// trailing spaces, tabs or break characters, and no soft hyphen except one at the end that draws a hyphen,
-        /// when <paramref name="hyphen"/> allows it. Each drawn cluster's letter spacing follows it, except the last's.
+        /// when <paramref name="hyphen"/> allows it. Each drawn cluster's letter spacing follows it, except the last's, and
+        /// each glyph's kerning follows it, except the last text glyph's, whose pair is on the next line (KL-02).
         /// </summary>
         private double Measure(int start, int end, bool hyphen)
         {
@@ -237,6 +326,7 @@ internal static class GreedyLineCheck
 
             var total = 0.0;
             var spacing = 0.0;
+            var kerning = 0.0;
             var anyDrawn = false;
             for (var cluster = start; cluster < last; cluster = NextCluster(cluster))
             {
@@ -266,7 +356,8 @@ internal static class GreedyLineCheck
                     }
 
                     var id = font.GetGlyphId(codePoint == '\t' ? ' ' : codePoint);
-                    advance += font.GetAdvanceWidth(id) * style.Size / font.UnitsPerEm;
+                    advance += kerning + (font.GetAdvanceWidth(id) * style.Size / font.UnitsPerEm);
+                    kerning = _kerningAfter[i];
                     drawn = true;
                 }
 
