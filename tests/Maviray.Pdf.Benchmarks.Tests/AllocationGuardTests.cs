@@ -33,6 +33,11 @@ public sealed class AllocationGuardTests
                 new Dictionary<string, long> { ["table"] = 5000 },
                 new Dictionary<string, long> { ["table"] = 5500, ["tables"] = 5500 }));
 
+    // Work moved to another thread still counts toward a scenario's allocations.
+    [Fact]
+    public void AllocationsOnAnotherThreadAreCounted() =>
+        Assert.InRange(AllocationGuard.Measure(MadeOnAnotherThread), 1_000_000, long.MaxValue);
+
     [Fact]
     public void TheCeilingsAreRead()
     {
@@ -57,6 +62,15 @@ public sealed class AllocationGuardTests
         var error = Assert.Throws<InvalidDataException>(() => AllocationCeilings.Read(path));
 
         Assert.Contains(path, error.Message, StringComparison.Ordinal);
+    }
+
+    private static byte[] MadeOnAnotherThread()
+    {
+        byte[]? made = null;
+        var thread = new Thread(() => made = new byte[1_000_000]);
+        thread.Start();
+        thread.Join();
+        return made!;
     }
 
     private static string Write(string json, [CallerMemberName] string name = "")

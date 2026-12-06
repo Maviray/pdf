@@ -35,7 +35,10 @@ public static class AllocationGuard
         return failures;
     }
 
-    /// <summary>The most bytes one of three runs of <paramref name="make"/> allocates, after two runs to warm up.</summary>
+    /// <summary>
+    /// The most bytes one of three runs of <paramref name="make"/> allocates, after two runs to warm up. The whole process
+    /// is counted, so work moved to another thread still counts; the guard runs in a process of its own.
+    /// </summary>
     public static long Measure(Func<byte[]> make)
     {
         ArgumentNullException.ThrowIfNull(make);
@@ -44,9 +47,9 @@ public static class AllocationGuard
         var most = 0L;
         for (var run = 0; run < 3; run++)
         {
-            var before = GC.GetAllocatedBytesForCurrentThread();
+            var before = GC.GetTotalAllocatedBytes(precise: true);
             make();
-            most = Math.Max(most, GC.GetAllocatedBytesForCurrentThread() - before);
+            most = Math.Max(most, GC.GetTotalAllocatedBytes(precise: true) - before);
         }
 
         return most;
