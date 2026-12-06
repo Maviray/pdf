@@ -17,6 +17,7 @@ Every page of every gate document is rendered in CI by poppler and by PDFium, an
 | `composition-sampler` | `CompositionSamplerTests.TheCompositionSamplerPassesItsChecks` | poppler and PDFium |
 | `typography-sampler` | `TypographySamplerTests.TheTypographySamplerPassesItsChecks` | poppler and PDFium |
 | `canvas-sampler` | `CanvasSamplerTests.TheCanvasSamplerPassesItsChecks` | poppler and PDFium |
+| `shaping-sampler` | `ShapingSamplerTests.TheShapingSamplerPassesItsChecks` | poppler and PDFium |
 
 - **The resolution:** every page is rendered at 144 dpi, two pixels to the point.
   - At 72 dpi both renderers snap a thin fill's edges to whole pixels, and poppler snaps a line's baseline, so a change of half a point could draw no change at all.
