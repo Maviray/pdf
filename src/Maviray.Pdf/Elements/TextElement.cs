@@ -317,7 +317,7 @@ internal sealed class TextElement : Element
                 TextRunKind.PageCount => page.PageCount.ToString(CultureInfo.InvariantCulture),
                 _ => run.Text,
             };
-            var spanStyle = new SpanStyle(fonts[0], style.Size, style.LineHeight, style.LetterSpacing * style.Size, style.Underline, style.Strikethrough, fonts[1..]);
+            var spanStyle = new SpanStyle(fonts[0], style.Size, style.LineHeight, style.LetterSpacing * style.Size, style.Underline, style.Strikethrough, fonts[1..], style.Kerning);
             spans.Add(new TextSpan(text, spanStyle));
             colors[i] = style.Color.ToRgb();
         }

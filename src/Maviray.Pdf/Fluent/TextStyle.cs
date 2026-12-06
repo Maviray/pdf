@@ -1,10 +1,10 @@
 namespace Maviray.Pdf;
 
 /// <summary>
-/// How text looks: its font family, size, weight and style, colour, decorations, letter spacing and line height. A
+/// How text looks: its font family, size, weight and style, colour, decorations, letter spacing, line height and kerning. A
 /// style is immutable: each method returns a new one. A value that isn't set is inherited, from the span to the Text
 /// element, to the nearest container's default style, to the page's, and last to the built-in default: Noto Sans,
-/// 12 pt, weight 400, upright, black, no decoration, no letter spacing, and the font's normal line height.
+/// 12 pt, weight 400, upright, black, no decoration, no letter spacing, the font's normal line height, and no kerning.
 /// </summary>
 public sealed class TextStyle
 {
@@ -27,6 +27,7 @@ public sealed class TextStyle
         IsStruckThrough = source.IsStruckThrough;
         LetterSpacingEm = source.LetterSpacingEm;
         LineHeightMultiple = source.LineHeightMultiple;
+        IsKerned = source.IsKerned;
     }
 
     internal string? Family { get; private init; }
@@ -49,6 +50,8 @@ public sealed class TextStyle
     internal double? LetterSpacingEm { get; private init; }
 
     internal double? LineHeightMultiple { get; private init; }
+
+    internal bool? IsKerned { get; private init; }
 
     /// <summary>
     /// The font family, as registered in the document's font registry, with no fallback families: the family replaces
@@ -160,6 +163,14 @@ public sealed class TextStyle
         return new(this) { LineHeightMultiple = multiple };
     }
 
+    /// <summary>
+    /// Kerning, or none to undo an inherited one: pairs of letters, such as <c>AV</c> and <c>To</c>, set as the font's
+    /// designer spaced them, from its OpenType <c>kern</c> feature or its <c>kern</c> table. A font without either draws
+    /// as before. Pairs aren't kerned across a change of span or font.
+    /// </summary>
+    /// <param name="value">True to kern, false for none.</param>
+    public TextStyle Kerning(bool value = true) => new(this) { IsKerned = value };
+
     /// <summary>This style, with every value it doesn't set taken from <paramref name="parent"/>.</summary>
     internal TextStyle Over(TextStyle parent)
     {
@@ -176,6 +187,7 @@ public sealed class TextStyle
             IsStruckThrough = IsStruckThrough ?? parent.IsStruckThrough,
             LetterSpacingEm = LetterSpacingEm ?? parent.LetterSpacingEm,
             LineHeightMultiple = LineHeightMultiple ?? parent.LineHeightMultiple,
+            IsKerned = IsKerned ?? parent.IsKerned,
         };
     }
 }
