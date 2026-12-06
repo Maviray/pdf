@@ -71,13 +71,14 @@ jobs:
         run: dotnet test --no-build -c "$CONFIGURATION"
 
       # The text engine must not depend on ICU (spec T-01), so its tests run a second time with globalization
-      # invariant. A namespace filter matches exactly, so the text namespace and its sub-namespaces are both named.
+      # invariant. A namespace filter matches exactly, so the text namespace and its sub-namespaces are both named. The
+      # run names the main test project, because a test project with no test in the filter exits with code 8.
       - name: Test the text engine without ICU
         env:
           DOTNET_SYSTEM_GLOBALIZATION_INVARIANT: true
           MAVIRAY_PDF_REQUIRE_VALIDATORS: true
         run: >-
-          dotnet test --no-build -c "$CONFIGURATION"
+          dotnet test --no-build -c "$CONFIGURATION" --project tests/Maviray.Pdf.Tests
           --filter-namespace "Maviray.Pdf.Tests.Text"
           --filter-namespace "Maviray.Pdf.Tests.Text.*"
 

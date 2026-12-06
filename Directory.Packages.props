@@ -11,6 +11,17 @@
     <PackageVersion Include="xunit.v3" Version="4.0.3" />
   </ItemGroup>
 
+  <!-- The benchmark project and its tests only, benchmarks/ and tests/Maviray.Pdf.Benchmarks.Tests, which are never packed
+       (P3 kerning, ligatures and benchmarks spec, BM-01 and BM-02).
+       - PDFsharp-MigraDoc stays at 6.2.4, its last MIT release: from 6.5.0 it is licensed AGPL-3.0-only.
+       - System.Security.Cryptography.Pkcs is pinned to a patched version: the 8.0.1 that PDFsharp-MigraDoc 6.2.4 asks for
+         has the advisories GHSA-2fmv-rv2c-59x7 and GHSA-846f-f764-76mx, fixed from 10.0.13. -->
+  <ItemGroup>
+    <PackageVersion Include="BenchmarkDotNet" Version="0.15.8" />
+    <PackageVersion Include="PDFsharp-MigraDoc" Version="6.2.4" />
+    <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="10.0.15" />
+  </ItemGroup>
+
   <!-- The fuzz harness only, tests/Maviray.Pdf.Fuzz, which is never packed (spec IM-09). CI's fuzz workflow installs the
        SharpFuzz.CommandLine tool at the same version. -->
   <ItemGroup>

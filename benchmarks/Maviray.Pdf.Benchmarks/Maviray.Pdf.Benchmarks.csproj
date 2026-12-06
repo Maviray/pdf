@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The design document's four benchmark scenarios, built with the library and with PDFsharp/MigraDoc, measured by
+    BenchmarkDotNet on demand, and the allocation guard that CI runs (P3 kerning, ligatures and benchmarks spec, BM-01 to
+    BM-04). See docs/qa/guides/benchmarks.md.
+  -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Maviray.Pdf\Maviray.Pdf.csproj" />
+    <ProjectReference Include="..\..\src\Maviray.Pdf.Fonts.Default\Maviray.Pdf.Fonts.Default.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The catalogue's JPEGs, which make_jpegs.py made. -->
+    <None Update="Images\*.jpg" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>
