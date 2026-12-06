@@ -356,6 +356,56 @@ public sealed class LigatureTests
         Assert.True(allocated < expected + 2_048, $"One ligature cost {allocated} bytes, where its arrays take {expected}.");
     }
 
+    // The P3.4 review's probe: 256 code points drawn as f and 256 as i make 65,536 distinct two-letter texts. The first
+    // 65,535 ligate, each with a text of its own; the last, whose index wouldn't fit, keeps its two glyphs (P3.5 plan,
+    // ruling 9).
+    [Fact]
+    public void TheTextsStopAt65535()
+    {
+        var font = LigatureTestFont.Create(LigatureTestFont.StandardGsub, b =>
+        {
+            for (var k = 0; k < 256; k++)
+            {
+                b.Map(0xE000 + k, F);
+                b.Map(0xE100 + k, I);
+            }
+        });
+        var text = new System.Text.StringBuilder();
+        for (var first = 0; first < 256; first++)
+        {
+            for (var second = 0; second < 256; second++)
+            {
+                text.Append((char)(0xE000 + first)).Append((char)(0xE100 + second)).Append(' ');
+            }
+        }
+
+        var layout = Fill(text.ToString(), font, double.PositiveInfinity);
+
+        var glyphs = Glyphs(Assert.Single(layout.Lines)).Where(glyph => glyph.GlyphId != LayoutTestFont.Space).ToArray();
+        Assert.Equal(65_535, glyphs.Count(glyph => glyph.Ligature != 0));
+        Assert.Equal([F, I], glyphs[^2..].Select(glyph => glyph.GlyphId));
+        Assert.Equal(2, layout.Source.LigatureText(65_535).Length);
+    }
+
+    // The P3.4 review's minor: a ligature whose text is known takes no string, so each one more costs only the arrays and
+    // the list entry it adds, about 116 bytes, where the strings took it to 196 (P3.5 plan, ruling 9). CI runs this in
+    // Release.
+    [Fact]
+    public void AKnownLigatureTextAllocatesNoString()
+    {
+        SkipUnlessOptimized();
+
+        var perLigature = (Extra(2_000) - Extra(1_000)) / 1_000.0;
+
+        Assert.True(perLigature < 150, $"Each ligature more cost {perLigature} bytes.");
+
+        static long Extra(int words)
+        {
+            var text = string.Concat(Enumerable.Repeat("fi ", words));
+            return Allocated(text, ligatures: true) - Allocated(text, ligatures: false);
+        }
+    }
+
     // The ligature's index fits in the glyph records' padding, so they keep their size (ruling 4).
     [Fact]
     public void GlyphRecordsKeepTheirSize()

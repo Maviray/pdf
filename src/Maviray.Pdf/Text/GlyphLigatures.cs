@@ -108,7 +108,6 @@ internal static class GlyphLigatures
     /// </summary>
     private sealed class Chain(IReadOnlyList<TextSpan> spans, PreparedGlyph[] glyphs, int codePointCount)
     {
-        private StringBuilder? _text;
 
         // Per cluster of the chain: its first code point, its end, and its glyph's index.
         private int[] _first = [];
@@ -284,29 +283,30 @@ internal static class GlyphLigatures
         }
 
         // Keeps a ligature over the chain's clusters [first, first + size), unless its paragraph already holds 65,535
-        // distinct ligature texts and this one is new: then its letters keep their glyphs.
+        // distinct ligature texts and this one is new: then its letters keep their glyphs. Its text is built on the stack,
+        // at most 16 letters of two UTF-16 units each, and looked up as a span, so a text already known makes no string.
         private void Record(TrueTypeFont font, double size, ushort ligature, int first, int count)
         {
-            _text ??= new StringBuilder();
-            _text.Clear();
+            Span<char> text = stackalloc char[2 * MaximumLetters];
+            var length = 0;
             for (var k = first; k < first + count; k++)
             {
-                _text.Append(char.ConvertFromUtf32(glyphs[_glyph[k]].CodePoint));
+                length += new Rune(glyphs[_glyph[k]].CodePoint).EncodeToUtf16(text[length..]);
             }
 
-            var text = _text.ToString();
             _textIndex ??= new Dictionary<string, ushort>(StringComparer.Ordinal);
             _texts ??= [];
-            if (!_textIndex.TryGetValue(text, out var index))
+            if (!_textIndex.GetAlternateLookup<ReadOnlySpan<char>>().TryGetValue(text[..length], out var index))
             {
                 if (_texts.Count == ushort.MaxValue)
                 {
                     return;
                 }
 
-                _texts.Add(text);
+                var added = new string(text[..length]);
+                _texts.Add(added);
                 index = (ushort)_texts.Count;
-                _textIndex.Add(text, index);
+                _textIndex.Add(added, index);
             }
 
             _formed ??= [];
