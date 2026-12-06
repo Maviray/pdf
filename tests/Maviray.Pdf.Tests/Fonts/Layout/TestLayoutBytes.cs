@@ -23,6 +23,9 @@ internal static class TestLayoutBytes
     public static byte[] ClassRanges(params (ushort Start, ushort End, ushort Class)[] ranges) =>
         Words([2, (ushort)ranges.Length, .. ranges.SelectMany(r => new[] { r.Start, r.End, r.Class })]);
 
+    /// <summary>An extension subtable (GSUB type 7, GPOS type 9) of <paramref name="type"/>, with the subtable after it.</summary>
+    public static byte[] Extension(ushort type, byte[] subtable) => [.. Words(1, type, 0, 8), .. subtable];
+
     /// <summary>Each value as a big-endian uint16.</summary>
     public static byte[] Words(params ushort[] values)
     {
