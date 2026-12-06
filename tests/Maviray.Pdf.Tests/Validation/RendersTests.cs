@@ -22,10 +22,16 @@ public sealed class RendersTests
         Assert.Empty(RenderSetup.Differences(Setup, Setup with { }));
     }
 
+    // A machine without poppler or pypdfium2 skips this, as it does the other validators' tests (VR-02).
     [Fact]
     public void TheCurrentSetupIsFound()
     {
+        ExternalTool.Locate("pdftoppm");
         var current = RenderSetup.Current;
+        if (current.Pypdfium2.Length == 0)
+        {
+            ExternalTool.Unavailable("pypdfium2 is not installed, so its version can't be read. Install it with 'pip install pypdfium2==5.15.2'.");
+        }
 
         Assert.Equal(System.Runtime.InteropServices.RuntimeInformation.RuntimeIdentifier, current.Platform);
         Assert.Equal(Environment.GetEnvironmentVariable("MAVIRAY_PDF_UBUNTU_SNAPSHOT") ?? "", current.UbuntuSnapshot);
