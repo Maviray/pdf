@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Text;
 using Maviray.Pdf.Fonts;
 using Maviray.Pdf.Fonts.Layout;
 using Maviray.Pdf.Imaging;
@@ -10,9 +11,9 @@ namespace Maviray.Pdf.Fuzz;
 /// The fuzz targets and their contract (spec IM-09): a file is accepted, or refused with
 /// <see cref="InvalidDataException"/> or <see cref="NotSupportedException"/>, and anything else escapes as a finding.
 /// For an image, accepted means that the call reads it and a one-page document that draws it is written. For a font,
-/// that it loads, its layout shapes a fixed text, every lookup works, and a subset of its glyphs builds. A target tells
-/// whether its file was accepted, so the tests can tell an accepted file from a refused one. The test project compiles
-/// this file too, so its corpus replay applies the same contract.
+/// that it loads, the text engine shapes a fixed text with it, every lookup works, and a subset of its glyphs builds.
+/// A target tells whether its file was accepted, so the tests can tell an accepted file from a refused one. The test
+/// project compiles this file too, so its corpus replay applies the same contract.
 /// </summary>
 internal static class FuzzTargets
 {
@@ -110,22 +111,27 @@ internal static class FuzzTargets
     }
 
     /// <summary>
-    /// Applies the font's layout to a fixed text, and to glyphs 0 to 63, as shaping will (spec OT-02; P3.2 plan, ruling
-    /// 15): each ligature lookup at each position, each kerning lookup over each pair its filter doesn't skip, the legacy
-    /// table over each pair, and GDEF's classes for each glyph. Reading the layout never throws for a damaged table. A
-    /// ligature outside the font, or taking no glyph or more than remain or than 16, throws
-    /// <see cref="InvalidOperationException"/>, which is a finding. The fixed text is also filled through the text engine,
-    /// kerned and not, at infinite width and at 40 points (P3.3 plan, ruling 8), where a line that isn't finitely wide is a
-    /// finding too.
+    /// Shapes a fixed text with the font's layout (spec OT-02; P3.2 plan, ruling 15; P3.4 plan, ruling 11). Reading the
+    /// layout never throws for a damaged table. Each of these is a finding, thrown as
+    /// <see cref="InvalidOperationException"/>:
+    /// <list type="bullet">
+    /// <item><description>glyphs 0 to 63, given to each ligature lookup at each position, form a ligature outside the
+    /// font, or one taking no glyph, more than remain, or more than 16;</description></item>
+    /// <item><description>the fixed text, filled through the text engine shaped and plain, at infinite width and at 40
+    /// points, has a line that isn't finitely wide;</description></item>
+    /// <item><description>shaped, it doesn't copy out as it does plain, its ligatures through their texts.</description></item>
+    /// </list>
+    /// Each kerning lookup also goes over each pair of the text and of glyphs 0 to 63 its filter doesn't skip, the legacy
+    /// table over each pair, and GDEF's classes over each glyph.
     /// </summary>
-    /// <returns>How many ligatures formed, how many pairs kerned, and the fixed text's width kerned and not.</returns>
-    public static (int Ligatures, int KernedPairs, double KernedWidth, double PlainWidth) ExerciseLayout(TrueTypeFont font)
+    /// <returns>How many ligatures the shaped text formed, how many pairs kerned, and the text's width shaped and
+    /// plain.</returns>
+    public static (int Ligatures, int KernedPairs, double ShapedWidth, double PlainWidth) ExerciseLayout(TrueTypeFont font)
     {
         ArgumentNullException.ThrowIfNull(font);
         var layout = font.Layout;
         ushort[] text = [.. ShapingText.Select(c => font.GetGlyphId(c))];
         ushort[] first = [.. Enumerable.Range(0, Math.Min(64, font.GlyphCount)).Select(g => (ushort)g)];
-        var ligatures = 0;
         var kernedPairs = 0;
         foreach (var glyphs in new[] { text, first })
         {
@@ -139,8 +145,10 @@ internal static class FuzzTargets
                 }
             }
 
-            foreach (var lookup in layout.LigatureLookups)
+            // The text's ligatures form through the text engine, below; glyphs 0 to 63 reach sequences no text maps to.
+            for (var l = 0; glyphs == first && l < layout.LigatureLookups.Count; l++)
             {
+                var lookup = layout.LigatureLookups[l];
                 for (var i = 0; i < glyphs.Length; i++)
                 {
                     if (!lookup.TryMatch(glyphs.AsSpan(i), out var ligature, out var length))
@@ -153,8 +161,6 @@ internal static class FuzzTargets
                         throw new InvalidOperationException(
                             $"ligature lookup {lookup.Index} formed glyph {ligature} over {length} glyphs at {i} of {glyphs.Length}, in a font of {font.GlyphCount} glyphs");
                     }
-
-                    ligatures++;
                 }
             }
 
@@ -187,13 +193,21 @@ internal static class FuzzTargets
             }
         }
 
-        return (ligatures, kernedPairs, Fill(font, kerning: true), Fill(font, kerning: false));
+        var shaped = Fill(font, shaped: true);
+        var plain = Fill(font, shaped: false);
+        if (shaped.CopyOut != plain.CopyOut)
+        {
+            throw new InvalidOperationException($"the shaped text copies out as \"{shaped.CopyOut}\", where plain it copies out as \"{plain.CopyOut}\"");
+        }
+
+        return (shaped.Ligatures, kernedPairs, shaped.Width, plain.Width);
     }
 
-    // The fixed text's natural width through the text engine, after a fill at 40 points too, with every line checked.
-    private static double Fill(TrueTypeFont font, bool kerning)
+    // The fixed text through the text engine, kerned and ligated or neither: its natural width, after a fill at 40 points
+    // too, with every line checked; how many ligatures it formed; and its natural fill's text as it copies out.
+    private static (double Width, int Ligatures, string CopyOut) Fill(TrueTypeFont font, bool shaped)
     {
-        var paragraph = PreparedParagraph.Prepare(new Paragraph([new TextSpan(ShapingText, new SpanStyle(font, 10, kerning: kerning))]));
+        var paragraph = PreparedParagraph.Prepare(new Paragraph([new TextSpan(ShapingText, new SpanStyle(font, 10, kerning: shaped, ligatures: shaped))]));
         var natural = paragraph.Fill(double.PositiveInfinity);
         foreach (var layout in new[] { natural, paragraph.Fill(40) })
         {
@@ -201,12 +215,20 @@ internal static class FuzzTargets
             {
                 if (!double.IsFinite(line.Width))
                 {
-                    throw new InvalidOperationException($"a line of the fixed text is {line.Width} pt wide, kerned: {kerning}");
+                    throw new InvalidOperationException($"a line of the fixed text is {line.Width} pt wide, shaped: {shaped}");
                 }
             }
         }
 
-        return natural.Width;
+        var ligatures = 0;
+        var copyOut = new StringBuilder();
+        foreach (var glyph in natural.Lines.SelectMany(line => line.Runs).SelectMany(run => run.Glyphs))
+        {
+            ligatures += glyph.Ligature == 0 ? 0 : 1;
+            copyOut.Append(glyph.Ligature == 0 ? char.ConvertFromUtf32(glyph.CodePoint) : paragraph.LigatureText(glyph.Ligature));
+        }
+
+        return (natural.Width, ligatures, copyOut.ToString());
     }
 
     /// <summary>Puts every chunk's CRC right, as far as the chunks' lengths let the walk go.</summary>
