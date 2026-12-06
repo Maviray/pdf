@@ -37,11 +37,13 @@ Use synthetic content only, never real customer documents.
 
 Run `dotnet build` and `dotnet test` from the repository root.
 
-The tests check every PDF they generate with tools we didn't write: `qpdf --check` for the file structure, and poppler's `pdftoppm` and `pdftotext` for rendering and text. They check the font parser against fontTools, and every image against Pillow's reading of it, which need `python3` or `python` on `PATH`. Install them to run these checks locally:
+The tests check every PDF they generate with tools we didn't write: `qpdf --check` for the file structure, and poppler's `pdftoppm` and `pdftotext` for rendering and text. They check the font parser against fontTools, and every image against Pillow's reading of it. They render pages with PDFium too, through pypdfium2, and read what Chrome's viewer would copy. These need `python3` or `python` on `PATH`. Install them to run these checks locally:
 
-- Linux: `sudo apt-get install qpdf poppler-utils python3-fonttools python3-pil`
-- macOS: `brew install qpdf poppler`, and `pip install fonttools pillow`
-- Windows: install qpdf and poppler, put their `bin` folders on `PATH`, and run `pip install fonttools pillow`.
+- Linux: `sudo apt-get install qpdf poppler-utils python3-fonttools python3-pil`, and `pip install pypdfium2==5.15.2`
+- macOS: `brew install qpdf poppler`, and `pip install fonttools pillow pypdfium2==5.15.2`
+- Windows: install qpdf and poppler, put their `bin` folders on `PATH`, and run `pip install fonttools pillow pypdfium2==5.15.2`.
+
+The gate documents' renders are compared with approved ones in CI only, because they depend on the renderers' versions. The [rendering checks guide](docs/qa/guides/rendering-checks.md) says how, and how to approve a render.
 
 They check PDF/A files with [veraPDF](https://verapdf.org), a Java program:
 
