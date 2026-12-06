@@ -78,6 +78,10 @@ public sealed class TextSpanBuilder
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="multiple"/> isn't positive and finite.</exception>
     public TextSpanBuilder LineHeight(double multiple) => Set(Style.LineHeight(multiple));
 
+    /// <summary>Kerning, or none to undo an inherited one, as <see cref="TextStyle.Kerning(bool)"/> describes it.</summary>
+    /// <param name="value">True to kern, false for none.</param>
+    public TextSpanBuilder Kerning(bool value = true) => Set(Style.Kerning(value));
+
     private TextSpanBuilder Set(TextStyle style)
     {
         _node.ThrowIfBuilt();

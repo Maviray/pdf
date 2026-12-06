@@ -13,6 +13,11 @@ public sealed class RoundTripTests(ITestOutputHelper output)
     // Half the spans use a font without U+2010, so a soft hyphen draws U+002D.
     private static readonly Lazy<Maviray.Pdf.Fonts.TrueTypeFont> WithoutHyphen = new(() => LayoutTestFont.Create(mapHyphen: false));
 
+    // The same two fonts kerned, with pairs large enough that a line can narrow as it grows (P3.3 plan, Task 2).
+    private static readonly Lazy<Maviray.Pdf.Fonts.TrueTypeFont> Kerned = new(() => LayoutTestFont.Create(b => b.Table("GPOS", KerningGpos())));
+
+    private static readonly Lazy<Maviray.Pdf.Fonts.TrueTypeFont> KernedWithoutHyphen = new(() => LayoutTestFont.Create(b => b.Table("GPOS", KerningGpos()), mapHyphen: false));
+
     // Letters, W, '.', ',', spaces, a tab, U+00A0, U+00AD, '-', U+2010, U+0301, U+200B, CR, LF and U+2028, by code point.
     private static readonly int[] Alphabet =
     [
@@ -21,7 +26,23 @@ public sealed class RoundTripTests(ITestOutputHelper output)
     ];
 
     [Fact]
-    public void FillingAtTheMeasuredWidthGivesTheSameLines()
+    public void FillingAtTheMeasuredWidthGivesTheSameLines() => Check(kerned: false);
+
+    // KL-02: a kerned line refilled at its own width keeps its breaks.
+    [Fact]
+    public void KernedTextRoundTripsToo() => Check(kerned: true);
+
+    private static byte[] KerningGpos() => new Fonts.Layout.TestLayoutTable()
+        .Lookup(2, 0, Fonts.Layout.TestLayoutBytes.KernPairs(
+            (LayoutTestFont.Space, LayoutTestFont.Letter, -100),
+            (LayoutTestFont.Letter, LayoutTestFont.Space, -150),
+            (LayoutTestFont.Letter, LayoutTestFont.WideW, -300),
+            (LayoutTestFont.WideW, LayoutTestFont.Letter, -600),
+            (LayoutTestFont.WideW, LayoutTestFont.WideW, 120)))
+        .Feature("kern", [0], "latn")
+        .Build();
+
+    private void Check(bool kerned)
     {
         var seed = int.TryParse(Environment.GetEnvironmentVariable("SEED"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var given)
             ? given
@@ -32,7 +53,7 @@ public sealed class RoundTripTests(ITestOutputHelper output)
 
         for (var n = 0; n < Paragraphs && failures.Count < 5; n++)
         {
-            var paragraph = RandomParagraph(random);
+            var paragraph = RandomParagraph(random, kerned);
             var prepared = PreparedParagraph.Prepare(paragraph);
             foreach (var width in new[] { 1 + (random.NextDouble() * 299), double.PositiveInfinity })
             {
@@ -53,7 +74,7 @@ public sealed class RoundTripTests(ITestOutputHelper output)
         Assert.True(failures.Count == 0, $"SEED={seed}: {failures.Count} failures:\n{string.Join("\n", failures)}");
     }
 
-    private static Paragraph RandomParagraph(Random random)
+    private static Paragraph RandomParagraph(Random random, bool kerned)
     {
         var spans = new List<TextSpan>();
         var count = 1 + random.Next(4);
@@ -79,7 +100,14 @@ public sealed class RoundTripTests(ITestOutputHelper output)
                 letterSpacing: -0.5 + (random.NextDouble() * 2.5),
                 underline: random.Next(3) == 0,
                 strikethrough: random.Next(4) == 0,
-                font: random.Next(2) == 0 ? LayoutTestFont.Font : WithoutHyphen.Value);
+                font: (random.Next(2) == 0, kerned) switch
+                {
+                    (true, false) => LayoutTestFont.Font,
+                    (false, false) => WithoutHyphen.Value,
+                    (true, true) => Kerned.Value,
+                    (false, true) => KernedWithoutHyphen.Value,
+                },
+                kerning: kerned);
             spans.Add(new TextSpan(text.ToString(), style));
         }
 

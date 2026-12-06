@@ -95,4 +95,10 @@ The maintainer approved the plan on 2026-12-06. The branch `feature/122-opentype
   - **The legacy table's extent:** every format-0 subtable is stepped over by `nPairs`. fontTools trusts the length field unless the table has one subtable, so a padded subtable followed by another is refused here and read there.
   - **A long line:** the edited doc comment in `FuzzTargets.cs` runs to about 150 characters.
   - **Missing summaries:** `FontLayout.Read`, `GlyphDefinitionTable.Read`, `PairAdjustmentLookup.Filter` and `LigatureLookup.Filter` have none, unlike their neighbours.
-- **The records** (this commit): this log, the plan and the release index.
+- **The records** (`5837e25`): this log, the plan and the release index.
+- **CI,** recorded in P3.3's branch, since #127 merged before its record, on pull request [#127](https://github.com/Maviray/pdf/pull/127), merged as `becbff1`, its tree that of `5837e25`:
+
+  | Run | Commit | Result |
+  | --- | --- | --- |
+  | [47663415654](https://github.com/Maviray/pdf/actions/runs/47663415654) | `5837e25` | Build passed: 2,732 of 2,732, 331 of 331 without ICU, and the allocation guard within its ceilings, with figures unchanged |
+  | [47663415732](https://github.com/Maviray/pdf/actions/runs/47663415732) | `5837e25` | Fuzz passed, finishing after the merge: `font`, `jpeg` and `png` each an hour, from 14:52 to 15:52 UTC, with no finding |

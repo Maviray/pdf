@@ -193,6 +193,16 @@ public sealed class TextGateTests
     // the same lines. At 100, 130 and 190 points they reach a line's end, and must stay whole. The same prose with
     // breakable spaces of the same advance, U+0020 for U+00A0 and U+2009 for U+202F, does break inside one at these
     // widths, so the widths can't miss the sequences.
+    // KL-04: the gate's paragraphs with kerning off write 0.6.0's gate file, byte for byte; kerned, they write another.
+    [Fact]
+    public void KerningOffKeepsTheTextGate()
+    {
+        var off = GateFile(kerning: false);
+
+        Assert.Equal("58c1f7f4b82760c92aeda6cd3513fa64e4f7d8ca7a95ca17cabbd0fb3577c4c9", Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(off)));
+        Assert.NotEqual(off, GateFile(kerning: true));
+    }
+
     [Fact]
     public void NoBreakSpacesKeepTheirNeighboursOnOneLine()
     {
@@ -240,19 +250,25 @@ public sealed class TextGateTests
 
     private static string Breakable(string text) => text.Replace('\u00A0', ' ').Replace('\u202F', '\u2009');
 
-    /// <summary>The six paragraphs of the plan, in order, each with its width.</summary>
-    private static (Paragraph Paragraph, double Width)[] Paragraphs()
+    /// <summary>The six paragraphs of the plan, in order, each with its width, kerned when <paramref name="kerning"/> is set.</summary>
+    private static (Paragraph Paragraph, double Width)[] Paragraphs(bool kerning = false)
     {
-        var style = new SpanStyle(Regular, 10, TextGateText.LineHeight);
+        var style = new SpanStyle(Regular, 10, TextGateText.LineHeight, kerning: kerning);
         return
         [
             (new Paragraph([new TextSpan(TextGateText.Prose, style)]), 220),
             (new Paragraph([new TextSpan(TextGateText.Prose, style)], TextAlignment.Center), 160),
             (new Paragraph([new TextSpan(TextGateText.Prose, style)], TextAlignment.Right), 160),
-            (new Paragraph(TextGateText.MixedSpans(Regular, Bold, Italic)), 220),
+            (new Paragraph(TextGateText.MixedSpans(Regular, Bold, Italic, kerning)), 220),
             (new Paragraph([new TextSpan(TextGateText.LongWord, style)]), 70),
             (new Paragraph([new TextSpan(TextGateText.Decomposed, style)]), 220),
         ];
+    }
+
+    private static byte[] GateFile(bool kerning)
+    {
+        var layouts = Paragraphs(kerning).Select(paragraph => PreparedParagraph.Prepare(paragraph.Paragraph).Fill(paragraph.Width)).ToArray();
+        return Write(layouts, Tops(layouts));
     }
 
     /// <summary>Each paragraph's top, from the page's top: the first at 36 points, and each next 8 points below the one before.</summary>

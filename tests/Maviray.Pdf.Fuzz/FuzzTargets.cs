@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using Maviray.Pdf.Fonts;
 using Maviray.Pdf.Fonts.Layout;
 using Maviray.Pdf.Imaging;
+using Maviray.Pdf.Text;
 
 namespace Maviray.Pdf.Fuzz;
 
@@ -9,9 +10,9 @@ namespace Maviray.Pdf.Fuzz;
 /// The fuzz targets and their contract (spec IM-09): a file is accepted, or refused with
 /// <see cref="InvalidDataException"/> or <see cref="NotSupportedException"/>, and anything else escapes as a finding.
 /// For an image, accepted means that the call reads it and a one-page document that draws it is written. For a font,
-/// that it loads, its layout shapes a fixed text, every lookup works, and a subset of its glyphs builds. A target tells whether its file was accepted,
-/// so the tests can tell an accepted file from a refused one. The test project compiles this file too, so its corpus
-/// replay applies the same contract.
+/// that it loads, its layout shapes a fixed text, every lookup works, and a subset of its glyphs builds. A target tells
+/// whether its file was accepted, so the tests can tell an accepted file from a refused one. The test project compiles
+/// this file too, so its corpus replay applies the same contract.
 /// </summary>
 internal static class FuzzTargets
 {
@@ -113,10 +114,12 @@ internal static class FuzzTargets
     /// 15): each ligature lookup at each position, each kerning lookup over each pair its filter doesn't skip, the legacy
     /// table over each pair, and GDEF's classes for each glyph. Reading the layout never throws for a damaged table. A
     /// ligature outside the font, or taking no glyph or more than remain or than 16, throws
-    /// <see cref="InvalidOperationException"/>, which is a finding.
+    /// <see cref="InvalidOperationException"/>, which is a finding. The fixed text is also filled through the text engine,
+    /// kerned and not, at infinite width and at 40 points (P3.3 plan, ruling 8), where a line that isn't finitely wide is a
+    /// finding too.
     /// </summary>
-    /// <returns>How many ligatures formed, and how many pairs kerned.</returns>
-    public static (int Ligatures, int KernedPairs) ExerciseLayout(TrueTypeFont font)
+    /// <returns>How many ligatures formed, how many pairs kerned, and the fixed text's width kerned and not.</returns>
+    public static (int Ligatures, int KernedPairs, double KernedWidth, double PlainWidth) ExerciseLayout(TrueTypeFont font)
     {
         ArgumentNullException.ThrowIfNull(font);
         var layout = font.Layout;
@@ -184,7 +187,26 @@ internal static class FuzzTargets
             }
         }
 
-        return (ligatures, kernedPairs);
+        return (ligatures, kernedPairs, Fill(font, kerning: true), Fill(font, kerning: false));
+    }
+
+    // The fixed text's natural width through the text engine, after a fill at 40 points too, with every line checked.
+    private static double Fill(TrueTypeFont font, bool kerning)
+    {
+        var paragraph = PreparedParagraph.Prepare(new Paragraph([new TextSpan(ShapingText, new SpanStyle(font, 10, kerning: kerning))]));
+        var natural = paragraph.Fill(double.PositiveInfinity);
+        foreach (var layout in new[] { natural, paragraph.Fill(40) })
+        {
+            foreach (var line in layout.Lines)
+            {
+                if (!double.IsFinite(line.Width))
+                {
+                    throw new InvalidOperationException($"a line of the fixed text is {line.Width} pt wide, kerned: {kerning}");
+                }
+            }
+        }
+
+        return natural.Width;
     }
 
     /// <summary>Puts every chunk's CRC right, as far as the chunks' lengths let the walk go.</summary>

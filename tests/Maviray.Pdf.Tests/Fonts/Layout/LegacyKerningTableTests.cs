@@ -60,6 +60,45 @@ public sealed class LegacyKerningTableTests
         Assert.Equal(-7, kern.Adjustment(A, V));
     }
 
+    // A format-0 subtable whose length is 4 more than its pairs need is stepped over by its length, as fontTools reads
+    // it, so the subtable after it is read too (P3.3 plan, ruling 9).
+    [Fact]
+    public void APaddedSubtableIsSteppedOverByItsLength()
+    {
+        var padded = TestLayoutBytes.Words(1, 0, 0, 0, A, V, unchecked((ushort)-80), 0, 0);
+
+        var kern = Read(new TestKernBuilder().RawSubtable(Horizontal, padded).Subtable(Horizontal, (A, W, -60)));
+
+        Assert.Equal(-80, kern.Adjustment(A, V));
+        Assert.Equal(-60, kern.Adjustment(A, W));
+    }
+
+    // One pair needs 20 bytes: before another subtable, a length of 18 is neither that nor that modulo 65,536, so the table
+    // is refused, as fontTools can't read it either.
+    [Fact]
+    public void ALengthThatFitsNeitherWayIsRefused()
+    {
+        var kern = new TestKernBuilder().Subtable(Horizontal, (A, V, -80)).Subtable(Horizontal, (A, W, -60)).Build();
+        kern[7] = 18;
+
+        Assert.Throws<InvalidDataException>(() => LegacyKerningTable.Read(kern));
+    }
+
+    // A table's only subtable needs no length to step over, and fontTools ignores it there, as fonts such as Open Sans and
+    // Calibri set it wrong (the review's finding 2): its pairs are read whatever it says.
+    [Theory]
+    [InlineData(18)]
+    [InlineData(0)]
+    [InlineData(255)]
+    public void AnOnlySubtablesLengthIsntChecked(byte length)
+    {
+        var kern = new TestKernBuilder().Subtable(Horizontal, (A, V, -80)).Build();
+        kern[6] = length == 255 ? (byte)1 : (byte)0;
+        kern[7] = length;
+
+        Assert.Equal(-80, Read(kern).Adjustment(A, V));
+    }
+
     [Fact]
     public void ApplesVersion1IsntRead() =>
         Assert.Null(LegacyKerningTable.Read(new TestKernBuilder().Version(0x00010000).Subtable(Horizontal, (A, V, -80)).Build()));
