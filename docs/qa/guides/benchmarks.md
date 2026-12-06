@@ -1,0 +1,55 @@
+# Benchmarks
+
+Status: 2026-12-06
+
+The design document's four benchmark scenarios are built with the library and with PDFsharp/MigraDoc, and measured by BenchmarkDotNet. A guard in CI keeps the library's allocations under ceilings. The decisions behind them are BM-01 to BM-04 in the [P3 kerning, ligatures and benchmarks spec](../../releases/0.7.0/specs/2026-12-06-p3-kerning-ligatures-benchmarks-design.md).
+
+## What is measured
+
+| Scenario | The library's document | MigraDoc's |
+| --- | --- | --- |
+| `invoice` | One page: a header, two addresses, 12 items in a table, three totals and a footer | The same, the addresses in a table without borders |
+| `report` | 100 pages of justified German prose, each paragraph tallying its words, with `Seite n von N` and the running total of words in the footer | The same paragraphs, with the page fields only: MigraDoc has no tally. Its page count is its own |
+| `table` | 5,000 rows of five columns across pages, the header repeated | The same, with `HeadingFormat` |
+| `catalogue` | 50 pages of four images in a 2 × 2 grid, with captions. 20 distinct images, each placed 10 times | The same, as a table on each page. MigraDoc reads the PNGs from a temporary folder |
+
+The images are 1200 × 900 pixels. Ten are JPEGs, committed with the script that made them, `benchmarks/Maviray.Pdf.Benchmarks/Images/make_jpegs.py`. Ten are PNGs, made in code. PDFsharp-MigraDoc stays at 6.2.4, its last MIT release: from 6.5.0 it is licensed AGPL-3.0, and a test fails if the version moves.
+
+## Running the benchmarks
+
+From the repository root, in Release, with nothing else running:
+
+```bash
+dotnet run -c Release --project benchmarks/Maviray.Pdf.Benchmarks
+dotnet run -c Release --project benchmarks/Maviray.Pdf.Benchmarks -- --filter "*Maviray*"
+dotnet run -c Release --project benchmarks/Maviray.Pdf.Benchmarks -- sizes
+```
+
+- **The first** measures every scenario with both libraries: each scenario's mean time and allocated bytes. BenchmarkDotNet writes its reports to `BenchmarkDotNet.Artifacts/`, which git ignores.
+- **The second** passes BenchmarkDotNet's own arguments on; this one measures the library only.
+- **The third** prints each scenario's file size for both libraries.
+
+A run's report goes to `docs/qa/reports/YYYY-MM-DD-benchmark-run.md`. It records:
+- the machine, the OS, the CPU, and the .NET and package versions;
+- each scenario's time, allocations and size for both libraries;
+- where MigraDoc's scenario differs from the library's.
+
+**Timings are compared only on one machine.** A different machine, or another load on it, changes them. So a new machine starts with a baseline of its own. The baseline and the targets of P3's gate come from the maintainer's development machine.
+
+## The allocation guard
+
+```bash
+dotnet run -c Release --project benchmarks/Maviray.Pdf.Benchmarks -- guard
+```
+
+- **What it does:** each of the library's scenarios runs twice to warm up, then three times. The most bytes one run allocated is compared with the scenario's ceiling in `benchmarks/allocation-ceilings.json`.
+- **What fails:** a scenario over its ceiling, a scenario without one, and a ceiling that no scenario has, such as one left behind by a rename.
+- **Where it fails:** in CI, which sets `CI` to `true`, the build step *Check the benchmark scenarios' allocations* fails. On a developer's machine it prints the same lines, and passes: allocations differ a little between platforms and runtimes, and the ceilings come from CI.
+
+## Setting a ceiling
+
+A ceiling is the figure CI measured, times 1.1, rounded up to a whole byte.
+
+1. **Run CI.** The guard step's log prints each scenario's figure. A new scenario fails there with its figure and "no ceiling".
+2. **Write the ceiling** into `benchmarks/allocation-ceilings.json`, and push.
+3. **Raising a ceiling** for a change that allocates more is done in that change's pull request. Its execution log says why the change needs the bytes.
