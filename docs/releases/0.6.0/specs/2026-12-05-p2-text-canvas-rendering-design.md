@@ -266,6 +266,8 @@ Every page of every gate document:
 
 Each page is rendered at 72 dpi, so one point is one pixel, as the tests render pages now.
 
+*Amended 2026-12-06, during [P2.22](../execution-logs/2026-12-06-issue-110-rendering-checks.md):* each page is rendered at 144 dpi, two pixels to the point. At 72 dpi both renderers snap a thin fill's edges to whole pixels, and poppler a line's baseline, so some of VR-04's half-point changes drew no difference at all.
+
 Hello world is rendered by PDFium only. Its Helvetica isn't embedded, so poppler draws it with whatever substitute font the runner has, which the repository doesn't control. PDFium draws it with its own built-in font.
 
 ### VR-02 Renderers
@@ -279,6 +281,11 @@ Hello world is rendered by PDFium only. Its Helvetica isn't embedded, so poppler
   - They install poppler, and every other package they take from Ubuntu, from Ubuntu's snapshot archive (`snapshot.ubuntu.com`), at a date the workflows pin. Ubuntu's updates, security fixes among them, then reach CI only when the repository moves that date.
   - pypdfium2 is pinned to an exact version.
 
+*Amended 2026-12-06, during [P2.22](../execution-logs/2026-12-06-issue-110-rendering-checks.md):*
+- **PDFium renders at 144 dpi,** as VR-01 now says, not at scale 1.
+- **The workflows run on `ubuntu-26.04`.** `ubuntu-latest` already was 26.04, and 24.04's validators are two years older: its qpdf no longer catches a made-up JPEG.
+- **The image's own libraries aren't pinned.** Every package the workflows install comes from the snapshot. The libraries already on the runner's image, which poppler draws with, such as FreeType and lcms2, stay as the image has them. The install step prints their versions.
+
 ### VR-03 Approved renders
 
 - **Where:** they live in the test project, one PNG for each document, page and renderer, with a manifest.
@@ -287,7 +294,7 @@ Hello world is rendered by PDFium only. Its Helvetica isn't embedded, so poppler
   - the platform: operating system and architecture;
   - the snapshot date of VR-02, which CI passes to the tests in an environment variable.
 - **When they are compared:** only when the run's setup is the manifest's. Under any other, the test says what differs, and compares nothing. In CI that fails the run. So renders are compared in CI, and not on a developer's Windows machine.
-- **What a mismatch leaves:** the new render, and an image of the differences, next to the PDF in the generated files that CI uploads.
+- **What a mismatch leaves:** the new render, and an image of the differences, next to the PDF in the generated files that CI uploads. *Amended 2026-12-06, during [P2.22](../execution-logs/2026-12-06-issue-110-rendering-checks.md):* in `generated/Renders/<renderer>/`, among the generated files CI uploads, so a maintainer copies one folder's renders to approve them.
 - **How a render is approved:** by committing the new render over the old one, in the pull request that changes the look, with the reason in its log. A guide in `docs/qa/guides/` says how.
 - **A new setup,** such as a new pypdfium2 version or a later snapshot date, comes in a pull request of its own. That pull request approves every render again and changes nothing else, so a renderer's change is never mistaken for the library's.
 
@@ -398,10 +405,10 @@ They run in order. The rendering checks come after the last change to how pages 
 
 ## Risks
 
-- **Renderer drift.** The runner, Ubuntu's packages and pypdfium2 are pinned. A change is a pull request of its own (VR-03).
+- **Renderer drift.** The runner, Ubuntu's packages and pypdfium2 are pinned. A change is a pull request of its own (VR-03). *Amended 2026-12-06, during [P2.22](../execution-logs/2026-12-06-issue-110-rendering-checks.md):* the libraries on the runner's image aren't pinned (VR-02). An image update can change poppler's renders with no change in the recorded setup. The install step's printed versions show it. The fix is a pull request that approves the renders again, or the container image below.
 - **Security fixes in CI's tools wait for the snapshot date to move.** These tools only read files the tests make, and the date can move in any pull request of its own.
 - **Ubuntu's snapshot archive** must stay reachable. If it fails, the plan falls back to a container image pinned by its digest.
-- **Repository size.** About 35 pages, two renderers and 72 dpi make about 2 to 4 MB for each full approval, and every approval again adds to the history. If that grows too much, a later spec can move the renders to Git LFS, or compare at a lower resolution.
+- **Repository size.** About 35 pages, two renderers and 72 dpi make about 2 to 4 MB for each full approval, and every approval again adds to the history. If that grows too much, a later spec can move the renders to Git LFS, or compare at a lower resolution. *Amended 2026-12-06, during [P2.22](../execution-logs/2026-12-06-issue-110-rendering-checks.md):* at 144 dpi the seven gate documents' 63 renders take 17.3 MB, and 10 MB as the files git stores, because the e-invoice's pages are the invoice's. A lower resolution is ruled out (VR-01), which leaves Git LFS.
 - **Widows and orphans move lines in existing documents.** A minor version before 1.0 may change layout. GT-01 names any line that moved, and `Orphans(1).Widows(1)` restores the old splits.
 - **Loose justified lines** in narrow columns, without hyphenation. Soft hyphens help, and P3 brings hyphenation.
 - **A fallback font must allow embedding,** like any font (F-06).
