@@ -1,7 +1,7 @@
 {
-  "platform": "",
-  "ubuntuSnapshot": "",
-  "poppler": "",
-  "pdfium": "",
-  "pypdfium2": ""
+  "platform": "linux-x64",
+  "ubuntuSnapshot": "20261201T000000Z",
+  "poppler": "26.01.0",
+  "pdfium": "159.0.8149.0@sourcebuild-toolchained",
+  "pypdfium2": "5.15.2"
 }
