@@ -396,13 +396,13 @@ internal sealed class TextElement : Element
                 $"No {Slant(substitution.Italic)} face of weight {substitution.Weight} in '{substitution.Family}'; {face.Family} {face.Weight} {Slant(face.Italic)} is used instead.");
         }
 
-        // KL-03: each font that text which kerns draws with names the layout tables it can't read. Text that doesn't kern
-        // never reads them. GSUB's comes with ligatures.
+        // KL-03: each font that text which kerns or ligates draws with names the layout tables it can't read, for what the
+        // text asks of them. Text that does neither never reads them.
         var spans = prepared.Paragraph.Source.Spans;
         for (var s = 0; s < spans.Count; s++)
         {
             var style = spans[s].Style;
-            for (var f = 0; style.Kerning && f < style.Fonts.Count; f++)
+            for (var f = 0; (style.Kerning || style.Ligatures) && f < style.Fonts.Count; f++)
             {
                 if (!prepared.Paragraph.UsesFont(s, f))
                 {
@@ -412,7 +412,7 @@ internal sealed class TextElement : Element
                 var font = style.Fonts[f];
                 foreach (var table in font.Layout.IgnoredTables)
                 {
-                    if (IgnoredTableEffect(table, font.Layout.LegacyKerning is not null) is { } effect)
+                    if (IgnoredTableEffect(table, style, font.Layout.LegacyKerning is not null) is { } effect)
                     {
                         sink.FontFeaturesIgnored(font, table, path, page.PageNumber, $"{FontName(font)}'s {table} table can't be read, so {effect}.");
                     }
@@ -421,12 +421,14 @@ internal sealed class TextElement : Element
         }
     }
 
-    // What kerning loses without the table (KL-03), or null for a table it doesn't use.
-    private static string? IgnoredTableEffect(string table, bool kernsByLegacyTable) => table switch
+    // What the span's kerning or ligatures lose without the table (KL-03), or null for a table they don't use. Ligatures
+    // skip nothing, so they don't use GDEF (P3.4 plan, ruling 8).
+    private static string? IgnoredTableEffect(string table, SpanStyle style, bool kernsByLegacyTable) => table switch
     {
-        "GDEF" => "its kerning skips no marks",
-        "GPOS" => kernsByLegacyTable ? "its text is kerned by its kern table" : "its text isn't kerned",
-        "kern" => "its text isn't kerned",
+        "GDEF" when style.Kerning => "its kerning skips no marks",
+        "GSUB" when style.Ligatures => "its text has no ligatures",
+        "GPOS" when style.Kerning => kernsByLegacyTable ? "its text is kerned by its kern table" : "its text isn't kerned",
+        "kern" when style.Kerning => "its text isn't kerned",
         _ => null,
     };
 

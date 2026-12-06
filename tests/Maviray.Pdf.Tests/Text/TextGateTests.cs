@@ -193,14 +193,15 @@ public sealed class TextGateTests
     // the same lines. At 100, 130 and 190 points they reach a line's end, and must stay whole. The same prose with
     // breakable spaces of the same advance, U+0020 for U+00A0 and U+2009 for U+202F, does break inside one at these
     // widths, so the widths can't miss the sequences.
-    // KL-04: the gate's paragraphs with kerning off write 0.6.0's gate file, byte for byte; kerned, they write another.
+    // KL-04: the gate's paragraphs with kerning and ligatures off write 0.6.0's gate file, byte for byte; kerned, they
+    // write another. The prose holds no ff, fi or fl, so ligatures alone don't change it (P3.4 plan, ruling 9).
     [Fact]
-    public void KerningOffKeepsTheTextGate()
+    public void ShapingOffKeepsTheTextGate()
     {
-        var off = GateFile(kerning: false);
+        var off = GateFile(kerning: false, ligatures: false);
 
         Assert.Equal("58c1f7f4b82760c92aeda6cd3513fa64e4f7d8ca7a95ca17cabbd0fb3577c4c9", Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(off)));
-        Assert.NotEqual(off, GateFile(kerning: true));
+        Assert.NotEqual(off, GateFile(kerning: true, ligatures: false));
     }
 
     [Fact]
@@ -250,24 +251,24 @@ public sealed class TextGateTests
 
     private static string Breakable(string text) => text.Replace('\u00A0', ' ').Replace('\u202F', '\u2009');
 
-    /// <summary>The six paragraphs of the plan, in order, each with its width, kerned when <paramref name="kerning"/> is set.</summary>
-    private static (Paragraph Paragraph, double Width)[] Paragraphs(bool kerning = false)
+    /// <summary>The six paragraphs of the plan, in order, each with its width, kerned and ligated as asked.</summary>
+    private static (Paragraph Paragraph, double Width)[] Paragraphs(bool kerning = false, bool ligatures = false)
     {
-        var style = new SpanStyle(Regular, 10, TextGateText.LineHeight, kerning: kerning);
+        var style = new SpanStyle(Regular, 10, TextGateText.LineHeight, kerning: kerning, ligatures: ligatures);
         return
         [
             (new Paragraph([new TextSpan(TextGateText.Prose, style)]), 220),
             (new Paragraph([new TextSpan(TextGateText.Prose, style)], TextAlignment.Center), 160),
             (new Paragraph([new TextSpan(TextGateText.Prose, style)], TextAlignment.Right), 160),
-            (new Paragraph(TextGateText.MixedSpans(Regular, Bold, Italic, kerning)), 220),
+            (new Paragraph(TextGateText.MixedSpans(Regular, Bold, Italic, kerning, ligatures)), 220),
             (new Paragraph([new TextSpan(TextGateText.LongWord, style)]), 70),
             (new Paragraph([new TextSpan(TextGateText.Decomposed, style)]), 220),
         ];
     }
 
-    private static byte[] GateFile(bool kerning)
+    private static byte[] GateFile(bool kerning, bool ligatures)
     {
-        var layouts = Paragraphs(kerning).Select(paragraph => PreparedParagraph.Prepare(paragraph.Paragraph).Fill(paragraph.Width)).ToArray();
+        var layouts = Paragraphs(kerning, ligatures).Select(paragraph => PreparedParagraph.Prepare(paragraph.Paragraph).Fill(paragraph.Width)).ToArray();
         return Write(layouts, Tops(layouts));
     }
 
