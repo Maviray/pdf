@@ -22,6 +22,7 @@ internal sealed class GlyphSubstitutionTable
     {
         var table = new FontTableReader(gsub, "GSUB", ReadBudget.For(gsub.Length));
         var lookups = new List<LigatureLookup>();
+        var subtablesRead = new Dictionary<int, LigatureSubtable>();
         foreach (var index in LayoutCommon.SelectLookups(table, "liga", out _))
         {
             var lookup = LayoutCommon.ReadLookup(table, index, Extension);
@@ -33,7 +34,13 @@ internal sealed class GlyphSubstitutionTable
             var subtables = new LigatureSubtable[lookup.SubtableOffsets.Length];
             for (var i = 0; i < subtables.Length; i++)
             {
-                subtables[i] = ReadLigatureSubtable(table, lookup.SubtableOffsets[i], glyphCount);
+                var offset = lookup.SubtableOffsets[i];
+                if (!subtablesRead.TryGetValue(offset, out var subtable))
+                {
+                    subtablesRead[offset] = subtable = ReadLigatureSubtable(table, offset, glyphCount);
+                }
+
+                subtables[i] = subtable;
             }
 
             lookups.Add(new LigatureLookup(index, new LookupFilter(lookup.Flags, lookup.MarkFilteringSet, definitions), subtables));

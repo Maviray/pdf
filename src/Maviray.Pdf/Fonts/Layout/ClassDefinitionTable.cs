@@ -46,7 +46,7 @@ internal sealed class ClassDefinitionTable
                     throw table.Error($"has a class definition of {count} glyphs from glyph {startGlyph}, past glyph 65535");
                 }
 
-                table.Spend(count);
+                table.Spend(count + ReadBudget.Structure);
                 var classes = new ushort[count];
                 for (var i = 0; i < count; i++)
                 {
@@ -57,7 +57,7 @@ internal sealed class ClassDefinitionTable
 
             case 2:
                 var rangeCount = table.UInt16(offset + 2);
-                table.Spend(rangeCount);
+                table.Spend(rangeCount + ReadBudget.Structure);
                 var starts = new ushort[rangeCount];
                 var ends = new ushort[rangeCount];
                 var rangeClasses = new ushort[rangeCount];

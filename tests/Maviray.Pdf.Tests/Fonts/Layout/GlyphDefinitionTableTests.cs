@@ -52,6 +52,21 @@ public sealed class GlyphDefinitionTableTests
         Assert.True(gdef.IsInMarkSet(0, 3));
     }
 
+    // 30,000 mark sets that share one coverage read it once (the review's C1).
+    [Fact]
+    public void MarkSetsSharingOneCoverageReadItOnce()
+    {
+        var bytes = new TestGdefBuilder().GlyphClasses((3, 3)).MarkSetsSharingOneCoverage(30_000, 3).Build();
+        GlyphDefinitionTable.Read(bytes);
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var gdef = GlyphDefinitionTable.Read(bytes);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.True(gdef.IsInMarkSet(29_999, 3));
+        Assert.True(allocated < 4L * bytes.Length, $"Reading {bytes.Length} bytes allocated {allocated}.");
+    }
+
     [Fact]
     public void OffsetsOf0MeanNoClasses()
     {

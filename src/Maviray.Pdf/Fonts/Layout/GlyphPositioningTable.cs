@@ -30,6 +30,7 @@ internal sealed class GlyphPositioningTable
         var table = new FontTableReader(gpos, "GPOS", ReadBudget.For(gpos.Length));
         var indices = LayoutCommon.SelectLookups(table, "kern", out var hasKerning);
         var lookups = new List<PairAdjustmentLookup>();
+        var subtablesRead = new Dictionary<int, IPairAdjustmentSubtable>();
         foreach (var index in indices)
         {
             var lookup = LayoutCommon.ReadLookup(table, index, Extension);
@@ -41,7 +42,13 @@ internal sealed class GlyphPositioningTable
             var subtables = new IPairAdjustmentSubtable[lookup.SubtableOffsets.Length];
             for (var i = 0; i < subtables.Length; i++)
             {
-                subtables[i] = ReadPairSubtable(table, lookup.SubtableOffsets[i]);
+                var offset = lookup.SubtableOffsets[i];
+                if (!subtablesRead.TryGetValue(offset, out var subtable))
+                {
+                    subtablesRead[offset] = subtable = ReadPairSubtable(table, offset);
+                }
+
+                subtables[i] = subtable;
             }
 
             lookups.Add(new PairAdjustmentLookup(index, new LookupFilter(lookup.Flags, lookup.MarkFilteringSet, definitions), subtables));

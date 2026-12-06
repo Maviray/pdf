@@ -16,6 +16,7 @@ internal sealed class TestGdefBuilder
     private ushort _markSetsFormat = 1;
     private uint? _firstMarkSetOffset;
     private uint _variationStoreOffset;
+    private (int Count, ushort[] Glyphs)? _sharedMarkSets;
 
     public TestGdefBuilder GlyphClasses(params (ushort Glyph, ushort Class)[] classes)
     {
@@ -33,6 +34,13 @@ internal sealed class TestGdefBuilder
     public TestGdefBuilder MarkSet(params ushort[] glyphs)
     {
         _markSets.Add(glyphs);
+        return this;
+    }
+
+    /// <summary>Adds <paramref name="count"/> mark glyph sets, all pointing to one coverage of <paramref name="glyphs"/>.</summary>
+    public TestGdefBuilder MarkSetsSharingOneCoverage(int count, params ushort[] glyphs)
+    {
+        _sharedMarkSets = (count, glyphs);
         return this;
     }
 
@@ -69,7 +77,21 @@ internal sealed class TestGdefBuilder
         var glyphClassOffset = Append(body, headerLength, _glyphClasses);
         var attachmentOffset = Append(body, headerLength, _attachmentClasses);
         var markSetsOffset = 0;
-        if (_minor >= 2 && _markSets.Count > 0)
+        if (_minor >= 2 && _sharedMarkSets is { } shared)
+        {
+            markSetsOffset = headerLength + body.Count;
+            var sets = new byte[4 + (4 * shared.Count)];
+            BinaryPrimitives.WriteUInt16BigEndian(sets, 1);
+            BinaryPrimitives.WriteUInt16BigEndian(sets.AsSpan(2), (ushort)shared.Count);
+            for (var i = 0; i < shared.Count; i++)
+            {
+                BinaryPrimitives.WriteUInt32BigEndian(sets.AsSpan(4 + (4 * i)), (uint)sets.Length);
+            }
+
+            body.AddRange(sets);
+            body.AddRange(TestLayoutBytes.Coverage([.. shared.Glyphs.Order()]));
+        }
+        else if (_minor >= 2 && _markSets.Count > 0)
         {
             markSetsOffset = headerLength + body.Count;
             var coverages = _markSets.Select(set => TestLayoutBytes.Coverage([.. set.Order()])).ToList();

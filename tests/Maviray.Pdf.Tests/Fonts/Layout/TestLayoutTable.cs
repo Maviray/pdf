@@ -14,7 +14,9 @@ internal sealed class TestLayoutTable
     private readonly SortedDictionary<string, List<ushort>> _defaultSystems = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ushort> _requiredFeatures = new(StringComparer.Ordinal);
     private readonly SortedDictionary<string, SortedDictionary<string, List<ushort>>> _languageSystems = new(StringComparer.Ordinal);
-    private readonly List<byte[]> _lookups = [];
+    private readonly Dictionary<string, int> _scriptRepeats = new(StringComparer.Ordinal);
+    // Each entry is some lookup tables' bytes, and where in them each lookup the list names starts.
+    private readonly List<(byte[] Bytes, int[] Starts)> _lookups = [];
     private ushort _major = 1;
     private ushort _minor;
 
@@ -64,7 +66,31 @@ internal sealed class TestLayoutTable
         return this;
     }
 
+    /// <summary>Lists <paramref name="script"/>'s record <paramref name="times"/> more times, each pointing to its one Script table.</summary>
+    public TestLayoutTable RepeatScript(string script, int times)
+    {
+        DefaultSystem(script);
+        _scriptRepeats[script] = times;
+        return this;
+    }
+
     public TestLayoutTable Lookup(ushort type, ushort flags, params byte[][] subtables) => AddLookup(type, flags, null, subtables);
+
+    /// <summary>A lookup whose subtables lie in <paramref name="body"/>, at the offsets given from its start.</summary>
+    public TestLayoutTable RawLookup(ushort type, ushort flags, byte[] body, params int[] subtableOffsets)
+    {
+        var headerLength = 6 + (2 * subtableOffsets.Length);
+        _lookups.Add(([.. TestLayoutBytes.Words([type, flags, (ushort)subtableOffsets.Length, .. subtableOffsets.Select(o => Offset16(headerLength + o))]), .. body], [0]));
+        return this;
+    }
+
+    /// <summary><paramref name="count"/> lookups, each with one subtable offset, all pointing to one copy of <paramref name="subtable"/>.</summary>
+    public TestLayoutTable LookupsSharingOneSubtable(int count, ushort type, ushort flags, byte[] subtable)
+    {
+        var tables = Enumerable.Range(0, count).SelectMany(i => TestLayoutBytes.Words(type, flags, 1, Offset16(8 * (count - i))));
+        _lookups.Add(([.. tables, .. subtable], [.. Enumerable.Range(0, count).Select(i => 8 * i)]));
+        return this;
+    }
 
     public TestLayoutTable Lookup(ushort type, ushort flags, ushort markFilteringSet, params byte[][] subtables) =>
         AddLookup(type, flags, markFilteringSet, subtables);
@@ -73,7 +99,7 @@ internal sealed class TestLayoutTable
     public TestLayoutTable LookupRepeating(ushort type, ushort flags, byte[] subtable, int times)
     {
         var headerLength = 6 + (2 * times);
-        _lookups.Add([.. TestLayoutBytes.Words([type, flags, (ushort)times, .. Enumerable.Repeat(Offset16(headerLength), times)]), .. subtable]);
+        _lookups.Add(([.. TestLayoutBytes.Words([type, flags, (ushort)times, .. Enumerable.Repeat(Offset16(headerLength), times)]), .. subtable], [0]));
         return this;
     }
 
@@ -135,11 +161,23 @@ internal sealed class TestLayoutTable
             words.Add(set);
         }
 
-        _lookups.Add([.. TestLayoutBytes.Words([.. words]), .. subtables.SelectMany(s => s)]);
+        _lookups.Add(([.. TestLayoutBytes.Words([.. words]), .. subtables.SelectMany(s => s)], [0]));
         return this;
     }
 
-    private byte[] LookupList() => List(_lookups, null);
+    private byte[] LookupList()
+    {
+        var count = _lookups.Sum(l => l.Starts.Length);
+        var position = 2 + (2 * count);
+        var offsets = new List<ushort> { (ushort)count };
+        foreach (var (bytes, starts) in _lookups)
+        {
+            offsets.AddRange(starts.Select(start => Offset16(position + start)));
+            position += bytes.Length;
+        }
+
+        return [.. TestLayoutBytes.Words([.. offsets]), .. _lookups.SelectMany(l => l.Bytes)];
+    }
 
     private byte[] FeatureList()
     {
@@ -150,7 +188,29 @@ internal sealed class TestLayoutTable
     private byte[] ScriptList()
     {
         var tags = _defaultSystems.Keys.ToList();
-        return List([.. tags.Select(Script)], i => Tag(tags[i]));
+        var records = tags.Select((tag, i) => (Tag: tag, Script: i)).ToList();
+        foreach (var (tag, times) in _scriptRepeats)
+        {
+            records.AddRange(Enumerable.Repeat((tag, tags.IndexOf(tag)), times));
+        }
+
+        var scripts = tags.Select(Script).ToList();
+        var starts = new List<int>();
+        var position = 2 + (6 * records.Count);
+        foreach (var script in scripts)
+        {
+            starts.Add(position);
+            position += script.Length;
+        }
+
+        var bytes = new List<byte>(TestLayoutBytes.Words((ushort)records.Count));
+        foreach (var (tag, script) in records)
+        {
+            bytes.AddRange(Tag(tag));
+            bytes.AddRange(TestLayoutBytes.Words(Offset16(starts[script])));
+        }
+
+        return [.. bytes, .. scripts.SelectMany(s => s)];
     }
 
     // A Script table: its default language system, then each language's.

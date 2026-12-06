@@ -7,6 +7,12 @@ namespace Maviray.Pdf.Fonts;
 /// </summary>
 internal sealed class ReadBudget
 {
+    /// <summary>
+    /// What reading one structure costs beyond its entries, for the object that holds it (the P3.2 review's C1), so
+    /// structures that overlap pay for what they keep.
+    /// </summary>
+    public const int Structure = 16;
+
     private long _spent;
 
     public ReadBudget(long allowance) => Allowance = allowance;

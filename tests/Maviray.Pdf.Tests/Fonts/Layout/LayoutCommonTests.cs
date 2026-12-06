@@ -102,6 +102,23 @@ public sealed class LayoutCommonTests
         Assert.True(clock.ElapsedMilliseconds < 1000, $"The selection took {clock.ElapsedMilliseconds} ms.");
     }
 
+    // A script record repeated 10,000 times, its system naming one feature 30,000 times, is read once (the review's I1).
+    [Fact]
+    public void RepeatedScriptRecordsAreReadOnce()
+    {
+        var builder = Lookups(1).Feature("kern", [0], "latn");
+        for (var i = 1; i < 30_000; i++)
+        {
+            builder.FeatureIndex("latn", 0);
+        }
+
+        var table = builder.RepeatScript("latn", 10_000).Build();
+        var clock = Stopwatch.StartNew();
+
+        AssertSelects([0], true, table, "kern");
+        Assert.True(clock.ElapsedMilliseconds < 500, $"The selection took {clock.ElapsedMilliseconds} ms.");
+    }
+
     [Fact]
     public void ALookupGivesItsTypeFlagsAndSubtables()
     {

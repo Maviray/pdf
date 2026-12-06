@@ -62,6 +62,7 @@ internal sealed class GlyphDefinitionTable
         var count = table.UInt16(offset + 2);
         table.Spend(count);
         var sets = new CoverageTable[count];
+        var setsRead = new Dictionary<uint, CoverageTable>();
         for (var i = 0; i < count; i++)
         {
             var setOffset = table.UInt32(offset + 4 + (4 * i));
@@ -70,7 +71,13 @@ internal sealed class GlyphDefinitionTable
                 throw table.Error($"places mark glyph set {i} at {setOffset} from its list, outside its {table.Length} bytes");
             }
 
-            sets[i] = CoverageTable.Read(table, offset + (int)setOffset);
+            // A coverage that several sets share is read once.
+            if (!setsRead.TryGetValue(setOffset, out var set))
+            {
+                setsRead[setOffset] = set = CoverageTable.Read(table, offset + (int)setOffset);
+            }
+
+            sets[i] = set;
         }
 
         return sets;

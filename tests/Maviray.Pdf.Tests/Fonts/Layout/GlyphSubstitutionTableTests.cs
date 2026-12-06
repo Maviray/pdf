@@ -87,6 +87,21 @@ public sealed class GlyphSubstitutionTableTests
     public void AComponentPastTheGlyphCountReads() =>
         Assert.Equal((true, Fi, 2), Match(OneLookup(TestLayoutBytes.Ligatures(([F, 500], Fi))), F, 500));
 
+    // A subtable that one lookup names 30,000 times is read, and tried, once (the review's C1).
+    [Fact]
+    public void ASubtableRepeatedInALookupIsReadOnce()
+    {
+        var table = new TestLayoutTable().LookupRepeating(4, 0, TestLayoutBytes.Ligatures(([F, I], Fi)), 30_000).Feature("liga", [0], "latn").Build();
+        GlyphSubstitutionTable.Read(table, null, GlyphCount);
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var gsub = GlyphSubstitutionTable.Read(table, null, GlyphCount);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Equal((true, Fi, 2), Match(Assert.Single(gsub.LigatureLookups), F, I));
+        Assert.True(allocated < 4L * table.Length, $"Reading {table.Length} bytes allocated {allocated}.");
+    }
+
     [Fact]
     public void AnExtensionReadsTheSame()
     {

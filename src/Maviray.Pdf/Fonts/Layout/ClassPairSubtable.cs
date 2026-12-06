@@ -34,6 +34,7 @@ internal sealed class ClassPairSubtable : IPairAdjustmentSubtable
     /// <exception cref="InvalidDataException">The subtable is damaged.</exception>
     public static ClassPairSubtable Read(FontTableReader table, int offset)
     {
+        table.Spend(ReadBudget.Structure);
         var coverage = CoverageTable.Read(table, offset + table.UInt16(offset + 2));
         var valueFormat1 = table.UInt16(offset + 4);
         var valueFormat2 = table.UInt16(offset + 6);

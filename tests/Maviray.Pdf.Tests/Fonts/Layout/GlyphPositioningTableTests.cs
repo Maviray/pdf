@@ -162,18 +162,56 @@ public sealed class GlyphPositioningTableTests
         Assert.True(allocated < 1_000_000, $"Reading it allocated {allocated} bytes.");
     }
 
-    // 10,000 subtable offsets all point to one subtable of 20,000 covered glyphs: reading each would take 200 million
-    // entries from 60 KB, so the table is refused (OT-02's bounded work).
+    // 2,000 distinct subtables share one coverage of 10,000 glyphs: reading each would take 20 million entries from 56 KB,
+    // so the table is refused (OT-02's bounded work).
     [Fact]
-    public void RepeatedPartsSpendTheReadBudget()
+    public void PartsThatSubtablesShareSpendTheReadBudget()
     {
-        var coverage = Enumerable.Range(100, 20_000).Select(g => (ushort)g).ToArray();
-        var subtable = TestLayoutBytes.KernClasses(coverage, TestLayoutBytes.ClassRanges(), TestLayoutBytes.ClassRanges(), new short[1, 1]);
-        var table = new TestLayoutTable().LookupRepeating(2, 0, subtable, 10_000).Feature("kern", [0], "latn").Build();
+        const int Subtables = 2_000;
+        var headers = Enumerable.Range(0, Subtables).SelectMany(i =>
+            TestLayoutBytes.Words(2, (ushort)((16 * Subtables) + 4 - (16 * i)), 0, 0, (ushort)((16 * Subtables) - (16 * i)), (ushort)((16 * Subtables) - (16 * i)), 1, 1));
+        byte[] body = [.. headers, .. TestLayoutBytes.ClassRanges(), .. TestLayoutBytes.Coverage([.. Enumerable.Range(100, 10_000).Select(g => (ushort)g)])];
+        var table = new TestLayoutTable().RawLookup(2, 0, body, [.. Enumerable.Range(0, Subtables).Select(i => 16 * i)]).Feature("kern", [0], "latn").Build();
 
         var error = Assert.Throws<InvalidDataException>(() => GlyphPositioningTable.Read(table, null));
 
         Assert.EndsWith("so its parts must overlap or repeat.", error.Message, StringComparison.Ordinal);
+    }
+
+    // A subtable that one lookup names 30,000 times is read, and tried, once (the review's C1): reading allocates a small
+    // multiple of the table, where reading it each time kept 1,000 times as much.
+    [Fact]
+    public void ASubtableRepeatedInALookupIsReadOnce()
+    {
+        var table = new TestLayoutTable().LookupRepeating(2, 0, TestLayoutBytes.KernPairs((A, V, -80)), 30_000).Feature("kern", [0], "latn").Build();
+        GlyphPositioningTable.Read(table, null);
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var gpos = GlyphPositioningTable.Read(table, null);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Equal((true, -80, 0), Adjust(Assert.Single(gpos.KerningLookups), A, V));
+        Assert.True(allocated < 4L * table.Length, $"Reading {table.Length} bytes allocated {allocated}.");
+    }
+
+    // 2,000 lookups that share one subtable read it once, and each applies it.
+    [Fact]
+    public void ASubtableSharedByLookupsIsReadOnce()
+    {
+        const int Lookups = 2_000;
+        var table = new TestLayoutTable()
+            .LookupsSharingOneSubtable(Lookups, 2, 0, TestLayoutBytes.KernPairs((A, V, -80)))
+            .Feature("kern", [.. Enumerable.Range(0, Lookups).Select(i => (ushort)i)], "latn")
+            .Build();
+        GlyphPositioningTable.Read(table, null);
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var gpos = GlyphPositioningTable.Read(table, null);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Equal(Lookups, gpos.KerningLookups.Count);
+        Assert.All(gpos.KerningLookups, lookup => Assert.Equal((true, -80, 0), Adjust(lookup, A, V)));
+        Assert.True(allocated < 32L * table.Length, $"Reading {table.Length} bytes allocated {allocated}.");
     }
 
     // A font compiler shares one pair set among glyphs that kern alike: it is read once, not once for each glyph.

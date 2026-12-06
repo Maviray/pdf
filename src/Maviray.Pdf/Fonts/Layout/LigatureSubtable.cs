@@ -42,6 +42,7 @@ internal sealed class LigatureSubtable
     /// <exception cref="InvalidDataException">The subtable is damaged.</exception>
     public static LigatureSubtable Read(FontTableReader table, int offset, int glyphCount)
     {
+        table.Spend(ReadBudget.Structure);
         var format = table.UInt16(offset);
         if (format != 1)
         {

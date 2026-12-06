@@ -28,6 +28,7 @@ internal static class LayoutCommon
         var lookupCount = table.UInt16(lookupList);
         var wanted = Tag(featureTag);
         var featureRead = new bool[featureCount];
+        var systemsRead = new HashSet<int>();
         var lookupSelected = new bool[lookupCount];
         hasFeature = false;
 
@@ -48,9 +49,16 @@ internal static class LayoutCommon
                 continue;
             }
 
+            // Each language system is read once, however many script records point to it.
             var system = script + defaultSystem;
+            if (!systemsRead.Add(system))
+            {
+                continue;
+            }
+
             var required = table.UInt16(system + 2);
             var count = table.UInt16(system + 4);
+            table.Spend(count);
             for (var f = -1; f < count; f++)
             {
                 var featureIndex = f < 0 ? required : table.UInt16(system + 6 + (2 * f));
@@ -114,12 +122,15 @@ internal static class LayoutCommon
         var type = table.UInt16(lookup);
         var flags = table.UInt16(lookup + 2);
         var count = table.UInt16(lookup + 4);
-        table.Spend(count);
+        table.Spend(count + ReadBudget.Structure);
         var offsets = new int[count];
         for (var i = 0; i < count; i++)
         {
             offsets[i] = lookup + table.UInt16(lookup + 6 + (2 * i));
         }
+
+        // A subtable named again can't apply where it didn't the first time, so each is kept once.
+        offsets = WithoutRepeats(offsets);
 
         var markFilteringSet = (flags & UseMarkFilteringSet) != 0 ? table.UInt16(lookup + 6 + (2 * count)) : (ushort)0;
         if (type != extensionType)
@@ -128,7 +139,7 @@ internal static class LayoutCommon
         }
 
         ushort realType = extensionType;
-        for (var i = 0; i < count; i++)
+        for (var i = 0; i < offsets.Length; i++)
         {
             var extension = offsets[i];
             var format = table.UInt16(extension);
@@ -158,7 +169,28 @@ internal static class LayoutCommon
             offsets[i] = extension + (int)inner;
         }
 
-        return new LayoutLookup(lookupIndex, realType, flags, markFilteringSet, offsets);
+        return new LayoutLookup(lookupIndex, realType, flags, markFilteringSet, WithoutRepeats(offsets));
+    }
+
+    // The offsets in their order, each once. Most lookups have a few subtables, so a set is made only for many.
+    private static int[] WithoutRepeats(int[] offsets)
+    {
+        if (offsets.Length < 2)
+        {
+            return offsets;
+        }
+
+        var seen = offsets.Length > 16 ? new HashSet<int>() : null;
+        var kept = new List<int>(Math.Min(offsets.Length, 16));
+        foreach (var offset in offsets)
+        {
+            if (seen is null ? !kept.Contains(offset) : seen.Add(offset))
+            {
+                kept.Add(offset);
+            }
+        }
+
+        return kept.Count == offsets.Length ? offsets : [.. kept];
     }
 
     // The offsets of the script, feature and lookup lists. Version 1.1's feature variations aren't followed.
