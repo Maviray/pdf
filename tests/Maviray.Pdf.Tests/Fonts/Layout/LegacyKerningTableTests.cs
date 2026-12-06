@@ -73,14 +73,30 @@ public sealed class LegacyKerningTableTests
         Assert.Equal(-60, kern.Adjustment(A, W));
     }
 
-    // One pair needs 20 bytes: a length of 18 is neither that nor that modulo 65,536, so the table is refused.
+    // One pair needs 20 bytes: before another subtable, a length of 18 is neither that nor that modulo 65,536, so the table
+    // is refused, as fontTools can't read it either.
     [Fact]
     public void ALengthThatFitsNeitherWayIsRefused()
     {
-        var kern = new TestKernBuilder().Subtable(Horizontal, (A, V, -80)).Build();
+        var kern = new TestKernBuilder().Subtable(Horizontal, (A, V, -80)).Subtable(Horizontal, (A, W, -60)).Build();
         kern[7] = 18;
 
         Assert.Throws<InvalidDataException>(() => LegacyKerningTable.Read(kern));
+    }
+
+    // A table's only subtable needs no length to step over, and fontTools ignores it there, as fonts such as Open Sans and
+    // Calibri set it wrong (the review's finding 2): its pairs are read whatever it says.
+    [Theory]
+    [InlineData(18)]
+    [InlineData(0)]
+    [InlineData(255)]
+    public void AnOnlySubtablesLengthIsntChecked(byte length)
+    {
+        var kern = new TestKernBuilder().Subtable(Horizontal, (A, V, -80)).Build();
+        kern[6] = length == 255 ? (byte)1 : (byte)0;
+        kern[7] = length;
+
+        Assert.Equal(-80, Read(kern).Adjustment(A, V));
     }
 
     [Fact]

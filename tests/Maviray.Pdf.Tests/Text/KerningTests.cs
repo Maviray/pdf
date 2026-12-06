@@ -232,6 +232,18 @@ public sealed class KerningTests
         Assert.Equal(0, Glyphs(layout.Lines[0])[0].ExtraAdvance);
     }
 
+    // KL-04: text that doesn't kern is cut as 0.6.0 cut it, even under letter spacing more negative than a narrow glyph,
+    // where a longer prefix can be narrower (the review's finding 1). Dotless i is the 3 pt hyphen-minus glyph.
+    [Fact]
+    public void ACutWithoutKerningIsAsBefore()
+    {
+        var font = LayoutTestFont.Create(b => b.Map(0x0131, LayoutTestFont.HyphenMinus));
+
+        var layout = Fill("aW\u0131aaaaaaaa", font, kerning: false, 9.5, letterSpacing: -4);
+
+        Assert.Equal(["a", "W\u0131a", "aaaaa", "aa"], layout.Lines.Select(line => layout.Source.Text.Substring(line.Start, line.Length)));
+    }
+
     internal static TrueTypeFont WithGpos(byte[] subtable) =>
         LayoutTestFont.Create(b => b.Table("GPOS", new TestLayoutTable().Lookup(2, 0, subtable).Feature("kern", [0], "latn").Build()));
 

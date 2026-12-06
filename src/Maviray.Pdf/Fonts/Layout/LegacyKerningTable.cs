@@ -4,7 +4,8 @@ namespace Maviray.Pdf.Fonts.Layout;
 /// The legacy <c>kern</c> table, Microsoft's version 0 (spec OT-01; P3.2 plan, ruling 12). Its subtables that are version
 /// 0, horizontal, neither minimums nor cross-stream, and of format 0 are read; the others are stepped over. A format-0
 /// subtable is stepped over by its length when that holds its pairs, and by its pairs' extent when the length is that
-/// extent modulo 65,536, since the 16-bit length overflows past 10,922 pairs; any other length is damage. The values of the
+/// extent modulo 65,536, since the 16-bit length overflows past 10,922 pairs; any other length is damage, but for a
+/// table's only subtable, whose length isn't checked. The values of the
 /// subtables read add up, in order, and a subtable with the override bit replaces its pairs' sums.
 /// </summary>
 internal sealed class LegacyKerningTable
@@ -79,9 +80,15 @@ internal sealed class LegacyKerningTable
             }
 
             // The length steps over a padded subtable, as fontTools reads it; an overflowed one, which past 10,922 pairs is
-            // the extent modulo 65,536, is stepped over by the pairs' extent (P3.3 plan, ruling 9).
+            // the extent modulo 65,536, is stepped over by the pairs' extent (P3.3 plan, ruling 9). A table's only subtable
+            // needs no stepping, and its length isn't checked, as fontTools doesn't check it: fonts such as Open Sans and
+            // Calibri set it wrong (the P3.3 review's finding 2).
             var extent = 14 + (6 * pairCount);
-            if (length >= extent)
+            if (count == 1)
+            {
+                position += extent;
+            }
+            else if (length >= extent)
             {
                 _ = table.Slice(position, length);
                 position += length;
