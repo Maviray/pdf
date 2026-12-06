@@ -80,3 +80,5 @@ The maintainer approved the plan on 2026-12-05. The branch `feature/108-font-fal
   - `PreparedParagraph.Missing`'s summary still speaks of the span's font;
   - the line-spacing document test can't catch a bug that takes the tallest font, because DejaVu's extent is smaller than Noto's. The test of a cluster across spans asserts nothing about the mark, and lacks the reverse case;
   - `TestFonts.DejaVuSans(string)` is unused.
+- **Pull request** [#113](https://github.com/Maviray/pdf/pull/113) into `develop`.
+  - **CI** run [47578741528](https://github.com/Maviray/pdf/actions/runs/47578741528), on `0e1edd1`, passed 2,479 of 2,479, and the text tests without ICU 330 of 330. Its seven gate files have the 0.5.0 SHA-256 values on Linux too.

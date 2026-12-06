@@ -180,6 +180,29 @@ public sealed class PdfDocumentWriterTests
     }
 
     /// <summary>Writes a document with a fixed ID and no compression, so every byte is predictable.</summary>
+    // A page's opacity states, named in order of first use on each page, and its transparency group (VG-03).
+    [Fact]
+    public void APageWithOpacityListsItsStatesAndHasAGroup()
+    {
+        var bytes = Write(document =>
+        {
+            foreach (var (fill, stroke) in new[] { (0.5, 1.0), (1.0, 0.25), (1.0, 1.0) })
+            {
+                var page = document.BeginPage(A4Width, A4Height);
+                page.Content.SaveState().SetOpacity(fill, stroke).SetFillColor(new RgbColor(1, 0, 0)).Rectangle(10, 10, 20, 20).Fill().RestoreState();
+                document.EndPage(page);
+            }
+        });
+
+        var pages = System.Text.RegularExpressions.Regex.Matches(System.Text.Encoding.Latin1.GetString(bytes), "/Type /Page /Parent [^\n]*").Select(page => page.Value).ToList();
+        Assert.Contains("/ExtGState <</GS1 <</Type /ExtGState /ca 0.5 /CA 1>>>>", pages[0], StringComparison.Ordinal);
+        Assert.Contains("/Group <</Type /Group /S /Transparency /CS /DeviceRGB>>", pages[0], StringComparison.Ordinal);
+        Assert.Contains("/ExtGState <</GS1 <</Type /ExtGState /ca 1 /CA 0.25>>>>", pages[1], StringComparison.Ordinal);
+        Assert.DoesNotContain("/ExtGState", pages[2], StringComparison.Ordinal);
+        Assert.DoesNotContain("/Group", pages[2], StringComparison.Ordinal);
+        Validation.Qpdf.Check(Validation.GeneratedFiles.Save(bytes));
+    }
+
     internal static byte[] Write(Action<PdfDocumentWriter> body, CompressionLevel compression = CompressionLevel.NoCompression)
     {
         var destination = new MemoryStream();

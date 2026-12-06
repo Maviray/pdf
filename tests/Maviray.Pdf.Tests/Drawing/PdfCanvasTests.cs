@@ -232,6 +232,27 @@ public sealed class PdfCanvasTests
         Qpdf.Check(GeneratedFiles.Save(bytes));
     }
 
+    // A fill under a translucent stroke is painted, then stroked, as two paints, so every viewer blends the stroke over
+    // the fill (VG-03). B paints them as one knockout group, which poppler and PDFium draw differently (P2.21 review).
+    // With an opaque stroke both give the same pixels, so B stays.
+    [Fact]
+    public void AFillUnderATranslucentStrokeIsPaintedFirst()
+    {
+        var path = new VectorPath([
+            new PathCommand(PathCommandKind.MoveTo, 0, 0),
+            new PathCommand(PathCommandKind.LineTo, 10, 0),
+            new PathCommand(PathCommandKind.LineTo, 10, 10),
+            new PathCommand(PathCommandKind.Close)]);
+        VectorShape Shape(double strokeOpacity) => new(path, Blue, 1, Red, 2, strokeOpacity, [], LineCap.Butt, LineJoin.Miter);
+
+        var translucent = Draw(canvas => canvas.DrawVector(new VectorDrawing(20, 20, 1, [Shape(0.5)]), 10, 10));
+        var opaque = Draw(canvas => canvas.DrawVector(new VectorDrawing(20, 20, 1, [Shape(1)]), 10, 10));
+
+        Assert.Contains("h\nf\n0 0 m\n10 0 l\n10 10 l\nh\nS\n", translucent, StringComparison.Ordinal);
+        Assert.DoesNotContain("\nB\n", translucent, StringComparison.Ordinal);
+        Assert.Contains("h\nB\n", opaque, StringComparison.Ordinal);
+    }
+
     /// <summary>One A4-sized page drawn by <paramref name="draw"/>, as the file's text.</summary>
     private static string Draw(Action<PdfCanvas> draw) => Latin1(PdfDocumentWriterTests.Write(document =>
     {
