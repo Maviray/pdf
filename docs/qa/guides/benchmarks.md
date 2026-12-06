@@ -25,7 +25,7 @@ dotnet run -c Release --project benchmarks/Maviray.Pdf.Benchmarks -- --filter "*
 dotnet run -c Release --project benchmarks/Maviray.Pdf.Benchmarks -- sizes
 ```
 
-- **The first** measures every scenario with both libraries: each scenario's mean time and allocated bytes. BenchmarkDotNet writes its reports to `BenchmarkDotNet.Artifacts/`, which git ignores.
+- **The first** measures every scenario with both libraries: each scenario's mean time and allocated bytes. BenchmarkDotNet runs them in its own process, and writes its reports to `BenchmarkDotNet.Artifacts/`, which git ignores.
 - **The second** passes BenchmarkDotNet's own arguments on; this one measures the library only.
 - **The third** prints each scenario's file size for both libraries.
 

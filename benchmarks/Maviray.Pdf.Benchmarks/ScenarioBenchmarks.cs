@@ -5,8 +5,10 @@ namespace Maviray.Pdf.Benchmarks;
 /// <summary>
 /// Each scenario built with the library, the baseline, and with PDFsharp/MigraDoc, for time and allocations (BM-02; P3.1
 /// plan, ruling 8). Each benchmark returns the document's bytes, so the work can't be optimised away. BenchmarkDotNet
-/// derives from the class, so it isn't sealed.
+/// derives from the class, so it isn't sealed. It runs in this process: BenchmarkDotNet's own build of the project fails
+/// to copy Maviray.Pdf.Fonts.Default.dll from the intermediate folder it sets.
 /// </summary>
+[InProcess]
 [MemoryDiagnoser]
 public class ScenarioBenchmarks
 {
