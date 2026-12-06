@@ -26,7 +26,10 @@ public sealed class LibraryScenarioTests
 
         Qpdf.Check(path);
         Assert.Equal(100, Pages(path));
-        Assert.Contains("Seite 100 von 100", PageText(path, 100), StringComparison.Ordinal);
+
+        // The running total through the last page is every paragraph's words (P3.1 review).
+        var words = Enumerable.Range(0, LibraryScenarios.ReportParagraphs).Sum(n => ScenarioText.Words(ScenarioText.Paragraph(n)));
+        Assert.Contains(string.Create(CultureInfo.InvariantCulture, $"Seite 100 von 100 · {words} Wörter"), PageText(path, 100), StringComparison.Ordinal);
     }
 
     [Fact]

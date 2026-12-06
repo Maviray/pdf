@@ -34,6 +34,18 @@ public sealed class MigraDocScenarioTests
         Assert.Equal(50, Pages(path));
     }
 
+    // The catalogue's PNGs go under the build output, the same files for every process, so runs don't pile them up in the
+    // temporary folder (P3.1 review).
+    [Fact]
+    public void TheCatalogueWritesItsImagesUnderTheBuildOutput()
+    {
+        MigraDocScenarios.Catalogue();
+
+        var temporary = Path.Combine(Path.GetTempPath(), "maviray-pdf-benchmarks", Environment.ProcessId.ToString(CultureInfo.InvariantCulture));
+        Assert.False(Directory.Exists(temporary), $"The catalogue wrote its images to {temporary}.");
+        Assert.Equal(10, Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "generated-images"), "catalogue-*.png").Length);
+    }
+
     // From 6.5.0, PDFsharp-MigraDoc is licensed AGPL-3.0-only, which this repository can't take (P3.1 plan, ruling 1).
     [Fact]
     public void PdfSharpStaysAtItsLastMitRelease()

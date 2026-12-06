@@ -108,7 +108,7 @@ public static class MigraDocScenarios
 
     /// <summary>
     /// The catalogue: 50 pages, each a 2 × 2 table of images with a caption under each, the 20 images in turn. MigraDoc
-    /// reads images from files, so the PNGs are written to a temporary folder once.
+    /// reads images from files, so the PNGs are written under the build output once.
     /// </summary>
     public static byte[] Catalogue() => Render(section =>
     {
@@ -205,10 +205,11 @@ public static class MigraDocScenarios
         footer.AddNumPagesField();
     }
 
-    // The JPEGs as committed, and the PNGs written once to a temporary folder of this process.
+    // The JPEGs as committed, and the PNGs in generated-images under the build output: one folder for every process, so
+    // runs don't pile them up, and a clean removes it. A PNG is written only when it is missing or differs.
     private static IReadOnlyList<string> WriteImages()
     {
-        var folder = Path.Combine(Path.GetTempPath(), "maviray-pdf-benchmarks", Environment.ProcessId.ToString(CultureInfo.InvariantCulture));
+        var folder = Path.Combine(AppContext.BaseDirectory, "generated-images");
         Directory.CreateDirectory(folder);
         var paths = new List<string>(20);
         for (var n = 1; n <= 10; n++)
@@ -219,7 +220,12 @@ public static class MigraDocScenarios
         for (var n = 1; n <= 10; n++)
         {
             var path = Path.Combine(folder, string.Create(CultureInfo.InvariantCulture, $"catalogue-{n:00}.png"));
-            File.WriteAllBytes(path, ScenarioImages.All[9 + n]);
+            var png = ScenarioImages.All[9 + n];
+            if (!File.Exists(path) || !File.ReadAllBytes(path).AsSpan().SequenceEqual(png))
+            {
+                File.WriteAllBytes(path, png);
+            }
+
             paths.Add(path);
         }
 

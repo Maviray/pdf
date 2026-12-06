@@ -11,7 +11,7 @@ The design document's four benchmark scenarios are built with the library and wi
 | `invoice` | One page: a header, two addresses, 12 items in a table, three totals and a footer | The same, the addresses in a table without borders |
 | `report` | 100 pages of justified German prose, each paragraph tallying its words, with `Seite n von N` and the running total of words in the footer | The same paragraphs, with the page fields only: MigraDoc has no tally. Its page count is its own |
 | `table` | 5,000 rows of five columns across pages, the header repeated | The same, with `HeadingFormat` |
-| `catalogue` | 50 pages of four images in a 2 × 2 grid, with captions. 20 distinct images, each placed 10 times | The same, as a table on each page. MigraDoc reads the PNGs from a temporary folder |
+| `catalogue` | 50 pages of four images in a 2 × 2 grid, with captions. 20 distinct images, each placed 10 times | The same, as a table on each page. MigraDoc reads the PNGs from `generated-images` in the build output |
 
 The images are 1200 × 900 pixels. Ten are JPEGs, committed with the script that made them, `benchmarks/Maviray.Pdf.Benchmarks/Images/make_jpegs.py`. Ten are PNGs, made in code. PDFsharp-MigraDoc stays at 6.2.4, its last MIT release: from 6.5.0 it is licensed AGPL-3.0, and a test fails if the version moves.
 
@@ -21,12 +21,13 @@ From the repository root, in Release, with nothing else running:
 
 ```bash
 dotnet run -c Release --project benchmarks/Maviray.Pdf.Benchmarks
-dotnet run -c Release --project benchmarks/Maviray.Pdf.Benchmarks -- --filter "*Maviray*"
+dotnet run -c Release --project benchmarks/Maviray.Pdf.Benchmarks -- --filter "*.Maviray"
 dotnet run -c Release --project benchmarks/Maviray.Pdf.Benchmarks -- sizes
 ```
 
-- **The first** measures every scenario with both libraries: each scenario's mean time and allocated bytes. BenchmarkDotNet runs them in its own process, and writes its reports to `BenchmarkDotNet.Artifacts/`, which git ignores.
-- **The second** passes BenchmarkDotNet's own arguments on; this one measures the library only.
+- **The first** measures every scenario with both libraries: each scenario's mean time and allocated bytes. It takes about 13 minutes. BenchmarkDotNet runs the benchmarks in this program's own process, in-process, because its separate build of the project fails. It writes its reports to `BenchmarkDotNet.Artifacts/`, which git ignores.
+- **The second** passes BenchmarkDotNet's own arguments on; this one measures the library only. `*Maviray*` would match the MigraDoc benchmarks too, whose namespace holds the name.
+- **Compare a full run only with a full run.** In-process, the benchmarks share one process and its garbage collector, so a filtered run's times aren't comparable to a full run's.
 - **The third** prints each scenario's file size for both libraries.
 
 A run's report goes to `docs/qa/reports/YYYY-MM-DD-benchmark-run.md`. It records:
