@@ -2,7 +2,7 @@
 
 A fully managed .NET library for generating PDF documents from C# code. You compose documents through a fluent layout API, and every layer is written in C#: the PDF writer, the font parser and subsetter, text layout, image handling and the layout engine.
 
-> **Status: early development.** The published version is [0.5.0](docs/releases/0.5.0/README.md). It adds content that knows the page it lands on. A component is a reusable block, and a page component is composed again for every page, from its number, the page count and whether it is the first or the last. `ShowWhen` shows content only on the pages a condition picks. `Tally` adds an amount to the page its content lands on, for a running subtotal such as an invoice's `Zwischensumme` and `Übertrag`. `Layers` stacks content over or under other content, such as a watermark or a background. [0.4.0](docs/releases/0.4.0/README.md) added JPEG and PNG images: `Image` draws a file's bytes or a file as wide as its space, fitted into a box or stretched to it, with transparency, and Exif orientations turned upright. The parsers of fonts, JPEGs and PNGs are fuzzed. [0.3.0](docs/releases/0.3.0/README.md) added tables, which [A first document](#a-first-document) shows: fixed and flexible columns, header and footer rows on every page, cells that span columns and rows, and rows that split across pages. `KeepTogether` and `RequireSpace` keep content on one page. [0.2.0](docs/releases/0.2.0/README.md) added PDF/A-2b and PDF/A-3b, attached files and e-invoices in the Factur-X / ZUGFeRD format, which [An e-invoice](#an-e-invoice) shows. [0.1.0](docs/releases/0.1.0/README.md), the first with a public API, brought the PDF writer, embedded TrueType fonts, text layout and the fluent layout API. Before 1.0, any release may change the API. The [design document](docs/design/Maviray.Pdf-Design-Document.md) is a draft (v0.10).
+> **Status: early development.** The published version is [0.6.0](docs/releases/0.6.0/README.md), which completes phase P2 of the roadmap. `Justify()` sets a paragraph flush at both edges, and a paragraph that breaks across pages keeps at least two lines on each side of the break. A style can name fallback families, for the characters its own family lacks. `Canvas` draws lines, rectangles, ellipses, arcs and paths, filled and stroked, with dashes, opacity and clipping. [Justified text, fallback fonts and a canvas](#justified-text-fallback-fonts-and-a-canvas) shows all three. In CI, poppler and PDFium render every page of the gate documents, and each render is compared with one approved before. [0.5.0](docs/releases/0.5.0/README.md) added content that knows the page it lands on: components, conditions on the page, tallies for a running subtotal such as an invoice's `Zwischensumme` and `Übertrag`, and layers for a watermark or a background. [0.4.0](docs/releases/0.4.0/README.md) added JPEG and PNG images: `Image` draws a file's bytes or a file as wide as its space, fitted into a box or stretched to it, with transparency, and Exif orientations turned upright. The parsers of fonts, JPEGs and PNGs are fuzzed. [0.3.0](docs/releases/0.3.0/README.md) added tables, which [A first document](#a-first-document) shows: fixed and flexible columns, header and footer rows on every page, cells that span columns and rows, and rows that split across pages. `KeepTogether` and `RequireSpace` keep content on one page. [0.2.0](docs/releases/0.2.0/README.md) added PDF/A-2b and PDF/A-3b, attached files and e-invoices in the Factur-X / ZUGFeRD format, which [An e-invoice](#an-e-invoice) shows. [0.1.0](docs/releases/0.1.0/README.md), the first with a public API, brought the PDF writer, embedded TrueType fonts, text layout and the fluent layout API. Before 1.0, any release may change the API. The [design document](docs/design/Maviray.Pdf-Design-Document.md) is a draft (v0.12).
 
 ## Why fully managed
 
@@ -27,15 +27,15 @@ Version 1 targets data-driven business documents in European languages: invoices
 **Not in v1:**
 
 - HTML or CSS conversion.
-- Reading, editing, merging or splitting existing PDFs.
-- Rendering PDFs to images.
+- Reading, editing, merging or splitting existing PDFs. They follow v1, in a package of their own (P6).
+- Rendering existing PDFs to images. Writing a document built with the library as images, SVG or XPS follows v1, in a package of its own (P6).
 - Right-to-left and complex scripts (Arabic, Hebrew, Indic).
 - Form fields and digital signatures.
 - A visual designer.
 
 ## Planned API
 
-This is the v1 API as the design document (draft v0.10) describes it. Release 0.5.0 has pages, containers, text, fonts, tables, keep-together, images, PDF/A and e-invoices, which is all the example below uses, and components, page conditions, tallies and layers besides.
+This is the v1 API as the design document (draft v0.12) describes it. Release 0.6.0 has pages, containers, text, fonts, tables, keep-together, images, PDF/A and e-invoices, which is all the example below uses, and components, page conditions, tallies, layers, justified text, font fallback and the vector canvas besides.
 
 ```csharp
 FontRegistry.Default.Register("Inter", File.OpenRead("Inter-Regular.ttf"));
@@ -110,18 +110,19 @@ The [design document](docs/design/Maviray.Pdf-Design-Document.md) covers the det
 | P0 · Foundations | PDF object model, streaming writer, content-stream builder, text in the standard 14 fonts; solution layout and CI |
 | P1 · MVP layout | Fluent API, pages with header and footer, core containers, rich text across pages, TrueType subsetting, page numbers |
 | P2 · Business documents | Tables, images, keep-together rules, components, font fallback, justified text, vector canvas, PDF/A-2b and PDF/A-3b with embedded e-invoice XML (ZUGFeRD, Factur-X) |
-| P3 · Typography and navigation | Kerning, ligatures, hyphenation, OpenType CFF fonts, links, bookmarks, table of contents |
-| P4 · Output and colour | Cross-reference streams and object streams, ICC profiles from images, CMYK colour |
-| P5 · Advanced | Tagged PDF and PDF/UA, AES-256 encryption, SVG subset, right-to-left and complex scripts |
+| P3 · Typography, navigation and layout | Kerning, ligatures, hyphenation, OpenType CFF fonts, links, bookmarks, table of contents; transformations, multi-column and inline flow, rounded corners and shadows, paragraph spacing and indent, subscript and superscript, system fonts |
+| P4 · Output and colour | Cross-reference streams and object streams, ICC profiles from images, CMYK colour, images downsampled to a target resolution, WebP, GIF, BMP and TIFF |
+| P5 · Advanced | Tagged PDF and PDF/UA, AES-256 encryption, SVG subset, right-to-left and complex scripts, colour fonts and emoji |
+| P6 · Existing documents and other outputs | Reading, merging, overlaying and encrypting existing PDFs; pages written as PNG, SVG and XPS |
 
-Each phase ends at a gate with a testable criterion; the design document lists them. Phases have no dates yet. P2 ships in several releases: 0.2.0 brought PDF/A-2b and PDF/A-3b with embedded e-invoice XML, 0.3.0 tables and keep-together, 0.4.0 JPEG and PNG images, with the parsers fuzzed, and 0.5.0 components, page conditions, tallies and layers.
+Each phase ends at a gate with a testable criterion; the design document lists them. Phases have no dates yet. P2 shipped in five releases: 0.2.0 brought PDF/A-2b and PDF/A-3b with embedded e-invoice XML, 0.3.0 tables and keep-together, 0.4.0 JPEG and PNG images, with the parsers fuzzed, 0.5.0 components, page conditions, tallies and layers, and 0.6.0 justified text, widow and orphan control, font fallback, the vector canvas and the rendering checks. P3 ships in several releases too.
 
 ## Dependency policy
 
 - **The core package ships with nothing else.** It references no NuGet packages and no native libraries, and makes no P/Invoke calls.
 - **Trimming and Native AOT stay safe.** No runtime reflection and no dynamic code generation.
 - **Tooling is allowed, because it never ships.** Test, benchmark and fuzzing tools are fine in test projects.
-- **External validators check our output in CI.** These are qpdf and poppler (`pdftoppm`, `pdftotext`, `pdffonts`), fontTools for the font parser, veraPDF for PDF/A, and Mustang for e-invoices.
+- **External validators check our output in CI.** These are qpdf, poppler (`pdftoppm`, `pdftotext`, `pdffonts`) and PDFium through pypdfium2, fontTools for the font parser, Pillow for the images, veraPDF for PDF/A, and Mustang for e-invoices. poppler and PDFium render every page of the gate documents, and each render is compared with one approved before.
 - **Optional features go in add-on packages,** such as `Maviray.Pdf.Fonts.System` for system font discovery. This keeps the core small.
 
 ## Getting started
@@ -210,6 +211,52 @@ The library attaches the XML as `factur-x.xml`, names its profile in the metadat
 
 For PDF/A without an e-invoice, set `Conformance(PdfConformance.PdfA2b)` or `PdfA3b` in `document.Settings`. `document.Attachment` attaches other files.
 
+### Justified text, fallback fonts and a canvas
+
+This method writes a page of terms, with the same two packages:
+- **`Justify()`** fills a paragraph's lines to both edges, but for its last line. A paragraph that breaks across pages keeps at least two lines on each side of the break, which `Orphans` and `Widows` change.
+- **`FontFamily`** can name fallback families. Noto Sans lacks ✓, ✗ and ≤, so they come from the first fallback that has them. The method is given the path of such a font, such as DejaVu Sans, and registers both families in a registry of the document's own.
+- **`Canvas`** draws lines, rectangles, ellipses, arcs and paths in a box of a fixed size, filled and stroked, with dashes, opacity and clipping.
+
+```csharp
+static void SaveTerms(string path, string symbolFontPath)
+{
+    var fonts = new FontRegistry().RegisterNotoSans().Register("DejaVu Sans", symbolFontPath);
+
+    Document.Create(document =>
+    {
+        document.Settings(settings => settings.Fonts(fonts));
+        document.Page(page =>
+        {
+            page.Size(PageSize.A4);
+            page.Margin(20, Unit.Millimetre);
+            page.DefaultTextStyle(style => style.FontFamily("Noto Sans", "DejaVu Sans").FontSize(10));
+
+            page.Content().Column(column =>
+            {
+                column.Spacing(12);
+                column.Item().Text(text =>
+                {
+                    text.Justify();
+                    text.Span("The contractor performs the agreed services with due care and to the state of the art. "
+                        + "Changes to their scope must be agreed in writing, and are invoiced separately. "
+                        + "Invoices are due within thirty days of receipt, without deduction.");
+                });
+                column.Item().Text("Delivery ✓, installation ✗, payment ≤ 30 days");
+                column.Item().Canvas(160, 60, canvas =>
+                {
+                    canvas.Rectangle(0.5, 0.5, 159, 59, cornerRadius: 6)
+                        .Fill(Color.FromHex("#EEF2F7"))
+                        .Stroke(Color.FromHex("#3366AA"));
+                    canvas.Line(12, 40, 148, 40).Stroke(Color.Black, 0.5).Dash(3, 2);
+                    canvas.Ellipse(112, 6, 36, 36).Fill(Color.FromHex("#CC3333"), opacity: 0.6);
+                });
+            });
+        });
+    }).Save(path);
+}
+```
+
 ## Repository layout
 
 | Path | Contents |
@@ -217,8 +264,8 @@ For PDF/A without an e-invoice, set `Conformance(PdfConformance.PdfA2b)` or `Pdf
 | `src/Maviray.Pdf/` | The library |
 | `src/Maviray.Pdf.Fonts.Default/` | The default fonts package: Noto Sans and `RegisterNotoSans()` |
 | `tests/Maviray.Pdf.Tests/` | Its tests |
-| `docs/` | The design document (draft v0.10), the release records, the QA material, and how versions and packages work |
-| `.github/` | The build check for pull requests, package publishing, and the action that installs veraPDF and Mustang |
+| `docs/` | The design document (draft v0.12), the release records, the QA material, and how versions and packages work |
+| `.github/` | The build check for pull requests, package publishing, the fuzzing of the parsers, and the actions that install the validators |
 | `GitVersion.yml` | The version rules |
 | `global.json`, `nuget.config`, `Directory.Packages.props` | The SDK version, the package source and the package versions |
 | `CONTRIBUTING.md` | How to report issues and contribute |
