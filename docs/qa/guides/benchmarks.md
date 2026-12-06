@@ -35,7 +35,7 @@ A run's report goes to `docs/qa/reports/YYYY-MM-DD-benchmark-run.md`. It records
 - each scenario's time, allocations and size for both libraries;
 - where MigraDoc's scenario differs from the library's.
 
-**Timings are compared only on one machine.** A different machine, or another load on it, changes them. So a new machine starts with a baseline of its own. The baseline and the targets of P3's gate come from the maintainer's development machine.
+**Timings are compared only on one machine.** A different machine, or another load on it, changes them. So a new machine starts with a baseline of its own. The baseline and the targets of P3's gate come from the maintainer's development machine: the [baseline](../reports/2026-12-06-benchmark-run.md) on 0.6.0's engine, and the [run after shaping](../reports/2026-12-06-benchmark-run-after-shaping.md), which P3's targets in the design document come from. Measure what a change costs with both runs in one session, as the second report does.
 
 ## The allocation guard
 
