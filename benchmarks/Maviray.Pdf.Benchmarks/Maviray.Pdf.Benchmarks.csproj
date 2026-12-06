@@ -7,6 +7,12 @@
   -->
 
   <ItemGroup>
+    <PackageReference Include="PDFsharp-MigraDoc" />
+    <!-- Pinned above PDFsharp-MigraDoc's own, which has advisories (see Directory.Packages.props). -->
+    <PackageReference Include="System.Security.Cryptography.Pkcs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\Maviray.Pdf\Maviray.Pdf.csproj" />
     <ProjectReference Include="..\..\src\Maviray.Pdf.Fonts.Default\Maviray.Pdf.Fonts.Default.csproj" />
   </ItemGroup>
@@ -14,6 +20,8 @@
   <ItemGroup>
     <!-- The catalogue's JPEGs, which make_jpegs.py made. -->
     <None Update="Images\*.jpg" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Noto Sans, for PDFsharp's font resolver, from the default fonts package's sources. -->
+    <None Include="..\..\src\Maviray.Pdf.Fonts.Default\Fonts\*.ttf" Link="Fonts\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
