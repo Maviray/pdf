@@ -1,4 +1,6 @@
 using System.Runtime.CompilerServices;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace Maviray.Pdf.Benchmarks.Tests;
 
@@ -129,11 +131,13 @@ public sealed class AllocationGuardTests
         return made!;
     }
 
+    // Named by the content's SHA-256, so every run writes the same files: string.GetHashCode differs from run to run.
     private static string Write(string json, [CallerMemberName] string name = "")
     {
         var folder = Path.Combine(AppContext.BaseDirectory, "generated", nameof(AllocationGuardTests));
         Directory.CreateDirectory(folder);
-        var path = Path.Combine(folder, $"{name}-{Math.Abs(json.GetHashCode(StringComparison.Ordinal))}.json");
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(json)), 0, 4);
+        var path = Path.Combine(folder, $"{name}-{hash}.json");
         File.WriteAllText(path, json);
         return path;
     }
