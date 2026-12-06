@@ -125,3 +125,6 @@ The maintainer approved the plan on 2026-12-06. The branch `feature/110-renderin
   - `Pdfium` checks for pypdfium2 but not Pillow, which `render` needs too;
   - `RenderComparison.Compare` has no summary, `Renders` builds a PPM header that `PpmImage.ToBytes` already writes, and `RendersTests` qualifies `Regex` and `CultureInfo` in place.
 - **The records** (this commit): this log, the plan, the release index, and the amendments to VR-01, VR-02, VR-03 and the spec's Risks.
+- **Pull request** [#116](https://github.com/Maviray/pdf/pull/116) into `develop`.
+  - **CI** run [47618161573](https://github.com/Maviray/pdf/actions/runs/47618161573), on `b6a06c9`, compared every page. It passed 2,555 of 2,555, and the text tests without ICU 330 of 330.
+  - **Its seven gate files** have the 0.5.0 SHA-256 values on Linux too, and it left no render.
