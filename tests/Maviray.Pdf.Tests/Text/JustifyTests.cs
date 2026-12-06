@@ -52,6 +52,21 @@ public sealed class JustifyTests
         Assert.Equal(30, first[6].X, 9);
     }
 
+    // TX-02, amended in P2.23: a widened U+00A0 keeps its glyph but copies out as U+0020, because PDFium copies a wide
+    // gap beside anything but U+0020 with a space of its own. A U+00A0 that isn't widened keeps its code point.
+    [Fact]
+    public void AWidenedNoBreakSpaceCopiesAsASpace()
+    {
+        var widened = Glyphs(Fill("aa" + Nbsp + "bb" + NarrowNbsp + "cc dd", 40), 0);
+        var left = Glyphs(Fill("aa" + Nbsp + "bb" + NarrowNbsp + "cc dd", 40, TextAlignment.Left), 0);
+
+        Assert.Equal(0x0020, widened[2].CodePoint);
+        Assert.Equal(left[2].GlyphId, widened[2].GlyphId);
+        Assert.Equal(0x00A0, left[2].CodePoint);
+        Assert.Equal(0x202F, widened[5].CodePoint);
+        Assert.Equal(0x00A0, Glyphs(Fill("aa bb cc dd" + Nbsp + "ee", 40), 1)[2].CodePoint);
+    }
+
     [Fact]
     public void LeadingSpacesKeepTheirWidth()
     {

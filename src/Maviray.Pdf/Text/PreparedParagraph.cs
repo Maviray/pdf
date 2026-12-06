@@ -409,13 +409,21 @@ internal sealed class PreparedParagraph
                 for (var g = _glyphStarts[c]; g < _glyphStarts[c + 1]; g++)
                 {
                     var extra = g == lastGlyph && k != lastDrawn ? _clusterSpacing[k] : 0;
+                    var codePoint = _glyphs[g].CodePoint;
                     if (g == lastGlyph && _stretchable[k] && k > firstWord && k < lastWord)
                     {
                         extra += share;
                         shared = share;
+
+                        // TX-02, amended in P2.23: a widened U+00A0 keeps its glyph but copies out as U+0020. PDFium
+                        // copies a wide gap beside anything but U+0020 with a space of its own, so it would copy twice.
+                        if (share > 0 && codePoint == NoBreakSpace)
+                        {
+                            codePoint = Space;
+                        }
                     }
 
-                    AddGlyph(_codePointSpans[c], _codePointFonts[c], new PositionedGlyph(_glyphs[g].GlyphId, _glyphs[g].CodePoint, x, extra));
+                    AddGlyph(_codePointSpans[c], _codePointFonts[c], new PositionedGlyph(_glyphs[g].GlyphId, codePoint, x, extra));
                     clusterEnd = x + _glyphs[g].Advance;
                     x = clusterEnd + extra;
                 }

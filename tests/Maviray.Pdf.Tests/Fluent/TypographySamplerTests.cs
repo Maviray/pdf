@@ -126,6 +126,10 @@ public sealed class TypographySamplerTests
         CheckCases(pages);
         CheckFallbackSpacing(Poppler.Words(path, 2));
 
+        // What Chrome's viewer copies. PDFium generates a space beside a wide gap whose neighbour isn't U+0020, so a
+        // widened U+00A0 that copied as itself would copy as two spaces (P2.23 plan, Task 6).
+        CheckPdfiumCopy(Pdfium.Text(path, 1), firstPage);
+
         // Its renders against the approved ones (VR-01).
         Renders.Check(path, "typography-sampler", Renderer.Poppler, Renderer.Pdfium);
     }
@@ -218,6 +222,15 @@ public sealed class TypographySamplerTests
         Assert.All(lineOf, line => Assert.True(line > 0, "A fallback word isn't on a line's baseline."));
         // The running text's lines 4 and 7 have no fallback glyph: line 4's U+4E2D draws from Noto Sans, as its empty box.
         Assert.Equal([1, 2, 3, 5, 6], lineOf.Where(line => line <= 7).Distinct().Order());
+    }
+
+    private static void CheckPdfiumCopy(string text, List<string> words)
+    {
+        Assert.Equal(words, Words(text));
+        var doubled = text.Split('\n').Select(line => line.Trim()).Where(line => Regex.IsMatch(line, @"\s\s")).ToList();
+        Assert.True(
+            doubled.Count == 0,
+            "PDFium copies two spaces in a row on page 1: " + string.Join(" | ", doubled.Select(line => string.Concat(line.Select(c => char.IsWhiteSpace(c) && c != ' ' ? $"<U+{(int)c:X4}>" : c.ToString())))));
     }
 
     private static string[] Words(string text) => text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
