@@ -18,7 +18,16 @@ Before the release:
 - **Done, 2026-12-06:** `main` is merged into `release/v0.6.0` with the strategy `ours`, because the 0.5.0 release and its back-merge were squash-merged. The tree is unchanged.
 - **Done, 2026-12-06:** the README's "Getting started" shows justified text, fallback fonts and a canvas, compiled in `ReadmeExampleTests` as the first example is (GT-03).
 - **Done, 2026-12-06:** the README's status says that 0.6.0 completes P2, and its roadmap and non-goals follow the design document's draft v0.12. `CONTRIBUTING.md` names pypdfium2 among the validators to install.
-- **Not run yet:** the [viewer check](../../qa/checklists/viewer-check.md), on every gate document, the typography and canvas samplers among them. It is the last part of P2's gate (GT-02). The 0.5.0 check is still owed, and a 0.6.0 run covers every 0.5.0 file that kept its hash.
+- **Not run yet:** the [viewer check](../../qa/checklists/viewer-check.md), on every gate document, the typography and canvas samplers among them. It is the last part of P2's gate (GT-02). The 0.5.0 check is still owed. The files to check are those of CI run [47638396766](https://github.com/Maviray/pdf/actions/runs/47638396766), on `3e21915`, which passed 2,560 of 2,560 tests, and the text tests without ICU 331 of 331. The writer is deterministic, so a later run whose files have these SHA-256 values covers 0.6.0. The first seven are 0.5.0's values, unchanged, so the same run covers 0.5.0 too:
+  - `HelloWorldPassesEveryValidator.pdf`: `78781de50b2d642e193bc2f7137289bd9456b8f8e390c81232db93ee71da8ccd`
+  - `FontsGatePassesEveryValidator.pdf`: `90b7fac59e9cb4e9bb8c72fc2dc8d4d3fd1e3bc53c7ca19d8c7290b4e8ad7d4f`
+  - `TextGatePassesEveryCheck.pdf`: `58c1f7f4b82760c92aeda6cd3513fa64e4f7d8ca7a95ca17cabbd0fb3577c4c9`
+  - `InvoiceGatePassesEveryCheck.pdf`: `25c3d2ce92a107cde2f1707e8d22e01f6e969b2d8b4326ce8b48abf188ee9733`
+  - `EInvoiceGatePassesEveryCheck.pdf`: `930f0d7e18b1a7d92ddaf614a1a157e978ceb4ffb9c74be7125bdd472a661290`
+  - the image sampler, `EachImageRendersAsPillowReadsIt.pdf`: `a9d5ee43bee7abe5c690b77a45a506c9fe34a98c6b341b42aa077a030d33c9e7`
+  - the composition sampler, `TheCompositionSamplerPassesItsChecks.pdf`: `061ee31c9bd732c4aacbd3f4f6728b8a411f5f0fb2829119ea46e7942783395a`
+  - the typography sampler, `TheTypographySamplerPassesItsChecks.pdf`: `a3cc5705e0822fac8f447a7cfbf56beaa4e7a28d70f9c2ef177e82c5538504e6`
+  - the canvas sampler, `TheCanvasSamplerPassesItsChecks.pdf`: `f272e754181688dbb11834fdc3f0162fd2a779be0a0d6350b9f55087f9d06458`
 
 ## Layout
 
