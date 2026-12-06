@@ -1,6 +1,6 @@
 # P3 Kerning, ligatures and benchmarks: design
 
-**Status:** draft, 2026-12-06. Release 0.7.0. The first spec for phase P3 of the [design document](../../../design/Maviray.Pdf-Design-Document.md), which this spec amends to draft v0.13. It builds on:
+**Status:** approved, 2026-12-06, in [#120](https://github.com/Maviray/pdf/pull/120). Release 0.7.0. The first spec for phase P3 of the [design document](../../../design/Maviray.Pdf-Design-Document.md), which this spec amends to draft v0.13. It builds on:
 - the [P1 text spec](../../0.1.0/specs/2026-11-23-p1-text-design.md);
 - the [P1 fonts spec](../../0.1.0/specs/2026-11-20-p1-fonts-design.md);
 - the [P2 text, canvas and rendering spec](../../0.6.0/specs/2026-12-05-p2-text-canvas-rendering-design.md).
