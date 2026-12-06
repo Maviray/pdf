@@ -17,7 +17,6 @@ Before the release:
 
 - The [viewer check](../../qa/checklists/viewer-check.md) is run on every gate document, the typography and canvas samplers among them. It is the last part of P2's gate (GT-02). The 0.5.0 check is still owed, and a 0.6.0 run covers every 0.5.0 file that kept its hash.
 - The README's "Getting started" gains short examples of justified text, fallback and a canvas, compiled in `ReadmeExampleTests` as the first example is (GT-03). The README changes on the release branch only.
-- PDFium, Chrome's engine, copies a widened U+00A0 with a space it generates after it, so the typography sampler's page 1 would fail the viewer check in Chrome. The maintainer decides the fix, a change to TX-02 or a recorded viewer difference, before the check runs ([P2.23's log](execution-logs/2026-12-06-issue-111-p2-gate.md)).
 - `main` is merged into `release/v0.6.0` before its pull request is opened, unless `main` is an ancestor of `develop` by then, because the 0.5.0 release and its back-merge were squash-merged.
 
 ## Layout
