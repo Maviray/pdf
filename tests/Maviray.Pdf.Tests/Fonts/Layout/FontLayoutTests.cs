@@ -225,5 +225,18 @@ public sealed class FontLayoutTests
         Assert.Equal((-80, 0), layout.PairKerning(A, A));
     }
 
+    // The P3.5 review's Critical 1: a GDEF whose glyph classes are format 1 with no glyph, from glyph 5, is valid, and
+    // reads; its array of classes once threw ArgumentException, which no reader of the font may.
+    [Fact]
+    public void AnEmptyGlyphClassDefinitionReads()
+    {
+        var gdef = TestLayoutBytes.Words(1, 0, 12, 0, 0, 0, 1, 5, 0);
+
+        var layout = Load(new TestFontBuilder().Table("GDEF", gdef).Table("GPOS", Gpos)).Layout;
+
+        Assert.Empty(layout.IgnoredTables);
+        Assert.Equal(0, layout.GlyphDefinitions!.GlyphClass(A));
+    }
+
     private static TrueTypeFont Load(TestFontBuilder builder) => TrueTypeFont.Load(builder.Build());
 }

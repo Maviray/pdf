@@ -72,5 +72,34 @@ public sealed class ClassDefinitionTableTests
         }
     }
 
+    public static TheoryData<string, byte[]> Definitions => new()
+    {
+        { "format 1, empty, from glyph 5", TestLayoutBytes.ClassDefinition(5) },
+        { "format 1, to glyph 65,535", TestLayoutBytes.ClassDefinition(65_533, 1, 2, 3) },
+        { "format 1", TestLayoutBytes.ClassDefinition(10, 1, 0, 2) },
+        { "format 2, empty", TestLayoutBytes.ClassRanges() },
+        { "format 2, to glyph 65,535", TestLayoutBytes.ClassRanges((4, 9, 1), (65_530, 65_535, 2)) },
+    };
+
+    // P3.5 plan, Task 6a, and its review's Critical 1: the array a hot path reads gives every glyph the class ClassOf
+    // gives it, 0 past its end, whatever the definition holds, an empty one too.
+    [Theory]
+    [MemberData(nameof(Definitions))]
+    public void ToArrayGivesEachGlyphItsClass(string name, byte[] bytes)
+    {
+        var definition = Read(bytes);
+
+        var classes = definition.ToArray();
+
+        for (var glyph = 0; glyph <= ushort.MaxValue; glyph++)
+        {
+            var expected = definition.ClassOf((ushort)glyph);
+            Assert.True(expected == (glyph < classes.Length ? classes[glyph] : 0), $"{name}: glyph {glyph}");
+        }
+    }
+
+    [Fact]
+    public void TheEmptyDefinitionsArrayIsEmpty() => Assert.Empty(ClassDefinitionTable.Empty.ToArray());
+
     private static ClassDefinitionTable Read(byte[] bytes) => ClassDefinitionTable.Read(new FontTableReader(bytes, "GPOS"), 0);
 }

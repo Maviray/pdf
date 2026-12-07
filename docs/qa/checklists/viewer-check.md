@@ -263,7 +263,7 @@ Two A5 pages in portrait, white, in Noto Sans at 12 pt, inside a margin of 36 pt
   - **`Turkish`,** in bold, then `fiyat fırın`. The `i` of `fiyat` keeps its dot, and the `ı` of `fırın` has none.
 - **Page 2:**
   - **`Justified`,** in bold, then a paragraph about 8.8 cm wide. Its lines reach both of its edges, but for the last, `zu Lieferung und Zahlung.`
-  - **`A narrow column, 60 pt wide`,** then `Schifffahrtsgesellschaft` cut over three lines, about 2.1 cm wide. The cut never splits the `ff` of `Schifffahrt`.
+  - **`A narrow column, 30 pt wide`,** then `Schifffahrtsgesellschaft` cut over five lines, about 1.1 cm wide: `Schi`, `fffah`, `rtsge`, `sells` and `chaft`. A cut after the first `f` would fall inside the `ff` ligature, so the first line ends before it.
 - **What to look out for:** no character shows as an empty box or a question mark, and no two letters overlap.
 
 ## Viewers

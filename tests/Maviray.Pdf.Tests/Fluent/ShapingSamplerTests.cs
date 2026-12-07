@@ -10,8 +10,9 @@ namespace Maviray.Pdf.Tests.Fluent;
 //   AVATAR both ways, to measure. It forms fi, fl, ff, ffi and ffl, in regular and bold, and none where none may form:
 //   across a soft hyphen, U+200C and a span change, with letter spacing, and with Ligatures(false). Then Turkish fiyat,
 //   whose fi keeps the dot on its i, and f\u0131r\u0131n, where Noto Sans has no ligature.
-// - Page 2 justifies a paragraph full of kerned pairs and ligatures, 250 pt wide, and cuts a word in a column 60 pt
-//   wide, where the cut can't fall inside its ff.
+// - Page 2 justifies a paragraph full of kerned pairs and ligatures, 250 pt wide, and cuts a word in a column 30 pt
+//   wide, where a cut after its first f would fall inside its ff ligature, so it falls before it (the P3.5 review's
+//   Important 1).
 public sealed class ShapingSamplerTests
 {
     private const double Left = 36;
@@ -23,7 +24,7 @@ public sealed class ShapingSamplerTests
     private const string KerningLine = "AV To Ty Wa LT \u0422\u0410 \u0422\u0443 \u03A4\u03B1 \u03A4\u03BF";
     private const string LigatureLine = "fi fl ff ffi ffl office waffle fluffy";
     private const string Turkish = "fiyat f\u0131r\u0131n";
-    private const string NarrowLabel = "A narrow column, 60 pt wide";
+    private const string NarrowLabel = "A narrow column, 30 pt wide";
     private const string NarrowWord = "Schifffahrtsgesellschaft";
 
     private const string Justified =
@@ -98,6 +99,10 @@ public sealed class ShapingSamplerTests
         var pieces = words[expected.Count..];
         Assert.True(pieces.Length >= 2, $"The narrow word is in {pieces.Length} pieces.");
         Assert.Equal(NarrowWord, string.Concat(pieces));
+
+        // The column would cut Schif|f, inside the ff ligature, so the cut falls before it (KL-02; the P3.5 review's
+        // Important 1).
+        Assert.Equal("Schi", pieces[0]);
     }
 
     private static List<string> PageOneWords() =>
@@ -166,7 +171,7 @@ public sealed class ShapingSamplerTests
                 Heading(column, "Justified");
                 column.Item().Width(250).Text(text => text.Justify().Span(Justified));
                 column.Item().PaddingTop(12).Text(NarrowLabel);
-                column.Item().Width(60).Text(NarrowWord);
+                column.Item().Width(30).Text(NarrowWord);
             });
         });
     });

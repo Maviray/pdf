@@ -93,7 +93,13 @@ internal sealed class ClassDefinitionTable
     {
         if (_rangeStarts.Length == 0)
         {
-            var classes = new ushort[_classes.Length == 0 ? 0 : _startGlyph + _classes.Length];
+            // A format 1 definition of no glyph is valid wherever it starts, and names none (the P3.5 review's Critical 1).
+            if (_classes.Length == 0)
+            {
+                return [];
+            }
+
+            var classes = new ushort[_startGlyph + _classes.Length];
             _classes.CopyTo(classes, _startGlyph);
             return classes;
         }
