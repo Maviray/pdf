@@ -15,7 +15,8 @@ internal sealed class SectionNode(string name) : Node
     /// <exception cref="ArgumentException">Another section outside a page component has the name.</exception>
     public override Element Build(BuildContext context)
     {
-        var claimed = context.Sections?.Claim(name, context.Owner) ?? true;
+        // A page component's composition claims each name once too: a second section of it there is a duplicate.
+        var claimed = (context.Sections?.Claim(name, context.Owner) ?? true) && (context.Composed?.Add(name) ?? true);
         if (!claimed && context.Owner is null)
         {
             throw new ArgumentException($"Two sections are named '{name}': a section's name can be used once in a document.");

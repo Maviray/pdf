@@ -67,7 +67,14 @@ public sealed class SpanLinkDocumentTests
             });
         }));
 
-        Assert.Equal([1, 2], PdfNavigation.Links(path).Select(link => link.Page).Distinct());
+        var links = PdfNavigation.Links(path);
+        Assert.Equal([1, 2], links.Select(link => link.Page).Distinct());
+
+        // Each page's words lie in that page's areas (P3.6 review, minor 5).
+        foreach (var page in new[] { 1, 2 })
+        {
+            Assert.All(Poppler.Words(path, page), word => Assert.Single(links, link => link.Page == page && Covers(link, word)));
+        }
     }
 
     [Fact]

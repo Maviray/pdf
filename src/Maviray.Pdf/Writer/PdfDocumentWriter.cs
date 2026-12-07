@@ -202,7 +202,25 @@ internal sealed class PdfDocumentWriter : IDisposable
             catalogDictionary.Set(new PdfName("OutputIntents"), new PdfArray(_file.Write(OutputIntent(profile))));
         }
 
-        AttachmentWriter.Write(_file, _options.Attachments, information.CreationDate, catalogDictionary, Destinations());
+        // The catalog's /Names holds the named destinations (LK-04), then the attachments' tree (E-05), and comes before
+        // /AF, so a file without destinations is written as before (P3.6 plan, ruling 8; review, minor 4).
+        var names = new PdfDictionary();
+        if (Destinations() is { } destinations)
+        {
+            names.Set(new PdfName("Dests"), destinations);
+        }
+
+        var associated = AttachmentWriter.Write(_file, _options.Attachments, information.CreationDate, names);
+        if (names.Count > 0)
+        {
+            catalogDictionary.Set(new PdfName("Names"), names);
+        }
+
+        if (associated is not null)
+        {
+            catalogDictionary.Set(new PdfName("AF"), associated);
+        }
+
         if (_options.Language is { } language)
         {
             catalogDictionary.Set(new PdfName("Lang"), PdfString.FromText(language));

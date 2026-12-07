@@ -31,8 +31,9 @@ public sealed class Document
     /// <exception cref="InvalidOperationException">The document has no page sets, a builder was misused, or the document
     /// holds what the standard it conforms to forbids: see <see cref="SettingsBuilder.Conformance"/>.</exception>
     /// <exception cref="ArgumentException">Two sections have one name.</exception>
-    /// <exception cref="LayoutException">Content can't be laid out, or a character isn't in its font and the document
-    /// conforms to PDF/A. Whatever was written before stays in the stream.</exception>
+    /// <exception cref="LayoutException">Content can't be laid out, a character isn't in its font and the document
+    /// conforms to PDF/A, a link is drawn to a name no drawn section has, or a page component's section takes a name another
+    /// section has. Whatever was written before stays in the stream.</exception>
     /// <exception cref="InvalidDataException">A font is damaged, or an image the compose callback reads. Whatever was
     /// written before stays in the stream.</exception>
     /// <exception cref="NotSupportedException">The compose callback reads an image the library can't draw.</exception>
@@ -51,8 +52,9 @@ public sealed class Document
     /// <exception cref="ArgumentException"><paramref name="path"/> is null or empty, or two sections have one name.</exception>
     /// <exception cref="InvalidOperationException">The document has no page sets, a builder was misused, or the document
     /// holds what the standard it conforms to forbids: see <see cref="SettingsBuilder.Conformance"/>.</exception>
-    /// <exception cref="LayoutException">Content can't be laid out, or a character isn't in its font and the document
-    /// conforms to PDF/A.</exception>
+    /// <exception cref="LayoutException">Content can't be laid out, a character isn't in its font and the document
+    /// conforms to PDF/A, a link is drawn to a name no drawn section has, or a page component's section takes a name another
+    /// section has.</exception>
     /// <exception cref="InvalidDataException">A font is damaged, or an image the compose callback reads.</exception>
     /// <exception cref="NotSupportedException">The compose callback reads an image the library can't draw.</exception>
     /// <exception cref="IOException">The file can't be written or moved.</exception>
@@ -81,8 +83,9 @@ public sealed class Document
     /// <exception cref="InvalidOperationException">The document has no page sets, a builder was misused, or the document
     /// holds what the standard it conforms to forbids: see <see cref="SettingsBuilder.Conformance"/>.</exception>
     /// <exception cref="ArgumentException">Two sections have one name.</exception>
-    /// <exception cref="LayoutException">Content can't be laid out, or a character isn't in its font and the document
-    /// conforms to PDF/A.</exception>
+    /// <exception cref="LayoutException">Content can't be laid out, a character isn't in its font and the document
+    /// conforms to PDF/A, a link is drawn to a name no drawn section has, or a page component's section takes a name another
+    /// section has.</exception>
     /// <exception cref="InvalidDataException">A font is damaged, or an image the compose callback reads.</exception>
     /// <exception cref="NotSupportedException">The compose callback reads an image the library can't draw.</exception>
     public byte[] ToBytes()

@@ -4,9 +4,9 @@ using System.Text;
 namespace Maviray.Pdf.Writer;
 
 /// <summary>
-/// Writes attached files (spec E-05): for each one its stream and its file specification, and for the catalog the name
-/// tree of all of them and <c>/AF</c>, which associates them with the document. The catalog's <c>/Names</c> also holds the
-/// named destinations' tree (LK-04), so it is set here, in one place.
+/// Writes attached files (spec E-05): for each one its stream and its file specification, the name tree of all of them,
+/// which goes into the catalog's <c>/Names</c>, and the array for <c>/AF</c>, which associates them with the document. The
+/// document writer sets both in the catalog, with the named destinations (P3.6 review, minor 4).
 /// </summary>
 internal static class AttachmentWriter
 {
@@ -15,29 +15,16 @@ internal static class AttachmentWriter
     /// <param name="file">The file they are written to.</param>
     /// <param name="attachments">The attachments, in the order of <c>/AF</c>. With none, nothing is written.</param>
     /// <param name="creationDate">The document's creation date, for an attachment without a date of its own, or null.</param>
-    /// <param name="catalog">The catalog, which gets <c>/Names</c> and <c>/AF</c>.</param>
-    /// <param name="destinations">The named destinations' tree (spec LK-04), which <c>/Names</c> holds as <c>/Dests</c>
-    /// before the attachments' tree, or null. <c>/Names</c> keeps its place before <c>/AF</c>, so a file without
-    /// destinations is written as before (P3.6 plan, ruling 8).</param>
-    public static void Write(PdfFileWriter file, IReadOnlyList<PdfAttachment> attachments, DateTimeOffset? creationDate, PdfDictionary catalog, PdfDictionary? destinations = null)
+    /// <param name="names">The catalog's <c>/Names</c>, which gets <c>/EmbeddedFiles</c>.</param>
+    /// <returns>The array for the catalog's <c>/AF</c>, or null without attachments.</returns>
+    public static PdfArray? Write(PdfFileWriter file, IReadOnlyList<PdfAttachment> attachments, DateTimeOffset? creationDate, PdfDictionary names)
     {
         ArgumentNullException.ThrowIfNull(file);
         ArgumentNullException.ThrowIfNull(attachments);
-        ArgumentNullException.ThrowIfNull(catalog);
-        var catalogNames = new PdfDictionary();
-        if (destinations is not null)
-        {
-            catalogNames.Set(new PdfName("Dests"), destinations);
-        }
-
+        ArgumentNullException.ThrowIfNull(names);
         if (attachments.Count == 0)
         {
-            if (catalogNames.Count > 0)
-            {
-                catalog.Set(new PdfName("Names"), catalogNames);
-            }
-
-            return;
+            return null;
         }
 
         var specifications = new PdfReference[attachments.Count];
@@ -48,16 +35,15 @@ internal static class AttachmentWriter
         }
 
         var keys = Keys(attachments);
-        var names = new PdfArray();
+        var tree = new PdfArray();
         foreach (var i in Enumerable.Range(0, attachments.Count).OrderBy(i => keys[i], StringComparer.Ordinal))
         {
-            names.Add(PdfString.FromText(keys[i]));
-            names.Add(specifications[i]);
+            tree.Add(PdfString.FromText(keys[i]));
+            tree.Add(specifications[i]);
         }
 
-        var embeddedFiles = new PdfDictionary().Set(new PdfName("Names"), names);
-        catalog.Set(new PdfName("Names"), catalogNames.Set(new PdfName("EmbeddedFiles"), embeddedFiles));
-        catalog.Set(new PdfName("AF"), new PdfArray([.. specifications]));
+        names.Set(new PdfName("EmbeddedFiles"), new PdfDictionary().Set(new PdfName("Names"), tree));
+        return new PdfArray([.. specifications]);
     }
 
     private static PdfStream FileStream(PdfAttachment attachment, DateTimeOffset? creationDate)

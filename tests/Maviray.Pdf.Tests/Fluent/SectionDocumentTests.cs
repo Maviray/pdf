@@ -7,7 +7,9 @@ namespace Maviray.Pdf.Tests.Fluent;
 // from the file through qpdf. The pages are A4 with 50 pt margins, so the content starts 791.8898 pt up.
 public sealed class SectionDocumentTests
 {
-    private const double ContentTop = 841.8898 - 50;
+    private const double PageHeight = 841.8898;
+
+    private const double ContentTop = PageHeight - 50;
 
     private const string NameRule = "can't name a section: a name is 1 to 127 characters, each an ASCII letter, a digit, '-', '_' or '.'.";
 
@@ -26,6 +28,18 @@ public sealed class SectionDocumentTests
         Assert.Equal(("terms", 1), (destination.Name, destination.Page));
         Assert.Equal(ContentTop - 100, destination.Top, 0.001);
         Qpdf.Check(path);
+    }
+
+    // LK-01: the place is the top of what the child draws first, not of its slot (P3.6 review, minor 3).
+    [Fact]
+    public void ASectionPointsAtItsContentWhenItAlignsDown()
+    {
+        var path = Save(content => content.Section("low").Height(200).AlignBottom().Text("Low"));
+
+        var destination = Assert.Single(PdfNavigation.Destinations(path));
+        var word = Assert.Single(Poppler.Words(path, 1), word => word.Text == "Low");
+        Assert.True(destination.Top < ContentTop - 150, $"The destination is at {destination.Top}, at the slot's top.");
+        Assert.True(destination.Top > PageHeight - word.YMax, $"The destination is at {destination.Top}, below the word.");
     }
 
     [Fact]
@@ -194,6 +208,16 @@ public sealed class SectionDocumentTests
         Assert.Equal(("brand", 1), (destination.Name, destination.Page));
     }
 
+    // LK-01: one name, one section, within one composition too (P3.6 review, minor 1).
+    [Fact]
+    public void TwoSectionsWithOneNameInAPageComponentAreRefused()
+    {
+        var document = Sample(ThreePages, page => page.Footer().Component(new TwoSections()));
+
+        var error = Assert.Throws<LayoutException>(document.ToBytes);
+        Assert.Equal("Page 1 > Footer > Component > Column > Item 2 > Section: the section name 'x' is already used by another section.", error.Message);
+    }
+
     [Fact]
     public void APageComponentsSectionCantTakeAnotherSectionsName()
     {
@@ -226,6 +250,16 @@ public sealed class SectionDocumentTests
             content(builder.Content());
         });
     });
+
+    // A footer that marks two sections of one name.
+    private sealed class TwoSections : IPageComponent
+    {
+        public void Compose(IContainer container, PageInfo page) => container.Column(column =>
+        {
+            column.Item().Section("x").Height(5);
+            column.Item().Section("x").Height(5);
+        });
+    }
 
     // A footer component that places another page component, which marks the section.
     private sealed class Nested : IPageComponent

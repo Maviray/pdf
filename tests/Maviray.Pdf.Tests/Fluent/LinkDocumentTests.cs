@@ -273,6 +273,20 @@ public sealed class LinkDocumentTests
         return link;
     }
 
+    // The other order of ShowWhen and Section (P3.6 review, minor 5).
+    [Fact]
+    public void ALinkToASectionWhoseChildIsHiddenIsRefused()
+    {
+        var document = Sample(content => content.Column(column =>
+        {
+            column.Item().Section("b").ShowWhen(_ => false).Height(10);
+            column.Item().Link("b").Width(10).Height(10);
+        }));
+
+        var error = Assert.Throws<LayoutException>(document.ToBytes);
+        Assert.Equal("Page 1 > Content > Column > Item 2 > Link: no section named 'b' is drawn in the document.", error.Message);
+    }
+
     private static void AssertArea(PdfLinkAnnotation link, int page, double left, double bottom, double right, double top)
     {
         Assert.Equal(page, link.Page);

@@ -26,7 +26,7 @@ internal sealed class PageComponentNode(IPageComponent component) : Node
         {
             var slot = new ContainerSlot();
             component.Compose(slot, info);
-            return slot.Build(owned);
+            return slot.Build(owned with { Composed = new HashSet<string>(StringComparer.Ordinal) });
         });
     }
 }

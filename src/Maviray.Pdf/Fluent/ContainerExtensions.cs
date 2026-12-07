@@ -600,8 +600,9 @@ public static class ContainerExtensions
     /// </summary>
     /// <param name="container">The container to fill.</param>
     /// <param name="name">The section's name: 1 to 127 characters, each an ASCII letter, a digit, <c>-</c>, <c>_</c> or
-    /// <c>.</c>, compared ordinally. A document uses each name once; a second section of the name makes saving the
-    /// document throw <see cref="ArgumentException"/>.</param>
+    /// <c>.</c>, compared ordinally. A document uses each name once. A second section of the name makes saving the
+    /// document throw <see cref="ArgumentException"/>, or <see cref="LayoutException"/> when either is in a page
+    /// component, whose content is built while the document is laid out.</param>
     /// <returns>The container of the content.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="name"/> is null.</exception>
     /// <exception cref="ArgumentException"><paramref name="name"/> breaks the rule above.</exception>
