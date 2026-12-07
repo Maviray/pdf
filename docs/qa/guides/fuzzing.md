@@ -92,6 +92,7 @@ The two-dash options, `--target_path` and `--target_arg`, are the driver's. The 
 3. **Minimise it:** add `-minimize_crash=1 -runs=10000 -exact_artifact_path=<minimised file>` to that command. For a timeout, add `-timeout=10` as well, so the minimised file still hangs.
 4. **Add it to the corpus** as `tests/Maviray.Pdf.Tests/Fuzz/Corpus/<target>/finding-<target>-<what it shows>`. `EveryFileKeepsTheContract` now fails with the finding's exception: that is the red test.
    - The replay doesn't time a file. A timeout finding needs a timing test of its own.
+   - The replay has no heap limit, so an `OutOfMemoryException` finding may pass it, refused only after it allocated too much. Such a finding needs an allocation test of its own, as #131's `RowsTheDataCantHoldAreRefusedBeforeTheyAreAllocated` is.
 5. **Fix the parser.** Watch the test pass, run the whole suite, and commit, one commit per finding. A font fix doesn't change any font that loads today, so the fonts and text gate files keep their hashes (IM-10).
 
 ## The seeds

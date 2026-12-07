@@ -8,10 +8,14 @@ namespace Maviray.Pdf.Imaging;
 /// (P2.12 plan). The call's check and the decoder both read the rows through it. Rows are taken a block of about 64 KiB
 /// at a time and unfiltered in one loop, so a row of one pixel costs a few operations, not calls (P2.12 review).
 /// Inflating stops one byte past the last row: a byte there is damage, and its absence means the zlib stream ended,
-/// with its Adler-32 checked (ruling 4).
+/// with its Adler-32 checked (ruling 4). Rows the data can't hold are refused before anything is allocated for them
+/// (#131).
 /// </summary>
 internal static class PngRows
 {
+    // Deflate inflates at most 1,032 bytes from each byte: 258 from a length code and a distance code of a bit each.
+    private const long MostInflatedPerByte = 1_032;
+
     /// <exception cref="InvalidDataException">The data isn't zlib data, ends early, runs past the last row, or has a row
     /// with an unknown filter type.</exception>
     /// <param name="header">The image's header.</param>
@@ -26,10 +30,6 @@ internal static class PngRows
         // A palette with every entry its bit depth indexes can't be indexed past its end.
         var checksIndices = paletteEntries > 0 && paletteEntries < 1 << header.BitDepth;
         CheckZlibHeader(zlib.Span);
-        using var compressed = MemoryMarshal.TryGetArray(zlib, out var segment)
-            ? new MemoryStream(segment.Array!, segment.Offset, segment.Count, writable: false)
-            : new MemoryStream(zlib.ToArray(), writable: false);
-        using var inflater = new ZLibStream(compressed, CompressionMode.Decompress);
         var passes = header.Interlaced ? Adam7.Passes : 1;
 
         // Every row with its filter byte, and one byte more, is all that is ever inflated.
@@ -40,6 +40,17 @@ internal static class PngRows
             rows += width == 0 ? 0 : height * (1 + header.RowBytes(width));
         }
 
+        // A few bytes of data can't fill a row of millions of pixels, so such rows are damage, found before a buffer is
+        // allocated for them (#131).
+        if (rows > MostInflatedPerByte * zlib.Length)
+        {
+            throw Damaged("its image data ends before its last row");
+        }
+
+        using var compressed = MemoryMarshal.TryGetArray(zlib, out var segment)
+            ? new MemoryStream(segment.Array!, segment.Offset, segment.Count, writable: false)
+            : new MemoryStream(zlib.ToArray(), writable: false);
+        using var inflater = new ZLibStream(compressed, CompressionMode.Decompress);
         var inflated = new Inflated(inflater, rows + 1);
         var rowNumber = 0;
         for (var pass = 0; pass < passes; pass++)

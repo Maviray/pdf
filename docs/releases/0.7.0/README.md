@@ -1,6 +1,6 @@
 # Release 0.7.0: Kerning, ligatures and benchmarks
 
-**Status:** in progress, updated 2026-12-06.
+**Status:** in progress, updated 2026-12-07.
 
 Release 0.7.0 starts phase P3 of the [design document](../../design/Maviray.Pdf-Design-Document.md). It benchmarks four scenarios against PDFsharp/MigraDoc, with a baseline and a guard on allocations, and kerns and ligates text, on by default. Work items are GitHub issues in the milestone [v0.7.0](https://github.com/Maviray/pdf/milestone/7).
 
@@ -11,7 +11,8 @@ Release 0.7.0 starts phase P3 of the [design document](../../design/Maviray.Pdf-
 | [#122](https://github.com/Maviray/pdf/issues/122) P3.2 | OpenType layout tables | Merged, 2026-12-06, in [#127](https://github.com/Maviray/pdf/pull/127). Plan: [issue 122](plans/2026-12-06-issue-122-opentype-tables.md). Log: [issue 122](execution-logs/2026-12-06-issue-122-opentype-tables.md) |
 | [#123](https://github.com/Maviray/pdf/issues/123) P3.3 | Kerning | Merged, 2026-12-06, in [#128](https://github.com/Maviray/pdf/pull/128). Plan: [issue 123](plans/2026-12-06-issue-123-kerning.md). Log: [issue 123](execution-logs/2026-12-06-issue-123-kerning.md) |
 | [#124](https://github.com/Maviray/pdf/issues/124) P3.4 | Ligatures | Merged, 2026-12-06, in [#129](https://github.com/Maviray/pdf/pull/129). Plan: [issue 124](plans/2026-12-06-issue-124-ligatures.md). Log: [issue 124](execution-logs/2026-12-06-issue-124-ligatures.md) |
-| [#125](https://github.com/Maviray/pdf/issues/125) P3.5 | 0.7.0 gate | In review, 2026-12-07. Plan: [issue 125](plans/2026-12-06-issue-125-gate.md). Log: [issue 125](execution-logs/2026-12-06-issue-125-gate.md). Benchmarks after shaping: [benchmark run](../../qa/reports/2026-12-06-benchmark-run-after-shaping.md) |
+| [#125](https://github.com/Maviray/pdf/issues/125) P3.5 | 0.7.0 gate | Merged, 2026-12-07, in [#130](https://github.com/Maviray/pdf/pull/130). Plan: [issue 125](plans/2026-12-06-issue-125-gate.md). Log: [issue 125](execution-logs/2026-12-06-issue-125-gate.md). Benchmarks after shaping: [benchmark run](../../qa/reports/2026-12-06-benchmark-run-after-shaping.md) |
+| [#131](https://github.com/Maviray/pdf/issues/131) | Bug: the PNG reader allocated a row before reading its data, found by #130's fuzz run | In review, 2026-12-07. Plan: [issue 131](plans/2026-12-07-issue-131-png-row-memory.md). Log: [issue 131](execution-logs/2026-12-07-issue-131-png-row-memory.md) |
 
 Before the release:
 
