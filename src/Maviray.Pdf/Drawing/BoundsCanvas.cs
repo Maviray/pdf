@@ -7,14 +7,16 @@ namespace Maviray.Pdf.Drawing;
 /// <summary>
 /// The canvas a link draws its child through (spec LK-02; P3.6 review, Critical 1). It passes every call on, and keeps
 /// the bounding box of what is drawn, from where it started: fills, text lines from their offset across their width and
-/// stretch, images, drawings and link areas. The link areas drawn inside it are held, and <see cref="Flush"/> writes them
-/// after the link's own, so an outer link's annotation precedes an inner one's.
+/// stretch, images, drawings and link areas. The link areas and headings drawn inside it are held, and
+/// <see cref="Flush"/> writes them after the element's own, so an outer link's annotation precedes an inner one's, and an
+/// outer heading comes before the headings inside it (P3.7 review, Critical 1).
 /// </summary>
 internal sealed class BoundsCanvas : ICanvas
 {
     private readonly ICanvas _inner;
     private readonly Stack<(double X, double Y)> _offsets = new();
     private readonly List<(double X, double Y, double Width, double Height, LinkTarget Target)> _links = [];
+    private readonly List<(string Title, int Level, string? Section, double Y)> _headings = [];
     private double _x;
     private double _y;
     private double _left = double.PositiveInfinity;
@@ -83,7 +85,12 @@ internal sealed class BoundsCanvas : ICanvas
 
     public void AddDestination(string name, double y) => _inner.AddDestination(name, y);
 
-    public void AddHeading(string title, int level, string? section, double y) => _inner.AddHeading(title, level, section, y);
+    /// <summary>Holds the heading until <see cref="Flush"/>.</summary>
+    public void AddHeading(string title, int level, string? section, double y)
+    {
+        ArgumentNullException.ThrowIfNull(title);
+        _headings.Add((title, level, section, _y + y));
+    }
 
     /// <summary>Holds the area until <see cref="Flush"/>, and counts it in the box.</summary>
     public void AddLink(double x, double y, double width, double height, LinkTarget target)
@@ -96,7 +103,7 @@ internal sealed class BoundsCanvas : ICanvas
         }
     }
 
-    /// <summary>Writes the held link areas to the canvas it wraps, which must be back where this one started.</summary>
+    /// <summary>Writes the held link areas and headings to the canvas it wraps, which must be back where this one started.</summary>
     public void Flush()
     {
         foreach (var (x, y, width, height, target) in _links)
@@ -104,7 +111,13 @@ internal sealed class BoundsCanvas : ICanvas
             _inner.AddLink(x, y, width, height, target);
         }
 
+        foreach (var (title, level, section, y) in _headings)
+        {
+            _inner.AddHeading(title, level, section, y);
+        }
+
         _links.Clear();
+        _headings.Clear();
     }
 
     private void Add(double x, double y, double width, double height)

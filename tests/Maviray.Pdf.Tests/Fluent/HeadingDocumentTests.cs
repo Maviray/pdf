@@ -215,6 +215,50 @@ public sealed class HeadingDocumentTests
         Assert.Equal(2, PdfNavigation.Links(path).Count);
     }
 
+    // P3.7 review, Critical 1: a heading around other headings comes before them, and holds them (BK-01).
+    [Fact]
+    public void AHeadingInsideAnotherFollowsIt()
+    {
+        var path = Save(content => content.Heading("A").Column(column =>
+        {
+            column.Item().Height(10);
+            column.Item().Heading("B", 2).Height(10);
+        }));
+
+        var outline = PdfNavigation.Outline(path);
+        Assert.Equal([("A", 0), ("B", 1)], outline.Select(item => (item.Title, item.Depth)));
+    }
+
+    [Fact]
+    public void AChaptersSubheadingsNestUnderItAcrossPages()
+    {
+        var path = Save(content => content.Heading("Chapter").Column(column =>
+        {
+            column.Item().Heading("S1", 2).Height(10);
+            column.Item().Height(725);
+            column.Item().Heading("S2", 2).Height(10);
+        }));
+
+        var outline = PdfNavigation.Outline(path);
+        Assert.Equal([("Chapter", 0, 1), ("S1", 1, 1), ("S2", 1, 2)], outline.Select(item => (item.Title, item.Depth, item.Page)));
+        Assert.Equal(2, outline[0].Count);
+    }
+
+    // P3.7 review, Important 2: chained in either order, a hidden heading and its section have no bookmark (BK-01).
+    [Fact]
+    public void AHiddenHeadingChainedWithItsSectionHasNoBookmark()
+    {
+        var path = Save(content => content.Column(column =>
+        {
+            column.Item().Heading("T").Section("x").ShowWhen(_ => false).Height(10);
+            column.Item().Section("y").Heading("U").ShowWhen(_ => false).Height(10);
+            column.Item().Height(10);
+        }));
+
+        Assert.False(PdfNavigation.Catalog(path).TryGetProperty("/Outlines", out _));
+        Assert.Empty(PdfNavigation.Destinations(path));
+    }
+
     private static void ThreePages(IContainer content) => content.Column(column =>
     {
         column.Item().Height(10);

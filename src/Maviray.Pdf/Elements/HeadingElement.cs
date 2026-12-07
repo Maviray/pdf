@@ -45,19 +45,25 @@ internal sealed class HeadingElement : Element
         ArgumentNullException.ThrowIfNull(canvas);
         ArgumentNullException.ThrowIfNull(page);
         if (_child.Measure(available, page).Fit == Fit.None
-            || (_child is ShowWhen condition && condition.Hides(page))
+            || (Unchained(_child) is ShowWhen condition && condition.Hides(page))
             || page.Navigation?.Heading(_identity, page) != true
             || canvas is NullCanvas)
         {
             return _child.Draw(available, canvas, page);
         }
 
+        // The heading comes before the headings inside it, which the bounds hold (P3.7 review, Critical 1).
         var bounds = new BoundsCanvas(canvas);
         var advanced = _child.Draw(available, bounds, page);
-        bounds.Flush();
         canvas.AddHeading(_title, _level, _section, bounds.IsEmpty ? 0 : bounds.Box.Y);
+        bounds.Flush();
         return advanced;
     }
+
+    /// <summary>The heading's child, or a chained section's child: the content both mark (P3.7 review, Important 2).</summary>
+    internal Element Child => _child;
+
+    private static Element Unchained(Element child) => child is SectionElement section ? section.Child : child;
 
     public override void Reset() => _child.Reset();
 }
