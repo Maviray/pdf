@@ -436,7 +436,7 @@ internal sealed class PreparedParagraph
             ? available - width
             : 0;
         var (runs, decorations, links) = Place(start, end, offset, above, cut, stretch);
-        return new TextLine(lineStart, lineEnd - lineStart, width, offset, top, above + below, above, runs, decorations, links);
+        return new TextLine(lineStart, lineEnd - lineStart, width, offset, top, above + below, above, runs, decorations, links, stretch);
     }
 
     /// <summary>

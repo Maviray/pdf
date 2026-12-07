@@ -7,7 +7,11 @@ namespace Maviray.Pdf.Tests.Fluent;
 // so the content starts 791.8898 pt up and 50 pt in.
 public sealed class LinkDocumentTests
 {
-    private const double ContentTop = 841.8898 - 50;
+    private const double PageHeight = 841.8898;
+
+    private const double ContentTop = PageHeight - 50;
+
+    private const double ContentRight = 595.2756 - 50;
 
     private const string AddressRule = "isn't a web address a link can open: it must be absolute, with the scheme http, https, mailto or tel.";
 
@@ -90,6 +94,76 @@ public sealed class LinkDocumentTests
         var path = Save(content => content.Hyperlink("https://a.example").Padding(10).Hyperlink("https://b.example").Width(50).Height(20));
 
         Assert.Equal(["https://a.example/", "https://b.example/"], PdfNavigation.Links(path).Select(link => link.Uri));
+    }
+
+    // The area is what the child draws (LK-02; P3.6 review, Critical 1), wherever its container places it in its slot.
+    [Fact]
+    public void ALinkCoversCentredContent()
+    {
+        var path = Save(content => content.Hyperlink("https://example.com").AlignCenter().Text("Centred"));
+
+        AssertCoversOnly(path, ["Centred"]);
+    }
+
+    [Fact]
+    public void ALinkCoversCentredText()
+    {
+        var path = Save(content => content.Hyperlink("https://example.com").Text(text =>
+        {
+            text.AlignCenter();
+            text.Span("Centred text");
+        }));
+
+        AssertCoversOnly(path, ["Centred", "text"]);
+    }
+
+    [Fact]
+    public void ALinkCoversRightAlignedTextInATableCell()
+    {
+        var path = Save(content => content.Table(table =>
+        {
+            table.Columns(columns =>
+            {
+                columns.Flex();
+                columns.Fixed(150);
+            });
+            table.Cell().Text("Amount");
+            table.Cell().Hyperlink("https://example.com").AlignRight().Text("EUR 12.00");
+        }));
+
+        AssertCoversOnly(path, ["EUR", "12.00"]);
+    }
+
+    [Fact]
+    public void ALinkCoversAMiddleAlignedChild()
+    {
+        var path = Save(content => content.Hyperlink("https://example.com").Height(100).AlignMiddle().Text("Middle"));
+
+        AssertCoversOnly(path, ["Middle"]);
+    }
+
+    [Fact]
+    public void ALinkCoversItsBackground()
+    {
+        var path = Save(content => content.Hyperlink("https://example.com").Background(Color.FromRgb(200, 220, 255)).Padding(10).Text("Button"));
+
+        var link = AssertCoversOnly(path, ["Button"]);
+        Assert.Equal(50, link.Left, 0.001);
+        Assert.Equal(ContentRight, link.Right, 0.001);
+    }
+
+    [Fact]
+    public void ALinkCoversJustifiedLines()
+    {
+        var path = Save(content => content.Hyperlink("https://example.com").Text(text =>
+        {
+            text.Justify();
+            text.Span(string.Join(' ', Enumerable.Repeat("Zahlungsbedingungen und Lieferbedingungen", 6)));
+        }));
+
+        var link = Assert.Single(PdfNavigation.Links(path));
+        Assert.Equal(50, link.Left, 0.01);
+        Assert.Equal(ContentRight, link.Right, 0.01);
     }
 
     [Theory]
@@ -186,6 +260,17 @@ public sealed class LinkDocumentTests
 
         var error = Assert.Throws<LayoutException>(document.ToBytes);
         Assert.Equal("Page 1 > Content > Column > Item 2 > Link: no section named 'a' is drawn in the document.", error.Message);
+    }
+
+    // The page's one link covers each of the words named, and no other word.
+    private static PdfLinkAnnotation AssertCoversOnly(string path, string[] linked)
+    {
+        var link = Assert.Single(PdfNavigation.Links(path));
+        var words = Poppler.Words(path, 1);
+        Assert.All(words.Where(word => linked.Contains(word.Text)), word => Assert.True(link.Covers(word, PageHeight), $"{word.Text} at {word.XMin}–{word.XMax} isn't inside {link.Left}–{link.Right}."));
+        Assert.All(words.Where(word => !linked.Contains(word.Text)), word => Assert.False(link.Covers(word, PageHeight), word.Text));
+        Assert.Equal(linked.Length, words.Count(word => linked.Contains(word.Text)));
+        return link;
     }
 
     private static void AssertArea(PdfLinkAnnotation link, int page, double left, double bottom, double right, double top)

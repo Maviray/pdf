@@ -116,13 +116,7 @@ public sealed class SpanLinkDocumentTests
         Assert.Equal("url", url.ParamName);
     }
 
-    // A word is covered when its left and right edges lie inside the area within 0.5 pt, and its middle between the
-    // area's top and bottom: poppler's box is the font's, a little taller or shorter than the line.
-    private static bool Covers(PdfLinkAnnotation link, PdfWord word)
-    {
-        var middle = PageHeight - ((word.YMin + word.YMax) / 2);
-        return word.XMin >= link.Left - 0.5 && word.XMax <= link.Right + 0.5 && middle > link.Bottom && middle < link.Top;
-    }
+    private static bool Covers(PdfLinkAnnotation link, PdfWord word) => link.Covers(word, PageHeight);
 
     private static void AssertCovers(PdfLinkAnnotation link, PdfWord word) =>
         Assert.True(Covers(link, word), $"{word.Text} at {word.XMin}–{word.XMax} isn't inside {link.Left}–{link.Right}.");

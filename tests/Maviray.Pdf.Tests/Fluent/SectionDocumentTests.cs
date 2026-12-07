@@ -183,6 +183,17 @@ public sealed class SectionDocumentTests
         Assert.Equal(50 + 10, destination.Top, 0.001);
     }
 
+    // P3.6 review, Important 2: the inner component is built again each time the outer one composes, and is still the
+    // same section.
+    [Fact]
+    public void ANestedPageComponentsSectionIsTheSameOnEveryPage()
+    {
+        var path = Save(ThreePages, page => page.Footer().Component(new Nested()));
+
+        var destination = Assert.Single(PdfNavigation.Destinations(path));
+        Assert.Equal(("brand", 1), (destination.Name, destination.Page));
+    }
+
     [Fact]
     public void APageComponentsSectionCantTakeAnotherSectionsName()
     {
@@ -215,6 +226,16 @@ public sealed class SectionDocumentTests
             content(builder.Content());
         });
     });
+
+    // A footer component that places another page component, which marks the section.
+    private sealed class Nested : IPageComponent
+    {
+        public void Compose(IContainer container, PageInfo page) => container.Column(column =>
+        {
+            column.Item().Height(5);
+            column.Item().Component(new FooterSection("brand"));
+        });
+    }
 
     // A footer that marks a section of its own on every page it is composed for (spec CO-03).
     private sealed class FooterSection(string name) : IPageComponent
