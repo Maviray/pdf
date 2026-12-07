@@ -87,6 +87,7 @@ static class Maviray.Pdf.ContainerExtensions
   static Maviray.Pdf.IContainer PaddingVertical(this Maviray.Pdf.IContainer container, double vertical, Maviray.Pdf.Unit unit)
   static Maviray.Pdf.IContainer RequireSpace(this Maviray.Pdf.IContainer container, double height)
   static Maviray.Pdf.IContainer RequireSpace(this Maviray.Pdf.IContainer container, double height, Maviray.Pdf.Unit unit)
+  static Maviray.Pdf.IContainer Section(this Maviray.Pdf.IContainer container, string name)
   static Maviray.Pdf.IContainer ShowWhen(this Maviray.Pdf.IContainer container, System.Func<Maviray.Pdf.PageInfo, bool> condition)
   static Maviray.Pdf.IContainer Tally(this Maviray.Pdf.IContainer container, string key, decimal amount)
   static Maviray.Pdf.IContainer Width(this Maviray.Pdf.IContainer container, double width)

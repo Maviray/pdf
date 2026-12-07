@@ -30,6 +30,7 @@ public sealed class Document
     /// <exception cref="ArgumentNullException"><paramref name="output"/> is null.</exception>
     /// <exception cref="InvalidOperationException">The document has no page sets, a builder was misused, or the document
     /// holds what the standard it conforms to forbids: see <see cref="SettingsBuilder.Conformance"/>.</exception>
+    /// <exception cref="ArgumentException">Two sections have one name.</exception>
     /// <exception cref="LayoutException">Content can't be laid out, or a character isn't in its font and the document
     /// conforms to PDF/A. Whatever was written before stays in the stream.</exception>
     /// <exception cref="InvalidDataException">A font is damaged, or an image the compose callback reads. Whatever was
@@ -47,7 +48,7 @@ public sealed class Document
     /// unless another program holds it.
     /// </summary>
     /// <param name="path">The file's path.</param>
-    /// <exception cref="ArgumentException"><paramref name="path"/> is null or empty.</exception>
+    /// <exception cref="ArgumentException"><paramref name="path"/> is null or empty, or two sections have one name.</exception>
     /// <exception cref="InvalidOperationException">The document has no page sets, a builder was misused, or the document
     /// holds what the standard it conforms to forbids: see <see cref="SettingsBuilder.Conformance"/>.</exception>
     /// <exception cref="LayoutException">Content can't be laid out, or a character isn't in its font and the document
@@ -79,6 +80,7 @@ public sealed class Document
     /// <summary>The document as the bytes of a PDF file.</summary>
     /// <exception cref="InvalidOperationException">The document has no page sets, a builder was misused, or the document
     /// holds what the standard it conforms to forbids: see <see cref="SettingsBuilder.Conformance"/>.</exception>
+    /// <exception cref="ArgumentException">Two sections have one name.</exception>
     /// <exception cref="LayoutException">Content can't be laid out, or a character isn't in its font and the document
     /// conforms to PDF/A.</exception>
     /// <exception cref="InvalidDataException">A font is damaged, or an image the compose callback reads.</exception>
@@ -119,7 +121,8 @@ public sealed class Document
         var settings = builder.SettingsBuilder;
         var metadata = builder.MetadataBuilder;
         var images = new PlacedImages();
-        var sets = builder.Pages.Select(page => page.Build(settings.Registry, images)).ToList();
+        var sections = new SectionNames();
+        var sets = builder.Pages.Select(page => page.Build(settings.Registry, images, sections)).ToList();
         var info = new PdfDocumentInfo(
             metadata.TitleText,
             metadata.AuthorText,

@@ -15,6 +15,7 @@ internal sealed class PdfDocumentWriter : IDisposable
     private readonly PdfReference _pageTree;
     private readonly PdfWriterOptions _options;
     private readonly PdfArray _kids = [];
+    private readonly List<(string Name, PdfReference Page, double Top)> _destinations = [];
     private PdfPageWriter? _openPage;
     private bool _closed;
 
@@ -137,7 +138,13 @@ internal sealed class PdfDocumentWriter : IDisposable
             dictionary.Set(PdfName.Contents, _file.Write(new PdfStream(new PdfDictionary(), content)));
         }
 
-        _kids.Add(_file.Write(dictionary));
+        var pageReference = _file.Write(dictionary);
+        _kids.Add(pageReference);
+        foreach (var (name, top) in page.Destinations)
+        {
+            _destinations.Add((name, pageReference, top));
+        }
+
         page.Content.Dispose();
         _openPage = null;
     }
@@ -182,7 +189,7 @@ internal sealed class PdfDocumentWriter : IDisposable
             catalogDictionary.Set(new PdfName("OutputIntents"), new PdfArray(_file.Write(OutputIntent(profile))));
         }
 
-        AttachmentWriter.Write(_file, _options.Attachments, information.CreationDate, catalogDictionary);
+        AttachmentWriter.Write(_file, _options.Attachments, information.CreationDate, catalogDictionary, Destinations());
         if (_options.Language is { } language)
         {
             catalogDictionary.Set(new PdfName("Lang"), PdfString.FromText(language));
@@ -197,6 +204,25 @@ internal sealed class PdfDocumentWriter : IDisposable
         var infoReference = _file.Write(InfoDictionary(information));
         _file.Close(catalog, infoReference);
         _closed = true;
+    }
+
+    // The named destinations' tree (spec LK-04): one node, its keys sorted ordinally, each an /XYZ destination at its
+    // top, keeping the viewer's left edge and zoom. Null without destinations.
+    private PdfDictionary? Destinations()
+    {
+        if (_destinations.Count == 0)
+        {
+            return null;
+        }
+
+        var names = new PdfArray();
+        foreach (var (name, page, top) in _destinations.OrderBy(destination => destination.Name, StringComparer.Ordinal))
+        {
+            names.Add(PdfString.FromText(name));
+            names.Add(new PdfArray(page, new PdfName("XYZ"), PdfNull.Instance, new PdfReal(top), PdfNull.Instance));
+        }
+
+        return new PdfDictionary().Set(new PdfName("Names"), names);
     }
 
     /// <summary>What the RGB colours of the file mean: sRGB, by its ICC <paramref name="profile"/> (spec E-03).</summary>

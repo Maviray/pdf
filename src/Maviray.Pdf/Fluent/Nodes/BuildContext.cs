@@ -5,6 +5,7 @@ namespace Maviray.Pdf.Fluent.Nodes;
 /// <summary>
 /// What a node needs to build its element: the text style it inherits, the registry its fonts come from, the images it
 /// places, for the PDF/A check, if there is one (P2.11 plan, ruling 5), and what its page set asks of the engine, if
-/// anything records it (P2.15 plan, ruling 1).
+/// anything records it (P2.15 plan, ruling 1). The document's section names are claimed in <see cref="Sections"/>, and
+/// a page component's content claims them for its <see cref="Owner"/> (P3.6 plan, ruling 4).
 /// </summary>
-internal sealed record BuildContext(TextStyle Inherited, FontRegistry Fonts, PlacedImages? Images = null, LayoutNeeds? Needs = null);
+internal sealed record BuildContext(TextStyle Inherited, FontRegistry Fonts, PlacedImages? Images = null, LayoutNeeds? Needs = null, SectionNames? Sections = null, object? Owner = null);

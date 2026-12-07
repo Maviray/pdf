@@ -5,7 +5,8 @@ namespace Maviray.Pdf.Writer;
 
 /// <summary>
 /// Writes attached files (spec E-05): for each one its stream and its file specification, and for the catalog the name
-/// tree of all of them and <c>/AF</c>, which associates them with the document.
+/// tree of all of them and <c>/AF</c>, which associates them with the document. The catalog's <c>/Names</c> also holds the
+/// named destinations' tree (LK-04), so it is set here, in one place.
 /// </summary>
 internal static class AttachmentWriter
 {
@@ -15,13 +16,27 @@ internal static class AttachmentWriter
     /// <param name="attachments">The attachments, in the order of <c>/AF</c>. With none, nothing is written.</param>
     /// <param name="creationDate">The document's creation date, for an attachment without a date of its own, or null.</param>
     /// <param name="catalog">The catalog, which gets <c>/Names</c> and <c>/AF</c>.</param>
-    public static void Write(PdfFileWriter file, IReadOnlyList<PdfAttachment> attachments, DateTimeOffset? creationDate, PdfDictionary catalog)
+    /// <param name="destinations">The named destinations' tree (spec LK-04), which <c>/Names</c> holds as <c>/Dests</c>
+    /// before the attachments' tree, or null. <c>/Names</c> keeps its place before <c>/AF</c>, so a file without
+    /// destinations is written as before (P3.6 plan, ruling 8).</param>
+    public static void Write(PdfFileWriter file, IReadOnlyList<PdfAttachment> attachments, DateTimeOffset? creationDate, PdfDictionary catalog, PdfDictionary? destinations = null)
     {
         ArgumentNullException.ThrowIfNull(file);
         ArgumentNullException.ThrowIfNull(attachments);
         ArgumentNullException.ThrowIfNull(catalog);
+        var catalogNames = new PdfDictionary();
+        if (destinations is not null)
+        {
+            catalogNames.Set(new PdfName("Dests"), destinations);
+        }
+
         if (attachments.Count == 0)
         {
+            if (catalogNames.Count > 0)
+            {
+                catalog.Set(new PdfName("Names"), catalogNames);
+            }
+
             return;
         }
 
@@ -41,7 +56,7 @@ internal static class AttachmentWriter
         }
 
         var embeddedFiles = new PdfDictionary().Set(new PdfName("Names"), names);
-        catalog.Set(new PdfName("Names"), new PdfDictionary().Set(new PdfName("EmbeddedFiles"), embeddedFiles));
+        catalog.Set(new PdfName("Names"), catalogNames.Set(new PdfName("EmbeddedFiles"), embeddedFiles));
         catalog.Set(new PdfName("AF"), new PdfArray([.. specifications]));
     }
 

@@ -152,6 +152,14 @@ internal sealed class PdfCanvas : ICanvas
         }
     }
 
+    /// <remarks>The destination's top is in PDF space, where y is the page height minus the canvas's y (LK-04).</remarks>
+    public void AddDestination(string name, double y)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        var page = Page();
+        page.AddDestination(name, page.Height - (_y + y));
+    }
+
     /// <remarks>
     /// The drawing goes in a <c>q</c> and <c>Q</c> of its own (P2.21 plan, ruling 6). One <c>cm</c> maps its unit and its
     /// top-left origin, y downward, onto the page, so its stroke widths and dash lengths scale with it. A clip keeps it in

@@ -165,10 +165,10 @@ public sealed class PageBuilder
     /// <exception cref="InvalidOperationException">The footer was already asked for.</exception>
     public IContainer Footer() => _footer = Once(_footer, "footer");
 
-    internal PageSet Build(FontRegistry fonts, PlacedImages? images = null)
+    internal PageSet Build(FontRegistry fonts, PlacedImages? images = null, SectionNames? sections = null)
     {
         var needs = new LayoutNeeds();
-        var context = new BuildContext(_defaultStyle, fonts, images, needs);
+        var context = new BuildContext(_defaultStyle, fonts, images, needs, sections);
         var header = _header?.Build(context);
         var content = _content?.Build(context) ?? new Column([], 0);
         var footer = _footer?.Build(context);
