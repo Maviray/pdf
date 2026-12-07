@@ -34,3 +34,9 @@ Issue [#131](https://github.com/Maviray/pdf/issues/131). Plan: [2026-12-07-issue
     - `AZlibHeaderPngDoesntAllowIsDamaged`'s images have 15 bytes of rows. So with the bound moved above the zlib header's check, every image test still passes.
     - A large image with a bad header would then say "ends before its last row", where it says "isn't zlib data" now.
 - **Task 2, the guide and the records:** the fuzzing guide's note on memory findings, this log, the plan, the release index, and two rows in P3.5's CI table for `2cfae20`'s runs, the failed fuzz run among them.
+- **CI** on pull request [#132](https://github.com/Maviray/pdf/pull/132), on the records' commit:
+
+  | Run | Commit | Result |
+  | --- | --- | --- |
+  | [47793897411](https://github.com/Maviray/pdf/actions/runs/47793897411) | `da63119` | Build passed: 2,827 of 2,827, the 4 new cases among them, 385 of 385 without ICU, and the allocation guard within its ceilings |
+  | [47793897465](https://github.com/Maviray/pdf/actions/runs/47793897465) | `da63119` | Fuzz passed: `font`, `jpeg` and `png` each an hour, from 09:49 to 10:50 UTC, with no finding. `png` ran 130,738,003 inputs, from the corpus with the finding in it |
