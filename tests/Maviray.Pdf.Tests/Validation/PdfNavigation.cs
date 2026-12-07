@@ -1,0 +1,122 @@
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace Maviray.Pdf.Tests.Validation;
+
+/// <summary>
+/// Reads a PDF's links, named destinations and catalog back through qpdf's JSON (spec LK-04), so tests check what the
+/// file holds, not what the writer meant to write. Fails unless qpdf reads the file without errors or warnings.
+/// </summary>
+internal static class PdfNavigation
+{
+    private static readonly Regex Reference = new(@"^(\d+) (\d+) R$", RegexOptions.CultureInvariant);
+
+    /// <summary>The catalog's named destinations, in the order of the <c>/Dests</c> tree's keys, or none.</summary>
+    public static IReadOnlyList<PdfNamedDestination> Destinations(string path)
+    {
+        using var json = Read(path);
+        var objects = json.RootElement.GetProperty("qpdf")[1];
+        var catalog = CatalogOf(objects);
+        if (!catalog.TryGetProperty("/Names", out var names)
+            || !Resolve(objects, names).TryGetProperty("/Dests", out var dests))
+        {
+            return [];
+        }
+
+        var pages = Pages(objects, catalog);
+        var array = Resolve(objects, Resolve(objects, dests).GetProperty("/Names"));
+        var destinations = new List<PdfNamedDestination>();
+        for (var i = 0; i + 1 < array.GetArrayLength(); i += 2)
+        {
+            var destination = Resolve(objects, array[i + 1]);
+            destinations.Add(new PdfNamedDestination(
+                Text(array[i]),
+                pages.IndexOf(destination[0].GetString()!) + 1,
+                destination[3].GetDouble()));
+        }
+
+        return destinations;
+    }
+
+    /// <summary>Every link annotation, page by page, in the order of each page's <c>/Annots</c>.</summary>
+    public static IReadOnlyList<PdfLinkAnnotation> Links(string path)
+    {
+        using var json = Read(path);
+        var objects = json.RootElement.GetProperty("qpdf")[1];
+        var pages = Pages(objects, CatalogOf(objects));
+        var links = new List<PdfLinkAnnotation>();
+        for (var p = 0; p < pages.Count; p++)
+        {
+            var page = Object(objects, pages[p]);
+            if (!page.TryGetProperty("/Annots", out var annotations))
+            {
+                continue;
+            }
+
+            foreach (var reference in Resolve(objects, annotations).EnumerateArray())
+            {
+                var annotation = Resolve(objects, reference);
+                if (annotation.GetProperty("/Subtype").GetString() != "/Link")
+                {
+                    continue;
+                }
+
+                var rect = annotation.GetProperty("/Rect");
+                string? uri = null;
+                if (annotation.TryGetProperty("/A", out var action))
+                {
+                    uri = Text(Resolve(objects, action).GetProperty("/URI"));
+                }
+
+                var dest = annotation.TryGetProperty("/Dest", out var named) ? Text(named) : null;
+                links.Add(new PdfLinkAnnotation(
+                    p + 1, rect[0].GetDouble(), rect[1].GetDouble(), rect[2].GetDouble(), rect[3].GetDouble(), uri, dest, annotation.Clone()));
+            }
+        }
+
+        return links;
+    }
+
+    /// <summary>The catalog's dictionary.</summary>
+    public static JsonElement Catalog(string path)
+    {
+        using var json = Read(path);
+        return CatalogOf(json.RootElement.GetProperty("qpdf")[1]).Clone();
+    }
+
+    private static JsonDocument Read(string path)
+    {
+        var result = ExternalTool.Run("qpdf", "--json=2", "--json-key=qpdf", "--json-stream-data=none", path);
+        if (result.ExitCode != 0)
+        {
+            Assert.Fail($"qpdf --json exited with {result.ExitCode} for {path}:\n{result.StandardError}");
+        }
+
+        return JsonDocument.Parse(result.StandardOutput);
+    }
+
+    private static JsonElement CatalogOf(JsonElement objects) =>
+        Resolve(objects, objects.GetProperty("trailer").GetProperty("value").GetProperty("/Root"));
+
+    // The page tree's kids, which the library's writer keeps flat, as references such as "8 0 R".
+    private static List<string> Pages(JsonElement objects, JsonElement catalog) =>
+        [.. Resolve(objects, Resolve(objects, catalog.GetProperty("/Pages")).GetProperty("/Kids")).EnumerateArray().Select(kid => kid.GetString()!)];
+
+    // A value, or the value of the object a reference such as "8 0 R" points at.
+    private static JsonElement Resolve(JsonElement objects, JsonElement value) =>
+        value.ValueKind == JsonValueKind.String && Reference.IsMatch(value.GetString()!)
+            ? Object(objects, value.GetString()!)
+            : value;
+
+    private static JsonElement Object(JsonElement objects, string reference) => objects.GetProperty($"obj:{reference}").GetProperty("value");
+
+    // qpdf writes a string as "u:" and its text, or as "b:" and its bytes in hex.
+    private static string Text(JsonElement value)
+    {
+        var text = value.GetString()!;
+        return text.StartsWith("u:", StringComparison.Ordinal)
+            ? text[2..]
+            : Encoding.Latin1.GetString(Convert.FromHexString(text[2..]));
+    }
+}

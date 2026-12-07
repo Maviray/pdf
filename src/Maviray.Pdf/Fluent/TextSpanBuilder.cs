@@ -1,3 +1,4 @@
+using Maviray.Pdf.Drawing;
 using Maviray.Pdf.Elements;
 using Maviray.Pdf.Fluent.Nodes;
 
@@ -23,6 +24,9 @@ public sealed class TextSpanBuilder
     internal string Text { get; }
 
     internal TextStyle Style { get; private set; } = new();
+
+    /// <summary>Where the span links to, or null (spec LK-02).</summary>
+    internal LinkTarget? Target { get; private set; }
 
     /// <summary>The span's font family, as registered in the document's font registry.</summary>
     /// <param name="family">The family's name.</param>
@@ -86,6 +90,38 @@ public sealed class TextSpanBuilder
     /// them.</summary>
     /// <param name="value">True for ligatures, false for none.</param>
     public TextSpanBuilder Ligatures(bool value = true) => Set(Style.Ligatures(value));
+
+    /// <summary>
+    /// Makes the span a link to the section named <paramref name="name"/> (spec LK-02): each line it has text on, from
+    /// the line's top to its bottom, jumps to the section's place. A link has no border and doesn't change how the span
+    /// draws; colour and underline style it. A later <c>Link</c> or <see cref="Hyperlink"/> replaces it. Saving the
+    /// document throws <see cref="LayoutException"/> when the span is drawn and no section of the name is.
+    /// </summary>
+    /// <param name="name">The section's name, by <see cref="ContainerExtensions.Section"/>'s rule.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="name"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="name"/> breaks the rule for a section's name.</exception>
+    public TextSpanBuilder Link(string name)
+    {
+        SectionName.Check(name, nameof(name));
+        return SetTarget(new SectionTarget(name));
+    }
+
+    /// <summary>
+    /// Makes the span a link to the web address <paramref name="url"/> (spec LK-02): each line it has text on, from the
+    /// line's top to its bottom, opens it. The address is written in ASCII, as
+    /// <see cref="ContainerExtensions.Hyperlink"/> writes it. A later <see cref="Link"/> or <c>Hyperlink</c> replaces it.
+    /// </summary>
+    /// <param name="url">An absolute address with the scheme <c>http</c>, <c>https</c>, <c>mailto</c> or <c>tel</c>.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="url"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="url"/> isn't absolute, or has another scheme.</exception>
+    public TextSpanBuilder Hyperlink(string url) => SetTarget(new AddressTarget(LinkAddress.Parse(url, nameof(url))));
+
+    private TextSpanBuilder SetTarget(LinkTarget target)
+    {
+        _node.ThrowIfBuilt();
+        Target = target;
+        return this;
+    }
 
     private TextSpanBuilder Set(TextStyle style)
     {

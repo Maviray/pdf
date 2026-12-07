@@ -43,4 +43,17 @@ internal interface ICanvas
     /// <paramref name="y"/>), scaled from its unit to points and clipped to its box (spec VG-02 to VG-04).
     /// </summary>
     void DrawVector(VectorDrawing drawing, double x, double y);
+
+    /// <summary>
+    /// Marks a named destination (spec LK-04) on the page, at height <paramref name="y"/>: where a link to
+    /// <paramref name="name"/> scrolls the page to.
+    /// </summary>
+    void AddDestination(string name, double y);
+
+    /// <summary>
+    /// Makes the area whose top-left corner is at (<paramref name="x"/>, <paramref name="y"/>),
+    /// <paramref name="width"/> × <paramref name="height"/>, a link to <paramref name="target"/> (spec LK-02). An area of
+    /// no width or no height is left out.
+    /// </summary>
+    void AddLink(double x, double y, double width, double height, LinkTarget target);
 }

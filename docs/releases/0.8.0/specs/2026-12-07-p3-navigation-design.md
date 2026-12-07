@@ -1,6 +1,6 @@
 # P3 Links, bookmarks, contents and page numbering: design
 
-**Status:** draft, for the maintainer's approval, 2026-12-07. Release 0.8.0. The second spec for phase P3 of the [design document](../../../design/Maviray.Pdf-Design-Document.md), which this spec amends to draft v0.15. It builds on:
+**Status:** approved, 2026-12-07, in [#133](https://github.com/Maviray/pdf/pull/133). Release 0.8.0. The second spec for phase P3 of the [design document](../../../design/Maviray.Pdf-Design-Document.md), which this spec amends to draft v0.15. It builds on:
 - the [P1 layout spec](../../0.1.0/specs/2026-11-23-p1-layout-design.md), for page sets and passes (L-04) and the Text element (L-07);
 - the [P2 e-invoices spec](../../0.2.0/specs/2026-11-30-p2-e-invoices-design.md), for PDF/A (E-03, E-04) and the catalog's `/Names` (E-05);
 - the [P2 composition spec](../../0.5.0/specs/2026-12-03-p2-composition-design.md), for page components, `PageInfo` and the passes (CO-03, CO-04);

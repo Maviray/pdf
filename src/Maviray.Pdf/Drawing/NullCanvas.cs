@@ -47,4 +47,12 @@ internal sealed class NullCanvas : ICanvas
     public void DrawVector(VectorDrawing drawing, double x, double y)
     {
     }
+
+    public void AddDestination(string name, double y)
+    {
+    }
+
+    public void AddLink(double x, double y, double width, double height, LinkTarget target)
+    {
+    }
 }

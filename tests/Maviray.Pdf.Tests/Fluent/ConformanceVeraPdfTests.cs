@@ -72,6 +72,31 @@ public sealed class ConformanceVeraPdfTests
         }),
         flavour);
 
+    // Link annotations, a named destination and, in 3b, the destinations' tree beside the attachments' (P3 navigation
+    // spec, LK-04).
+    [Theory]
+    [InlineData(PdfConformance.PdfA2b, "2b")]
+    [InlineData(PdfConformance.PdfA3b, "3b")]
+    public void ADocumentWithLinksPasses(PdfConformance conformance, string flavour) => Check(
+        Document.Create(document =>
+        {
+            document.Settings(settings => settings.Fonts(Fonts).Conformance(conformance));
+            document.Metadata(metadata => metadata.Title("Links").Language("de-DE"));
+            if (conformance == PdfConformance.PdfA3b)
+            {
+                document.Attachment("notes.txt", Encoding.ASCII.GetBytes("notes"));
+            }
+
+            document.Page(page => page.Content().Column(column =>
+            {
+                column.Item().Link("terms").Text("Siehe die Zahlungsbedingungen.");
+                column.Item().Hyperlink("https://bücher.example/straße").Text("bücher.example");
+                column.Item().PageBreak();
+                column.Item().Section("terms").Text("Zahlungsbedingungen");
+            }));
+        }),
+        flavour);
+
     // Grey and RGB JPEGs, the RGB one held as such and the other turned by Exif (spec IM-08).
     [Theory]
     [InlineData(PdfConformance.PdfA2b, "2b")]

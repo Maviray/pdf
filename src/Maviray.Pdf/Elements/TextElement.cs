@@ -126,7 +126,19 @@ internal sealed class TextElement : Element
         var (count, _) = Placed(layout, available, page);
         for (var i = 0; i < count; i++)
         {
-            canvas.DrawTextLine(layout, i, 0, layout.Lines[i].Top, _prepared!.Colors);
+            var line = layout.Lines[i];
+            canvas.DrawTextLine(layout, i, 0, line.Top, _prepared!.Colors);
+
+            // LK-02: each linked span's area on the line, from its top to its bottom.
+            foreach (var area in line.LinkAreas)
+            {
+                var target = _runs[area.SpanIndex].Link!;
+                canvas.AddLink(area.X, line.Top, area.Width, line.Height, target);
+                if (target is SectionTarget section)
+                {
+                    page.Navigation?.Linked(section.Name, this, page);
+                }
+            }
         }
 
         if (count > 0)
@@ -318,7 +330,7 @@ internal sealed class TextElement : Element
                 TextRunKind.PageCount => page.PageCount.ToString(CultureInfo.InvariantCulture),
                 _ => run.Text,
             };
-            var spanStyle = new SpanStyle(fonts[0], style.Size, style.LineHeight, style.LetterSpacing * style.Size, style.Underline, style.Strikethrough, fonts[1..], style.Kerning, style.Ligatures);
+            var spanStyle = new SpanStyle(fonts[0], style.Size, style.LineHeight, style.LetterSpacing * style.Size, style.Underline, style.Strikethrough, fonts[1..], style.Kerning, style.Ligatures, run.Link is not null);
             spans.Add(new TextSpan(text, spanStyle));
             colors[i] = style.Color.ToRgb();
         }

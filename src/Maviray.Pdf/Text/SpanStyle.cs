@@ -20,6 +20,7 @@ internal sealed class SpanStyle
     /// all of it (TX-04). None by default.</param>
     /// <param name="kerning">Whether the span is kerned by its fonts' pair adjustments (KL-02). Off by default.</param>
     /// <param name="ligatures">Whether the span forms its fonts' standard ligatures (KL-02). Off by default.</param>
+    /// <param name="linked">Whether the span is a link (LK-02), so its lines measure its areas. Off by default.</param>
     public SpanStyle(
         TrueTypeFont font,
         double size,
@@ -29,7 +30,8 @@ internal sealed class SpanStyle
         bool strikethrough = false,
         IReadOnlyList<TrueTypeFont>? fallbacks = null,
         bool kerning = false,
-        bool ligatures = false)
+        bool ligatures = false,
+        bool linked = false)
     {
         ArgumentNullException.ThrowIfNull(font);
         var fonts = new List<TrueTypeFont>(1 + (fallbacks?.Count ?? 0)) { font };
@@ -62,6 +64,7 @@ internal sealed class SpanStyle
         Strikethrough = strikethrough;
         Kerning = kerning;
         Ligatures = ligatures;
+        Linked = linked;
     }
 
     /// <summary>The font: every line metric and decoration of the span comes from it (T-08, T-11, TX-04).</summary>
@@ -88,4 +91,7 @@ internal sealed class SpanStyle
     /// each, where no line can break. None forms with letter spacing.
     /// </summary>
     public bool Ligatures { get; }
+
+    /// <summary>Whether the span is a link, so each line it has text on measures its area (LK-02).</summary>
+    public bool Linked { get; }
 }

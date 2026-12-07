@@ -142,6 +142,18 @@ public sealed class TextBuilderTests
         Assert.Throws<InvalidOperationException>(() => span.Bold());
     }
 
+    // A span's link is set like its style (LK-02; P3.6 review, minor 5).
+    [Fact]
+    public void ALinkCallAfterBuildingThrows()
+    {
+        var root = new ContainerSlot();
+        var span = root.Text("spaet");
+        Build(root);
+
+        Assert.Throws<InvalidOperationException>(() => span.Link("a"));
+        Assert.Throws<InvalidOperationException>(() => span.Hyperlink("https://example.com"));
+    }
+
     [Fact]
     public void NullTextThrows()
     {

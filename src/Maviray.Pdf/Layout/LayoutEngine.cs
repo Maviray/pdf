@@ -44,7 +44,11 @@ internal static class LayoutEngine
         var usesPageInfo = sets.Any(set => set.UsesPageInfo);
         if (!usesPageInfo && !sets.Any(set => set.ShowsPageCount))
         {
-            return RunPass(sets, openCanvas(), null, isRenderPass: true, diagnostics).Count;
+            // Without layout passes, a link to a name no section has is found after the render pass, before the document
+            // closes (LK-03).
+            var rendered = RunPass(sets, openCanvas(), null, isRenderPass: true, diagnostics);
+            ThrowIfUnresolved(rendered);
+            return rendered.Count;
         }
 
         var cap = usesPageInfo ? MaxPageInfoPasses : MaxLayoutPasses;
@@ -56,6 +60,8 @@ internal static class LayoutEngine
             ended.Add(end);
             if (end.Matches(given, usesPageInfo))
             {
+                // Before the canvas opens, so a link to a name no section has writes nothing (LK-03).
+                ThrowIfUnresolved(end);
                 return RunPass(sets, openCanvas(), end, isRenderPass: true, diagnostics).Count;
             }
 
@@ -65,6 +71,14 @@ internal static class LayoutEngine
             }
 
             given = end;
+        }
+    }
+
+    private static void ThrowIfUnresolved(PassEnd end)
+    {
+        if (end.Navigation?.Unresolved() is { } error)
+        {
+            throw error;
         }
     }
 
@@ -84,6 +98,7 @@ internal static class LayoutEngine
         var setEnds = new int[sets.Count];
         var tallies = new List<IReadOnlyDictionary<string, decimal>>();
         var before = new Dictionary<string, decimal>(StringComparer.Ordinal);
+        var navigation = new NavigationRecorder();
         for (var s = 0; s < sets.Count; s++)
         {
             var set = sets[s];
@@ -95,7 +110,7 @@ internal static class LayoutEngine
                 var isLast = given?.EndsSet(s, pageNumber) == true;
                 var told = Told(given, pageNumber, before);
                 var recorder = new TallyRecorder();
-                done = RunPage(set, canvas, new PageContext(pageNumber, given?.Count ?? pageNumber, isRenderPass, diagnostics, pageNumber == first, isLast, told, recorder));
+                done = RunPage(set, canvas, new PageContext(pageNumber, given?.Count ?? pageNumber, isRenderPass, diagnostics, pageNumber == first, isLast, told, recorder, navigation));
                 tallies.Add(new Dictionary<string, decimal>(recorder.Amounts, StringComparer.Ordinal));
             }
             while (!done);
@@ -103,7 +118,7 @@ internal static class LayoutEngine
             setEnds[s] = pageNumber;
         }
 
-        return new PassEnd(pageNumber, setEnds, tallies);
+        return new PassEnd(pageNumber, setEnds, tallies, navigation);
     }
 
     /// <summary>

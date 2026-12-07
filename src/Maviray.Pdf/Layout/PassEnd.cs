@@ -3,9 +3,10 @@ namespace Maviray.Pdf.Layout;
 /// <summary>
 /// What a pass ended with (spec CO-04): the page count, the page each page set ended on, in order, and each page's
 /// tallies. The next layout pass is given it, and the passes have settled when one ends with what it was given (P2.15
-/// plan, ruling 3; P2.16 plan, ruling 3).
+/// plan, ruling 3; P2.16 plan, ruling 3). It also keeps what the pass learned of the document's sections, which
+/// <see cref="Matches"/> doesn't compare (P3.6 plan, ruling 9).
 /// </summary>
-internal sealed record PassEnd(int Count, IReadOnlyList<int> SetEnds, IReadOnlyList<IReadOnlyDictionary<string, decimal>> Tallies)
+internal sealed record PassEnd(int Count, IReadOnlyList<int> SetEnds, IReadOnlyList<IReadOnlyDictionary<string, decimal>> Tallies, NavigationRecorder? Navigation = null)
 {
     private static readonly IReadOnlyDictionary<string, decimal> NoTallies = new Dictionary<string, decimal>(StringComparer.Ordinal);
 
