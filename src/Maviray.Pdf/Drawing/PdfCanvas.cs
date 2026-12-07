@@ -160,6 +160,14 @@ internal sealed class PdfCanvas : ICanvas
         page.AddDestination(name, page.Height - (_y + y));
     }
 
+    /// <remarks>The heading's top is in PDF space, where y is the page height minus the canvas's y (BK-02).</remarks>
+    public void AddHeading(string title, int level, string? section, double y)
+    {
+        ArgumentNullException.ThrowIfNull(title);
+        var page = Page();
+        page.AddHeading(title, level, section, page.Height - (_y + y));
+    }
+
     /// <remarks>The area becomes a rectangle in PDF space, its bottom at the page height minus the canvas's y plus its
     /// height (LK-04).</remarks>
     public void AddLink(double x, double y, double width, double height, LinkTarget target)

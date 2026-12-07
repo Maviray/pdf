@@ -1,0 +1,197 @@
+using Maviray.Pdf.Tests.Validation;
+
+namespace Maviray.Pdf.Tests.Fluent;
+
+// Headings and bookmarks (spec BK-01, BK-02), read back from the file through qpdf. The pages are A4 with 50 pt margins,
+// so the content starts 791.8898 pt up.
+public sealed class HeadingDocumentTests
+{
+    private const double PageHeight = 841.8898;
+
+    private const double ContentTop = PageHeight - 50;
+
+    private static readonly FontRegistry Fonts = new FontRegistry().RegisterNotoSans();
+
+    [Fact]
+    public void AHeadingIsABookmarkAtItsPlace()
+    {
+        var path = Save(content => content.Column(column =>
+        {
+            column.Item().Height(100);
+            column.Item().Heading("Payment terms").Height(40);
+        }));
+
+        var item = Assert.Single(PdfNavigation.Outline(path));
+        Assert.Equal(("Payment terms", 0, 1, null, 0), (item.Title, item.Depth, item.Page, item.Dest, item.Count));
+        Assert.Equal(ContentTop - 100, item.Top, 0.001);
+        Assert.Equal(1, PdfNavigation.OutlineCount(path));
+        Assert.Equal("/UseOutlines", PdfNavigation.Catalog(path).GetProperty("/PageMode").GetString());
+        Qpdf.Check(path);
+    }
+
+    [Fact]
+    public void BookmarksNestByLevel()
+    {
+        var path = Save(content => content.Column(column =>
+        {
+            column.Item().Heading("A", 1).Height(10);
+            column.Item().Heading("B", 3).Height(10);
+            column.Item().Heading("C", 2).Height(10);
+            column.Item().Heading("D", 1).Height(10);
+            column.Item().Heading("E", 2).Height(10);
+        }));
+
+        var outline = PdfNavigation.Outline(path);
+        Assert.Equal(["A", "B", "C", "D", "E"], outline.Select(item => item.Title));
+        Assert.Equal([0, 1, 1, 0, 1], outline.Select(item => item.Depth));
+        Assert.Equal([2, 0, 0, 1, 0], outline.Select(item => item.Count));
+        Assert.Equal(5, PdfNavigation.OutlineCount(path));
+    }
+
+    [Fact]
+    public void AFirstHeadingBelowLevelOneIsAtTheTop()
+    {
+        var path = Save(content => content.Column(column =>
+        {
+            column.Item().Heading("Two", 2).Height(10);
+            column.Item().Heading("One", 1).Height(10);
+        }));
+
+        Assert.Equal([0, 0], PdfNavigation.Outline(path).Select(item => item.Depth));
+    }
+
+    [Fact]
+    public void AHeadingThatSplitsIsFoundAtItsStart()
+    {
+        var path = Save(content => content.Column(column =>
+        {
+            column.Item().Height(700);
+            column.Item().Heading("Long").Column(boxes =>
+            {
+                for (var i = 0; i < 20; i++)
+                {
+                    boxes.Item().Width(100).Height(20);
+                }
+            });
+        }));
+
+        var item = Assert.Single(PdfNavigation.Outline(path));
+        Assert.Equal(1, item.Page);
+        Assert.Equal(ContentTop - 700, item.Top, 0.001);
+    }
+
+    [Fact]
+    public void AHeadingPointsAtItsContentWhenItAlignsDown()
+    {
+        var path = Save(content => content.Heading("Low").Height(200).AlignBottom().Text("Low"));
+
+        var item = Assert.Single(PdfNavigation.Outline(path));
+        var word = Assert.Single(Poppler.Words(path, 1), word => word.Text == "Low");
+        Assert.True(item.Top < ContentTop - 150, $"The bookmark is at {item.Top}, at the slot's top.");
+        Assert.True(item.Top > PageHeight - word.YMax, $"The bookmark is at {item.Top}, below the word.");
+    }
+
+    [Fact]
+    public void ARepeatedHeadingCountsOnce()
+    {
+        var path = Save(ThreePages, page => page.Header().Heading("Running title").Height(20));
+
+        var item = Assert.Single(PdfNavigation.Outline(path));
+        Assert.Equal(("Running title", 1), (item.Title, item.Page));
+    }
+
+    [Fact]
+    public void AHeadingNeverDrawnHasNoBookmark()
+    {
+        var path = Save(content => content.Column(column =>
+        {
+            column.Item().ShowWhen(_ => false).Heading("a").Height(10);
+            column.Item().Heading("b").ShowWhen(_ => false).Height(10);
+            column.Item().Height(10);
+        }));
+
+        var catalog = PdfNavigation.Catalog(path);
+        Assert.False(catalog.TryGetProperty("/Outlines", out _));
+        Assert.False(catalog.TryGetProperty("/PageMode", out _));
+    }
+
+    [Fact]
+    public void ADocumentWithoutHeadingsHasNoOutline()
+    {
+        var catalog = PdfNavigation.Catalog(Save(content => content.Height(10)));
+
+        Assert.False(catalog.TryGetProperty("/Outlines", out _));
+        Assert.False(catalog.TryGetProperty("/PageMode", out _));
+    }
+
+    [Fact]
+    public void ATitleKeepsItsText()
+    {
+        var path = Save(content => content.Heading("Счёт № 42 — Ελληνικά").Height(10));
+
+        Assert.Equal("Счёт № 42 — Ελληνικά", Assert.Single(PdfNavigation.Outline(path)).Title);
+    }
+
+    [Theory]
+    [InlineData("Payment\nterms")]
+    [InlineData("Payment\r\nterms")]
+    [InlineData("Payment\u2028terms")]
+    public void LineBreaksInATitleAreSpaces(string title)
+    {
+        var path = Save(content => content.Heading(title).Height(10));
+
+        Assert.Equal("Payment terms", Assert.Single(PdfNavigation.Outline(path)).Title);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(7)]
+    public void ALevelOutsideOneToSixIsRefused(int level)
+    {
+        var error = Assert.Throws<ArgumentOutOfRangeException>(() => Save(content => content.Heading("x", level)));
+
+        Assert.Equal("level", error.ParamName);
+        Assert.StartsWith("A heading's level is 1 to 6.", error.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void ABlankTitleIsRefused(string title)
+    {
+        var error = Assert.Throws<ArgumentException>(() => Save(content => content.Heading(title)));
+
+        Assert.Equal("title", error.ParamName);
+        Assert.StartsWith("A heading's title can't be empty or only white space.", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ANullTitleIsRefused()
+    {
+        Assert.Throws<ArgumentNullException>(() => Save(content => content.Heading(null!)));
+    }
+
+    private static void ThreePages(IContainer content) => content.Column(column =>
+    {
+        column.Item().Height(10);
+        column.Item().PageBreak();
+        column.Item().Height(10);
+        column.Item().PageBreak();
+        column.Item().Height(10);
+    });
+
+    private static string Save(Action<IContainer> content, Action<PageBuilder>? page = null, [System.Runtime.CompilerServices.CallerMemberName] string name = "") =>
+        GeneratedFiles.Save(Sample(content, page).ToBytes(), name: name);
+
+    private static Document Sample(Action<IContainer> content, Action<PageBuilder>? page = null) => Document.Create(document =>
+    {
+        document.Settings(settings => settings.Fonts(Fonts).Deterministic());
+        document.Page(builder =>
+        {
+            builder.Size(PageSize.A4);
+            builder.Margin(50);
+            page?.Invoke(builder);
+            content(builder.Content());
+        });
+    });
+}

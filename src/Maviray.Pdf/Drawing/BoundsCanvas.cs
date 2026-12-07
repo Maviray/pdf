@@ -83,6 +83,8 @@ internal sealed class BoundsCanvas : ICanvas
 
     public void AddDestination(string name, double y) => _inner.AddDestination(name, y);
 
+    public void AddHeading(string title, int level, string? section, double y) => _inner.AddHeading(title, level, section, y);
+
     /// <summary>Holds the area until <see cref="Flush"/>, and counts it in the box.</summary>
     public void AddLink(double x, double y, double width, double height, LinkTarget target)
     {

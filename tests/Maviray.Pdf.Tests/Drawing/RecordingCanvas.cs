@@ -81,6 +81,9 @@ internal sealed class RecordingCanvas : ICanvas
     public void AddDestination(string name, double y) =>
         Page().Calls.Add(new CanvasCall("Destination", _x, _y + y, Name: name));
 
+    public void AddHeading(string title, int level, string? section, double y) =>
+        Page().Calls.Add(new CanvasCall("Heading", _x, _y + y, Name: title, Level: level, Section: section));
+
     public void AddLink(double x, double y, double width, double height, LinkTarget target) =>
         Page().Calls.Add(new CanvasCall("Link", _x + x, _y + y, width, height, Target: target));
 

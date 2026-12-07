@@ -18,6 +18,7 @@ internal sealed class PdfDocumentWriter : IDisposable
     private readonly PdfWriterOptions _options;
     private readonly PdfArray _kids = [];
     private readonly List<(string Name, PdfReference Page, double Top)> _destinations = [];
+    private readonly List<PdfHeading> _headings = [];
     private PdfPageWriter? _openPage;
     private bool _closed;
 
@@ -158,6 +159,11 @@ internal sealed class PdfDocumentWriter : IDisposable
             _destinations.Add((name, pageReference, top));
         }
 
+        foreach (var (title, level, section, top) in page.Headings)
+        {
+            _headings.Add(new PdfHeading(title, level, section, pageReference, top));
+        }
+
         page.Content.Dispose();
         _openPage = null;
     }
@@ -229,6 +235,14 @@ internal sealed class PdfDocumentWriter : IDisposable
         if (information.Title is not null)
         {
             catalogDictionary.Set(new PdfName("ViewerPreferences"), new PdfDictionary().Set(new PdfName("DisplayDocTitle"), PdfBoolean.True));
+        }
+
+        // BK-02: the outline, and the viewer opens with its panel showing, only when there is a heading, so a document
+        // without headings is written as before (P3.7 plan, ruling 5).
+        if (_headings.Count > 0)
+        {
+            catalogDictionary.Set(new PdfName("Outlines"), OutlineWriter.Write(_file, _headings))
+                .Set(new PdfName("PageMode"), new PdfName("UseOutlines"));
         }
 
         var catalog = _file.Write(catalogDictionary);

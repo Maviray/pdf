@@ -60,6 +60,7 @@ static class Maviray.Pdf.ContainerExtensions
   static Maviray.Pdf.IContainer BorderTop(this Maviray.Pdf.IContainer container, double width, Maviray.Pdf.Color color, bool stretch = true)
   static Maviray.Pdf.IContainer BorderTop(this Maviray.Pdf.IContainer container, double width, Maviray.Pdf.Unit unit, Maviray.Pdf.Color color, bool stretch = true)
   static Maviray.Pdf.IContainer DefaultTextStyle(this Maviray.Pdf.IContainer container, System.Func<Maviray.Pdf.TextStyle, Maviray.Pdf.TextStyle> configure)
+  static Maviray.Pdf.IContainer Heading(this Maviray.Pdf.IContainer container, string title, int level = 1)
   static Maviray.Pdf.IContainer Height(this Maviray.Pdf.IContainer container, double height)
   static Maviray.Pdf.IContainer Height(this Maviray.Pdf.IContainer container, double height, Maviray.Pdf.Unit unit)
   static Maviray.Pdf.IContainer Hyperlink(this Maviray.Pdf.IContainer container, string url)

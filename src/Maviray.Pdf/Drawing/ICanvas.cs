@@ -56,4 +56,10 @@ internal interface ICanvas
     /// no width or no height is left out.
     /// </summary>
     void AddLink(double x, double y, double width, double height, LinkTarget target);
+
+    /// <summary>
+    /// Marks a heading (spec BK-01) on the page, at height <paramref name="y"/>: a bookmark with <paramref name="title"/>
+    /// at <paramref name="level"/>, which points at the section named <paramref name="section"/> if there is one.
+    /// </summary>
+    void AddHeading(string title, int level, string? section, double y);
 }
