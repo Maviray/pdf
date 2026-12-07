@@ -189,5 +189,54 @@ public sealed class FontLayoutTests
         Assert.All(layouts, layout => Assert.Same(layouts[0], layout));
     }
 
+    // P3.5 plan, Task 6a: a pair's kerning over every kern lookup, as the walk adds it where no glyph between is skipped,
+    // the same from the cache.
+    [Fact]
+    public void PairKerningAddsEveryLookup()
+    {
+        var gpos = new TestLayoutTable()
+            .Lookup(2, 0, TestLayoutBytes.KernPairs((A, B, -100)))
+            .Lookup(2, 0, TestLayoutBytes.PairSets(4, 4, [A], [(B, new short[] { -30 }, new short[] { 20 })]))
+            .Feature("kern", [0, 1], "latn")
+            .Build();
+        var layout = Load(new TestFontBuilder().Table("GPOS", gpos)).Layout;
+
+        Assert.Equal((-130, 20), layout.PairKerning(A, B));
+        Assert.Equal((-130, 20), layout.PairKerning(A, B));
+        Assert.Equal((0, 0), layout.PairKerning(B, A));
+    }
+
+    // The cache is shared by every document that uses the font, so it stops growing at 65,536 pairs; later pairs are
+    // worked out each time.
+    [Fact]
+    public void ThePairCacheStopsAt65536Pairs()
+    {
+        var layout = Load(new TestFontBuilder().Table("GPOS", Gpos)).Layout;
+
+        for (var first = 0; first < 300; first++)
+        {
+            for (var second = 0; second < 300; second++)
+            {
+                _ = layout.PairKerning((ushort)first, (ushort)second);
+            }
+        }
+
+        Assert.Equal(65_536, layout.CachedPairs);
+        Assert.Equal((-80, 0), layout.PairKerning(A, A));
+    }
+
+    // The P3.5 review's Critical 1: a GDEF whose glyph classes are format 1 with no glyph, from glyph 5, is valid, and
+    // reads; its array of classes once threw ArgumentException, which no reader of the font may.
+    [Fact]
+    public void AnEmptyGlyphClassDefinitionReads()
+    {
+        var gdef = TestLayoutBytes.Words(1, 0, 12, 0, 0, 0, 1, 5, 0);
+
+        var layout = Load(new TestFontBuilder().Table("GDEF", gdef).Table("GPOS", Gpos)).Layout;
+
+        Assert.Empty(layout.IgnoredTables);
+        Assert.Equal(0, layout.GlyphDefinitions!.GlyphClass(A));
+    }
+
     private static TrueTypeFont Load(TestFontBuilder builder) => TrueTypeFont.Load(builder.Build());
 }

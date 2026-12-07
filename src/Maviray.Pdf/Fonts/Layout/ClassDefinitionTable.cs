@@ -85,6 +85,34 @@ internal sealed class ClassDefinitionTable
         }
     }
 
+    /// <summary>
+    /// Every glyph's class, from glyph 0 to the highest the definition names, so a hot path reads it without a search
+    /// (P3.5 plan, Task 6a). It holds at most 65,536 classes.
+    /// </summary>
+    public ushort[] ToArray()
+    {
+        if (_rangeStarts.Length == 0)
+        {
+            // A format 1 definition of no glyph is valid wherever it starts, and names none (the P3.5 review's Critical 1).
+            if (_classes.Length == 0)
+            {
+                return [];
+            }
+
+            var classes = new ushort[_startGlyph + _classes.Length];
+            _classes.CopyTo(classes, _startGlyph);
+            return classes;
+        }
+
+        var array = new ushort[_rangeEnds[^1] + 1];
+        for (var r = 0; r < _rangeStarts.Length; r++)
+        {
+            array.AsSpan(_rangeStarts[r], _rangeEnds[r] - _rangeStarts[r] + 1).Fill(_rangeClasses[r]);
+        }
+
+        return array;
+    }
+
     /// <summary>The glyph's class: 0 when the definition doesn't name it.</summary>
     public ushort ClassOf(ushort glyph)
     {

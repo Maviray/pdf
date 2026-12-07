@@ -116,6 +116,9 @@ internal sealed class LigatureSubtable
     /// <summary>How many ligatures it holds: the most it may try for one glyph.</summary>
     public int LigatureCount => _ligatures.Length;
 
+    /// <summary>Whether a ligature of the subtable can start with <paramref name="glyph"/>.</summary>
+    public bool Covers(ushort glyph) => _coverage.IndexOf(glyph) >= 0;
+
     /// <summary>
     /// The first ligature, in the font's order, whose components are the glyphs from <paramref name="glyphs"/>[0], and how
     /// many it takes.

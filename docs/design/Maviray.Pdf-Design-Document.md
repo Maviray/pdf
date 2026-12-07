@@ -1,6 +1,6 @@
 # Maviray.Pdf — Fully Managed .NET PDF Generation Library
 
-**Design Document · Draft v0.13** · Dec 6, 2026 · Yan Doldonov
+**Design Document · Draft v0.14** · Dec 7, 2026 · Yan Doldonov
 
 ## Summary
 
@@ -15,7 +15,7 @@ Why fully managed:
 
 The trade-off is that we own the hard parts that Skia and HarfBuzz would otherwise provide: font subsetting, text shaping and line breaking. Scope control is therefore the main risk, and the roadmap is built around it.
 
-This is draft v0.13. Draft v0.2 recorded four decisions: the name Maviray.Pdf, a revenue-gated licence, a public source repository, and net10.0 as the only target framework. Draft v0.3 settled the questions that were still open:
+This is draft v0.14. Draft v0.2 recorded four decisions: the name Maviray.Pdf, a revenue-gated licence, a public source repository, and net10.0 as the only target framework. Draft v0.3 settled the questions that were still open:
 
 - the one document that defines v1;
 - API naming, the default unit and a default font;
@@ -41,6 +41,8 @@ Draft v0.11 takes in the [P2 text, canvas and rendering spec](../releases/0.6.0/
 Draft v0.12 adds to the roadmap what QuestPDF offers and this document didn't plan, at the maintainer's request of 2026-12-05 (FR-26 to FR-38). P3 gains transformations, multi-column and inline flow, page layers and pages that grow with their content, rounded corners and shadows, richer paragraphs and spans, page numbers per section, and the system fonts package. P4 gains image downsampling and more image formats, and P5 colour fonts and emoji. A new phase, P6, holds operations on existing PDFs and output as images, SVG and XPS. Each is a separate package, so the core stays small and free of native code.
 
 Draft v0.13 takes in the [P3 kerning, ligatures and benchmarks spec](../releases/0.7.0/specs/2026-12-06-p3-kerning-ligatures-benchmarks-design.md). Release 0.7.0 starts P3, whose releases follow the order the maintainer chose. Text is kerned from GPOS or the legacy `kern` table, and ligated from GSUB's `liga`, by default, with a switch for each, and a ligature copies out as its letters. A font's layout tables are read on first use, and a damaged one is ignored with a diagnostic. The benchmarks compare the library with PDFsharp/MigraDoc only, release 0.7.0 measures the baseline the performance targets come from, and CI guards allocations.
+
+Draft v0.14 records P3's performance targets, proposed from release 0.7.0's [benchmark run after shaping](../qa/reports/2026-12-06-benchmark-run-after-shaping.md) and approved by the maintainer with the merge of its gate's pull request (P3 kerning, ligatures and benchmarks spec, BM-03).
 
 It is the input for the functional specification and, later, the implementation plan. Open questions records every answer, and the questions deferred to the phase that needs them.
 
@@ -471,7 +473,16 @@ One document is generated on one thread, and many documents can be generated in 
 3. A table of 5,000 rows across pages.
 4. An image-heavy catalogue of 50 pages.
 
-PDFsharp/MigraDoc on the same scenarios is the reference point, measuring time, allocations and file size. QuestPDF isn't one, at the maintainer's decision of 2026-12-06. The scenarios live in `benchmarks/Maviray.Pdf.Benchmarks`, and run on demand on one machine, because shared CI runners are too noisy for timings. CI guards each scenario's allocations against a ceiling instead. Release 0.7.0 measures the baseline and proposes the targets, which this section records once the maintainer approves them (P3 kerning, ligatures and benchmarks spec, BM-01 to BM-04).
+PDFsharp/MigraDoc on the same scenarios is the reference point, measuring time, allocations and file size. QuestPDF isn't one, at the maintainer's decision of 2026-12-06. The scenarios live in `benchmarks/Maviray.Pdf.Benchmarks`, and run on demand on one machine, because shared CI runners are too noisy for timings. CI guards each scenario's allocations against a ceiling instead. Release 0.7.0 measured the baseline and proposed the targets, which the maintainer approved (P3 kerning, ligatures and benchmarks spec, BM-01 to BM-04).
+
+**P3's targets.** P3's gate is met when each scenario meets its three, on the maintainer's development machine for the time, and in CI's allocation guard for the allocations. They come from release 0.7.0's [run after shaping](../qa/reports/2026-12-06-benchmark-run-after-shaping.md): its time plus 25%, its allocation ceiling, CI's figure plus 10%, and its file size plus 10%.
+
+| Scenario | Mean time | Allocated in one run | File size |
+| --- | --- | --- | --- |
+| Invoice | 1.12 ms | 1,339,035 bytes | 20,900 bytes |
+| Report | 168 ms | 155,738,933 bytes | 355,000 bytes |
+| Table | 461 ms | 349,650,779 bytes | 271,000 bytes |
+| Catalogue | 1,620 ms | 679,632,360 bytes | 26,600,000 bytes |
 
 ## Testing and validation
 

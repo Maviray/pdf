@@ -14,8 +14,8 @@ namespace Maviray.Pdf.Elements;
 /// <param name="LetterSpacing">The letter spacing in em.</param>
 /// <param name="LineHeight">The line height as a multiple of the size, or null for the font's normal one.</param>
 /// <param name="Fallbacks">The families a character falls back to, in order (TX-04): none for the built-in default.</param>
-/// <param name="Kerning">Whether the text is kerned (KL-01): not by default until the 0.7.0 gate (RG-01).</param>
-/// <param name="Ligatures">Whether the text forms standard ligatures (KL-01): not by default until the 0.7.0 gate
+/// <param name="Kerning">Whether the text is kerned (KL-01): by default since the 0.7.0 gate (RG-01).</param>
+/// <param name="Ligatures">Whether the text forms standard ligatures (KL-01): by default since the 0.7.0 gate
 /// (RG-01).</param>
 internal sealed record ResolvedTextStyle(
     string Family,
@@ -32,8 +32,8 @@ internal sealed record ResolvedTextStyle(
     bool Ligatures)
 {
     /// <summary>The built-in default: Noto Sans, 12 pt, weight 400, upright, black, no decoration, no letter spacing,
-    /// the font's normal line height, no kerning and no ligatures.</summary>
-    public static ResolvedTextStyle BuiltIn { get; } = new("Noto Sans", 12, 400, false, Color.Black, false, false, 0, null, [], false, false);
+    /// the font's normal line height, kerned and with standard ligatures (RG-01).</summary>
+    public static ResolvedTextStyle BuiltIn { get; } = new("Noto Sans", 12, 400, false, Color.Black, false, false, 0, null, [], true, true);
 
     /// <summary>Whether every value is the same, the fallbacks compared name by name rather than as one list object.</summary>
     public bool Equals(ResolvedTextStyle? other) =>

@@ -88,13 +88,18 @@ public sealed class TextGateTests
         ["K\u00F6ln, M\u00FCnchen"],
     ];
 
+    // RG-01: the gate draws as the library's default does, kerned and ligated (P3.5 plan, ruling 2).
+    [Fact]
+    public void TheTextGateIsShaped() =>
+        Assert.All(GateParagraphs().SelectMany(paragraph => paragraph.Paragraph.Spans), span => Assert.True(span.Style.Kerning && span.Style.Ligatures));
+
     [Fact]
     public void TextGatePassesEveryCheck()
     {
         // The decomposed input is decomposed, so a tool that composed this source couldn't make the NFC check vacuous.
         Assert.NotEqual(TextGateText.Decomposed, TextNormalizer.ToNfc(TextGateText.Decomposed));
 
-        var paragraphs = Paragraphs();
+        var paragraphs = GateParagraphs();
         var layouts = paragraphs.Select(paragraph => PreparedParagraph.Prepare(paragraph.Paragraph).Fill(paragraph.Width)).ToArray();
         var tops = Tops(layouts);
         var expected = ExpectedLines.SelectMany(lines => lines).ToArray();
@@ -250,6 +255,9 @@ public sealed class TextGateTests
     }
 
     private static string Breakable(string text) => text.Replace('\u00A0', ' ').Replace('\u202F', '\u2009');
+
+    /// <summary>The gate's paragraphs: shaped, as the library's default draws (RG-01).</summary>
+    private static (Paragraph Paragraph, double Width)[] GateParagraphs() => Paragraphs(kerning: true, ligatures: true);
 
     /// <summary>The six paragraphs of the plan, in order, each with its width, kerned and ligated as asked.</summary>
     private static (Paragraph Paragraph, double Width)[] Paragraphs(bool kerning = false, bool ligatures = false)

@@ -43,6 +43,10 @@ public sealed class EInvoiceValidatorTests
         var files = Files(path).ToDictionary(file => file.Name, file => file.Content, StringComparer.Ordinal);
         Assert.Equal(4, files.Count);
         Assert.Equal(Convert.ToHexString(xml), files["factur-x.xml"]);
+
+        // RG-02, the P3.5 review's Important 2: the PDF/A-3 file carries ligatures, so its ToUnicode maps a CID to
+        // several letters, and veraPDF and Mustang accept it.
+        Assert.Matches("<[0-9A-F]{4}> <006600660069>", Encoding.Latin1.GetString(File.ReadAllBytes(path)));
     }
 
     // As an XmlWriter on Windows writes it to a file: a byte-order mark, indented, and lines that end with CR and LF.
@@ -78,6 +82,10 @@ public sealed class EInvoiceValidatorTests
             page.Content().Column(column =>
             {
                 column.Item().Text("Käufer GmbH, Yağız İğdır, Наталья Ковалёва");
+
+                // Ligatures, with the default style, so the PDF/A file's ToUnicode maps a CID to several letters (RG-02;
+                // the P3.5 review's Important 2).
+                column.Item().Text("Hoffmann Beschaffung: offizielle Pflege");
                 column.Item().BorderBottom(1, Color.Black).Row(row =>
                 {
                     row.Flex().Text("Wartung").Bold();

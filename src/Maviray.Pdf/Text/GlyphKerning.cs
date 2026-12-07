@@ -1,4 +1,5 @@
 using Maviray.Pdf.Fonts;
+using Maviray.Pdf.Fonts.Layout;
 
 namespace Maviray.Pdf.Text;
 
@@ -23,8 +24,8 @@ internal static class GlyphKerning
     public static double[] Measure(IReadOnlyList<TextSpan> spans, int[] codePointSpans, int[] codePointFonts, int[] glyphStarts, PreparedGlyph[] glyphs)
     {
         double[]? kerning = null;
+        var kerned = false;
         var codePointCount = glyphStarts.Length - 1;
-        int[]? units = null;
         for (var start = 0; start < codePointCount;)
         {
             if (glyphStarts[start] == glyphStarts[start + 1])
@@ -50,15 +51,16 @@ internal static class GlyphKerning
             // A font without kerning data allocates nothing.
             if (style.Kerning && last - first > 1 && (typeface.Layout.KerningLookups.Count > 0 || typeface.Layout.LegacyKerning is not null))
             {
-                units ??= new int[glyphs.Length];
-                Kern(typeface, glyphs, first, last, units);
+                // The run's font units are summed in the result, whole numbers a double holds exactly, then scaled.
+                kerning ??= new double[glyphs.Length];
+                Kern(typeface, glyphs, first, last, kerning);
                 var scale = style.Size / typeface.UnitsPerEm;
                 for (var g = first; g < last; g++)
                 {
-                    if (units[g] != 0)
+                    if (kerning[g] != 0)
                     {
-                        kerning ??= new double[glyphs.Length];
-                        kerning[g] = units[g] * scale;
+                        kerning[g] *= scale;
+                        kerned = true;
                     }
                 }
             }
@@ -66,14 +68,24 @@ internal static class GlyphKerning
             start = end;
         }
 
-        return kerning ?? [];
+        return kerned ? kerning! : [];
     }
 
-    // Adds the run's kerning, in font units, after each of glyphs [first, last).
-    private static void Kern(TrueTypeFont font, PreparedGlyph[] glyphs, int first, int last, int[] units)
+    // Adds the run's kerning, in font units, after each of glyphs [first, last). Where no lookup skips a glyph of the run,
+    // each lookup pairs neighbours, so each pair takes one cached sum (P3.5 plan, Task 6a).
+    private static void Kern(TrueTypeFont font, PreparedGlyph[] glyphs, int first, int last, double[] units)
     {
         var layout = font.Layout;
-        if (layout.KerningLookups.Count > 0)
+        if (layout.KerningLookups.Count > 0 && !SkipsAny(layout, glyphs, first, last))
+        {
+            for (var g = first + 1; g < last; g++)
+            {
+                var (firstAdvance, secondAdvance) = layout.PairKerning(glyphs[g - 1].GlyphId, glyphs[g].GlyphId);
+                units[g - 1] += firstAdvance;
+                units[g] += secondAdvance;
+            }
+        }
+        else if (layout.KerningLookups.Count > 0)
         {
             // By index, so no enumerator is allocated for each run.
             for (var l = 0; l < layout.KerningLookups.Count; l++)
@@ -105,5 +117,23 @@ internal static class GlyphKerning
                 units[g - 1] += legacy.Adjustment(glyphs[g - 1].GlyphId, glyphs[g].GlyphId);
             }
         }
+    }
+
+    // Whether a kern lookup skips one of glyphs [first, last).
+    private static bool SkipsAny(FontLayout layout, PreparedGlyph[] glyphs, int first, int last)
+    {
+        for (var l = 0; l < layout.KerningLookups.Count; l++)
+        {
+            var filter = layout.KerningLookups[l].Filter;
+            for (var g = first; g < last; g++)
+            {
+                if (filter.Ignores(glyphs[g].GlyphId))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 }

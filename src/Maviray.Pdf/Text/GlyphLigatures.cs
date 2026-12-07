@@ -29,7 +29,9 @@ internal static class GlyphLigatures
     /// <param name="text">The paragraph's text.</param>
     /// <param name="glyphStarts">Where each code point's glyphs start, with the glyph count at the end.</param>
     /// <param name="glyphs">The paragraph's glyphs.</param>
-    /// <returns>The glyphs with their ligatures, or null when none forms, so text without ligatures keeps its arrays and
+    /// <returns>What the ligatures leave besides the glyphs, which they rewrite in place: <paramref name="glyphs"/> holds
+    /// them, each ligature in place of its first letter's glyph, and <paramref name="glyphStarts"/> where each code point's
+    /// start, a code point that continues a ligature having none. Null when none forms, so text without ligatures
     /// allocates nothing more.</returns>
     public static LigatedGlyphs? Form(
         IReadOnlyList<TextSpan> spans,
@@ -108,7 +110,6 @@ internal static class GlyphLigatures
     /// </summary>
     private sealed class Chain(IReadOnlyList<TextSpan> spans, PreparedGlyph[] glyphs, int codePointCount)
     {
-        private StringBuilder? _text;
 
         // Per cluster of the chain: its first code point, its end, and its glyph's index.
         private int[] _first = [];
@@ -122,8 +123,6 @@ internal static class GlyphLigatures
 
         private (int First, int End, int Glyph) _pending;
         private int _length;
-        // How many glyphs the ligatures formed so far take the place of, beside their own.
-        private int _removed;
         private int _span;
         private int _font;
         private bool _endsAtNonJoiner;
@@ -179,36 +178,51 @@ internal static class GlyphLigatures
                 return null;
             }
 
-            var starts = new int[codePointCount + 1];
-            var continues = new bool[codePointCount];
-            var result = new PreparedGlyph[glyphs.Length - _removed];
-            var written = 0;
-            var next = 0;
-            for (var c = 0; c < codePointCount; c++)
+            // The arrays are rewritten in place, ligature by ligature: the glyphs before each move left over those already
+            // dropped, in one copy, its glyph replaces its first letter's, and the code points that continue it keep none.
+            var removed = 0;
+            var kept = 0;
+            var codePoint = 0;
+            var total = glyphStarts[codePointCount];
+            var continuing = new (int First, int End)[_formed.Count];
+            for (var f = 0; f < _formed.Count; f++)
             {
-                starts[c] = written;
-                if (next < _formed.Count && c >= _formed[next].ContinueFirst)
+                var formed = _formed[f];
+                var dropFrom = glyphStarts[formed.ContinueFirst];
+                var dropTo = glyphStarts[formed.End];
+                for (; codePoint < formed.ContinueFirst; codePoint++)
                 {
-                    continues[c] = true;
-                    next += c == _formed[next].End - 1 ? 1 : 0;
-                    continue;
+                    glyphStarts[codePoint] -= removed;
                 }
 
-                for (var g = glyphStarts[c]; g < glyphStarts[c + 1]; g++)
+                if (removed > 0)
                 {
-                    var glyph = glyphs[g];
-                    if (next < _formed.Count && g == _formed[next].GlyphIndex)
-                    {
-                        var formed = _formed[next];
-                        glyph = new PreparedGlyph(formed.Glyph, glyph.CodePoint, formed.Advance) { Ligature = formed.Text };
-                    }
-
-                    result[written++] = glyph;
+                    Array.Copy(glyphs, kept, glyphs, kept - removed, dropFrom - kept);
                 }
+
+                var first = formed.GlyphIndex - removed;
+                glyphs[first] = new PreparedGlyph(formed.Glyph, glyphs[first].CodePoint, formed.Advance) { Ligature = formed.Text };
+                for (; codePoint < formed.End; codePoint++)
+                {
+                    glyphStarts[codePoint] = dropFrom - removed;
+                }
+
+                removed += dropTo - dropFrom;
+                kept = dropTo;
+                continuing[f] = (formed.ContinueFirst, formed.End);
             }
 
-            starts[codePointCount] = written;
-            return new LigatedGlyphs(starts, result, continues, [.. _texts!]);
+            for (; codePoint <= codePointCount; codePoint++)
+            {
+                glyphStarts[codePoint] -= removed;
+            }
+
+            if (removed > 0)
+            {
+                Array.Copy(glyphs, kept, glyphs, kept - removed, total - kept);
+            }
+
+            return new LigatedGlyphs(continuing, [.. _texts!]);
         }
 
         // Doubles the buffers, from 16 clusters, up to the paragraph's code points.
@@ -284,35 +298,35 @@ internal static class GlyphLigatures
         }
 
         // Keeps a ligature over the chain's clusters [first, first + size), unless its paragraph already holds 65,535
-        // distinct ligature texts and this one is new: then its letters keep their glyphs.
+        // distinct ligature texts and this one is new: then its letters keep their glyphs. Its text is built on the stack,
+        // at most 16 letters of two UTF-16 units each, and looked up as a span, so a text already known makes no string.
         private void Record(TrueTypeFont font, double size, ushort ligature, int first, int count)
         {
-            _text ??= new StringBuilder();
-            _text.Clear();
+            Span<char> text = stackalloc char[2 * MaximumLetters];
+            var length = 0;
             for (var k = first; k < first + count; k++)
             {
-                _text.Append(char.ConvertFromUtf32(glyphs[_glyph[k]].CodePoint));
+                length += new Rune(glyphs[_glyph[k]].CodePoint).EncodeToUtf16(text[length..]);
             }
 
-            var text = _text.ToString();
             _textIndex ??= new Dictionary<string, ushort>(StringComparer.Ordinal);
             _texts ??= [];
-            if (!_textIndex.TryGetValue(text, out var index))
+            if (!_textIndex.GetAlternateLookup<ReadOnlySpan<char>>().TryGetValue(text[..length], out var index))
             {
                 if (_texts.Count == ushort.MaxValue)
                 {
                     return;
                 }
 
-                _texts.Add(text);
+                var added = new string(text[..length]);
+                _texts.Add(added);
                 index = (ushort)_texts.Count;
-                _textIndex.Add(text, index);
+                _textIndex.Add(added, index);
             }
 
             _formed ??= [];
             var advance = font.GetAdvanceWidth(ligature) * size / font.UnitsPerEm;
             _formed.Add(new Formed(_glyph[first], _first[first + 1], _end[first + count - 1], ligature, advance, index));
-            _removed += count - 1;
         }
     }
 }

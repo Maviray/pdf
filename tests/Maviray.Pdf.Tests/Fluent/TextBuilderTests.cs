@@ -60,7 +60,7 @@ public sealed class TextBuilderTests
         var kerned = new ContainerSlot();
         kerned.Text("AVATAR").FontSize(10).Kerning();
         var plain = new ContainerSlot();
-        plain.Text("AVATAR").FontSize(10);
+        plain.Text("AVATAR").FontSize(10).Kerning(false);
 
         var (kernedSize, kernedCalls) = ElementCanvas.Draw(Build(kerned), Space);
         var (plainSize, plainCalls) = ElementCanvas.Draw(Build(plain), Space);
@@ -77,7 +77,7 @@ public sealed class TextBuilderTests
         var ligated = new ContainerSlot();
         ligated.Text("office").FontSize(10).Ligatures();
         var plain = new ContainerSlot();
-        plain.Text("office").FontSize(10);
+        plain.Text("office").FontSize(10).Ligatures(false);
 
         var (_, ligatedCalls) = ElementCanvas.Draw(Build(ligated), Space);
         var (_, plainCalls) = ElementCanvas.Draw(Build(plain), Space);

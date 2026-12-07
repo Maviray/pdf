@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
 
 namespace Maviray.Pdf.Fonts.Layout;
@@ -11,6 +12,12 @@ namespace Maviray.Pdf.Fonts.Layout;
 /// </summary>
 internal sealed class FontLayout
 {
+    /// <summary>The most pairs <see cref="PairKerning"/> keeps: the cache is shared by every document that uses the font.</summary>
+    public const int PairCacheLimit = 65_536;
+
+    private readonly ConcurrentDictionary<uint, (int First, int Second)> _pairs = new();
+    private int _cachedPairs;
+
     private FontLayout(
         GlyphDefinitionTable? glyphDefinitions,
         IReadOnlyList<PairAdjustmentLookup> kerningLookups,
@@ -39,6 +46,39 @@ internal sealed class FontLayout
 
     /// <summary>The tags of the tables that couldn't be read, in the order GDEF, GSUB, GPOS, <c>kern</c>.</summary>
     public IReadOnlyList<string> IgnoredTables { get; }
+
+    /// <summary>The pairs <see cref="PairKerning"/> keeps.</summary>
+    public int CachedPairs => Volatile.Read(ref _cachedPairs);
+
+    /// <summary>
+    /// The advances every <c>kern</c> lookup adds to <paramref name="first"/> and <paramref name="second"/>, in font units,
+    /// when the two are next to each other and no lookup skips either: what KL-02's walk adds then. A pair is worked out
+    /// once and kept, up to <see cref="PairCacheLimit"/> pairs, give or take one for each thread adding at the same time
+    /// (P3.5 plan, Task 6a).
+    /// </summary>
+    public (int First, int Second) PairKerning(ushort first, ushort second)
+    {
+        var key = ((uint)first << 16) | second;
+        if (_pairs.TryGetValue(key, out var kerning))
+        {
+            return kerning;
+        }
+
+        for (var l = 0; l < KerningLookups.Count; l++)
+        {
+            if (KerningLookups[l].TryGetAdjustment(first, second, out var firstAdvance, out var secondAdvance))
+            {
+                kerning = (kerning.First + firstAdvance, kerning.Second + secondAdvance);
+            }
+        }
+
+        if (Volatile.Read(ref _cachedPairs) < PairCacheLimit && _pairs.TryAdd(key, kerning))
+        {
+            Interlocked.Increment(ref _cachedPairs);
+        }
+
+        return kerning;
+    }
 
     /// <summary>Reads the layout tables of <paramref name="font"/>, ignoring each that can't be read.</summary>
     public static FontLayout Read(TrueTypeFont font)

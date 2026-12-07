@@ -12,6 +12,8 @@ A check by hand that the gate files open cleanly and read correctly in the viewe
 - **The composition sampler**, a test document with components, page conditions, tallies and layers (composition spec CO-11), joins the 0.5.0 release check.
 - **The typography sampler**, a test document with justified text, widow and orphan control and fallback fonts (P2 text, canvas and rendering spec, GT-02), joins the 0.6.0 release check.
 - **The canvas sampler**, a test document with every shape, paint and clip of the vector canvas (GT-02), joins it too.
+- **The shaping sampler**, a test document with kerning and ligatures (P3 kerning, ligatures and benchmarks spec, RG-02), joins the 0.7.0 release check.
+- **Since 0.7.0, text is kerned and ligated by default** (RG-01), so every file but hello world, the fonts file and the image sampler sets its letters a little differently from 0.6.0's.
 - **Since 0.4.0, the invoice and e-invoice files carry a logo** with transparency (images spec IM-11), the image viewers differ most on.
 - **Since 0.5.0, they carry their subtotal from page to page** (composition spec CO-11): a `Zwischensumme` row at the end of every page but the last, and an `Übertrag` row at the start of every page but the first.
 
@@ -31,6 +33,7 @@ This checklist is never ticked. For each run, copy the report template at the en
    - The composition sampler: `CompositionSamplerTests/TheCompositionSamplerPassesItsChecks.pdf`.
    - The typography sampler: `TypographySamplerTests/TheTypographySamplerPassesItsChecks.pdf`. Its first page's words, one to a line, `TheTypographySamplerPassesItsChecks.txt`, are beside it.
    - The canvas sampler: `CanvasSamplerTests/TheCanvasSamplerPassesItsChecks.pdf`.
+   - The shaping sampler: `ShapingSamplerTests/TheShapingSamplerPassesItsChecks.pdf`. Its first page's words, one to a line, `TheShapingSamplerPassesItsChecks.txt`, are beside it.
 4. Note each PDF's SHA-256 for the report: `Get-FileHash <path> -Algorithm SHA256` in PowerShell. The writer's output is deterministic, so a later commit that produces the same hash is covered by the same verdicts.
 
 The other files in the artifact belong to other tests. Some are broken on purpose, to prove that the validators catch errors, so don't use them for this check.
@@ -250,6 +253,19 @@ Two A5 pages in portrait, white, inside a margin of 36 pt. Page 1 holds six rows
   - each overlap of the three circles shows a mix of their colours, not one circle's colour;
   - nothing is drawn past the clipping row's right edge, or below its bottom edge.
 
+## What the shaping sampler should look like
+
+Two A5 pages in portrait, white, in Noto Sans at 12 pt, inside a margin of 36 pt, about 1.3 cm.
+- **Page 1:**
+  - **`Kerning`,** in bold, then four lines of `AV To Ty Wa LT ТА Ту Τα Το`: regular, regular again, bold, bold again. Each second line is set without kerning, so it runs a little wider: its `AV`, `To`, `Ty` and `Wa` stand further apart. Then `AVATAR` twice, the second a little wider.
+  - **`Ligatures`,** in bold, then `fi fl ff ffi ffl office waffle fluffy`, in regular and in bold. Each `fi`, `fl`, `ff`, `ffi` and `ffl` is one glyph: the `f`'s top joins the next letter, and in `fi` the `i` keeps its dot.
+  - **`No ligatures`,** in bold, then `Auflage Auflage Auflage` and `office office`. Here the letters are set one by one. The first `office` is spaced out a little.
+  - **`Turkish`,** in bold, then `fiyat fırın`. The `i` of `fiyat` keeps its dot, and the `ı` of `fırın` has none.
+- **Page 2:**
+  - **`Justified`,** in bold, then a paragraph about 8.8 cm wide. Its lines reach both of its edges, but for the last, `zu Lieferung und Zahlung.`
+  - **`A narrow column, 30 pt wide`,** then `Schifffahrtsgesellschaft` cut over five lines, about 1.1 cm wide: `Schi`, `fffah`, `rtsge`, `sells` and `chaft`. A cut after the first `f` would fall inside the `ff` ligature, so the first line ends before it.
+- **What to look out for:** no character shows as an empty box or a question mark, and no two letters overlap.
+
 ## Viewers
 
 | Viewer | Engine | Make sure that |
@@ -263,14 +279,14 @@ Two A5 pages in portrait, white, inside a margin of 36 pt. Page 1 holds six rows
 
 1. **Opens cleanly.** The file opens with no error, warning or "repaired" message. Acrobat's PDF/A bar on the e-invoice file is neither.
 2. **Looks right.**
-   - The page matches its description above. For the hello-world file, that's the four elements, their sizes, positions and colours, and nothing else. For the fonts file, it's the 24 lines in their styles, with every character and accent drawn. For the text file, it's the six paragraphs, their alignment and their decorations. For the invoice, it's the ten pages, with the header, its logo and the footer on each and the totals on the last. For the e-invoice, it's the same ten pages. For the image sampler, it's the five pages: each image at its size and place, upright, in its colours, the CMYK ones not inverted, and white where a PNG is transparent. For the composition sampler, it's the four pages: the header's, the footer's and the content's lines on each as listed, the blue-grey area under the text, and `SAMPLE` over it at the same place on every page. For the typography sampler, it's the seven pages: page 1's lines flush at both edges but for those that end short, its spaces, page 2's symbols on their baselines, and each case's lines on the pages listed. For the canvas sampler, it's the two pages: each row's drawings as listed, the caps, joins and overlaps as described, and the framed drawing at the top of page 2.
+   - The page matches its description above. For the hello-world file, that's the four elements, their sizes, positions and colours, and nothing else. For the fonts file, it's the 24 lines in their styles, with every character and accent drawn. For the text file, it's the six paragraphs, their alignment and their decorations. For the invoice, it's the ten pages, with the header, its logo and the footer on each and the totals on the last. For the e-invoice, it's the same ten pages. For the image sampler, it's the five pages: each image at its size and place, upright, in its colours, the CMYK ones not inverted, and white where a PNG is transparent. For the composition sampler, it's the four pages: the header's, the footer's and the content's lines on each as listed, the blue-grey area under the text, and `SAMPLE` over it at the same place on every page. For the typography sampler, it's the seven pages: page 1's lines flush at both edges but for those that end short, its spaces, page 2's symbols on their baselines, and each case's lines on the pages listed. For the canvas sampler, it's the two pages: each row's drawings as listed, the caps, joins and overlaps as described, and the framed drawing at the top of page 2. For the shaping sampler, it's the two pages: the unkerned lines a little wider than their kerned twins, the ligatures joined where listed and apart where not, and the justified paragraph flush at both edges.
    - Check the page size in the viewer's document properties:
      - Acrobat: *File › Properties › Page Size*;
      - Chrome: *⋮ › Document properties*;
      - Firefox: *» › Document Properties*.
 
-     The size is A4, 210 × 297 mm (8.27 × 11.69 in), portrait. The image sampler's 595 × 842 pt may show as 209.9 × 297 mm. The composition sampler isn't A4: its 420 × 600 pt show as 148.2 × 211.7 mm (5.83 × 8.33 in), portrait. The typography and canvas samplers are A5: 148 × 210 mm (5.83 × 8.27 in), 419.5 × 595.3 pt, portrait.
-3. **Text copies out exactly.** The image sampler has no text, and the composition and canvas samplers are checked by their look, so this check applies to none of them. For the typography sampler, it applies to page 1 only.
+     The size is A4, 210 × 297 mm (8.27 × 11.69 in), portrait. The image sampler's 595 × 842 pt may show as 209.9 × 297 mm. The composition sampler isn't A4: its 420 × 600 pt show as 148.2 × 211.7 mm (5.83 × 8.33 in), portrait. The typography, canvas and shaping samplers are A5: 148 × 210 mm (5.83 × 8.27 in), 419.5 × 595.3 pt, portrait.
+3. **Text copies out exactly.** The image sampler has no text, and the composition and canvas samplers are checked by their look, so this check applies to none of them. For the typography and shaping samplers, it applies to page 1 only.
    - Select all the text on the page, copy it, then run the file's snippet below in PowerShell. Both compare character by character (ordinal), so a lookalike or a decomposed accent, such as `o` followed by U+0308 instead of `ö`, counts as a difference. PowerShell's own `-ceq` and `Compare-Object` treat those as equal.
    - For the hello-world file, the snippet holds the two lines:
 
@@ -319,6 +335,7 @@ Two A5 pages in portrait, white, inside a margin of 36 pt. Page 1 holds six rows
      ```
 
      It prints `Exact` when every word matches and no line holds two spaces in a row. Otherwise it prints the first word that differs, with its character codes, and each line with two spaces. Either fails the file.
+   - For the shaping sampler, select the text of page 1 and copy it, and use the typography sampler's snippet with the path of `TheShapingSamplerPassesItsChecks.txt`. It holds the page's 66 words, so each ligature must copy out as its letters: `office`, not `oce` or `oﬃce`.
    - Line breaks, blank lines and spaces at the end of a line don't count, because viewers paste them differently. Every character within each line must match.
 4. **Acrobat only: no repair.** Close the file. Acrobat must not ask whether to save changes, because asking means it repaired the file.
 5. **Acrobat and the e-invoice file only: the PDF/A bar and the attachment.**
@@ -444,6 +461,17 @@ Checklist: [viewer-check.md](../checklists/viewer-check.md). Files from the `gen
 | Google Chrome | | | | n/a | |
 | Mozilla Firefox | | | | n/a | |
 | macOS Preview | | | | n/a | |
+
+## Shaping sampler
+
+`ShapingSamplerTests/TheShapingSamplerPassesItsChecks.pdf`, SHA-256 `<hash>`.
+
+| Viewer | Version | Opens cleanly | Looks right | Text copies exactly (page 1) | No repair (Acrobat) | Verdict |
+| --- | --- | --- | --- | --- | --- | --- |
+| Adobe Acrobat Reader | | | | | | |
+| Google Chrome | | | | | n/a | |
+| Mozilla Firefox | | | | | n/a | |
+| macOS Preview | | | | | n/a | |
 
 **Gate:** pass or fail, for each file. A file passes when Acrobat Reader, Chrome and Firefox all pass it.
 

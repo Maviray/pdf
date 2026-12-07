@@ -1,10 +1,11 @@
 namespace Maviray.Pdf;
 
 /// <summary>
-/// How text looks: its font family, size, weight and style, colour, decorations, letter spacing, line height and kerning. A
-/// style is immutable: each method returns a new one. A value that isn't set is inherited, from the span to the Text
-/// element, to the nearest container's default style, to the page's, and last to the built-in default: Noto Sans,
-/// 12 pt, weight 400, upright, black, no decoration, no letter spacing, the font's normal line height, no kerning and no ligatures.
+/// How text looks: its font family, size, weight and style, colour, decorations, letter spacing, line height, kerning and
+/// ligatures. A style is immutable: each method returns a new one. A value that isn't set is inherited, from the span to
+/// the Text element, to the nearest container's default style, to the page's, and last to the built-in default: Noto
+/// Sans, 12 pt, weight 400, upright, black, no decoration, no letter spacing, the font's normal line height, kerned, and
+/// with standard ligatures.
 /// </summary>
 public sealed class TextStyle
 {
@@ -167,18 +168,19 @@ public sealed class TextStyle
     }
 
     /// <summary>
-    /// Kerning, or none to undo an inherited one: pairs of letters, such as <c>AV</c> and <c>To</c>, set as the font's
-    /// designer spaced them, from its OpenType <c>kern</c> feature or its <c>kern</c> table. A font without either draws
-    /// as before. Pairs aren't kerned across a change of span or font.
+    /// Kerning, on by default, or none: pairs of letters, such as <c>AV</c> and <c>To</c>, set as the font's designer
+    /// spaced them, from its OpenType <c>kern</c> feature or its <c>kern</c> table. A font without either draws unkerned.
+    /// Pairs aren't kerned across a change of span or font.
     /// </summary>
     /// <param name="value">True to kern, false for none.</param>
     public TextStyle Kerning(bool value = true) => new(this) { IsKerned = value };
 
     /// <summary>
-    /// Standard ligatures, or none to undo inherited ones: <c>fi</c>, <c>fl</c>, <c>ff</c>, <c>ffi</c> and <c>ffl</c>
-    /// drawn as one glyph where the font has it, from its OpenType <c>liga</c> feature. A font without them draws as
-    /// before. A ligature copies out, and is found by search, as its letters. None forms across a change of span or font,
-    /// where a line can break, or with letter spacing.
+    /// Standard ligatures, on by default, or none: letters such as <c>fi</c>, <c>fl</c>, <c>ff</c>, <c>ffi</c> and
+    /// <c>ffl</c> drawn as one glyph where the font has one, from its OpenType <c>liga</c> feature. A font without them
+    /// draws its letters one by one. A ligature copies out, and is found by search, as its letters. None forms across a
+    /// change of span or font, where a line can break, or with letter spacing, and U+200C ZERO WIDTH NON-JOINER between
+    /// two letters keeps them apart, as in a compound such as <c>Auf&#x200C;lage</c>.
     /// </summary>
     /// <param name="value">True for ligatures, false for none.</param>
     public TextStyle Ligatures(bool value = true) => new(this) { IsLigated = value };

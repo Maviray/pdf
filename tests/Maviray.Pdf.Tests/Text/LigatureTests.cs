@@ -325,7 +325,8 @@ public sealed class LigatureTests
     }
 
     // The P3.4 review's Important 1: where no ligature forms, ligatures cost a chain's buffers, sized to its longest
-    // chain, not to the text. Where one forms, they cost the arrays it changes, written once. CI runs these in Release.
+    // chain, not to the text. Where one forms, the glyphs are rewritten in place, and only each cluster's flag that it
+    // continues a ligature is new (P3.5 plan, Task 6a). CI runs these in Release.
     [Fact]
     public void ParagraphsWithoutLigaturesCostLittleMore()
     {
@@ -344,16 +345,63 @@ public sealed class LigatureTests
         var text = "fi" + string.Concat(Enumerable.Repeat("abc ", 2_500));
         var count = text.Length;
         var before = GC.GetAllocatedBytesForCurrentThread();
-        var arrays = (new int[count + 1], new bool[count], new PreparedGlyph[count - 1], new bool[count]);
+        var continues = new bool[count];
         var expected = GC.GetAllocatedBytesForCurrentThread() - before;
-        GC.KeepAlive(arrays.Item1);
-        GC.KeepAlive(arrays.Item2);
-        GC.KeepAlive(arrays.Item3);
-        GC.KeepAlive(arrays.Item4);
+        GC.KeepAlive(continues);
 
         var allocated = Allocated(text, ligatures: true) - Allocated(text, ligatures: false);
 
         Assert.True(allocated < expected + 2_048, $"One ligature cost {allocated} bytes, where its arrays take {expected}.");
+    }
+
+    // The P3.4 review's probe: 256 code points drawn as f and 256 as i make 65,536 distinct two-letter texts. The first
+    // 65,535 ligate, each with a text of its own; the last, whose index wouldn't fit, keeps its two glyphs (P3.5 plan,
+    // ruling 9).
+    [Fact]
+    public void TheTextsStopAt65535()
+    {
+        var font = LigatureTestFont.Create(LigatureTestFont.StandardGsub, b =>
+        {
+            for (var k = 0; k < 256; k++)
+            {
+                b.Map(0xE000 + k, F);
+                b.Map(0xE100 + k, I);
+            }
+        });
+        var text = new System.Text.StringBuilder();
+        for (var first = 0; first < 256; first++)
+        {
+            for (var second = 0; second < 256; second++)
+            {
+                text.Append((char)(0xE000 + first)).Append((char)(0xE100 + second)).Append(' ');
+            }
+        }
+
+        var layout = Fill(text.ToString(), font, double.PositiveInfinity);
+
+        var glyphs = Glyphs(Assert.Single(layout.Lines)).Where(glyph => glyph.GlyphId != LayoutTestFont.Space).ToArray();
+        Assert.Equal(65_535, glyphs.Count(glyph => glyph.Ligature != 0));
+        Assert.Equal([F, I], glyphs[^2..].Select(glyph => glyph.GlyphId));
+        Assert.Equal(2, layout.Source.LigatureText(65_535).Length);
+    }
+
+    // The P3.4 review's minor: a ligature whose text is known takes no string, so each one more costs only the arrays and
+    // the list entry it adds, about 116 bytes, where the strings took it to 196 (P3.5 plan, ruling 9). CI runs this in
+    // Release.
+    [Fact]
+    public void AKnownLigatureTextAllocatesNoString()
+    {
+        SkipUnlessOptimized();
+
+        var perLigature = (Extra(2_000) - Extra(1_000)) / 1_000.0;
+
+        Assert.True(perLigature < 150, $"Each ligature more cost {perLigature} bytes.");
+
+        static long Extra(int words)
+        {
+            var text = string.Concat(Enumerable.Repeat("fi ", words));
+            return Allocated(text, ligatures: true) - Allocated(text, ligatures: false);
+        }
     }
 
     // The ligature's index fits in the glyph records' padding, so they keep their size (ruling 4).
@@ -379,16 +427,23 @@ public sealed class LigatureTests
 
     internal static PositionedGlyph[] Glyphs(TextLine line) => [.. line.Runs.SelectMany(run => run.Glyphs)];
 
-    // What preparing the text allocates, after a warm-up.
+    // What preparing the text allocates: the least of three runs, after two that warm up, so a one-time cost elsewhere
+    // in the process, such as the JIT's, can't land in it.
     private static long Allocated(string text, bool ligatures)
     {
         var paragraph = new Paragraph([new TextSpan(text, LayoutTestFont.Style(font: LigatureTestFont.Font, ligatures: ligatures))]);
         _ = PreparedParagraph.Prepare(paragraph);
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        var prepared = PreparedParagraph.Prepare(paragraph);
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-        GC.KeepAlive(prepared);
-        return allocated;
+        _ = PreparedParagraph.Prepare(paragraph);
+        var least = long.MaxValue;
+        for (var run = 0; run < 3; run++)
+        {
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            var prepared = PreparedParagraph.Prepare(paragraph);
+            least = Math.Min(least, GC.GetAllocatedBytesForCurrentThread() - before);
+            GC.KeepAlive(prepared);
+        }
+
+        return least;
     }
 
     private static void SkipUnlessOptimized() =>

@@ -39,6 +39,9 @@ public sealed class ConformanceVeraPdfTests
                 page.Content().Column(column =>
                 {
                     column.Item().Text("Yağız İğdır, Наталья Ковалёва").Italic();
+
+                    // Ligatures, so the ToUnicode maps a CID to several letters (RG-02; the P3.5 review's Important 2).
+                    column.Item().Text("Hoffmann Beschaffung: offizielle Pflege");
                     column.Item().Text(text =>
                     {
                         text.Span("unterstrichen").Underline();

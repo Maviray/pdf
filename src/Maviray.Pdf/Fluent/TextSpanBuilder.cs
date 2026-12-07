@@ -78,11 +78,11 @@ public sealed class TextSpanBuilder
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="multiple"/> isn't positive and finite.</exception>
     public TextSpanBuilder LineHeight(double multiple) => Set(Style.LineHeight(multiple));
 
-    /// <summary>Kerning, or none to undo an inherited one, as <see cref="TextStyle.Kerning(bool)"/> describes it.</summary>
+    /// <summary>Kerning, on by default, or none, as <see cref="TextStyle.Kerning(bool)"/> describes it.</summary>
     /// <param name="value">True to kern, false for none.</param>
     public TextSpanBuilder Kerning(bool value = true) => Set(Style.Kerning(value));
 
-    /// <summary>Standard ligatures, or none to undo inherited ones, as <see cref="TextStyle.Ligatures(bool)"/> describes
+    /// <summary>Standard ligatures, on by default, or none, as <see cref="TextStyle.Ligatures(bool)"/> describes
     /// them.</summary>
     /// <param name="value">True for ligatures, false for none.</param>
     public TextSpanBuilder Ligatures(bool value = true) => Set(Style.Ligatures(value));

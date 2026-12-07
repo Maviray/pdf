@@ -125,7 +125,8 @@ public sealed class KerningTests
     }
 
     // P3.3's deferred minor (P3.4 plan, Task 7): kerning a font with no kerning data allocates nothing, and kerning one
-    // with it allocates only the units and the result. CI runs these in Release, which the package ships.
+    // with it allocates only its result, where it sums the font units too (P3.5 plan, Task 6a). CI runs these in Release,
+    // which the package ships.
     [Fact]
     public void MeasuringAFontWithoutKerningAllocatesNothing()
     {
@@ -152,10 +153,8 @@ public sealed class KerningTests
         var kerning = GlyphKerning.Measure(spans, codePointSpans, codePointFonts, glyphStarts, glyphs);
         var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
         before = GC.GetAllocatedBytesForCurrentThread();
-        var units = new int[2];
         var points = new double[2];
         var expected = GC.GetAllocatedBytesForCurrentThread() - before;
-        GC.KeepAlive(units);
         GC.KeepAlive(points);
 
         Assert.Equal(-1, kerning[0], 9);
