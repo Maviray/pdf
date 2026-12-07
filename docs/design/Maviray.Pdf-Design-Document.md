@@ -1,6 +1,6 @@
 # Maviray.Pdf — Fully Managed .NET PDF Generation Library
 
-**Design Document · Draft v0.14** · Dec 7, 2026 · Yan Doldonov
+**Design Document · Draft v0.15** · Dec 7, 2026 · Yan Doldonov
 
 ## Summary
 
@@ -15,7 +15,7 @@ Why fully managed:
 
 The trade-off is that we own the hard parts that Skia and HarfBuzz would otherwise provide: font subsetting, text shaping and line breaking. Scope control is therefore the main risk, and the roadmap is built around it.
 
-This is draft v0.14. Draft v0.2 recorded four decisions: the name Maviray.Pdf, a revenue-gated licence, a public source repository, and net10.0 as the only target framework. Draft v0.3 settled the questions that were still open:
+This is draft v0.15. Draft v0.2 recorded four decisions: the name Maviray.Pdf, a revenue-gated licence, a public source repository, and net10.0 as the only target framework. Draft v0.3 settled the questions that were still open:
 
 - the one document that defines v1;
 - API naming, the default unit and a default font;
@@ -43,6 +43,8 @@ Draft v0.12 adds to the roadmap what QuestPDF offers and this document didn't pl
 Draft v0.13 takes in the [P3 kerning, ligatures and benchmarks spec](../releases/0.7.0/specs/2026-12-06-p3-kerning-ligatures-benchmarks-design.md). Release 0.7.0 starts P3, whose releases follow the order the maintainer chose. Text is kerned from GPOS or the legacy `kern` table, and ligated from GSUB's `liga`, by default, with a switch for each, and a ligature copies out as its letters. A font's layout tables are read on first use, and a damaged one is ignored with a diagnostic. The benchmarks compare the library with PDFsharp/MigraDoc only, release 0.7.0 measures the baseline the performance targets come from, and CI guards allocations.
 
 Draft v0.14 records P3's performance targets, proposed from release 0.7.0's [benchmark run after shaping](../qa/reports/2026-12-06-benchmark-run-after-shaping.md) and approved by the maintainer with the merge of its gate's pull request (P3 kerning, ligatures and benchmarks spec, BM-03).
+
+Draft v0.15 takes in the [P3 links, bookmarks, contents and page numbering spec](../releases/0.8.0/specs/2026-12-07-p3-navigation-design.md). Release 0.8.0 marks named places with `Section`, and makes any container or span a link to one of them or to a web address. A heading, marked once with `Heading`, makes a nested bookmark and an entry in a ready-made contents page, with dot leaders and page numbers that the layout passes settle. A page set can restart the page numbers, in Roman numerals or letters, and the file's page labels agree. A document that uses none of it doesn't change.
 
 It is the input for the functional specification and, later, the implementation plan. Open questions records every answer, and the questions deferred to the phase that needs them.
 
@@ -229,7 +231,8 @@ Document.Create(doc =>
 - **Containers chain.** Every modifier is an extension method on `IContainer`. It wraps the child slot and returns the inner `IContainer`, so `.Padding(10).Background(c).Text(...)` reads outside-in.
 - **One child per container, many per layout element.** Column, Row, Table and Layers take a descriptor callback; everything else wraps one child.
 - **Text has its own descriptor.** `Text(...)` returns a span descriptor for style chaining. `Text(t => ...)` builds rich text from spans, page numbers and links.
-- **Components.** `IComponent.Compose(IContainer)` packages reusable blocks such as an address box or a totals table. `IPageComponent.Compose(IContainer, PageInfo)` is composed again for every page it stands on, from what `PageInfo` gives: the page's number, the page count, whether it is the first or last page of its set, and the tallies that `Tally(key, amount)` adds up per page.
+- **Components.** `IComponent.Compose(IContainer)` packages reusable blocks such as an address box or a totals table. `IPageComponent.Compose(IContainer, PageInfo)` is composed again for every page it stands on, from what `PageInfo` gives: the page's number and the page count, within the page's numbering, whether it is the first or last page of its set, and the tallies that `Tally(key, amount)` adds up per page.
+- **Navigation.** `Section(name)` marks a named place, and `Link(name)` and `Hyperlink(url)` make a container or a span a link to it or to a web address. `Heading(title, level)` makes a bookmark and an entry for `TableOfContents()`. `PageNumberOf(name)` shows a section's page number, and `PageNumbers(format, start)` restarts a page set's numbering (P3 navigation spec, NV-01).
 - **Units.** Points (1/72 inch) are the default in the public API and the only unit inside the library. Every size parameter also has an overload that takes a `Unit`: millimetres, centimetres or inches.
 - **Colours.** A `Color` struct for RGB with hex parsing; CMYK is added in P4.
 - **Settings.** Document-level options: PDF version, conformance level, compression level, deterministic mode, layout diagnostics.
@@ -273,11 +276,11 @@ public abstract class Element
 
 **Generation passes**
 
-1. **Layout pass.** Runs the paging loop against a null canvas. It counts pages and records the positions of named sections for total pages, tables of contents and internal links. No text encoding or image work is done. When a page count shows in the text, the layout pass repeats until it ends with the count it showed, at most three times (P1 layout spec, L-04). With page components or page conditions, it repeats until it ends with the page count, the last page of each set and the tallies it was given, at most four times (P2 composition spec, CO-04).
+1. **Layout pass.** Runs the paging loop against a null canvas. It counts pages, and records the pages of sections and headings for tables of contents and `PageNumberOf` spans. No text encoding or image work is done. When a page count shows in the text, the layout pass repeats until it ends with the count it showed, at most three times (P1 layout spec, L-04). With page components or page conditions, it repeats until it ends with the page count, the last page of each set and the tallies it was given, at most four times (P2 composition spec, CO-04). With a table of contents or a `PageNumberOf` span, it also repeats until it ends with the headings and the pages of sections and headings it was given, within the same four (P3 navigation spec, TC-02).
 2. **Reset.** Calls `Reset` on the whole tree.
 3. **Render pass.** Runs the loop again against the PDF canvas, with page totals and positions now known.
 
-If the tree uses no total-pages span, page component, page condition, table of contents or forward link, the layout pass is skipped.
+If the tree uses no total-pages span, page component, page condition, table of contents or `PageNumberOf` span, the layout pass is skipped. A link needs none: it points at a named destination, which is resolved when the file closes.
 
 ```mermaid
 flowchart LR
@@ -313,7 +316,9 @@ A page that ends with a partial fit loops back for the next page. Content that c
 | Page component | Content composed again for each page it stands on | Kept on one page | P2 |
 | Tally | Adds an amount to the tally of the page its child is drawn on | Follows the child | P2 |
 | Canvas | User-drawn vector content of a fixed size, clipped to its box | Never splits; moves to the next page | P2 |
-| Section, Hyperlink | Named location for links and contents; clickable area | Follows the child | P3 |
+| Section, Heading | A named place for links and page numbers; a heading's title and level for bookmarks and contents | Follows the child | P3 |
+| Link, Hyperlink | A clickable area over the child, to a section or a web address | Follows the child | P3 |
+| TableOfContents | The headings, with dot leaders and page numbers, each a link | Splits between entries | P3 |
 
 **Key algorithms**
 
@@ -427,15 +432,16 @@ Images are passed through in their original encoding wherever PDF allows it. Dec
 
 ## Document features and conformance
 
-Navigation features build on the layout pass, which already knows where every named section lands. The conformance profiles mostly constrain what the writer may emit, so they are writer settings, not new elements.
+A contents page and `PageNumberOf` spans build on the layout passes, which know the page every section and heading lands on. Links point at named destinations, which the file resolves when it closes, so a link alone needs no layout pass. The conformance profiles mostly constrain what the writer may emit, so they are writer settings, not new elements.
 
 | Feature | How the PDF carries it | Phase |
 | --- | --- | --- |
 | Metadata | Info dictionary and `/Lang` in P1; an XMP metadata stream in every file from P2 | P1, P2 |
-| External hyperlinks | Link annotations with a URI action over the element's area | P3 |
-| Internal links | Named destinations created from Section elements | P3 |
-| Bookmarks | `/Outlines` tree built from sections and headings | P3 |
-| Table of contents | Page numbers taken from the layout pass | P3 |
+| External hyperlinks | Link annotations with a URI action, `http`, `https`, `mailto` or `tel`, over the element's area on each page, or a span's on each line | P3 |
+| Internal links | Link annotations to the named destinations in `/Names /Dests`, one for each Section element | P3 |
+| Bookmarks | `/Outlines` tree built from headings, nested by level; `/PageMode /UseOutlines` opens the viewer's panel | P3 |
+| Table of contents | Entries from headings, with dot leaders and page numbers settled by the layout passes, each a link | P3 |
+| Page labels | `/PageLabels`, with a range for each page set that restarts the numbering, in its format | P3 |
 | PDF/A-2b | All fonts embedded (already true), XMP, sRGB OutputIntent with the library's own ICC profile, no encryption, document ID. A character its font doesn't have is an error | P2 |
 | PDF/A-3b and attachments | Embedded files with `/AFRelationship`, e.g. ZUGFeRD or Factur-X e-invoice XML, and the Factur-X XMP extension schema | P2 |
 | Tagged PDF and PDF/UA | Structure tree with marked content (`BDC`/`EMC`), role mapping, alt text, reading order; elements map to Heading, Paragraph, Table and Figure | P5 |
@@ -457,7 +463,7 @@ One document is generated on one thread, and many documents can be generated in 
 **CPU**
 
 - Measure results and text line layouts are cached (see Layout engine).
-- The layout pass skips glyph encoding and image work. When no total-pages span, table of contents or forward link is used, it is skipped entirely.
+- The layout pass skips glyph encoding and image work. When no total-pages span, page component, page condition, table of contents or `PageNumberOf` span is used, it is skipped entirely.
 - Flate compression of finished pages can run on a background worker while layout continues. This is optional and only applies to large documents.
 
 **Threading**
