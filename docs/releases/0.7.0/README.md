@@ -12,7 +12,9 @@ Release 0.7.0 starts phase P3 of the [design document](../../design/Maviray.Pdf-
 | [#123](https://github.com/Maviray/pdf/issues/123) P3.3 | Kerning | Merged, 2026-12-06, in [#128](https://github.com/Maviray/pdf/pull/128). Plan: [issue 123](plans/2026-12-06-issue-123-kerning.md). Log: [issue 123](execution-logs/2026-12-06-issue-123-kerning.md) |
 | [#124](https://github.com/Maviray/pdf/issues/124) P3.4 | Ligatures | Merged, 2026-12-06, in [#129](https://github.com/Maviray/pdf/pull/129). Plan: [issue 124](plans/2026-12-06-issue-124-ligatures.md). Log: [issue 124](execution-logs/2026-12-06-issue-124-ligatures.md) |
 | [#125](https://github.com/Maviray/pdf/issues/125) P3.5 | 0.7.0 gate | Merged, 2026-12-07, in [#130](https://github.com/Maviray/pdf/pull/130). Plan: [issue 125](plans/2026-12-06-issue-125-gate.md). Log: [issue 125](execution-logs/2026-12-06-issue-125-gate.md). Benchmarks after shaping: [benchmark run](../../qa/reports/2026-12-06-benchmark-run-after-shaping.md) |
-| [#131](https://github.com/Maviray/pdf/issues/131) | Bug: the PNG reader allocated a row before reading its data, found by #130's fuzz run | In review, 2026-12-07. Plan: [issue 131](plans/2026-12-07-issue-131-png-row-memory.md). Log: [issue 131](execution-logs/2026-12-07-issue-131-png-row-memory.md) |
+| [#131](https://github.com/Maviray/pdf/issues/131) | Bug: the PNG reader allocated a row before reading its data, found by #130's fuzz run | Merged, 2026-12-07, in [#132](https://github.com/Maviray/pdf/pull/132). Plan: [issue 131](plans/2026-12-07-issue-131-png-row-memory.md). Log: [issue 131](execution-logs/2026-12-07-issue-131-png-row-memory.md) |
+
+**The release waits,** at the maintainer's call of 2026-12-07: every work item is merged, and [0.8.0](../0.8.0/README.md) started first. Whether 0.7.0 ships alone, from `develop` at `2abf9af`, or with 0.8.0, is decided later.
 
 Before the release:
 
