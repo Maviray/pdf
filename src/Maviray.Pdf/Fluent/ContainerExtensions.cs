@@ -587,7 +587,7 @@ public static class ContainerExtensions
     /// <exception cref="ArgumentException"><paramref name="url"/> isn't absolute, or has another scheme.</exception>
     public static IContainer Hyperlink(this IContainer container, string url)
     {
-        var address = LinkAddress.Normalize(url, nameof(url));
+        var address = LinkAddress.Parse(url, nameof(url));
         return Wrap(container, new LinkNode(new AddressTarget(address))).Slot;
     }
 

@@ -435,8 +435,8 @@ internal sealed class PreparedParagraph
             && !double.IsInfinity(available) && width < available
             ? available - width
             : 0;
-        var (runs, decorations) = Place(start, end, offset, above, cut, stretch);
-        return new TextLine(lineStart, lineEnd - lineStart, width, offset, top, above + below, above, runs, decorations);
+        var (runs, decorations, links) = Place(start, end, offset, above, cut, stretch);
+        return new TextLine(lineStart, lineEnd - lineStart, width, offset, top, above + below, above, runs, decorations, links);
     }
 
     /// <summary>
@@ -444,10 +444,12 @@ internal sealed class PreparedParagraph
     /// the decorations (T-10, T-11). A cluster's last glyph carries its letter spacing as the extra advance after it,
     /// except on the line's last drawn cluster; a hyphen drawn at a soft hyphen at the line's end is that last
     /// cluster. A decoration covers each run of consecutive clusters of one decorated span, from the first one's
-    /// start to the end of the last one's advance. A justified line's <paramref name="stretch"/> is shared equally by
-    /// its stretchable spaces between its first and last word, after their glyphs (TX-02; P2.19 plan, rulings 3, 4).
+    /// start to the end of the last one's advance. A linked span's area is measured the same way (LK-02; P3.6 plan,
+    /// ruling 7), and the list is made only for a line with one. A justified line's <paramref name="stretch"/> is shared
+    /// equally by its stretchable spaces between its first and last word, after their glyphs (TX-02; P2.19 plan,
+    /// rulings 3, 4).
     /// </summary>
-    private (List<GlyphRun> Runs, List<TextDecoration> Decorations) Place(int start, int end, double offset, double baseline, bool cut, double stretch)
+    private (List<GlyphRun> Runs, List<TextDecoration> Decorations, List<LinkArea>? Links) Place(int start, int end, double offset, double baseline, bool cut, double stretch)
     {
         var contentEnd = Math.Max(start, _contentEnd[end]);
         var hyphen = !cut && EndsAtSoftHyphen(start, end) ? _spanHyphens[SpanOfCluster(end - 1)] : null;
@@ -457,6 +459,7 @@ internal sealed class PreparedParagraph
 
         var runs = new List<GlyphRun>();
         var decorations = new List<TextDecoration>();
+        List<LinkArea>? links = null;
         var glyphs = new List<PositionedGlyph>();
         var runSpan = -1;
         var runFont = 0;
@@ -522,7 +525,7 @@ internal sealed class PreparedParagraph
         }
 
         FlushDecoration();
-        return (runs, decorations);
+        return (runs, decorations, links);
 
         void AddGlyph(int span, int font, PositionedGlyph glyph)
         {
@@ -561,6 +564,11 @@ internal sealed class PreparedParagraph
 
             var style = Source.Spans[decorationSpan].Style;
             var width = decorationEnd - decorationStart;
+            if (style.Linked)
+            {
+                (links ??= []).Add(new LinkArea(decorationSpan, decorationStart, width));
+            }
+
             if (style.Underline)
             {
                 var (top, thickness) = _spanUnderlines[decorationSpan];

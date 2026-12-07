@@ -9,7 +9,7 @@ internal static class LinkAddress
     /// <summary>The address as a link writes it.</summary>
     /// <exception cref="ArgumentNullException"><paramref name="url"/> is null.</exception>
     /// <exception cref="ArgumentException"><paramref name="url"/> breaks the rule.</exception>
-    public static string Normalize(string url, string paramName)
+    public static string Parse(string url, string paramName)
     {
         ArgumentNullException.ThrowIfNull(url, paramName);
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https" or "mailto" or "tel"))

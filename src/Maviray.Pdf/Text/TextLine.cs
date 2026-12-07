@@ -13,7 +13,8 @@ internal sealed class TextLine(
     double height,
     double baseline,
     IReadOnlyList<GlyphRun> runs,
-    IReadOnlyList<TextDecoration> decorations)
+    IReadOnlyList<TextDecoration> decorations,
+    IReadOnlyList<LinkArea>? linkAreas = null)
 {
     /// <summary>The UTF-16 start of the line's range in the prepared text.</summary>
     public int Start { get; } = start;
@@ -39,4 +40,7 @@ internal sealed class TextLine(
     public IReadOnlyList<GlyphRun> Runs { get; } = runs;
 
     public IReadOnlyList<TextDecoration> Decorations { get; } = decorations;
+
+    /// <summary>The areas of the line's linked spans (LK-02), and one shared empty list on a line with none.</summary>
+    public IReadOnlyList<LinkArea> LinkAreas { get; } = linkAreas ?? [];
 }
