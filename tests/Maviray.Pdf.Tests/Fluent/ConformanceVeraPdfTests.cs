@@ -97,6 +97,25 @@ public sealed class ConformanceVeraPdfTests
         }),
         flavour);
 
+    // An outline of three levels, a title beyond ASCII and a heading chained with a section (P3 navigation spec, BK-02).
+    [Theory]
+    [InlineData(PdfConformance.PdfA2b, "2b")]
+    [InlineData(PdfConformance.PdfA3b, "3b")]
+    public void ADocumentWithBookmarksPasses(PdfConformance conformance, string flavour) => Check(
+        Document.Create(document =>
+        {
+            document.Settings(settings => settings.Fonts(Fonts).Conformance(conformance));
+            document.Metadata(metadata => metadata.Title("Bookmarks").Language("de-DE"));
+            document.Page(page => page.Content().Column(column =>
+            {
+                column.Item().Heading("Rechnung").Text("Rechnung");
+                column.Item().Heading("Positionen", 2).Text("Positionen");
+                column.Item().Heading("Счёт № 42", 3).Text("Счёт № 42");
+                column.Item().Section("terms").Heading("Zahlungsbedingungen", 2).Text("Zahlungsbedingungen");
+            }));
+        }),
+        flavour);
+
     // Grey and RGB JPEGs, the RGB one held as such and the other turned by Exif (spec IM-08).
     [Theory]
     [InlineData(PdfConformance.PdfA2b, "2b")]

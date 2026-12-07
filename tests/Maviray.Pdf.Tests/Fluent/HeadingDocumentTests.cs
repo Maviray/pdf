@@ -171,6 +171,50 @@ public sealed class HeadingDocumentTests
         Assert.Throws<ArgumentNullException>(() => Save(content => content.Heading(null!)));
     }
 
+    [Fact]
+    public void AHeadingChainedWithASectionUsesItsName()
+    {
+        var path = Save(content => content.Column(column =>
+        {
+            column.Item().Section("terms").Heading("Payment terms").Height(10);
+            column.Item().Heading("Delivery").Section("delivery").Height(10);
+        }));
+
+        Assert.Equal(["terms", "delivery"], PdfNavigation.Outline(path).Select(item => item.Dest));
+        Assert.Equal(["delivery", "terms"], PdfNavigation.Destinations(path).Select(destination => destination.Name));
+    }
+
+    [Fact]
+    public void APageComponentsHeadingCountsOnce()
+    {
+        var path = Save(ThreePages, page => page.Footer().Component(new FooterHeading("Brand")));
+
+        var item = Assert.Single(PdfNavigation.Outline(path));
+        Assert.Equal(("Brand", 1), (item.Title, item.Page));
+    }
+
+    [Fact]
+    public void ANestedPageComponentsHeadingCountsOnce()
+    {
+        var path = Save(ThreePages, page => page.Footer().Component(new Nested()));
+
+        var item = Assert.Single(PdfNavigation.Outline(path));
+        Assert.Equal(("Brand", 1), (item.Title, item.Page));
+    }
+
+    [Fact]
+    public void HeadingsAndLinksNest()
+    {
+        var path = Save(content => content.Column(column =>
+        {
+            column.Item().Hyperlink("https://example.com").Heading("Linked").Width(50).Height(10);
+            column.Item().Heading("Holder").Hyperlink("https://example.com/2").Width(50).Height(10);
+        }));
+
+        Assert.Equal(["Linked", "Holder"], PdfNavigation.Outline(path).Select(item => item.Title));
+        Assert.Equal(2, PdfNavigation.Links(path).Count);
+    }
+
     private static void ThreePages(IContainer content) => content.Column(column =>
     {
         column.Item().Height(10);
@@ -182,6 +226,22 @@ public sealed class HeadingDocumentTests
 
     private static string Save(Action<IContainer> content, Action<PageBuilder>? page = null, [System.Runtime.CompilerServices.CallerMemberName] string name = "") =>
         GeneratedFiles.Save(Sample(content, page).ToBytes(), name: name);
+
+    // A footer that marks a heading on every page it is composed for (spec CO-03).
+    private sealed class FooterHeading(string title) : IPageComponent
+    {
+        public void Compose(IContainer container, PageInfo page) => container.Heading(title).Height(10);
+    }
+
+    // A footer component that places another page component, which marks the heading.
+    private sealed class Nested : IPageComponent
+    {
+        public void Compose(IContainer container, PageInfo page) => container.Column(column =>
+        {
+            column.Item().Height(5);
+            column.Item().Component(new FooterHeading("Brand"));
+        });
+    }
 
     private static Document Sample(Action<IContainer> content, Action<PageBuilder>? page = null) => Document.Create(document =>
     {
