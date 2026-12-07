@@ -49,4 +49,11 @@ internal interface ICanvas
     /// <paramref name="name"/> scrolls the page to.
     /// </summary>
     void AddDestination(string name, double y);
+
+    /// <summary>
+    /// Makes the area whose top-left corner is at (<paramref name="x"/>, <paramref name="y"/>),
+    /// <paramref name="width"/> × <paramref name="height"/>, a link to <paramref name="target"/> (spec LK-02). An area of
+    /// no width or no height is left out.
+    /// </summary>
+    void AddLink(double x, double y, double width, double height, LinkTarget target);
 }

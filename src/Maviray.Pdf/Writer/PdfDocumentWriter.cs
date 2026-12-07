@@ -1,3 +1,5 @@
+using System.Text;
+using Maviray.Pdf.Drawing;
 using Maviray.Pdf.Fonts;
 
 namespace Maviray.Pdf.Writer;
@@ -138,6 +140,17 @@ internal sealed class PdfDocumentWriter : IDisposable
             dictionary.Set(PdfName.Contents, _file.Write(new PdfStream(new PdfDictionary(), content)));
         }
 
+        if (page.Links.Count > 0)
+        {
+            var annotations = new PdfArray();
+            foreach (var link in page.Links)
+            {
+                annotations.Add(_file.Write(LinkAnnotation(link.Left, link.Bottom, link.Right, link.Top, link.Target)));
+            }
+
+            dictionary.Set(new PdfName("Annots"), annotations);
+        }
+
         var pageReference = _file.Write(dictionary);
         _kids.Add(pageReference);
         foreach (var (name, top) in page.Destinations)
@@ -204,6 +217,26 @@ internal sealed class PdfDocumentWriter : IDisposable
         var infoReference = _file.Write(InfoDictionary(information));
         _file.Close(catalog, infoReference);
         _closed = true;
+    }
+
+    // A link annotation (spec LK-04; P3.6 plan, ruling 8): no border, the print flag PDF/A needs, and a URI action for a
+    // web address or the section's name as a named destination.
+    private static PdfDictionary LinkAnnotation(double left, double bottom, double right, double top, LinkTarget target)
+    {
+        var annotation = new PdfDictionary()
+            .Set(PdfName.Type, new PdfName("Annot"))
+            .Set(PdfName.Subtype, new PdfName("Link"))
+            .Set(new PdfName("Rect"), new PdfArray(new PdfReal(left), new PdfReal(bottom), new PdfReal(right), new PdfReal(top)))
+            .Set(new PdfName("Border"), new PdfArray(new PdfInteger(0), new PdfInteger(0), new PdfInteger(0)))
+            .Set(new PdfName("F"), new PdfInteger(4));
+        return target switch
+        {
+            AddressTarget address => annotation.Set(new PdfName("A"), new PdfDictionary()
+                .Set(new PdfName("S"), new PdfName("URI"))
+                .Set(new PdfName("URI"), new PdfString(Encoding.ASCII.GetBytes(address.Address)))),
+            SectionTarget section => annotation.Set(new PdfName("Dest"), PdfString.FromText(section.Name)),
+            _ => throw new ArgumentException($"A link to {target.GetType().Name} can't be written.", nameof(target)),
+        };
     }
 
     // The named destinations' tree (spec LK-04): one node, its keys sorted ordinally, each an /XYZ destination at its

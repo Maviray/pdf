@@ -160,6 +160,22 @@ internal sealed class PdfCanvas : ICanvas
         page.AddDestination(name, page.Height - (_y + y));
     }
 
+    /// <remarks>The area becomes a rectangle in PDF space, its bottom at the page height minus the canvas's y plus its
+    /// height (LK-04).</remarks>
+    public void AddLink(double x, double y, double width, double height, LinkTarget target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        var page = Page();
+        if (width <= 0 || height <= 0)
+        {
+            return;
+        }
+
+        var left = _x + x;
+        var top = page.Height - (_y + y);
+        page.AddLink(left, top - height, left + width, top, target);
+    }
+
     /// <remarks>
     /// The drawing goes in a <c>q</c> and <c>Q</c> of its own (P2.21 plan, ruling 6). One <c>cm</c> maps its unit and its
     /// top-left origin, y downward, onto the page, so its stroke widths and dash lengths scale with it. A clip keeps it in

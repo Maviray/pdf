@@ -8,7 +8,7 @@ namespace Maviray.Pdf.Tests.Drawing;
 /// <summary>
 /// One drawing call the recording canvas saw, at its absolute position on the page: a <c>Rectangle</c> with its size and
 /// colour, a <c>TextLine</c> with its layout, line and span colours, an <c>Image</c> with its box as seen, or a
-/// <c>Destination</c> with its name.
+/// <c>Destination</c> with its name, or a <c>Link</c> with its area and target.
 /// </summary>
 internal sealed record CanvasCall(
     string Kind,
@@ -22,4 +22,5 @@ internal sealed record CanvasCall(
     IReadOnlyList<RgbColor>? SpanColors = null,
     RasterImage? Image = null,
     VectorDrawing? Drawing = null,
-    string? Name = null);
+    string? Name = null,
+    LinkTarget? Target = null);

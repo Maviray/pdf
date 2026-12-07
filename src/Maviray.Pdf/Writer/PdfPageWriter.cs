@@ -1,9 +1,12 @@
+using Maviray.Pdf.Drawing;
+
 namespace Maviray.Pdf.Writer;
 
 /// <summary>The page that <see cref="PdfDocumentWriter"/> has open, with the builder for its content stream.</summary>
 internal sealed class PdfPageWriter
 {
     private List<(string Name, double Top)>? _destinations;
+    private List<(double Left, double Bottom, double Right, double Top, LinkTarget Target)>? _links;
 
     internal PdfPageWriter(double width, double height, FontResources fonts, ImageResources images)
     {
@@ -23,6 +26,16 @@ internal sealed class PdfPageWriter
 
     /// <summary>The named destinations on the page, in the order they were added (spec LK-04).</summary>
     public IReadOnlyList<(string Name, double Top)> Destinations => _destinations ?? [];
+
+    /// <summary>The link areas on the page, in PDF space, in the order they were added (spec LK-04).</summary>
+    public IReadOnlyList<(double Left, double Bottom, double Right, double Top, LinkTarget Target)> Links => _links ?? [];
+
+    /// <summary>Adds a link area, in PDF space.</summary>
+    public void AddLink(double left, double bottom, double right, double top, LinkTarget target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        (_links ??= []).Add((left, bottom, right, top, target));
+    }
 
     /// <summary>Adds a named destination at <paramref name="top"/>, in PDF space.</summary>
     public void AddDestination(string name, double top)

@@ -1,4 +1,5 @@
 using System.Globalization;
+using Maviray.Pdf.Drawing;
 using Maviray.Pdf.Elements;
 using Maviray.Pdf.Fluent.Nodes;
 using Maviray.Pdf.Imaging;
@@ -555,6 +556,40 @@ public static class ContainerExtensions
     /// <returns>The container of the content.</returns>
     public static IContainer RequireSpace(this IContainer container, double height, Unit unit) =>
         Wrap(container, new RequireSpaceNode(Units.ToPoints(height, unit, nameof(height)))).Slot;
+
+    /// <summary>
+    /// Makes the content a link to the section named <paramref name="name"/> (spec LK-02): on each page the content is
+    /// drawn on, its area there jumps to the section's place. A link has no border and doesn't change how the content
+    /// draws. Saving the document throws <see cref="LayoutException"/> when the link is drawn and no section of the name
+    /// is. A link adds no name to element paths.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="name">The section's name, by <see cref="Section"/>'s rule.</param>
+    /// <returns>The container of the content.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="name"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="name"/> breaks the rule for a section's name.</exception>
+    public static IContainer Link(this IContainer container, string name)
+    {
+        SectionName.Check(name, nameof(name));
+        return Wrap(container, new LinkNode(new SectionTarget(name))).Slot;
+    }
+
+    /// <summary>
+    /// Makes the content a link to the web address <paramref name="url"/> (spec LK-02): on each page the content is drawn
+    /// on, its area there opens the address. A link has no border and doesn't change how the content draws. The address
+    /// is written in ASCII: a host's non-ASCII letters in Punycode, and the rest percent-encoded. A link adds no name to
+    /// element paths.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="url">An absolute address with the scheme <c>http</c>, <c>https</c>, <c>mailto</c> or <c>tel</c>.</param>
+    /// <returns>The container of the content.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="url"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="url"/> isn't absolute, or has another scheme.</exception>
+    public static IContainer Hyperlink(this IContainer container, string url)
+    {
+        var address = LinkAddress.Normalize(url, nameof(url));
+        return Wrap(container, new LinkNode(new AddressTarget(address))).Slot;
+    }
 
     /// <summary>
     /// Names the place of the content (spec LK-01): the top of its first drawn part, on the page where it is drawn. A link
