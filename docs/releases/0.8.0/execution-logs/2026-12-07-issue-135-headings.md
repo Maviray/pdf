@@ -45,3 +45,8 @@ Issue [#135](https://github.com/Maviray/pdf/issues/135). Plan: [2026-12-07-issue
     - `OutlineWriter` finds each item among its siblings with `IndexOf`, quadratic in a level's siblings, and makes one list per heading.
     - `LineBreaksInATitleAreSpaces` doesn't cover CR, U+0085 or U+2029.
 - **Task 3, the records:** this log, the release index's rows for #134, merged in #139, and #135, and #139's last CI run in #134's log.
+- **CI** on pull request [#140](https://github.com/Maviray/pdf/pull/140):
+
+  | Run | Commit | Result |
+  | --- | --- | --- |
+  | [47855970641](https://github.com/Maviray/pdf/actions/runs/47855970641) | `4f1455c` | Build passed: 2,921 of 2,921, 389 of 389 without ICU, and the allocation guard within its ceilings: invoice 1,216,824 bytes, report 141,838,304, table 320,124,288, catalogue 617,914,888 |
