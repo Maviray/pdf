@@ -7,6 +7,7 @@ internal sealed class PdfPageWriter
 {
     private List<(string Name, double Top)>? _destinations;
     private List<(double Left, double Bottom, double Right, double Top, LinkTarget Target)>? _links;
+    private List<(string Title, int Level, string? Section, double Top)>? _headings;
 
     internal PdfPageWriter(double width, double height, FontResources fonts, ImageResources images)
     {
@@ -35,6 +36,16 @@ internal sealed class PdfPageWriter
     {
         ArgumentNullException.ThrowIfNull(target);
         (_links ??= []).Add((left, bottom, right, top, target));
+    }
+
+    /// <summary>The headings on the page, in the order they were added (spec BK-02).</summary>
+    public IReadOnlyList<(string Title, int Level, string? Section, double Top)> Headings => _headings ?? [];
+
+    /// <summary>Adds a heading at <paramref name="top"/>, in PDF space.</summary>
+    public void AddHeading(string title, int level, string? section, double top)
+    {
+        ArgumentNullException.ThrowIfNull(title);
+        (_headings ??= []).Add((title, level, section, top));
     }
 
     /// <summary>Adds a named destination at <paramref name="top"/>, in PDF space.</summary>

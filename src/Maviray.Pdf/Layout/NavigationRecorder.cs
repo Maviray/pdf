@@ -9,6 +9,7 @@ internal sealed class NavigationRecorder
 {
     private Dictionary<string, int>? _places;
     private OrderedDictionary<string, string>? _links;
+    private HashSet<object>? _headings;
 
     /// <summary>Records that section <paramref name="name"/> is drawn on <paramref name="page"/>.</summary>
     /// <param name="name">The section's name.</param>
@@ -22,6 +23,18 @@ internal sealed class NavigationRecorder
         ArgumentNullException.ThrowIfNull(page);
         _places ??= new Dictionary<string, int>(StringComparer.Ordinal);
         return _places.TryAdd(name, page.PageNumber);
+    }
+
+    /// <summary>Records that the heading <paramref name="identity"/> names is drawn on <paramref name="page"/> (BK-01).</summary>
+    /// <param name="identity">What makes two drawings the same heading (P3.7 plan, ruling 2).</param>
+    /// <param name="page">The page it is drawn on.</param>
+    /// <returns>Whether this is the heading's first drawing in the pass, which is its place.</returns>
+    public bool Heading(object identity, PageContext page)
+    {
+        ArgumentNullException.ThrowIfNull(identity);
+        ArgumentNullException.ThrowIfNull(page);
+        _headings ??= [];
+        return _headings.Add(identity);
     }
 
     /// <summary>Records that <paramref name="source"/>, drawn on <paramref name="page"/>, links to section <paramref name="name"/>.</summary>

@@ -78,6 +78,31 @@ internal static class PdfNavigation
         return links;
     }
 
+    /// <summary>The outline's items, depth first: each item, then its children (spec BK-02). None without <c>/Outlines</c>.</summary>
+    public static IReadOnlyList<PdfOutlineItem> Outline(string path)
+    {
+        using var json = Read(path);
+        var objects = json.RootElement.GetProperty("qpdf")[1];
+        var catalog = CatalogOf(objects);
+        var items = new List<PdfOutlineItem>();
+        if (catalog.TryGetProperty("/Outlines", out var outlines) && Resolve(objects, outlines).TryGetProperty("/First", out var first))
+        {
+            AddItems(objects, Pages(objects, catalog), first, 0, items);
+        }
+
+        return items;
+    }
+
+    /// <summary>The outline's <c>/Count</c>, or null without <c>/Outlines</c>.</summary>
+    public static int? OutlineCount(string path)
+    {
+        using var json = Read(path);
+        var objects = json.RootElement.GetProperty("qpdf")[1];
+        return CatalogOf(objects).TryGetProperty("/Outlines", out var outlines)
+            ? Resolve(objects, outlines).GetProperty("/Count").GetInt32()
+            : null;
+    }
+
     /// <summary>The catalog's dictionary.</summary>
     public static JsonElement Catalog(string path)
     {
@@ -94,6 +119,30 @@ internal static class PdfNavigation
         }
 
         return JsonDocument.Parse(result.StandardOutput);
+    }
+
+    // An item and its siblings after it, each followed by its children.
+    private static void AddItems(JsonElement objects, List<string> pages, JsonElement reference, int depth, List<PdfOutlineItem> items)
+    {
+        var next = reference;
+        while (true)
+        {
+            var item = Resolve(objects, next);
+            var destination = Resolve(objects, item.GetProperty("/Dest"));
+            var count = item.TryGetProperty("/Count", out var value) ? value.GetInt32() : 0;
+            items.Add(destination.ValueKind == JsonValueKind.Array
+                ? new PdfOutlineItem(Text(item.GetProperty("/Title")), depth, pages.IndexOf(destination[0].GetString()!) + 1, destination[3].GetDouble(), null, count)
+                : new PdfOutlineItem(Text(item.GetProperty("/Title")), depth, 0, 0, Text(destination), count));
+            if (item.TryGetProperty("/First", out var child))
+            {
+                AddItems(objects, pages, child, depth + 1, items);
+            }
+
+            if (!item.TryGetProperty("/Next", out next))
+            {
+                return;
+            }
+        }
     }
 
     private static JsonElement CatalogOf(JsonElement objects) =>

@@ -55,4 +55,8 @@ internal sealed class NullCanvas : ICanvas
     public void AddLink(double x, double y, double width, double height, LinkTarget target)
     {
     }
+
+    public void AddHeading(string title, int level, string? section, double y)
+    {
+    }
 }

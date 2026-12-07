@@ -12,6 +12,9 @@ internal sealed class SectionNode(string name) : Node
 {
     public ContainerSlot Slot { get; } = new();
 
+    /// <summary>The section's name.</summary>
+    public string Name => name;
+
     /// <exception cref="ArgumentException">Another section outside a page component has the name.</exception>
     public override Element Build(BuildContext context)
     {
@@ -20,6 +23,12 @@ internal sealed class SectionNode(string name) : Node
         if (!claimed && context.Owner is null)
         {
             throw new ArgumentException($"Two sections are named '{name}': a section's name can be used once in a document.");
+        }
+
+        // BK-01: a heading chained inside it points at the section (P3.7 plan, ruling 4).
+        if (Slot.Child is HeadingNode heading)
+        {
+            heading.Section = name;
         }
 
         return new SectionElement(Slot.Build(context), name, duplicate: !claimed);

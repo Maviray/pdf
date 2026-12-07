@@ -48,7 +48,7 @@ internal sealed class SectionElement : Element
         ArgumentNullException.ThrowIfNull(canvas);
         ArgumentNullException.ThrowIfNull(page);
         if (Measure(available, page).Fit == Fit.None
-            || (_child is ShowWhen condition && condition.Hides(page))
+            || ((_child is HeadingElement heading ? heading.Child : _child) is ShowWhen condition && condition.Hides(page))
             || page.Navigation?.Place(_name, this, page) != true
             || canvas is NullCanvas)
         {
@@ -63,4 +63,7 @@ internal sealed class SectionElement : Element
     }
 
     public override void Reset() => _child.Reset();
+
+    /// <summary>The section's child; a chained heading looks through it, so both see the content they mark (P3.7 review, Important 2).</summary>
+    internal Element Child => _child;
 }

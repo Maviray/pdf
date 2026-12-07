@@ -558,6 +558,40 @@ public static class ContainerExtensions
         Wrap(container, new RequireSpaceNode(Units.ToPoints(height, unit, nameof(height)))).Slot;
 
     /// <summary>
+    /// Marks the content as a heading (spec BK-01): its place, the top of what it first draws, becomes a bookmark with
+    /// <paramref name="title"/>, nested under the nearest heading before it of a lower level. Every bookmark is open, and a
+    /// document with one opens with the viewer's bookmarks panel showing. A heading drawn again, in a header, a footer, a
+    /// table's repeated rows, a layer or a page component, counts once, where it is first drawn; one never drawn has no
+    /// bookmark. Chained with <see cref="Section"/>, in either order, its bookmark points at the section. A heading adds
+    /// no name to element paths.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="title">The bookmark's title, which needn't be the visible text. A line break in it becomes a
+    /// space.</param>
+    /// <param name="level">The level, from 1 for the top to 6.</param>
+    /// <returns>The container of the content.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="title"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="title"/> is empty or only white space.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="level"/> is outside 1 to 6.</exception>
+    public static IContainer Heading(this IContainer container, string title, int level = 1)
+    {
+        ArgumentNullException.ThrowIfNull(title);
+        if (string.IsNullOrWhiteSpace(title))
+        {
+            throw new ArgumentException("A heading's title can't be empty or only white space.", nameof(title));
+        }
+
+        if (level is < 1 or > 6)
+        {
+            throw new ArgumentOutOfRangeException(nameof(level), level, "A heading's level is 1 to 6.");
+        }
+
+        // P3.7 plan, ruling 1: each line break, CR LF as one, becomes a space.
+        var oneLine = title.ReplaceLineEndings(" ");
+        return Wrap(container, new HeadingNode(oneLine, level)).Slot;
+    }
+
+    /// <summary>
     /// Makes the content a link to the section named <paramref name="name"/> (spec LK-02): on each page the content is
     /// drawn on, its area there jumps to the section's place. A link has no border and doesn't change how the content
     /// draws. Saving the document throws <see cref="LayoutException"/> when the link is drawn and no section of the name
