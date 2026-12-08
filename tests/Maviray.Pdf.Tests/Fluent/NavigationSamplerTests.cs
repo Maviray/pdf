@@ -1,3 +1,4 @@
+using System.Globalization;
 using Maviray.Pdf.Tests.Invoice;
 using Maviray.Pdf.Tests.Validation;
 
@@ -62,6 +63,10 @@ public sealed class NavigationSamplerTests
         (11, "terms", "payment terms"),
     ];
 
+    // The links on containers, whose areas are their children's (LK-02), not a span's on a line: the box, the image and the
+    // table cell.
+    private static readonly (int Page, string Target)[] Containers = [(4, "intro"), (6, "https://example.com/logo"), (6, "glossary")];
+
     [Fact]
     public void TheNavigationSamplerPassesItsChecks()
     {
@@ -86,14 +91,16 @@ public sealed class NavigationSamplerTests
         CheckContents(links, words, outline, destinations);
         CheckPlaces(outline, destinations, words);
         CheckOutline(outline, headings);
-        CheckLabels(path, words);
+        CheckLabels(path, words, destinations);
 
         // 7. Its renders against the approved ones (VR-01).
         Renders.Check(path, "navigation-sampler", Renderer.Poppler, Renderer.Pdfium);
     }
 
-    // 2. Every link but the contents' covers its words and no others, and none has a border (LK-02, LK-04). The box's
-    // link comes before the web link inside it, whose area lies within the box's.
+    // 2. Every link but the contents' covers its words and no others, and none has a border (LK-02, LK-04). Each span
+    // link's area runs from its first word's left edge to its last word's right edge, so an area too wide fails, though it
+    // covers no other whole word (the P3.10 review's minor 1). The box's link comes before the web link inside it, whose
+    // area lies within the box's.
     private static void CheckLinks(IReadOnlyList<PdfLinkAnnotation> links, IReadOnlyList<PdfWord>[] words)
     {
         Assert.All(links, link =>
@@ -105,11 +112,21 @@ public sealed class NavigationSamplerTests
         var body = links.Where(link => link.Page > 3).Select(link => (link.Page, link.Uri ?? link.Dest!, string.Join(' ', Covered(link, words))));
         Assert.Equal(Links, body);
 
+        foreach (var link in links.Where(link => link.Page > 3 && !Containers.Contains((link.Page, link.Uri ?? link.Dest!))))
+        {
+            var covered = words[link.Page - 1].Where(word => link.Covers(word, PageHeight)).ToList();
+            Assert.NotEmpty(covered);
+            var (left, right) = (covered.Min(word => word.XMin), covered.Max(word => word.XMax));
+            Assert.True(
+                Math.Abs(link.Left - left) <= 0.5 && Math.Abs(link.Right - right) <= 0.5,
+                string.Create(CultureInfo.InvariantCulture, $"The link to {link.Uri ?? link.Dest} on page {link.Page} runs from {link.Left} to {link.Right}, and its words from {left} to {right}."));
+        }
+
         var outer = Assert.Single(links, link => link.Page == 4 && link.Dest == "intro");
         var inner = Assert.Single(links, link => link.Uri == "https://example.com/inner");
         Assert.True(
             inner.Left >= outer.Left && inner.Right <= outer.Right && inner.Bottom >= outer.Bottom && inner.Top <= outer.Top,
-            $"The web link's area [{inner.Left}, {inner.Bottom}, {inner.Right}, {inner.Top}] isn't inside the box's [{outer.Left}, {outer.Bottom}, {outer.Right}, {outer.Top}].");
+            string.Create(CultureInfo.InvariantCulture, $"The web link's area [{inner.Left}, {inner.Bottom}, {inner.Right}, {inner.Top}] isn't inside the box's [{outer.Left}, {outer.Bottom}, {outer.Right}, {outer.Top}]."));
     }
 
     // 3. Pages ii and iii hold one link for each contents entry, in the outline's order without the level-4 heading. Each
@@ -168,7 +185,7 @@ public sealed class NavigationSamplerTests
     }
 
     // 6. The viewer's labels are the numbers the pages print (PN-02, PN-03).
-    private static void CheckLabels(string path, IReadOnlyList<PdfWord>[] words)
+    private static void CheckLabels(string path, IReadOnlyList<PdfWord>[] words, IReadOnlyList<PdfNamedDestination> destinations)
     {
         Assert.Equal(Labels, Pdfium.PageLabels(path));
         var nums = PdfNavigation.Catalog(path).GetProperty("/PageLabels").GetProperty("/Nums").EnumerateArray().ToList();
@@ -185,6 +202,12 @@ public sealed class NavigationSamplerTests
             var footer = string.Join(' ', words[page - 1].Where(word => word.YMin > FooterTop).Select(word => word.Text));
             Assert.Equal(page is >= 4 and <= 9 ? $"Page {label} of 6" : label, footer);
         }
+
+        // The PageNumberOf spans without a link show their sections' labels, a decimal one on page B too (PN-02). Check 2
+        // reads the linked one (the P3.10 review's minor 4).
+        string LabelOf(string name) => Labels[destinations.Single(destination => destination.Name == name).Page - 1];
+        AssertHasLine(words, 6, $"Back to the introduction on page {LabelOf("intro")}");
+        AssertHasLine(words, 11, $"The payment terms are on page {LabelOf("terms")}");
     }
 
     // A bookmark's place: its own page and top, or its named destination's.
@@ -207,7 +230,14 @@ public sealed class NavigationSamplerTests
         var line = string.Join(' ', words[page - 1].Where(word => Math.Abs(LineTop(word) - top) <= 1).OrderBy(word => word.XMin).Select(word => word.Text));
         Assert.True(
             line == text || line.StartsWith(text + " ", StringComparison.Ordinal) || text.StartsWith(line + " ", StringComparison.Ordinal),
-            $"{what} is at {top} on page {page}, where the line reads '{line}'.");
+            string.Create(CultureInfo.InvariantCulture, $"{what} is at {top} on page {page}, where the line reads '{line}'."));
+    }
+
+    // One of the page's lines, its words grouped by their tops and read from the left, is text.
+    private static void AssertHasLine(IReadOnlyList<PdfWord>[] words, int page, string text)
+    {
+        var lines = words[page - 1].GroupBy(word => Math.Round(word.YMin, 1)).Select(line => string.Join(' ', line.OrderBy(word => word.XMin).Select(word => word.Text)));
+        Assert.Contains(text, lines);
     }
 
     // The top of the line a word is on, from the page's bottom.

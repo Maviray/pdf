@@ -391,18 +391,20 @@ Eleven A5 pages in portrait, white, in Noto Sans at 11 pt, inside a margin of 36
      - on page ii, the entries `Introduction` and `Payment terms`, and on page iii, `Privacy, part 3, detail` and `Appendix: glossary`: each goes to its heading;
      - on page 1:
        - `payment terms`, `3` and the two-line link go to `Payment terms`;
-       - `the glossary` goes to `Appendix: glossary`;
-       - the link at the foot of the page, and its end on page 2, go to `Appendix: glossary`;
-     - on page 3, `the introduction` goes to the introduction's first paragraph, and the table's `the glossary` to `Appendix: glossary`;
+       - `the glossary` goes to the glossary's first paragraph, just under `Appendix: glossary`, which may be out of view;
+       - the link at the foot of the page, and its end on page 2, go there too;
+     - on page 3, `the introduction` goes to the introduction's first paragraph, and the table's `the glossary` to the glossary's first paragraph;
      - on page B, `payment terms` goes to `Payment terms`;
-     - the web links show or open their addresses: `https://example.com/`, `mailto:info@example.com`, `https://xn--bcher-kva.example/stra%C3%9Fe`, which a viewer may show as `https://bücher.example/straße`, and the logo's `https://example.com/logo`. The addresses don't exist, so cancel if the viewer asks before opening one.
+     - the web links show or open their addresses: `https://example.com/`, `mailto:info@example.com`, `https://xn--bcher-kva.example/stra%C3%9Fe`, which a viewer may show as `https://bücher.example/straße`, and the logo's `https://example.com/logo`. What counts is the address the viewer shows or opens, so cancel if it asks first.
    - **A named destination.** Open the file at the destination `terms`:
-     - **Chrome and Firefox:** put `#nameddest=terms` after the file's `file:///` URL in the address bar, and press Enter.
+     - **Chrome and Firefox:** open a new tab, and paste the file's `file:///` URL with `#nameddest=terms` after it. Changing only the part after `#` in the tab that has the file open may not move the viewer.
      - **Acrobat:** close it, then run this in PowerShell, with the PDF's path:
 
        ```powershell
        & 'C:\Program Files\Adobe\Acrobat DC\Acrobat\Acrobat.exe' /A 'nameddest=terms' '<path>\TheNavigationSamplerPassesItsChecks.pdf'
        ```
+
+       That is the 64-bit Acrobat's path. The 32-bit Acrobat Reader's is `C:\Program Files (x86)\Adobe\Acrobat Reader DC\Reader\AcroRd32.exe`.
 
      The viewer should open at `Payment terms`. A viewer that opens the first page instead is recorded, and doesn't fail the file.
    - **Overlapping links.** On page 1, click `These words link to the web`, inside the pale blue box. Record which link the viewer follows: the web address `https://example.com/inner`, or the box's link to the introduction. Either passes.
