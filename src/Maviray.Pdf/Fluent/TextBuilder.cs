@@ -32,7 +32,8 @@ public sealed class TextBuilder
     /// <summary>
     /// A span that shows the number of the last page of its page's numbering, in its format: the document's page count,
     /// unless a page set restarts the numbering with <see cref="PageBuilder.PageNumbers"/>. Then it is the number of the
-    /// last page before the next restart, such as <c>ii</c> in front matter numbered <c>i</c>, <c>ii</c>.
+    /// last page of the page's run, which ends where the next restart begins, or with the document: <c>ii</c> in front
+    /// matter numbered <c>i</c>, <c>ii</c>.
     /// </summary>
     public TextSpanBuilder PageCount() => _node.Add(TextRunKind.PageCount, "");
 

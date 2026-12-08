@@ -21,7 +21,11 @@ public sealed class Diagnostic
     /// <summary>What happened, as a sentence.</summary>
     public string Message { get; }
 
-    /// <summary>The element it happened in, from the page down, such as <c>Page 3 &gt; Content &gt; Column &gt; Item 2 &gt; Text</c>.</summary>
+    /// <summary>
+    /// The element it happened in, from the page down, such as
+    /// <c>Page 3 &gt; Content &gt; Column &gt; Item 2 &gt; Text</c>. The page is its position in the document, counted
+    /// from 1, whatever number it shows (PN-02).
+    /// </summary>
     public string ElementPath { get; }
 
     /// <summary>The page, counted from 1 through the whole document, where the element was first drawn, whatever number
