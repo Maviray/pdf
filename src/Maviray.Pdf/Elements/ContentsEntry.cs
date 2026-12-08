@@ -8,7 +8,8 @@ namespace Maviray.Pdf.Elements;
 /// <summary>
 /// One entry of a contents page (spec TC-01), named <c>Entry n</c> in paths: its heading's title, indented by its level,
 /// a dot leader, and the heading's page number flush with the right edge, each a Text element in the entry's style
-/// (P3.8 plan, rulings 6 and 7).
+/// (P3.8 plan, rulings 6 and 7). The parts are named <c>Title</c>, <c>Leader</c> and <c>Number</c> in paths (L-05), so an
+/// error or a diagnostic names the part that raised it.
 /// <list type="bullet">
 /// <item>The pitch <c>p</c> is half the font size, or a full stop's advance <c>d</c> if that is wider. The title wraps
 /// within the width less its indent, the number's width and four pitches, the leader's least length, so one dot with a
@@ -52,22 +53,18 @@ internal sealed class ContentsEntry : Element
         ArgumentNullException.ThrowIfNull(style);
         ArgumentNullException.ThrowIfNull(inherited);
         ArgumentNullException.ThrowIfNull(fonts);
-        Heading = heading;
         _target = heading.Section is { } section ? new SectionTarget(section) : new PlaceTarget(heading.Page, heading.Top);
         _style = style;
         _inherited = inherited;
         _fonts = fonts;
         _size = ResolvedTextStyle.Resolve(new TextStyle(), style, inherited).Size;
         _indent = indent * (heading.Level - 1);
-        _title = Adopt(Text(heading.Title, new TextStyle(), orphans: 1, widows: 1));
-        _number = Adopt(Text(heading.Page.ToString(CultureInfo.InvariantCulture), new TextStyle()));
+        _title = Part("Title", Text(heading.Title, new TextStyle(), orphans: 1, widows: 1));
+        _number = Part("Number", Text(heading.Page.ToString(CultureInfo.InvariantCulture), new TextStyle()));
 
         // One full stop, unspaced, whose width is the advance the leader's dots have.
-        _stop = Adopt(Text(".", new TextStyle().LetterSpacing(0)));
+        _stop = Part("Leader", Text(".", new TextStyle().LetterSpacing(0)));
     }
-
-    /// <summary>The heading the entry lists.</summary>
-    public PlacedHeading Heading { get; }
 
     public override Measurement Measure(Size available, PageContext page)
     {
@@ -151,7 +148,7 @@ internal sealed class ContentsEntry : Element
         if (_leader is null || _dots != dots)
         {
             var spaced = new TextStyle().LetterSpacing((pitch - stop) / _size).Kerning(false).Ligatures(false);
-            _leader = Adopt(Text(new string('.', dots), spaced));
+            _leader = Part("Leader", Text(new string('.', dots), spaced));
             _dots = dots;
         }
 
@@ -174,6 +171,13 @@ internal sealed class ContentsEntry : Element
     private static int Floor(double value) => (int)Math.Floor(value + LayoutTolerance.Points);
 
     private static int Ceiling(double value) => (int)Math.Ceiling(value - LayoutTolerance.Points);
+
+    /// <summary>Adopts <paramref name="text"/> in a slot named <paramref name="name"/>, so its path names the part.</summary>
+    private TextElement Part(string name, TextElement text)
+    {
+        _ = Adopt(new Slot(name, text));
+        return text;
+    }
 
     private TextElement Text(string text, TextStyle span, int orphans = 2, int widows = 2) =>
         new([new TextRun(TextRunKind.Text, text, span)], _style, _inherited, TextAlignment.Left, _fonts, orphans, widows);

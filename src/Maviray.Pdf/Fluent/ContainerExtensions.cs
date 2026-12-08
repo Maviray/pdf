@@ -589,10 +589,12 @@ public static class ContainerExtensions
     /// <summary>
     /// Marks the content as a heading (spec BK-01): its place, the top of what it first draws, becomes a bookmark with
     /// <paramref name="title"/>, nested under the nearest heading before it of a lower level. Every bookmark is open, and a
-    /// document with one opens with the viewer's bookmarks panel showing. A heading drawn again, in a header, a footer, a
+    /// document with one opens with the viewer's bookmarks panel showing. A contents page, from
+    /// <see cref="TableOfContents(IContainer, Action{TableOfContentsBuilder})"/>, lists the heading down to its depth, with
+    /// <paramref name="title"/> and the number of the heading's page. A heading drawn again, in a header, a footer, a
     /// table's repeated rows, a layer or a page component, counts once, where it is first drawn; one never drawn has no
-    /// bookmark. Chained with <see cref="Section"/>, in either order, its bookmark points at the section. A heading adds
-    /// no name to element paths.
+    /// bookmark and no entry. Chained with <see cref="Section"/>, in either order, its bookmark and its entry point at the
+    /// section. A heading adds no name to element paths.
     /// </summary>
     /// <param name="container">The container to fill.</param>
     /// <param name="title">The bookmark's title, which needn't be the visible text. A line break in it becomes a
@@ -657,9 +659,10 @@ public static class ContainerExtensions
     /// <summary>
     /// Names the place of the content (spec LK-01): the top of its first drawn part, on the page where it is drawn. A link
     /// to <paramref name="name"/>, from a container or a span, jumps there, and so does a URL such as
-    /// <c>report.pdf#nameddest=terms</c> in a viewer that opens named destinations. Content drawn again, in a header, a
-    /// footer, a table's repeated rows, a layer or a page component, is the same place, where it is first drawn. A
-    /// section that is never drawn has no place. A section adds no name to element paths.
+    /// <c>report.pdf#nameddest=terms</c> in a viewer that opens named destinations. A span from
+    /// <see cref="TextBuilder.PageNumberOf"/> shows the number of its page. Content drawn again, in a header, a footer, a
+    /// table's repeated rows, a layer or a page component, is the same place, where it is first drawn. A section that is
+    /// never drawn has no place. A section adds no name to element paths.
     /// </summary>
     /// <param name="container">The container to fill.</param>
     /// <param name="name">The section's name: 1 to 127 characters, each an ASCII letter, a digit, <c>-</c>, <c>_</c> or
