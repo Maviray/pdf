@@ -87,3 +87,8 @@ Issue [#151](https://github.com/Maviray/pdf/issues/151). Plan: [2026-12-08-issue
     - **The soft hyphen's check stops at a non-letter with no break around it,** so `hyphenation'abcd` and `hyphenation1cd`, with a soft hyphen before `cd`, still take points in `hyphenation`.
 - **After the fixes:** 3,056 of 3,056 in Release, and the text tests with globalization invariant 438 of 438. The ten gate files and the navigation sampler keep their hashes.
 - **Task 4, the records:** this log, the release index's rows for the spec and #151 to #156, the spec's status line, and #149's CI-record run in the 0.8.0 index.
+- **CI** on pull request [#157](https://github.com/Maviray/pdf/pull/157):
+
+  | Run | Commit | Result |
+  | --- | --- | --- |
+  | [48112260564](https://github.com/Maviray/pdf/actions/runs/48112260564) | `9379573` | Build passed: 3,082 of 3,082, 438 of 438 without ICU, and the allocation guard within its ceilings: invoice 1,224,384 bytes, report 141,981,048, table 322,443,424, catalogue 617,928,080 |

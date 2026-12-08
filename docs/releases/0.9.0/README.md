@@ -7,7 +7,7 @@ Release 0.9.0 is the third part of phase P3 of the [design document](../../desig
 | Work item | Scope | Status |
 | --- | --- | --- |
 | P3 hyphenation, paragraphs and spans spec | Design of 0.9.0 and its six work items | Approved, 2026-12-08, in [#150](https://github.com/Maviray/pdf/pull/150), merged as `d1057e3`. Its CI run [48092379633](https://github.com/Maviray/pdf/actions/runs/48092379633) passed, and the run on its CI record, [48093847769](https://github.com/Maviray/pdf/actions/runs/48093847769), on `d90e573`, passed too. Design: [P3 Hyphenation, paragraphs and spans](specs/2026-12-08-p3-hyphenation-paragraphs-spans-design.md) |
-| [#151](https://github.com/Maviray/pdf/issues/151) P3.11 | Hyphenation | In review, 2026-12-08. Plan: [issue 151](plans/2026-12-08-issue-151-hyphenation.md). Log: [issue 151](execution-logs/2026-12-08-issue-151-hyphenation.md) |
+| [#151](https://github.com/Maviray/pdf/issues/151) P3.11 | Hyphenation | In review, 2026-12-08, in [#157](https://github.com/Maviray/pdf/pull/157). Plan: [issue 151](plans/2026-12-08-issue-151-hyphenation.md). Log: [issue 151](execution-logs/2026-12-08-issue-151-hyphenation.md) |
 | [#152](https://github.com/Maviray/pdf/issues/152) P3.12 | The hyphenation patterns package | Not started |
 | [#153](https://github.com/Maviray/pdf/issues/153) P3.13 | Span features | Not started |
 | [#154](https://github.com/Maviray/pdf/issues/154) P3.14 | Paragraph features | Not started |
