@@ -12,9 +12,9 @@ A check by hand that the gate files open cleanly and read correctly in the viewe
 - **The composition sampler**, a test document with components, page conditions, tallies and layers (composition spec CO-11), joins the 0.5.0 release check.
 - **The typography sampler**, a test document with justified text, widow and orphan control and fallback fonts (P2 text, canvas and rendering spec, GT-02), joins the 0.6.0 release check.
 - **The canvas sampler**, a test document with every shape, paint and clip of the vector canvas (GT-02), joins it too.
-- **The shaping sampler**, a test document with kerning and ligatures (P3 kerning, ligatures and benchmarks spec, RG-02), joins the 0.7.0 release check.
+- **The shaping sampler**, a test document with kerning and ligatures (P3 kerning, ligatures and benchmarks spec, RG-02), joins the 0.8.0 release check, which ships 0.7.0's work.
 - **The navigation sampler**, a test document with links, bookmarks, a contents page and page labels (P3 links, bookmarks, contents and page numbering spec, RG-02), joins the 0.8.0 release check.
-- **Since 0.7.0, text is kerned and ligated by default** (RG-01), so every file but hello world, the fonts file and the image sampler sets its letters a little differently from 0.6.0's.
+- **Since 0.8.0, which ships 0.7.0's work, text is kerned and ligated by default** (0.7.0's RG-01), so every file but hello world, the fonts file and the image sampler sets its letters a little differently from 0.6.0's.
 - **Since 0.4.0, the invoice and e-invoice files carry a logo** with transparency (images spec IM-11), the image viewers differ most on.
 - **Since 0.5.0, they carry their subtotal from page to page** (composition spec CO-11): a `Zwischensumme` row at the end of every page but the last, and an `Übertrag` row at the start of every page but the first.
 
