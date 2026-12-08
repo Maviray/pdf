@@ -11,7 +11,7 @@ Release 0.8.0 is the second part of phase P3 of the [design document](../../desi
 | P3 links, bookmarks, contents and page numbering spec | Design of 0.8.0 and its five work items | Approved, 2026-12-07, in [#133](https://github.com/Maviray/pdf/pull/133). Design: [P3 Links, bookmarks, contents and page numbering](specs/2026-12-07-p3-navigation-design.md) |
 | [#134](https://github.com/Maviray/pdf/issues/134) P3.6 | Links and sections | Merged, 2026-12-07, in [#139](https://github.com/Maviray/pdf/pull/139). Plan: [issue 134](plans/2026-12-07-issue-134-links.md). Log: [issue 134](execution-logs/2026-12-07-issue-134-links.md) |
 | [#135](https://github.com/Maviray/pdf/issues/135) P3.7 | Headings and bookmarks | Merged, 2026-12-07, in [#140](https://github.com/Maviray/pdf/pull/140). Plan: [issue 135](plans/2026-12-07-issue-135-headings.md). Log: [issue 135](execution-logs/2026-12-07-issue-135-headings.md) |
-| [#136](https://github.com/Maviray/pdf/issues/136) P3.8 | The contents page | In review, 2026-12-08. Plan: [issue 136](plans/2026-12-07-issue-136-contents.md). Log: [issue 136](execution-logs/2026-12-07-issue-136-contents.md) |
+| [#136](https://github.com/Maviray/pdf/issues/136) P3.8 | The contents page | Merged, 2026-12-08, in [#141](https://github.com/Maviray/pdf/pull/141); its review's minors fixed after it. Plan: [issue 136](plans/2026-12-07-issue-136-contents.md). Log: [issue 136](execution-logs/2026-12-07-issue-136-contents.md) |
 | [#137](https://github.com/Maviray/pdf/issues/137) P3.9 | Page numbering and labels | Not started |
 | [#138](https://github.com/Maviray/pdf/issues/138) P3.10 | 0.8.0 gate | Not started |
 
