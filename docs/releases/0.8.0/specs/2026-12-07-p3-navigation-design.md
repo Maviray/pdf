@@ -1,6 +1,6 @@
 # P3 Links, bookmarks, contents and page numbering: design
 
-**Status:** approved, 2026-12-07, in [#133](https://github.com/Maviray/pdf/pull/133). Release 0.8.0. The second spec for phase P3 of the [design document](../../../design/Maviray.Pdf-Design-Document.md), which this spec amends to draft v0.15. It builds on:
+**Status:** approved, 2026-12-07, in [#133](https://github.com/Maviray/pdf/pull/133); PN-04 added 2026-12-08, after P3.9's review. Release 0.8.0. The second spec for phase P3 of the [design document](../../../design/Maviray.Pdf-Design-Document.md), which this spec amends to draft v0.15. It builds on:
 - the [P1 layout spec](../../0.1.0/specs/2026-11-23-p1-layout-design.md), for page sets and passes (L-04) and the Text element (L-07);
 - the [P2 e-invoices spec](../../0.2.0/specs/2026-11-30-p2-e-invoices-design.md), for PDF/A (E-03, E-04) and the catalog's `/Names` (E-05);
 - the [P2 composition spec](../../0.5.0/specs/2026-12-03-p2-composition-design.md), for page components, `PageInfo` and the passes (CO-03, CO-04);
@@ -257,7 +257,7 @@ doc.Page(page =>                                    // 1, 2, 3, and on
 - **The formats:**
   - `Decimal`: 1, 2, 3, in ASCII digits with no grouping, as now (L-07);
   - `LowerRoman` and `UpperRoman`: i, ii, iii, iv, and I, II, III, IV, for 1 to 3,999. A page whose number in Roman would be past 3,999 throws `LayoutException`;
-  - `LowerLetters` and `UpperLetters`: a to z, then aa to zz, then aaa, as PDF's page labels count, and the same in capitals.
+  - `LowerLetters` and `UpperLetters`: a to z, then aa to zz, then aaa, as PDF's page labels count, and the same in capitals. *2026-12-08: PN-04 ends them at 3,999.*
 
 ### PN-02 What a page number shows
 
@@ -272,6 +272,13 @@ doc.Page(page =>                                    // 1, 2, 3, and on
 - **When a page set calls `PageNumbers`,** the catalog gets `/PageLabels`: a number tree with one range for each run, from its first page, with its style, `/D`, `/r`, `/R`, `/a` or `/A`, and `/St` when the start isn't 1. The first range starts at the document's first page; a first set that doesn't restart has a `/D` range of its own.
 - **A document whose sets never call it** gets no `/PageLabels`, so its bytes don't change.
 - A viewer shows the label in its page box, and goes to a label typed there. A URL's `#page=3` still counts pages from the first.
+
+### PN-04 The letters' limit
+
+Added 2026-12-08, after P3.9's review. It replaces PN-01's letters, which had no limit.
+
+- **Letters end at 3,999,** as Roman numerals do. `LowerLetters` and `UpperLetters` count as PN-01 says, up to 3,999, which is u written 154 times. A page whose number in letters would be past 3,999 throws `LayoutException`, naming the page.
+- **Why:** a label in letters gains a letter every 26 numbers. Without a limit, a start near `int.MaxValue` made labels of 82 million letters: generating took 139 s and 85.6 GB before the footer failed to fit one. One limit for both formats that aren't decimal keeps the rule simple.
 
 ### RG-01 What doesn't change
 
@@ -306,7 +313,7 @@ It passes when:
 
 **Also:**
 - every other gate document keeps its hash and renders (RG-01);
-- the error cases of LK-01, LK-03 and PN-01 have tests;
+- the error cases of LK-01, LK-03, PN-01 and PN-04 have tests;
 - the viewer check gains the navigation sampler: its links, the bookmarks panel, the page box's labels and a `#nameddest=` URL, in Acrobat, Chrome and Firefox, and which link a viewer follows where two overlap.
 
 ### RG-03 Documentation and delivery

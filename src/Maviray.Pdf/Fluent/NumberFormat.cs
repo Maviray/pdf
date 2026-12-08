@@ -2,7 +2,9 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace Maviray.Pdf;
 
-/// <summary>How a page set writes its page numbers, set by <see cref="PageBuilder.PageNumbers"/> (spec PN-01).</summary>
+/// <summary>
+/// How a page set writes its page numbers, set by <see cref="PageBuilder.PageNumbers"/> (spec PN-01, PN-04).
+/// </summary>
 public enum NumberFormat
 {
     /// <summary>1, 2, 3, in ASCII digits, with no grouping.</summary>
@@ -15,9 +17,9 @@ public enum NumberFormat
     /// <summary>I, II, III, IV, in uppercase Roman numerals, up to 3,999.</summary>
     UpperRoman,
 
-    /// <summary>a to z, then aa to zz, then aaa, and on, as PDF's page labels count.</summary>
+    /// <summary>a to z, then aa to zz, then aaa, and on, as PDF's page labels count, up to 3,999.</summary>
     LowerLetters,
 
-    /// <summary>A to Z, then AA to ZZ, then AAA, and on, as PDF's page labels count.</summary>
+    /// <summary>A to Z, then AA to ZZ, then AAA, and on, as PDF's page labels count, up to 3,999.</summary>
     UpperLetters,
 }

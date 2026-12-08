@@ -103,7 +103,8 @@ internal static class LayoutEngine
     /// page in this pass, and its count is the number of the run's last page as <paramref name="given"/> ended it (PN-02;
     /// P3.9 plan, ruling 4).
     /// </summary>
-    /// <exception cref="LayoutException">A page's number is past the largest, or past 3,999 in Roman numerals.</exception>
+    /// <exception cref="LayoutException">A page's number is past the largest, or past 3,999 in Roman numerals or
+    /// letters.</exception>
     private static PassEnd RunPass(IReadOnlyList<PageSet> sets, PageRuns runs, ICanvas canvas, PassEnd? given, bool isRenderPass, DiagnosticSink? diagnostics, NavigationRecorder navigation)
     {
         foreach (var set in sets)
@@ -230,11 +231,11 @@ internal static class LayoutEngine
     private static string Invariant(long number) => number.ToString(CultureInfo.InvariantCulture);
 
     /// <summary>
-    /// The label of the page at <paramref name="position"/>, <paramref name="offset"/> pages into its run (PN-01; P3.9
-    /// plan, ruling 4). It is checked before the page begins, in every pass.
+    /// The label of the page at <paramref name="position"/>, <paramref name="offset"/> pages into its run (PN-01, PN-04;
+    /// P3.9 plan, ruling 4). It is checked before the page begins, in every pass.
     /// </summary>
     /// <exception cref="LayoutException">The number is past <see cref="int.MaxValue"/>, or past 3,999 in Roman
-    /// numerals.</exception>
+    /// numerals or letters.</exception>
     private static PageLabel Label(NumberingRestart numbering, int offset, int position)
     {
         var number = (long)numbering.Start + offset;
@@ -243,9 +244,10 @@ internal static class LayoutEngine
             throw new LayoutException($"Page {Invariant(position)}", $"the page would be number {Invariant(number)}, past the largest page number, {Invariant(int.MaxValue)}.", double.NaN, double.NaN);
         }
 
-        if (PageLabel.IsRoman(numbering.Format) && number > PageLabel.MaxRoman)
+        if (PageLabel.IsCapped(numbering.Format) && number > PageLabel.Cap)
         {
-            throw new LayoutException($"Page {Invariant(position)}", $"the page would be number {Invariant(number)}, and Roman numerals end at {Invariant(PageLabel.MaxRoman)}.", double.NaN, double.NaN);
+            var written = PageLabel.IsRoman(numbering.Format) ? "Roman numerals" : "letters";
+            throw new LayoutException($"Page {Invariant(position)}", $"the page would be number {Invariant(number)}, and {written} end at {Invariant(PageLabel.Cap)}.", double.NaN, double.NaN);
         }
 
         return new PageLabel((int)number, numbering.Format);

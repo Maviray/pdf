@@ -100,6 +100,17 @@ public sealed class PageNumbersDocumentTests
         Assert.Equal("Page 2", error.ElementPath);
     }
 
+    // PN-04. The footer shows no number: in letters, 3,999 is 154 of them.
+    [Fact]
+    public void ALetterNumberPastThreeThousandNineHundredNinetyNineThrows()
+    {
+        var error = Assert.Throws<LayoutException>(() =>
+            Sample(document => Pages(document, 2, page => page.PageNumbers(NumberFormat.UpperLetters, 3999), footer => footer.Text("Foot"))).ToBytes());
+
+        Assert.Equal("Page 2: the page would be number 4000, and letters end at 3999.", error.Message);
+        Assert.Equal("Page 2", error.ElementPath);
+    }
+
     [Fact]
     public void ANumberPastTheLargestThrows()
     {
