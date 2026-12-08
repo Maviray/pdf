@@ -19,6 +19,7 @@ internal sealed class PdfDocumentWriter : IDisposable
     private readonly PdfArray _kids = [];
     private readonly List<(string Name, PdfReference Page, double Top)> _destinations = [];
     private readonly List<PdfHeading> _headings = [];
+    private readonly List<(int Page, NumberFormat Format, int Start)> _labels = [];
     private readonly Dictionary<int, PdfReference> _reservedPages = [];
     private PdfPageWriter? _openPage;
     private bool _closed;
@@ -60,6 +61,22 @@ internal sealed class PdfDocumentWriter : IDisposable
 
         _openPage = new PdfPageWriter(width, height, _fonts, _images);
         return _openPage;
+    }
+
+    /// <summary>
+    /// Labels the open page, and the pages after it, from <paramref name="start"/>, in <paramref name="format"/>: a range
+    /// of the catalog's <c>/PageLabels</c> (spec PN-03), written when the document closes.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">No page is open, or the document is closed.</exception>
+    public void LabelPages(NumberFormat format, int start)
+    {
+        ThrowIfClosed();
+        if (_openPage is null)
+        {
+            throw new InvalidOperationException("No page is open.");
+        }
+
+        _labels.Add((_kids.Count, format, start));
     }
 
     /// <summary>
@@ -257,6 +274,13 @@ internal sealed class PdfDocumentWriter : IDisposable
                 .Set(new PdfName("PageMode"), new PdfName("UseOutlines"));
         }
 
+        // PN-03: one range for each run, inline, in page order, only when a page set restarts the numbering, so a document
+        // that never does is written as before (P3.9 plan, ruling 8).
+        if (_labels.Count > 0)
+        {
+            catalogDictionary.Set(new PdfName("PageLabels"), new PdfDictionary().Set(new PdfName("Nums"), PageLabelNumbers()));
+        }
+
         var catalog = _file.Write(catalogDictionary);
         var infoReference = _file.Write(InfoDictionary(information));
         _file.Close(catalog, infoReference);
@@ -307,6 +331,36 @@ internal sealed class PdfDocumentWriter : IDisposable
                 new PdfName("Dest"),
                 new PdfArray(PageReference(place.Page), new PdfName("XYZ"), PdfNull.Instance, new PdfReal(place.Top), PdfNull.Instance)),
             _ => throw new ArgumentException($"A link to {target.GetType().Name} can't be written.", nameof(target)),
+        };
+    }
+
+    // The page labels' number tree (spec PN-03): one node, each range's first page, from 0, then its style, with /St only
+    // when the start isn't 1, and no prefix.
+    private PdfArray PageLabelNumbers()
+    {
+        var numbers = new PdfArray();
+        foreach (var (page, format, start) in _labels)
+        {
+            var range = new PdfDictionary().Set(new PdfName("S"), new PdfName(Style(format)));
+            if (start != 1)
+            {
+                range.Set(new PdfName("St"), new PdfInteger(start));
+            }
+
+            numbers.Add(new PdfInteger(page));
+            numbers.Add(range);
+        }
+
+        return numbers;
+
+        static string Style(NumberFormat format) => format switch
+        {
+            NumberFormat.Decimal => "D",
+            NumberFormat.LowerRoman => "r",
+            NumberFormat.UpperRoman => "R",
+            NumberFormat.LowerLetters => "a",
+            NumberFormat.UpperLetters => "A",
+            _ => throw new ArgumentOutOfRangeException(nameof(format), format, "The number format isn't a defined value."),
         };
     }
 

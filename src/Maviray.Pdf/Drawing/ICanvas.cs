@@ -62,4 +62,10 @@ internal interface ICanvas
     /// at <paramref name="level"/>, which points at the section named <paramref name="section"/> if there is one.
     /// </summary>
     void AddHeading(string title, int level, string? section, double y);
+
+    /// <summary>
+    /// Labels the open page, and the pages after it, from <paramref name="start"/>, in <paramref name="format"/> (spec
+    /// PN-03): where a run of page numbers starts.
+    /// </summary>
+    void LabelPages(NumberFormat format, int start);
 }

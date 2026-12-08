@@ -51,6 +51,22 @@ internal static class Pdfium
         return result.StandardOutput;
     }
 
+    /// <summary>
+    /// Each page's label, as PDFium reads it from the file's page labels: what Chrome's viewer shows in its page box (spec
+    /// PN-03). A page without a label reads as empty. The test fails if PDFium can't read the file.
+    /// </summary>
+    public static IReadOnlyList<string> PageLabels(string path)
+    {
+        var result = ExternalTool.RunFile(Python(), "-I", Script, "labels", path);
+        if (result.ExitCode != 0)
+        {
+            Assert.Fail($"PDFium couldn't read the page labels of {path} (exit code {result.ExitCode}):\n{result.StandardError}");
+        }
+
+        // Each label ends with a line break, so the last piece is empty.
+        return result.StandardOutput.Split('\n')[..^1];
+    }
+
     /// <summary>pypdfium2's version and PDFium's, as they report them, or empty when pypdfium2 isn't installed.</summary>
     public static (string Pypdfium2, string Pdfium) Versions()
     {

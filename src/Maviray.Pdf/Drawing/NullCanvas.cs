@@ -59,4 +59,8 @@ internal sealed class NullCanvas : ICanvas
     public void AddHeading(string title, int level, string? section, double y)
     {
     }
+
+    public void LabelPages(NumberFormat format, int start)
+    {
+    }
 }

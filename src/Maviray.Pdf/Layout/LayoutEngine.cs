@@ -140,7 +140,9 @@ internal static class LayoutEngine
                 var isLast = given?.EndsSet(s, pageNumber) == true;
                 var told = Told(given, pageNumber, before);
                 var recorder = new TallyRecorder();
-                done = RunPage(set, canvas, new PageContext(pageNumber, count, isRenderPass, diagnostics, pageNumber == first, isLast, told, recorder, navigation, given?.Navigation, label));
+                // PN-03: a run's first page labels the pages from it on, when the numbering restarts anywhere.
+                var labels = runs.Restarts && runs.StartsRun(s) && pageNumber == first ? numbering : null;
+                done = RunPage(set, canvas, labels, new PageContext(pageNumber, count, isRenderPass, diagnostics, pageNumber == first, isLast, told, recorder, navigation, given?.Navigation, label));
                 tallies.Add(new Dictionary<string, decimal>(recorder.Amounts, StringComparer.Ordinal));
             }
             while (!done);
@@ -251,10 +253,18 @@ internal static class LayoutEngine
 
     private static string Invariant(decimal amount) => amount.ToString(CultureInfo.InvariantCulture);
 
-    /// <summary>One page of <paramref name="set"/>. Returns whether its content ended on it.</summary>
-    private static bool RunPage(PageSet set, ICanvas canvas, PageContext page)
+    /// <summary>
+    /// One page of <paramref name="set"/>. Returns whether its content ended on it. A page that starts a run of
+    /// <paramref name="labels"/> labels the pages from it on, right after it begins (PN-03).
+    /// </summary>
+    private static bool RunPage(PageSet set, ICanvas canvas, NumberingRestart? labels, PageContext page)
     {
         canvas.BeginPage(set.Width, set.Height);
+        if (labels is not null)
+        {
+            canvas.LabelPages(labels.Format, labels.Start);
+        }
+
         if (set.Background is { } background)
         {
             canvas.FillRectangle(0, 0, set.Width, set.Height, background);

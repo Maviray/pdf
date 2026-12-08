@@ -87,5 +87,8 @@ internal sealed class RecordingCanvas : ICanvas
     public void AddLink(double x, double y, double width, double height, LinkTarget target) =>
         Page().Calls.Add(new CanvasCall("Link", _x + x, _y + y, width, height, Target: target));
 
+    public void LabelPages(NumberFormat format, int start) =>
+        Page().Calls.Add(new CanvasCall("Labels", 0, 0, Name: format.ToString(), Level: start));
+
     private RecordedPage Page() => _page ?? throw new InvalidOperationException("No page is open.");
 }

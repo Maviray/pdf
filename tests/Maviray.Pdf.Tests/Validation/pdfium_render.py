@@ -4,6 +4,7 @@ Usage:
     pdfium_render.py version
     pdfium_render.py render <pdf> <page> <dpi> <out.ppm>
     pdfium_render.py text <pdf> <page>
+    pdfium_render.py labels <pdf>
 
 version prints pypdfium2's version and PDFium's, as they report them, on two lines.
 
@@ -12,6 +13,9 @@ default flags, and writes it as RGB to a binary PPM.
 
 text prints the page's text as PDFium reads it, with the spaces it generates where it sees a gap, in UTF-8. It is what
 Chrome's viewer copies (P2.23 plan, Task 6).
+
+labels prints each page's label as PDFium reads it from the file's page labels, one per line, in UTF-8: what Chrome's
+viewer shows in its page box (P3.9 plan, ruling 9). A page without a label prints an empty line.
 
 Any failure is printed to stderr, and the script exits with 1.
 """
@@ -48,6 +52,14 @@ def text(path, page):
         document.close()
 
 
+def labels(path):
+    document = pdfium.PdfDocument(path)
+    try:
+        sys.stdout.buffer.write(''.join(document.get_page_label(i) + '\n' for i in range(len(document))).encode('utf-8'))
+    finally:
+        document.close()
+
+
 def main(arguments):
     if arguments == ['version']:
         version()
@@ -57,6 +69,9 @@ def main(arguments):
         return 0
     if len(arguments) == 3 and arguments[0] == 'text':
         text(arguments[1], arguments[2])
+        return 0
+    if len(arguments) == 2 and arguments[0] == 'labels':
+        labels(arguments[1])
         return 0
     print(__doc__, file=sys.stderr)
     return 1

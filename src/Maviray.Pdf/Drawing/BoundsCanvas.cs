@@ -85,6 +85,9 @@ internal sealed class BoundsCanvas : ICanvas
 
     public void AddDestination(string name, double y) => _inner.AddDestination(name, y);
 
+    /// <summary>Passes the labels on, as they label pages, not an area.</summary>
+    public void LabelPages(NumberFormat format, int start) => _inner.LabelPages(format, start);
+
     /// <summary>Holds the heading until <see cref="Flush"/>.</summary>
     public void AddHeading(string title, int level, string? section, double y)
     {

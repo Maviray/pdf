@@ -160,6 +160,13 @@ internal sealed class PdfCanvas : ICanvas
         page.AddDestination(name, page.Height - (_y + y));
     }
 
+    /// <remarks>The writer keeps the open page's index with the format and start, for the catalog's page labels.</remarks>
+    public void LabelPages(NumberFormat format, int start)
+    {
+        _ = Page();
+        _writer.LabelPages(format, start);
+    }
+
     /// <remarks>The heading's top is in PDF space, where y is the page height minus the canvas's y (BK-02).</remarks>
     public void AddHeading(string title, int level, string? section, double y)
     {
