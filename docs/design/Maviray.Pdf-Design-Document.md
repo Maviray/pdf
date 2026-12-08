@@ -1,6 +1,6 @@
 # Maviray.Pdf — Fully Managed .NET PDF Generation Library
 
-**Design Document · Draft v0.15** · Dec 7, 2026 · Yan Doldonov
+**Design Document · Draft v0.16** · Dec 8, 2026 · Yan Doldonov
 
 ## Summary
 
@@ -15,7 +15,7 @@ Why fully managed:
 
 The trade-off is that we own the hard parts that Skia and HarfBuzz would otherwise provide: font subsetting, text shaping and line breaking. Scope control is therefore the main risk, and the roadmap is built around it.
 
-This is draft v0.15. Draft v0.2 recorded four decisions: the name Maviray.Pdf, a revenue-gated licence, a public source repository, and net10.0 as the only target framework. Draft v0.3 settled the questions that were still open:
+This is draft v0.16. Draft v0.2 recorded four decisions: the name Maviray.Pdf, a revenue-gated licence, a public source repository, and net10.0 as the only target framework. Draft v0.3 settled the questions that were still open:
 
 - the one document that defines v1;
 - API naming, the default unit and a default font;
@@ -45,6 +45,8 @@ Draft v0.13 takes in the [P3 kerning, ligatures and benchmarks spec](../releases
 Draft v0.14 records P3's performance targets, proposed from release 0.7.0's [benchmark run after shaping](../qa/reports/2026-12-06-benchmark-run-after-shaping.md) and approved by the maintainer with the merge of its gate's pull request (P3 kerning, ligatures and benchmarks spec, BM-03).
 
 Draft v0.15 takes in the [P3 links, bookmarks, contents and page numbering spec](../releases/0.8.0/specs/2026-12-07-p3-navigation-design.md). Release 0.8.0 marks named places with `Section`, and makes any container or span a link to one of them or to a web address. A heading, marked once with `Heading`, makes a nested bookmark and an entry in a ready-made contents page, with dot leaders and page numbers that the layout passes settle. A page set can restart the page numbers, in Roman numerals or letters, and the file's page labels agree. A document that uses none of it doesn't change.
+
+Draft v0.16 takes in the [P3 hyphenation, paragraphs and spans spec](../releases/0.9.0/specs/2026-12-08-p3-hyphenation-paragraphs-spans-design.md). Release 0.9.0 hyphenates text in German, English, Russian and Turkish, from patterns in a package of their own, and splits a word only when it doesn't fit. One text can have spaced and indented paragraphs, a limit on its lines that ends in an ellipsis, and elements set in its lines as words. A span can be superscript or subscript, have a background, and be underlined or struck through in five styles and its own colour. A document that uses none of it doesn't change.
 
 It is the input for the functional specification and, later, the implementation plan. Open questions records every answer, and the questions deferred to the phase that needs them.
 
@@ -233,6 +235,7 @@ Document.Create(doc =>
 - **Text has its own descriptor.** `Text(...)` returns a span descriptor for style chaining. `Text(t => ...)` builds rich text from spans, page numbers and links.
 - **Components.** `IComponent.Compose(IContainer)` packages reusable blocks such as an address box or a totals table. `IPageComponent.Compose(IContainer, PageInfo)` is composed again for every page it stands on, from what `PageInfo` gives: the page's number and the page count, within the page's numbering, whether it is the first or last page of its set, and the tallies that `Tally(key, amount)` adds up per page.
 - **Navigation.** `Section(name)` marks a named place, and `Link(name)` and `Hyperlink(url)` make a container or a span a link to it or to a web address. `Heading(title, level)` makes a bookmark and an entry for `TableOfContents()`. `PageNumberOf(name)` shows a section's page number, and `PageNumbers(format, start)` restarts a page set's numbering (P3 navigation spec, NV-01).
+- **Typography.** `Language(tag)` names a span's language, and the patterns registered for it hyphenate the span unless `Hyphenate(false)` says otherwise. `ParagraphSpacing`, `FirstLineIndent`, `MaxLines` and `Inline(alignment)` shape one text, and `Superscript`, `Subscript`, `BackgroundColor` and the styled `Underline` and `Strikethrough` shape a span (P3 hyphenation spec, NA-01).
 - **Units.** Points (1/72 inch) are the default in the public API and the only unit inside the library. Every size parameter also has an overload that takes a `Unit`: millimetres, centimetres or inches.
 - **Colours.** A `Color` struct for RGB with hex parsing; CMYK is added in P4.
 - **Settings.** Document-level options: PDF version, conformance level, compression level, deterministic mode, layout diagnostics.
@@ -305,7 +308,7 @@ A page that ends with a partial fit loops back for the next page. Content that c
 | Row | Places children side by side with fixed, relative or auto widths | Each cell continues on its own | P1 |
 | Padding, Align, Width, Height, Min/MaxHeight | Constrain or position one child | Follows the child | P1 |
 | Background, Border | Decorate the space given to the child | Drawn on every page part | P1 |
-| Text | Rich text paragraph | Splits by line | P1 |
+| Text | Rich text: paragraphs, hyphenation, and elements inline in its lines | Splits by line | P1 |
 | Line | Horizontal or vertical rule | Never splits | P1 |
 | PageBreak | Forces the rest onto a new page | Forces a split | P1 |
 | Table | Grid with header and footer rows and spans | Splits between rows; a tall row splits inside; rows that a row span holds together move whole | P2 |
@@ -341,7 +344,7 @@ Text is the largest engineering cost in a fully managed library, so v1 limits it
     - v1: `cmap` lookup plus `hmtx` advances.
     - From 0.7.0: standard ligatures from GSUB's `liga`, then pair kerning from GPOS's `kern` or the legacy `kern` table, on runs of one span and one font. Both are on by default, and `Kerning(false)` and `Ligatures(false)` turn them off. A ligature forms only over whole clusters, never where a line can break, and copies out as its letters (P3 kerning, ligatures and benchmarks spec, KL-02).
     - P5: contextual shaping for Arabic and Hebrew behind the same `IShaper` interface.
-4. **Break lines.** Break opportunities follow the default rules of Unicode UAX #14 (line breaking). v1 uses greedy filling, and breaks a word too wide for its line between grapheme clusters. Soft hyphens work from P1; hyphenation (Liang patterns) arrives in P3. Optimal Knuth–Plass breaking is a later option.
+4. **Break lines.** Break opportunities follow the default rules of Unicode UAX #14 (line breaking). v1 uses greedy filling, and breaks a word too wide for its line between grapheme clusters. Soft hyphens work from P1. From P3, a span in a language whose patterns are registered is hyphenated by Liang's algorithm, at points that no ligature joins, and a word is split only when it doesn't fit. Every forced break but U+2028 ends a paragraph of the text. Optimal Knuth–Plass breaking is a later option.
 5. **Lay out lines.** Alignment, letter spacing, baseline and line height. The metrics come from `OS/2`'s typographic values when the font sets `USE_TYPO_METRICS`, and from `hhea` otherwise. Letter spacing, and from P2 justification, position glyphs explicitly with `TJ`, because the PDF word-spacing operator (`Tw`) does not work with two-byte glyph encodings. Justification shares a line's extra width equally among its U+0020 and U+00A0 spaces, and leaves the last line, and a line that ends at a required break, aligned left (P2 text, canvas and rendering spec, TX-02).
 6. **Page.** Lines are the unit of splitting across pages. A paragraph that splits leaves at least two lines at the foot of a page and carries at least two to the next, unless it sets other counts with `Orphans` and `Widows` (TX-03).
 
@@ -519,6 +522,7 @@ Maviray.Pdf ships as one core NuGet package with no runtime dependencies. Option
 - `Maviray.Pdf`: API, layout, text, fonts, images, PDF writer.
 - `Maviray.Pdf.Fonts.System`: optional discovery of installed system fonts, for desktop and server only. It arrives with P3 (FR-33).
 - `Maviray.Pdf.Fonts.Default`: optional Noto Sans in regular, bold, italic and bold italic, under the SIL Open Font License, with the licence file in the package. A first document then works with zero setup. It arrives with P1.
+- `Maviray.Pdf.Hyphenation`: optional hyphenation patterns for German, British and American English, Russian and Turkish: hyph-utf8's files, unchanged, with their MIT, LPPL and permissive notices. It arrives with P3 (FR-18).
 - Later: `Maviray.Pdf.Svg` (P5), extra image decoders (P4), and a previewer tool with hot reload (P5).
 - After v1, in P6: `Maviray.Pdf.Operations`, which reads existing PDFs with its own managed, fuzzed parser to merge, overlay, select and encrypt them (FR-37), and `Maviray.Pdf.Export`, which draws a document's pages as PNG, SVG or XPS through canvases of its own (FR-38).
 
@@ -595,7 +599,7 @@ Every question that blocks P0, P1 or P2 is decided. The three still open are def
 - [x] **Default font.** Decided: Noto Sans in `Maviray.Pdf.Fonts.Default`, from P1. It covers Latin, Cyrillic and Greek under the SIL Open Font License.
 - [x] **API naming.** Decided: keep QuestPDF's shape and its generic layout terms, and give names that are distinctive to QuestPDF names of our own. The functional specification fixes the names. See Public API design.
 - [x] **Default unit.** Decided: points, with an overload that takes a `Unit` for every size.
-- [ ] **Hyphenation languages.** Deferred to P3, when the licences of the pattern sets are checked. FR-18 lists the proposed set: German, English, Russian and Turkish.
+- [x] **Hyphenation languages.** Decided: German (reformed orthography), British and American English, Russian and Turkish, from hyph-utf8's files. Their licences, MIT, LPPL and a permissive notice, allow shipping them unchanged in a package of their own (P3 hyphenation spec, HY-03).
 - [ ] **Previewer.** Deferred to P5, where the roadmap puts it. It would be a separate tool, not part of the core package.
 
 ## Roadmap
