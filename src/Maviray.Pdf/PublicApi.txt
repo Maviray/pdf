@@ -109,6 +109,8 @@ static class Maviray.Pdf.ContainerExtensions
   static void PageBreak(this Maviray.Pdf.IContainer container)
   static void Row(this Maviray.Pdf.IContainer container, System.Action<Maviray.Pdf.RowBuilder> compose)
   static void Table(this Maviray.Pdf.IContainer container, System.Action<Maviray.Pdf.TableBuilder> compose)
+  static void TableOfContents(this Maviray.Pdf.IContainer container)
+  static void TableOfContents(this Maviray.Pdf.IContainer container, System.Action<Maviray.Pdf.TableOfContentsBuilder> configure)
   static void Text(this Maviray.Pdf.IContainer container, System.Action<Maviray.Pdf.TextBuilder> compose)
   static void VerticalLine(this Maviray.Pdf.IContainer container, double thickness, Maviray.Pdf.Color color)
   static void VerticalLine(this Maviray.Pdf.IContainer container, double thickness, Maviray.Pdf.Unit unit, Maviray.Pdf.Color color)
@@ -258,6 +260,13 @@ sealed class Maviray.Pdf.TableColumnsBuilder
   Maviray.Pdf.TableColumnsBuilder Fixed(double width)
   Maviray.Pdf.TableColumnsBuilder Fixed(double width, Maviray.Pdf.Unit unit)
   Maviray.Pdf.TableColumnsBuilder Flex(double weight = 1)
+sealed class Maviray.Pdf.TableOfContentsBuilder
+  Maviray.Pdf.TableOfContentsBuilder Indent(double indent)
+  Maviray.Pdf.TableOfContentsBuilder Indent(double indent, Maviray.Pdf.Unit unit)
+  Maviray.Pdf.TableOfContentsBuilder Level(int level, System.Func<Maviray.Pdf.TextStyle, Maviray.Pdf.TextStyle> style)
+  Maviray.Pdf.TableOfContentsBuilder Levels(int count)
+  Maviray.Pdf.TableOfContentsBuilder Spacing(double spacing)
+  Maviray.Pdf.TableOfContentsBuilder Spacing(double spacing, Maviray.Pdf.Unit unit)
 sealed class Maviray.Pdf.TableSectionBuilder
   Maviray.Pdf.IContainer Cell(int columnSpan = 1, int rowSpan = 1)
 sealed class Maviray.Pdf.TextBuilder

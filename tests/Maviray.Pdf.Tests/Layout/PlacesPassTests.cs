@@ -11,6 +11,8 @@ public sealed class PlacesPassTests
 {
     private static readonly RgbColor Black = new(0, 0, 0);
 
+    private static readonly FontRegistry Fonts = new FontRegistry().RegisterNotoSans();
+
     [Fact]
     public void AHeadingsPlaceIsKnownToTheNextPass()
     {
@@ -68,6 +70,33 @@ public sealed class PlacesPassTests
 
         Assert.Equal("Document: the page count keeps changing the layout: the passes ended with 2, 1, 2 and 1 pages.", error.Message);
     }
+
+    // The first pass finds the heading in the second set, and the second lists it, which moves nothing.
+    [Fact]
+    public void AContentsSettlesInTwoPassesWhenItMovesNoPage()
+    {
+        var probe = new SinkProbe("Probe");
+        var body = new Column([new HeadingElement(Block(10), "H", 1, null), probe], 0);
+
+        LayoutEngine.Generate([Set(Contents(), listsPlaces: true), Set(body)], new RecordingCanvas());
+
+        Assert.Equal(3, probe.Draws.Count);
+    }
+
+    // The first pass fits all on page 1. The second lists the heading, whose entry pushes the block and the heading to
+    // page 2, and the third lists it there.
+    [Fact]
+    public void AContentsThatMovesAPageSettlesInThreePasses()
+    {
+        var probe = new SinkProbe("Probe");
+        var content = new Column([Contents(), Block(730), new HeadingElement(Block(10), "H", 1, null), probe], 0);
+
+        LayoutEngine.Generate([Set(content, listsPlaces: true)], new RecordingCanvas());
+
+        Assert.Equal(4, probe.Draws.Count);
+    }
+
+    private static TableOfContentsElement Contents() => new(3, 12, 0, [.. Enumerable.Repeat(new TextStyle(), 6)], new TextStyle(), Fonts);
 
     private static Column Swinging(Element marked) => new([new PageProbe("Probe", page => page.Count == 1 ? 400 : 0), Block(400), marked], 0);
 

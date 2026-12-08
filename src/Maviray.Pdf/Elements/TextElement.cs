@@ -250,6 +250,12 @@ internal sealed class TextElement : Element
         return (count, new Size(width, height));
     }
 
+    /// <summary>
+    /// The lines the element has from its cursor at <paramref name="available"/>'s width, prepared for the page, which a
+    /// contents entry reads its title's last line and its number's baseline from (P3.8 plan, ruling 6).
+    /// </summary>
+    internal TextLayout LayoutAt(Size available, PageContext page) => Layout(available, page);
+
     /// <summary>What is left of the paragraph, from the cursor, filled at the available width and prepared for the page's numbers.</summary>
     private TextLayout Layout(Size available, PageContext page)
     {
