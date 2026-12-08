@@ -17,6 +17,8 @@ namespace Maviray.Pdf.Elements;
 /// <param name="Kerning">Whether the text is kerned (KL-01): by default since the 0.7.0 gate (RG-01).</param>
 /// <param name="Ligatures">Whether the text forms standard ligatures (KL-01): by default since the 0.7.0 gate
 /// (RG-01).</param>
+/// <param name="Language">The text's language, a BCP 47 tag, or null for the document's (HY-01).</param>
+/// <param name="Hyphenate">Whether the text is hyphenated where its language has patterns (HY-01): by default.</param>
 internal sealed record ResolvedTextStyle(
     string Family,
     double Size,
@@ -29,11 +31,14 @@ internal sealed record ResolvedTextStyle(
     double? LineHeight,
     IReadOnlyList<string> Fallbacks,
     bool Kerning,
-    bool Ligatures)
+    bool Ligatures,
+    string? Language,
+    bool Hyphenate)
 {
     /// <summary>The built-in default: Noto Sans, 12 pt, weight 400, upright, black, no decoration, no letter spacing,
-    /// the font's normal line height, kerned and with standard ligatures (RG-01).</summary>
-    public static ResolvedTextStyle BuiltIn { get; } = new("Noto Sans", 12, 400, false, Color.Black, false, false, 0, null, [], true, true);
+    /// the font's normal line height, kerned and with standard ligatures (RG-01), in the document's language, and
+    /// hyphenated where it has patterns (HY-01).</summary>
+    public static ResolvedTextStyle BuiltIn { get; } = new("Noto Sans", 12, 400, false, Color.Black, false, false, 0, null, [], true, true, null, true);
 
     /// <summary>Whether every value is the same, the fallbacks compared name by name rather than as one list object.</summary>
     public bool Equals(ResolvedTextStyle? other) =>
@@ -49,10 +54,12 @@ internal sealed record ResolvedTextStyle(
         && Nullable.Equals(LineHeight, other.LineHeight)
         && Fallbacks.SequenceEqual(other.Fallbacks, StringComparer.Ordinal)
         && Kerning == other.Kerning
-        && Ligatures == other.Ligatures;
+        && Ligatures == other.Ligatures
+        && string.Equals(Language, other.Language, StringComparison.Ordinal)
+        && Hyphenate == other.Hyphenate;
 
     public override int GetHashCode() =>
-        HashCode.Combine(HashCode.Combine(Family, Size, Weight, Italic, Color), Underline, Strikethrough, LetterSpacing, LineHeight, Fallbacks.Count, Kerning, Ligatures);
+        HashCode.Combine(HashCode.Combine(Family, Size, Weight, Italic, Color), HashCode.Combine(Underline, Strikethrough, LetterSpacing, LineHeight), Fallbacks.Count, Kerning, Ligatures, Language, Hyphenate);
 
     public static ResolvedTextStyle Resolve(TextStyle span, TextStyle element, TextStyle inherited)
     {
@@ -72,6 +79,8 @@ internal sealed record ResolvedTextStyle(
             style.LineHeightMultiple ?? BuiltIn.LineHeight,
             style.Family is null ? BuiltIn.Fallbacks : style.Fallbacks ?? [],
             style.IsKerned ?? BuiltIn.Kerning,
-            style.IsLigated ?? BuiltIn.Ligatures);
+            style.IsLigated ?? BuiltIn.Ligatures,
+            style.LanguageTag ?? BuiltIn.Language,
+            style.IsHyphenated ?? BuiltIn.Hyphenate);
     }
 }

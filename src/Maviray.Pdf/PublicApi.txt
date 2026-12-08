@@ -157,6 +157,10 @@ sealed class Maviray.Pdf.HyphenationPatterns
   static Maviray.Pdf.HyphenationPatterns FromTex(string language, System.IO.Stream content)
   static Maviray.Pdf.HyphenationPatterns FromTex(string language, string content)
   string Language { get; }
+sealed class Maviray.Pdf.HyphenationRegistry
+  .ctor()
+  Maviray.Pdf.HyphenationRegistry Register(Maviray.Pdf.HyphenationPatterns patterns)
+  static Maviray.Pdf.HyphenationRegistry Default { get; }
 interface Maviray.Pdf.IComponent
   void Compose(Maviray.Pdf.IContainer container)
 interface Maviray.Pdf.IContainer
@@ -261,6 +265,7 @@ sealed class Maviray.Pdf.SettingsBuilder
   Maviray.Pdf.SettingsBuilder Conformance(Maviray.Pdf.PdfConformance conformance)
   Maviray.Pdf.SettingsBuilder Deterministic(bool value = true)
   Maviray.Pdf.SettingsBuilder Fonts(Maviray.Pdf.FontRegistry registry)
+  Maviray.Pdf.SettingsBuilder Hyphenation(Maviray.Pdf.HyphenationRegistry registry)
   Maviray.Pdf.SettingsBuilder OnDiagnostic(System.Action<Maviray.Pdf.Diagnostic> handler)
 sealed class Maviray.Pdf.TableBuilder
   Maviray.Pdf.IContainer Cell(int columnSpan = 1, int rowSpan = 1)
@@ -298,8 +303,10 @@ sealed class Maviray.Pdf.TextSpanBuilder
   Maviray.Pdf.TextSpanBuilder FontFamily(string family, params string[] fallbacks)
   Maviray.Pdf.TextSpanBuilder FontSize(double size)
   Maviray.Pdf.TextSpanBuilder Hyperlink(string url)
+  Maviray.Pdf.TextSpanBuilder Hyphenate(bool value = true)
   Maviray.Pdf.TextSpanBuilder Italic(bool value = true)
   Maviray.Pdf.TextSpanBuilder Kerning(bool value = true)
+  Maviray.Pdf.TextSpanBuilder Language(string tag)
   Maviray.Pdf.TextSpanBuilder LetterSpacing(double em)
   Maviray.Pdf.TextSpanBuilder Ligatures(bool value = true)
   Maviray.Pdf.TextSpanBuilder LineHeight(double multiple)
@@ -314,8 +321,10 @@ sealed class Maviray.Pdf.TextStyle
   Maviray.Pdf.TextStyle FontFamily(string family)
   Maviray.Pdf.TextStyle FontFamily(string family, params string[] fallbacks)
   Maviray.Pdf.TextStyle FontSize(double size)
+  Maviray.Pdf.TextStyle Hyphenate(bool value = true)
   Maviray.Pdf.TextStyle Italic(bool value = true)
   Maviray.Pdf.TextStyle Kerning(bool value = true)
+  Maviray.Pdf.TextStyle Language(string tag)
   Maviray.Pdf.TextStyle LetterSpacing(double em)
   Maviray.Pdf.TextStyle Ligatures(bool value = true)
   Maviray.Pdf.TextStyle LineHeight(double multiple)

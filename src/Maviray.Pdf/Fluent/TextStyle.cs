@@ -30,6 +30,8 @@ public sealed class TextStyle
         LineHeightMultiple = source.LineHeightMultiple;
         IsKerned = source.IsKerned;
         IsLigated = source.IsLigated;
+        LanguageTag = source.LanguageTag;
+        IsHyphenated = source.IsHyphenated;
     }
 
     internal string? Family { get; private init; }
@@ -56,6 +58,11 @@ public sealed class TextStyle
     internal bool? IsKerned { get; private init; }
 
     internal bool? IsLigated { get; private init; }
+
+    /// <summary>The text's language, a BCP 47 tag, or null for the document's (HY-01).</summary>
+    internal string? LanguageTag { get; private init; }
+
+    internal bool? IsHyphenated { get; private init; }
 
     /// <summary>
     /// The font family, as registered in the document's font registry, with no fallback families: the family replaces
@@ -185,6 +192,28 @@ public sealed class TextStyle
     /// <param name="value">True for ligatures, false for none.</param>
     public TextStyle Ligatures(bool value = true) => new(this) { IsLigated = value };
 
+    /// <summary>
+    /// The text's language, as a BCP 47 tag such as <c>de-DE</c>. Unless a style sets one, text is in the document's
+    /// language, from its metadata. Text in a language whose patterns the document's <see cref="HyphenationRegistry"/>
+    /// holds is hyphenated: a word that doesn't fit at a line's end is split at one of its patterns' points, with a hyphen
+    /// that copies out as U+00AD SOFT HYPHEN. Only the tag's syntax is checked.
+    /// </summary>
+    /// <param name="tag">The tag: letters and digits in hyphen-separated parts of 1 to 8 characters.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="tag"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="tag"/> isn't a BCP 47 tag by its syntax.</exception>
+    public TextStyle Language(string tag)
+    {
+        LanguageTags.ThrowIfInvalid(tag, nameof(tag));
+        return new(this) { LanguageTag = tag };
+    }
+
+    /// <summary>
+    /// Hyphenation, on by default wherever the text's language has registered patterns, or none. <c>Hyphenate(false)</c>
+    /// keeps a style's words whole; <c>Hyphenate()</c> undoes an inherited <c>Hyphenate(false)</c>.
+    /// </summary>
+    /// <param name="value">True to hyphenate, false for none.</param>
+    public TextStyle Hyphenate(bool value = true) => new(this) { IsHyphenated = value };
+
     /// <summary>This style, with every value it doesn't set taken from <paramref name="parent"/>.</summary>
     internal TextStyle Over(TextStyle parent)
     {
@@ -203,6 +232,8 @@ public sealed class TextStyle
             LineHeightMultiple = LineHeightMultiple ?? parent.LineHeightMultiple,
             IsKerned = IsKerned ?? parent.IsKerned,
             IsLigated = IsLigated ?? parent.IsLigated,
+            LanguageTag = LanguageTag ?? parent.LanguageTag,
+            IsHyphenated = IsHyphenated ?? parent.IsHyphenated,
         };
     }
 }

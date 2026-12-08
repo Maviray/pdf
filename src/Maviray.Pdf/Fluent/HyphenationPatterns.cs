@@ -7,7 +7,7 @@ namespace Maviray.Pdf;
 /// A language's hyphenation patterns, in the format of TeX's hyph-utf8 files (spec HY-02). A file is read and checked when
 /// it is made, so a malformed one fails here and never while a document is generated. The table its patterns are looked
 /// up in is built when a document first needs the language, once, and shared by every document and thread. Register
-/// patterns in a <c>HyphenationRegistry</c> to hyphenate text in their language.
+/// patterns in a <see cref="HyphenationRegistry"/> to hyphenate text in their language.
 /// </summary>
 public sealed class HyphenationPatterns
 {

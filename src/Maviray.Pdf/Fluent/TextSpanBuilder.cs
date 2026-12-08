@@ -91,6 +91,16 @@ public sealed class TextSpanBuilder
     /// <param name="value">True for ligatures, false for none.</param>
     public TextSpanBuilder Ligatures(bool value = true) => Set(Style.Ligatures(value));
 
+    /// <summary>The span's language, as <see cref="TextStyle.Language(string)"/> describes it.</summary>
+    /// <param name="tag">The BCP 47 tag, such as <c>en-GB</c>.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="tag"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="tag"/> isn't a BCP 47 tag by its syntax.</exception>
+    public TextSpanBuilder Language(string tag) => Set(Style.Language(tag));
+
+    /// <summary>Hyphenation, or none, as <see cref="TextStyle.Hyphenate(bool)"/> describes it.</summary>
+    /// <param name="value">True to hyphenate, false for none.</param>
+    public TextSpanBuilder Hyphenate(bool value = true) => Set(Style.Hyphenate(value));
+
     /// <summary>
     /// Makes the span a link to the section named <paramref name="name"/> (spec LK-02): each line it has text on, from
     /// the line's top to its bottom, jumps to the section's place. A link has no border and doesn't change how the span
