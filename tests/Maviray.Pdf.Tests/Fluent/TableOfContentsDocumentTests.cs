@@ -322,7 +322,7 @@ public sealed class TableOfContentsDocumentTests
     }
 
     // RG-01: P3.7's HeadingsAndLinksNest document, which has links and headings but no contents, keeps the bytes 97106b9
-    // wrote, so its object numbers don't move for the reserved pages.
+    // wrote, so its object numbers don't move for the reserved pages. The hash is a development build's (issue #147).
     [Fact]
     public void ADocumentWithoutContentsKeepsItsObjectNumbers()
     {
@@ -332,6 +332,7 @@ public sealed class TableOfContentsDocumentTests
             column.Item().Heading("Holder").Hyperlink("https://example.com/2").Width(50).Height(10);
         })).ToBytes();
 
+        DevelopmentBuild.SkipUnless();
         Assert.Equal("3ea18ee1a5ee8d63d51650e09d496776eea43454008892c09215e4532d00356a", Convert.ToHexStringLower(SHA256.HashData(bytes)));
     }
 
