@@ -19,7 +19,20 @@ Before the release:
 
 - **Done, 2026-12-08:** `release/v0.8.0` is cut from `develop` at `3dce89a`. `main` is an ancestor of `develop`, so no merge of `main` is needed. `next-version` is 0.8.0.
 - **Done, 2026-12-08:** the README's status names 0.7.0's kerning, ligatures and benchmarks, and 0.8.0's links, bookmarks, contents page and page numbering, as both specs' RG-03 ask. It cites the design document's draft v0.15, and its layout lists the benchmarks and the fuzzing harness.
-- **Not run yet:** the [viewer check](../../qa/checklists/viewer-check.md), on every gate document, the shaping and navigation samplers among them. It covers 0.7.0's owed check too.
+- **Not run yet:** the [viewer check](../../qa/checklists/viewer-check.md), on every gate document, the shaping and navigation samplers among them. It covers 0.7.0's owed check too. The files are those of [CI run 48047605656](https://github.com/Maviray/pdf/actions/runs/48047605656), on `60131d8`, whose SHA-256 values are:
+  - `HelloWorldPassesEveryValidator.pdf`: `78781de50b2d642e193bc2f7137289bd9456b8f8e390c81232db93ee71da8ccd`, as at 0.6.0's check;
+  - `FontsGatePassesEveryValidator.pdf`: `90b7fac59e9cb4e9bb8c72fc2dc8d4d3fd1e3bc53c7ca19d8c7290b4e8ad7d4f`, as at 0.6.0's check;
+  - `TextGatePassesEveryCheck.pdf`: `9ac593269d2de048b493b5f7701e30f3e4c31fb51fe510974eb7ebccaf4c6743`;
+  - `InvoiceGatePassesEveryCheck.pdf`: `7245e7bc09027068f59093487411ed89bc7835461d74510731a2aa2cc4988205`;
+  - `EInvoiceGatePassesEveryCheck.pdf`: `a0f9b9953a1f41d1b9343d77199de7a09b0fe44b63b041241ce8a7e6ef62e84b`;
+  - the image sampler, `EachImageRendersAsPillowReadsIt.pdf`: `a9d5ee43bee7abe5c690b77a45a506c9fe34a98c6b341b42aa077a030d33c9e7`, as at 0.6.0's check;
+  - the composition sampler, `TheCompositionSamplerPassesItsChecks.pdf`: `2c20282eaa057bbbc52fbe4252dc00d72aa197cc192829bb1f36151cb59e7da3`;
+  - the typography sampler, `TheTypographySamplerPassesItsChecks.pdf`: `cc3692fb9b0ba6ba269f5f3f88f140130c643ab65c45fbd183404b98ed26f9dc`;
+  - the canvas sampler, `TheCanvasSamplerPassesItsChecks.pdf`: `d0e5788d03cf52b66551d230c6a73d5b4e3c6e5dc101ad5acbac18db3f2ed125`;
+  - the shaping sampler, `TheShapingSamplerPassesItsChecks.pdf`: `5dac983b781866cce46b88c68c67fd2c6196a40537e022f6f69a56ccc7ec3020`;
+  - the navigation sampler, `TheNavigationSamplerPassesItsChecks.pdf`: `31658a95044dfae36e3617ed4d6249badfecb45dd911254fd5823df1f6351f46`.
+
+  Three files kept the hashes 0.6.0's check passed, so its verdicts cover them. The other eight need the check: six changed with 0.7.0's kerning and ligatures, and the shaping and navigation samplers are new.
 
 ## Layout
 
