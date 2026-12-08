@@ -48,3 +48,8 @@ Issue [#137](https://github.com/Maviray/pdf/issues/137). Plan: [2026-12-08-issue
     - **Test gaps,** where the reviewer's probes show the code right: no document test writes `/R` or `/a` and reads it back; no test covers `PageCount` across a run that continues into a set without `PageNumbers`; and no test covers ruling 6's message when restarts alone compare the sets' last pages.
     - **Doc wording:** `PageInfo.Count` and `TextBuilder.PageCount` say "the last page before the next restart", which misreads for the last run; `Diagnostic.ElementPath` and `LayoutException.ElementPath` don't say that a path's `Page n` is the position, not the label.
 - **Task 4, the records:** this log, the release index's row for #137, and #142's CI run in #136's log. #142 merged before its CI record was pushed.
+- **CI** on pull request [#143](https://github.com/Maviray/pdf/pull/143):
+
+  | Run | Commit | Result |
+  | --- | --- | --- |
+  | [47976102788](https://github.com/Maviray/pdf/actions/runs/47976102788) | `a0297e3` | Build passed: 3,007 of 3,007, 389 of 389 without ICU, and the allocation guard within its ceilings: invoice 1,217,808 bytes, report 141,788,000, table 320,292,216, catalogue 617,891,608 |
