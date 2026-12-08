@@ -1,6 +1,6 @@
 # Release 0.8.0: Links, bookmarks, contents and page numbering
 
-**Status:** being released from `release/v0.8.0`, updated 2026-12-08.
+**Status:** released 2026-12-08, as `v0.8.0`, from [#146](https://github.com/Maviray/pdf/pull/146) and [#148](https://github.com/Maviray/pdf/pull/148), updated 2026-12-08.
 
 Release 0.8.0 is the second part of phase P3 of the [design document](../../design/Maviray.Pdf-Design-Document.md). It makes containers and spans links to named places and web addresses, turns headings into bookmarks and a ready-made contents page, and lets a page set restart its page numbers in other formats, with page labels to match. Work items are GitHub issues in the milestone [v0.8.0](https://github.com/Maviray/pdf/milestone/8).
 
@@ -33,7 +33,8 @@ Before the release:
   - the navigation sampler, `TheNavigationSamplerPassesItsChecks.pdf`: `31658a95044dfae36e3617ed4d6249badfecb45dd911254fd5823df1f6351f46`.
 
   Three files kept the hashes 0.6.0's check passed, so its verdicts cover them. The other eight need the check: six changed with 0.7.0's kerning and ligatures, and the shaping and navigation samplers are new.
-- **Merged into `main`, 2026-12-08,** as `9131f7c`, from [#146](https://github.com/Maviray/pdf/pull/146). Its publish run failed at Test: three tests pinned a development build's bytes, which name the package version ([#147](https://github.com/Maviray/pdf/issues/147)). Nothing was published or tagged. The fix goes into `main`, in [#148](https://github.com/Maviray/pdf/pull/148), whose next publish run publishes 0.8.0. Its CI run [48070009716](https://github.com/Maviray/pdf/actions/runs/48070009716), on `eb46a99`, passed 3,017 of 3,017, with none skipped, and 389 of 389 without ICU; the allocation guard was within its ceilings.
+- **Merged into `main`, 2026-12-08,** as `9131f7c`, from [#146](https://github.com/Maviray/pdf/pull/146). Its publish run failed at Test: three tests pinned a development build's bytes, which name the package version ([#147](https://github.com/Maviray/pdf/issues/147)). Nothing was published or tagged. The fix goes into `main`, in [#148](https://github.com/Maviray/pdf/pull/148), whose next publish run publishes 0.8.0. Its CI run [48070009716](https://github.com/Maviray/pdf/actions/runs/48070009716), on `eb46a99`, passed 3,017 of 3,017, with none skipped, and 389 of 389 without ICU; the allocation guard was within its ceilings. The run on its CI record, [48071265095](https://github.com/Maviray/pdf/actions/runs/48071265095), on `e9a029b`, passed too.
+- **Released, 2026-12-08:** #148 merged into `main` as `3ce6e9f`. Its publish run, [48073577001](https://github.com/Maviray/pdf/actions/runs/48073577001), tagged `v0.8.0` on it and made the GitHub release, with `Maviray.Pdf.0.8.0.nupkg` and `Maviray.Pdf.Fonts.Default.0.8.0.nupkg`. Milestones v0.7.0 and v0.8.0 are closed.
 
 ## Layout
 

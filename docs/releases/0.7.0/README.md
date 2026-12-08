@@ -1,6 +1,6 @@
 # Release 0.7.0: Kerning, ligatures and benchmarks
 
-**Status:** shipped in [0.8.0](../0.8.0/README.md), not on its own, updated 2026-12-08.
+**Status:** released 2026-12-08 in [0.8.0](../0.8.0/README.md), tagged `v0.8.0`, not on its own, updated 2026-12-08.
 
 Release 0.7.0 starts phase P3 of the [design document](../../design/Maviray.Pdf-Design-Document.md). It benchmarks four scenarios against PDFsharp/MigraDoc, with a baseline and a guard on allocations, and kerns and ligates text, on by default. Work items are GitHub issues in the milestone [v0.7.0](https://github.com/Maviray/pdf/milestone/7).
 
