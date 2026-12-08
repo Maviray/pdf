@@ -153,6 +153,10 @@ enum Maviray.Pdf.FontWeight : int
   Normal = 400
   SemiBold = 600
   Thin = 100
+sealed class Maviray.Pdf.HyphenationPatterns
+  static Maviray.Pdf.HyphenationPatterns FromTex(string language, System.IO.Stream content)
+  static Maviray.Pdf.HyphenationPatterns FromTex(string language, string content)
+  string Language { get; }
 interface Maviray.Pdf.IComponent
   void Compose(Maviray.Pdf.IContainer container)
 interface Maviray.Pdf.IContainer
