@@ -195,14 +195,16 @@ public sealed class TextGateTests
     }
 
     // KL-04: the gate's paragraphs with kerning and ligatures off write 0.6.0's gate file, byte for byte; kerned, they
-    // write another. The prose holds no ff, fi or fl, so ligatures alone don't change it (P3.4 plan, ruling 9).
+    // write another. The prose holds no ff, fi or fl, so ligatures alone don't change it (P3.4 plan, ruling 9). The hash is
+    // a development build's (issue #147).
     [Fact]
     public void ShapingOffKeepsTheTextGate()
     {
         var off = GateFile(kerning: false, ligatures: false);
 
-        Assert.Equal("58c1f7f4b82760c92aeda6cd3513fa64e4f7d8ca7a95ca17cabbd0fb3577c4c9", Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(off)));
         Assert.NotEqual(off, GateFile(kerning: true, ligatures: false));
+        DevelopmentBuild.SkipUnless();
+        Assert.Equal("58c1f7f4b82760c92aeda6cd3513fa64e4f7d8ca7a95ca17cabbd0fb3577c4c9", Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(off)));
     }
 
     // At the gate's widths each no-break sequence sits mid-line, where a breakable space of the same advance would give
