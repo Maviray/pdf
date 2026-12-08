@@ -141,21 +141,22 @@ public sealed class NavigationSamplerTests
         }
     }
 
-    // 4. Each bookmark, and each named destination, leads to the page of its target, at its top within 1 pt: the top of the
-    // line its target's first word is on.
+    // 4. Each bookmark, and each named destination, leads to the page of its target, at its top within 1 pt: the line that
+    // starts within 1 pt of it reads as the bookmark's title, or the destination's text. Another heading on the page that
+    // starts with the same word doesn't pass (the P3.10 review's Important 1).
     private static void CheckPlaces(IReadOnlyList<PdfOutlineItem> outline, IReadOnlyList<PdfNamedDestination> destinations, IReadOnlyList<PdfWord>[] words)
     {
         foreach (var item in outline)
         {
             var (page, top) = Place(item, destinations);
-            AssertAtTop(words, page, top, Words(item.Title)[0], $"The bookmark '{item.Title}'");
+            AssertLineAt(words, page, top, item.Title, $"The bookmark '{item.Title}'");
         }
 
         Assert.Equal(["glossary", "intro", "terms"], destinations.Select(destination => destination.Name));
-        foreach (var (name, first) in new[] { ("intro", "This"), ("terms", "Payment"), ("glossary", "Bookmark:") })
+        foreach (var (name, text) in new[] { ("intro", "This sampler"), ("terms", "Payment terms"), ("glossary", "Bookmark: an entry") })
         {
             var destination = destinations.Single(destination => destination.Name == name);
-            AssertAtTop(words, destination.Page, destination.Top, first, $"The destination '{name}'");
+            AssertLineAt(words, destination.Page, destination.Top, text, $"The destination '{name}'");
         }
     }
 
@@ -198,11 +199,15 @@ public sealed class NavigationSamplerTests
         return (destination.Page, destination.Top);
     }
 
-    private static void AssertAtTop(IReadOnlyList<PdfWord>[] words, int page, double top, string first, string what)
+    // The line whose top lies within 1 pt of top, on its page, is text, starts with it, or, for a title that wraps, is its
+    // first line.
+    private static void AssertLineAt(IReadOnlyList<PdfWord>[] words, int page, double top, string text, string what)
     {
         Assert.InRange(page, 1, words.Length);
-        var gaps = words[page - 1].Where(word => word.Text == first).Select(word => LineTop(word) - top).ToList();
-        Assert.True(gaps.Exists(gap => Math.Abs(gap) <= 1), $"{what} is at {top} on page {page}, where the lines of the words '{first}' start {string.Join(", ", gaps)} pt above it.");
+        var line = string.Join(' ', words[page - 1].Where(word => Math.Abs(LineTop(word) - top) <= 1).OrderBy(word => word.XMin).Select(word => word.Text));
+        Assert.True(
+            line == text || line.StartsWith(text + " ", StringComparison.Ordinal) || text.StartsWith(line + " ", StringComparison.Ordinal),
+            $"{what} is at {top} on page {page}, where the line reads '{line}'.");
     }
 
     // The top of the line a word is on, from the page's bottom.

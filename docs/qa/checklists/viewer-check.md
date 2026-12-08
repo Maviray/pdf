@@ -388,7 +388,7 @@ Eleven A5 pages in portrait, white, in Noto Sans at 11 pt, inside a margin of 36
      - Click `Payment terms`: the viewer shows the page labelled 3, with the heading at the top of the window.
    - **Page labels.** The page box shows `i` on the first page, `1` on the fourth and `A` on the tenth. Type `iii` in it and press Enter: the viewer goes to the third page. A viewer that shows only positions, 1 to 11, is recorded, and doesn't fail the file.
    - **Links.** Click each of these, and go back after each:
-     - on page ii, the entries `Introduction`, `Payment terms` and `Appendix: glossary`, and on page iii, `Privacy, part 3, detail`: each goes to its heading;
+     - on page ii, the entries `Introduction` and `Payment terms`, and on page iii, `Privacy, part 3, detail` and `Appendix: glossary`: each goes to its heading;
      - on page 1:
        - `payment terms`, `3` and the two-line link go to `Payment terms`;
        - `the glossary` goes to `Appendix: glossary`;
