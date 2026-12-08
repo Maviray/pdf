@@ -19,7 +19,7 @@ Before the release:
 
 - **Done, 2026-12-08:** `release/v0.8.0` is cut from `develop` at `3dce89a`. `main` is an ancestor of `develop`, so no merge of `main` is needed. `next-version` is 0.8.0.
 - **Done, 2026-12-08:** the README's status names 0.7.0's kerning, ligatures and benchmarks, and 0.8.0's links, bookmarks, contents page and page numbering, as both specs' RG-03 ask. It cites the design document's draft v0.15, and its layout lists the benchmarks and the fuzzing harness.
-- **Not run yet:** the [viewer check](../../qa/checklists/viewer-check.md), on every gate document, the shaping and navigation samplers among them. It covers 0.7.0's owed check too. The files are those of [CI run 48047605656](https://github.com/Maviray/pdf/actions/runs/48047605656), on `60131d8`, whose SHA-256 values are:
+- **Passed, 2026-12-08:** the [viewer check](../../qa/checklists/viewer-check.md), in Acrobat Reader, Chrome and Firefox, on every gate document, the shaping and navigation samplers among them: [report](../../qa/reports/2026-12-08-viewer-check-run.md). It covers 0.7.0's owed check too. The files are those of [CI run 48047605656](https://github.com/Maviray/pdf/actions/runs/48047605656), on `60131d8`, whose SHA-256 values are:
   - `HelloWorldPassesEveryValidator.pdf`: `78781de50b2d642e193bc2f7137289bd9456b8f8e390c81232db93ee71da8ccd`, as at 0.6.0's check;
   - `FontsGatePassesEveryValidator.pdf`: `90b7fac59e9cb4e9bb8c72fc2dc8d4d3fd1e3bc53c7ca19d8c7290b4e8ad7d4f`, as at 0.6.0's check;
   - `TextGatePassesEveryCheck.pdf`: `9ac593269d2de048b493b5f7701e30f3e4c31fb51fe510974eb7ebccaf4c6743`;
@@ -33,6 +33,7 @@ Before the release:
   - the navigation sampler, `TheNavigationSamplerPassesItsChecks.pdf`: `31658a95044dfae36e3617ed4d6249badfecb45dd911254fd5823df1f6351f46`.
 
   Three files kept the hashes 0.6.0's check passed, so its verdicts cover them. The other eight need the check: six changed with 0.7.0's kerning and ligatures, and the shaping and navigation samplers are new.
+- **Merged into `main`, 2026-12-08,** as `9131f7c`, from [#146](https://github.com/Maviray/pdf/pull/146). Its publish run failed at Test: three tests pinned a development build's bytes, which name the package version ([#147](https://github.com/Maviray/pdf/issues/147)). Nothing was published or tagged. The fix goes into `main`, whose next publish run publishes 0.8.0.
 
 ## Layout
 
