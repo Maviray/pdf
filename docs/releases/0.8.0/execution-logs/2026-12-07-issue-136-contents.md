@@ -75,3 +75,8 @@ Issue [#136](https://github.com/Maviray/pdf/issues/136). Plan: [2026-12-07-issue
   - **`PassEnd.Navigation`** is non-nullable, since every pass sets it, and the null checks on it in `PassEnd` and `LayoutEngine` are gone.
   - **The docs:** `Heading`'s summary says a contents page lists the heading, and that a chained section is where its entry points too. `Section`'s says `PageNumberOf` shows its page's number.
 - **The suite:** Release, 2,934 of 2,934, and the ten gate files keep their hashes.
+- **CI** on pull request [#142](https://github.com/Maviray/pdf/pull/142):
+
+  | Run | Commit | Result |
+  | --- | --- | --- |
+  | [47969790538](https://github.com/Maviray/pdf/actions/runs/47969790538) | `e320dac` | Build passed: 2,960 of 2,960, 389 of 389 without ICU, and the allocation guard within its ceilings: invoice 1,217,560 bytes, report 141,867,216, table 320,237,432, catalogue 617,881,736. Merged on 2026-12-08 as `10cf5bf`, whose tree is `e320dac`'s |

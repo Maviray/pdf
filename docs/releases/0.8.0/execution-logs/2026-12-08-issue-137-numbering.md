@@ -1,0 +1,50 @@
+# #137 P3.9 Page numbering and labels: execution log
+
+Issue [#137](https://github.com/Maviray/pdf/issues/137). Plan: [2026-12-08-issue-137-numbering.md](../plans/2026-12-08-issue-137-numbering.md).
+
+- **Approval:** the maintainer approved the plan on 2026-12-08 ("approved. go ahead").
+- **The branch:** `feature/137-numbering`, cut from `develop` at `10cf5bf`, the merge of P3.8's minors.
+- **How it was built:** in one session, with one fresh reviewer for the whole branch at the end. Review minors go to the maintainer, with a question.
+- **The baseline** on `10cf5bf`, in Release: 2,934 of 2,934.
+
+## 2026-12-08
+
+- **Task 1, the formats, runs and the numbers on the page** (`f4e919d`):
+  - **Red:** the build failed on `NumberFormat`.
+  - **A ruling:** `NumberFormat.Decimal` carries a `SuppressMessage` for CA1720, which the recommended analyzers raise for a member named after a type. NV-01 fixes the name, and PDF's page labels call the style decimal. It is the repo's first suppression, on that member only.
+  - **A test's fix:** the document tests' first draft used `PageSize.A6`, which the library doesn't have. They use 300 × 300 pt pages.
+  - **Green:** with the engine tests, 62 of 62.
+  - **The suite:** 2,968 in Debug, none failing, and the 8 that run only in Release skipped.
+- **Task 2, `PageNumberOf` and the contents in their page's format** (`f5d7d55`):
+  - **Red:** the build failed on `LabelOf`. With only the recorder's two methods in place, the three tests showed positions: `2` for `ii`, and `4` for the body's `2`.
+  - **A ruling:** `ContentsEntryTests` didn't change, though the plan listed it. It builds its entries through the contents element, so the entry's new argument never reaches it.
+  - **Green:** 41 of 41, with the contents entries' tests.
+  - **The suite:** 2,972 in Debug, none failing.
+- **Task 3, the page labels** (`69dd316`):
+  - **Red:** the build failed on `Pdfium.PageLabels`. With only the tool in place, five tests failed for the reasons planned: the catalog had no `/PageLabels`, PDFium read empty labels, and no page was labelled. `ADocumentWithoutPageNumbersHasNoPageLabels`, `WithoutARestartNoPageIsLabelled` and veraPDF's test passed at once: they pin RG-01 and PDF/A across the change.
+  - **Green:** 59 of 59, veraPDF's among them, for PDF/A-2b and 3b.
+  - **The suite:** 2,981 of 2,981 in Release. The ten gate files keep their hashes.
+- **The review:** one fresh reviewer, on Opus, read the whole branch, `10cf5bf..69dd316`.
+  - **What it verified,** in worktrees of its own:
+    - the Release suite, 2,982 of 2,982, with a byte probe of its own;
+    - three documents without restarts, using a contents page, linked `PageNumberOf` spans, sections, headings on three levels, `PageCount` across three sets, a page condition, a page component and a tally, have the same SHA-256 at `10cf5bf` and `69dd316`;
+    - a Roman contents page that grows to three pages and pushes the body settles: PDFium reads `i` to `iv`, then `1` to `31`, the front matter's footers read `i of iv` to `iv of iv`, and the contents lists `Foreword iv` and `H1 2` to `H30 31`;
+    - a limit error throws before its page begins, in the first layout pass, so `Save` writes nothing;
+    - all five styles read back in PDFium, `/R` from 4 as `IV`, `V`, and `/a` from 26 as `z`, `aa`, and `qpdf --check` is clean.
+  - **Critical:** none.
+  - **Important:** none.
+  - **The executor's rulings:** it agreed with both, the suppression on `NumberFormat.Decimal` and `ContentsEntryTests` left unchanged.
+  - **Rulings on what the reviewer set aside:**
+    - **A run that starts within a page or two of 3,999 or `int.MaxValue`** can throw in the first layout pass, whose layout may have more pages than the settled one. PN-01 says a page past the limit throws, and the case is contrived.
+    - **In a document without layout passes,** a limit error throws in the render pass, after the pages before it were written to the stream. That is L-04's rule for every render-pass error.
+    - **A page condition's even and odd pages** follow the run, not the position, as PN-02 chose and books do.
+    - **With a restart, every set's last page is compared,** not only where runs end, as ruling 6 says. It may cost one more pass in a rare layout.
+    - **Letters count `aa`, `bb`,** not `aa`, `ab`, as PN-01 and PDF's page labels count.
+    - **An internal `PageLabel` of number 0** throws when written. No path builds one.
+    - **The navigation sampler, the viewer check and the design document's amendments** are P3.10's and the docs pull request's.
+  - **Minors, for the maintainer:**
+    - `PageBuilder.PageNumbers`' doc doesn't say that the viewer's page box shows the same labels, as the plan's ruling 10 asked.
+    - **Letters have no limit, and an extreme start is costly.** With `UpperLetters` and a `PageNumber()` footer, a start of 50,000,000 takes 3.0 s and allocates 1.9 GB; `int.MaxValue - 1` takes 138.8 s and 85.6 GB, before the footer's fit error. Ruling 2 named only the fit error as the cost.
+    - **Test gaps,** where the reviewer's probes show the code right: no document test writes `/R` or `/a` and reads it back; no test covers `PageCount` across a run that continues into a set without `PageNumbers`; and no test covers ruling 6's message when restarts alone compare the sets' last pages.
+    - **Doc wording:** `PageInfo.Count` and `TextBuilder.PageCount` say "the last page before the next restart", which misreads for the last run; `Diagnostic.ElementPath` and `LayoutException.ElementPath` don't say that a path's `Page n` is the position, not the label.
+- **Task 4, the records:** this log, the release index's row for #137, and #142's CI run in #136's log. #142 merged before its CI record was pushed.
