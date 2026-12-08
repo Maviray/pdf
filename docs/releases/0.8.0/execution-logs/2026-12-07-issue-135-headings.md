@@ -50,3 +50,5 @@ Issue [#135](https://github.com/Maviray/pdf/issues/135). Plan: [2026-12-07-issue
   | Run | Commit | Result |
   | --- | --- | --- |
   | [47855970641](https://github.com/Maviray/pdf/actions/runs/47855970641) | `4f1455c` | Build passed: 2,921 of 2,921, 389 of 389 without ICU, and the allocation guard within its ceilings: invoice 1,216,824 bytes, report 141,838,304, table 320,124,288, catalogue 617,914,888 |
+  | [47857174839](https://github.com/Maviray/pdf/actions/runs/47857174839) | `3b8faf3` | Build passed, on the CI record. Merged on 2026-12-07 as `97106b9`, whose tree is `3b8faf3`'s |
+- **The minors:** the maintainer merged #140 without taking up the review's four minors, so they stay deferred.
