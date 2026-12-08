@@ -53,3 +53,27 @@ Issue [#137](https://github.com/Maviray/pdf/issues/137). Plan: [2026-12-08-issue
   | Run | Commit | Result |
   | --- | --- | --- |
   | [47976102788](https://github.com/Maviray/pdf/actions/runs/47976102788) | `a0297e3` | Build passed: 3,007 of 3,007, 389 of 389 without ICU, and the allocation guard within its ceilings: invoice 1,217,808 bytes, report 141,788,000, table 320,292,216, catalogue 617,891,608 |
+  | [47976906090](https://github.com/Maviray/pdf/actions/runs/47976906090) | `a670ac1` | Build passed, on the CI record. Merged on 2026-12-08 as `f0c2a3a`, whose tree is `a670ac1`'s |
+
+## 2026-12-08, the minors
+
+- **The request:** after merging #143, the maintainer asked for letters to end at 3,999, and for the test gaps and the doc wording to be fixed as the executor sees fit. The branch is `fix/137-review-minors`, cut from `develop` at `f0c2a3a`.
+- **The fixes** (`4cad77d`, `67ebcf0`, `72ce62b`):
+  - **Letters end at 3,999,** as Roman numerals do.
+    - The spec gains PN-04, which replaces PN-01's letters. PN-01's letters bullet gets a dated line pointing to it.
+    - `PageLabel.Cap` and `IsCapped` replace `MaxRoman`. A label past the cap throws in either format, and the engine's error names the format: `Page 2: the page would be number 4000, and letters end at 3999.`
+    - **Red, then green:** `ANumberPastThreeThousandNineHundredNinetyNineThrows`, for the two letter formats, and `ALetterNumberPastThreeThousandNineHundredNinetyNineThrows`. Its footer shows no number: in letters, 3,999 is `u` written 154 times, as `LettersRunToThreeThousandNineHundredNinetyNine` pins.
+  - **`PageNumbers`' doc** says the file's page labels carry the same numbers, so a viewer's page box shows what the page shows, as the plan's ruling 10 asked. `NumberFormat`'s letters say they end at 3,999.
+  - **The test gaps.** Each test passed at once, since the code was right, and failed under a mutation of the code it guards:
+    - `UpperRomanAndLowerLettersAreLabelled` writes `/R` from 4 and `/a` from 26, and reads `IV`, `V`, `z` and `aa` from PDFium and the footers. It fails when the writer writes `/r` and `/A`.
+    - `APageCountCountsTheSetsItsRunContinuesInto` reads `i of iii` to `iii of iii` across a set that continues the front matter, then `1 of 2`. It fails when a run's count stops at the end of the page's own set.
+    - `WithARestartASetWhoseLastPageSwingsIsNamed` has no page information. One run swings between two pages and one, and the next between two and three, so the count stays 4. It expects `the last page of page set 1 keeps changing the layout: the passes ended it on pages 2, 1 and 2.` It fails when the passes compare the sets' last pages only with page information.
+  - **The doc wording:**
+    - `PageInfo.Count` and `TextBuilder.PageCount` say the run ends where the next restart begins, or with the document.
+    - `Diagnostic.ElementPath` and `LayoutException.ElementPath` say a path's page is its position in the document, whatever number it shows.
+- **The suite:** Release, 2,990 of 2,990, and the ten gate files keep their hashes.
+- **The records:** this section, #143's last CI run in the table above, and the release index's rows for the spec and #137.
+- **CI** on pull request [#144](https://github.com/Maviray/pdf/pull/144):
+
+  | Run | Commit | Result |
+  | --- | --- | --- |
