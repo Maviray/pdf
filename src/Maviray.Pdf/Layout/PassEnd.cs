@@ -18,13 +18,16 @@ internal sealed record PassEnd(int Count, IReadOnlyList<int> SetEnds, IReadOnlyL
         pageNumber >= 1 && pageNumber <= Tallies.Count ? Tallies[pageNumber - 1] : NoTallies;
 
     /// <summary>
-    /// Whether this pass ended as <paramref name="given"/> did: its count; with page information, its sets' ends and every
-    /// page's tallies; and when <paramref name="tracksPlaces"/>, its sections' and headings' places (TC-02).
+    /// Whether this pass ended as <paramref name="given"/> did: its count; with page information, or when the numbering
+    /// <paramref name="restarts"/>, its sets' ends, which set where each run ends (PN-02; P3.9 plan, ruling 6); with page
+    /// information, every page's tallies; and when <paramref name="tracksPlaces"/>, its sections' and headings' places
+    /// (TC-02).
     /// </summary>
-    public bool Matches(PassEnd? given, bool usesPageInfo, bool tracksPlaces) =>
+    public bool Matches(PassEnd? given, bool usesPageInfo, bool restarts, bool tracksPlaces) =>
         given is not null
         && Count == given.Count
-        && (!usesPageInfo || (SetEnds.SequenceEqual(given.SetEnds) && SameTallies(given)))
+        && (!(usesPageInfo || restarts) || SetEnds.SequenceEqual(given.SetEnds))
+        && (!usesPageInfo || SameTallies(given))
         && (!tracksPlaces || Navigation.SamePlaces(given.Navigation));
 
     private bool SameTallies(PassEnd other) =>

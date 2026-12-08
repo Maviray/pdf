@@ -189,6 +189,21 @@ public sealed class LayoutEngineTests
         Assert.Equal([(1, 1, true), (2, 2, true)], probe.Shown);
     }
 
+    // A page's own label needs no layout pass, so a restart alone adds none (P3.9 plan, ruling 6).
+    [Fact]
+    public void ARestartAloneRunsNoLayoutPass()
+    {
+        var first = new PageProbe("First", _ => 10);
+        var second = new PageProbe("Second", _ => 10);
+
+        LayoutEngine.Generate(
+            [Set(Blocks(10), footer: first), new PageSet(Width, Height, Margins, null, Head(), Blocks(1), second, restart: new NumberingRestart(NumberFormat.LowerRoman, 1))],
+            new RecordingCanvas());
+
+        Assert.All(first.Shown, shown => Assert.True(shown.Render));
+        Assert.Equal([(1, 1, true, false, true)], second.Shown);
+    }
+
     [Fact]
     public void TheFirstLayoutPassShowsThePageNumber() => Assert.Equal([(1, 1, false), (2, 2, false)], CountedTwoPages()[..2]);
 

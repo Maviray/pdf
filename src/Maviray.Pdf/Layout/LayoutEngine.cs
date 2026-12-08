@@ -45,12 +45,13 @@ internal static class LayoutEngine
         ArgumentNullException.ThrowIfNull(sets);
         ArgumentNullException.ThrowIfNull(openCanvas);
         var usesPageInfo = sets.Any(set => set.UsesPageInfo);
+        var runs = new PageRuns(sets);
         var listsPlaces = sets.Any(set => set.ListsPlaces);
         if (!usesPageInfo && !listsPlaces && !sets.Any(set => set.ShowsPageCount))
         {
             // Without layout passes, a link to a name no section has is found after the render pass, before the document
             // closes (LK-03).
-            var rendered = RunPass(sets, openCanvas(), null, isRenderPass: true, diagnostics, new NavigationRecorder());
+            var rendered = RunPass(sets, runs, openCanvas(), null, isRenderPass: true, diagnostics, new NavigationRecorder());
             ThrowIfUnresolved(rendered);
             return rendered.Count;
         }
@@ -67,14 +68,14 @@ internal static class LayoutEngine
         {
             var navigation = new NavigationRecorder();
             var canvas = tracksPlaces ? new PlaceCanvas(navigation) : (ICanvas)NullCanvas.Instance;
-            var end = RunPass(sets, canvas, given, isRenderPass: false, diagnostics: null, navigation);
+            var end = RunPass(sets, runs, canvas, given, isRenderPass: false, diagnostics: null, navigation);
             ended.Add(end);
             var comparesPlaces = listsPlaces || end.Navigation.ListsPlaces || given?.Navigation.ListsPlaces == true;
-            if (end.Matches(given, usesPageInfo, comparesPlaces))
+            if (end.Matches(given, usesPageInfo, runs.Restarts, comparesPlaces))
             {
                 // Before the canvas opens, so a link to a name no section has writes nothing (LK-03).
                 ThrowIfUnresolved(end);
-                return RunPass(sets, openCanvas(), end, isRenderPass: true, diagnostics, new NavigationRecorder()).Count;
+                return RunPass(sets, runs, openCanvas(), end, isRenderPass: true, diagnostics, new NavigationRecorder()).Count;
             }
 
             if (pass == cap)
@@ -98,9 +99,12 @@ internal static class LayoutEngine
     /// One pass over every set, with the tree reset first. <paramref name="given"/> is what the pass before ended with,
     /// or null for the first pass, whose pages show their own numbers as the count, none as the last of its set, and no
     /// places. A layout pass has no sink; the render pass may. The pass's sections, links and headings report to
-    /// <paramref name="navigation"/>.
+    /// <paramref name="navigation"/>. Each page is numbered in its run of <paramref name="runs"/>, from the run's first
+    /// page in this pass, and its count is the number of the run's last page as <paramref name="given"/> ended it (PN-02;
+    /// P3.9 plan, ruling 4).
     /// </summary>
-    private static PassEnd RunPass(IReadOnlyList<PageSet> sets, ICanvas canvas, PassEnd? given, bool isRenderPass, DiagnosticSink? diagnostics, NavigationRecorder navigation)
+    /// <exception cref="LayoutException">A page's number is past the largest, or past 3,999 in Roman numerals.</exception>
+    private static PassEnd RunPass(IReadOnlyList<PageSet> sets, PageRuns runs, ICanvas canvas, PassEnd? given, bool isRenderPass, DiagnosticSink? diagnostics, NavigationRecorder navigation)
     {
         foreach (var set in sets)
         {
@@ -111,18 +115,27 @@ internal static class LayoutEngine
         var setEnds = new int[sets.Count];
         var tallies = new List<IReadOnlyDictionary<string, decimal>>();
         var before = new Dictionary<string, decimal>(StringComparer.Ordinal);
+        var runStart = 1;
         for (var s = 0; s < sets.Count; s++)
         {
             var set = sets[s];
             var first = pageNumber + 1;
+            if (runs.StartsRun(s))
+            {
+                runStart = first;
+            }
+
+            var numbering = runs.Numbering(s);
             bool done;
             do
             {
                 pageNumber++;
+                var label = Label(numbering, pageNumber - runStart, pageNumber);
+                var count = given is null ? label.Number : runs.LastNumber(s, given);
                 var isLast = given?.EndsSet(s, pageNumber) == true;
                 var told = Told(given, pageNumber, before);
                 var recorder = new TallyRecorder();
-                done = RunPage(set, canvas, new PageContext(pageNumber, given?.Count ?? pageNumber, isRenderPass, diagnostics, pageNumber == first, isLast, told, recorder, navigation, given?.Navigation));
+                done = RunPage(set, canvas, new PageContext(pageNumber, count, isRenderPass, diagnostics, pageNumber == first, isLast, told, recorder, navigation, given?.Navigation, label));
                 tallies.Add(new Dictionary<string, decimal>(recorder.Amounts, StringComparer.Ordinal));
             }
             while (!done);
@@ -206,6 +219,30 @@ internal static class LayoutEngine
     }
 
     private static string Invariant(int number) => number.ToString(CultureInfo.InvariantCulture);
+
+    private static string Invariant(long number) => number.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// The label of the page at <paramref name="position"/>, <paramref name="offset"/> pages into its run (PN-01; P3.9
+    /// plan, ruling 4). It is checked before the page begins, in every pass.
+    /// </summary>
+    /// <exception cref="LayoutException">The number is past <see cref="int.MaxValue"/>, or past 3,999 in Roman
+    /// numerals.</exception>
+    private static PageLabel Label(NumberingRestart numbering, int offset, int position)
+    {
+        var number = (long)numbering.Start + offset;
+        if (number > int.MaxValue)
+        {
+            throw new LayoutException($"Page {Invariant(position)}", $"the page would be number {Invariant(number)}, past the largest page number, {Invariant(int.MaxValue)}.", double.NaN, double.NaN);
+        }
+
+        if (PageLabel.IsRoman(numbering.Format) && number > PageLabel.MaxRoman)
+        {
+            throw new LayoutException($"Page {Invariant(position)}", $"the page would be number {Invariant(number)}, and Roman numerals end at {Invariant(PageLabel.MaxRoman)}.", double.NaN, double.NaN);
+        }
+
+        return new PageLabel((int)number, numbering.Format);
+    }
 
     private static string Invariant(decimal amount) => amount.ToString(CultureInfo.InvariantCulture);
 

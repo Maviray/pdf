@@ -188,6 +188,12 @@ sealed class Maviray.Pdf.MetadataBuilder
   Maviray.Pdf.MetadataBuilder Language(string tag)
   Maviray.Pdf.MetadataBuilder Subject(string subject)
   Maviray.Pdf.MetadataBuilder Title(string title)
+enum Maviray.Pdf.NumberFormat : int
+  Decimal = 0
+  LowerLetters = 3
+  LowerRoman = 1
+  UpperLetters = 4
+  UpperRoman = 2
 sealed class Maviray.Pdf.PageBuilder
   Maviray.Pdf.IContainer Content()
   Maviray.Pdf.IContainer Footer()
@@ -208,6 +214,7 @@ sealed class Maviray.Pdf.PageBuilder
   Maviray.Pdf.PageBuilder MarginTop(double top, Maviray.Pdf.Unit unit)
   Maviray.Pdf.PageBuilder MarginVertical(double vertical)
   Maviray.Pdf.PageBuilder MarginVertical(double vertical, Maviray.Pdf.Unit unit)
+  Maviray.Pdf.PageBuilder PageNumbers(Maviray.Pdf.NumberFormat format, int start = 1)
   Maviray.Pdf.PageBuilder Size(Maviray.Pdf.PageSize size)
   Maviray.Pdf.PageBuilder Size(double width, double height, Maviray.Pdf.Unit unit = Maviray.Pdf.Unit.Point)
 sealed class Maviray.Pdf.PageInfo

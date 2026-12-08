@@ -333,7 +333,9 @@ internal sealed class TextElement : Element
             page.Navigation?.MarkListsPlaces();
         }
 
-        var number = _showsPageNumber || _showsPageNumberOf ? page.PageNumber : 0;
+        // The page's number in its run, not its position: a later pass may start the run elsewhere (P3.9 plan, ruling 5).
+        // A set's pages share one format, so the number is enough.
+        var number = _showsPageNumber || _showsPageNumberOf ? page.Label.Number : 0;
         var total = _showsPageCount ? page.PageCount : 0;
         var known = _showsPageNumberOf ? page.Known : null;
         if (_prepared is { } prepared && prepared.Number == number && prepared.Total == total && prepared.Known == known)
@@ -365,9 +367,9 @@ internal sealed class TextElement : Element
 
             var text = run.Kind switch
             {
-                TextRunKind.PageNumber => page.PageNumber.ToString(CultureInfo.InvariantCulture),
-                TextRunKind.PageCount => page.PageCount.ToString(CultureInfo.InvariantCulture),
-                TextRunKind.PageNumberOf => (page.Known?.PageOf(run.Text) ?? page.PageNumber).ToString(CultureInfo.InvariantCulture),
+                TextRunKind.PageNumber => page.Label.ToString(),
+                TextRunKind.PageCount => new PageLabel(page.PageCount, page.Label.Format).ToString(),
+                TextRunKind.PageNumberOf => page.Known?.PageOf(run.Text) is { } placed ? placed.ToString(CultureInfo.InvariantCulture) : page.Label.ToString(),
                 _ => run.Text,
             };
             var spanStyle = new SpanStyle(fonts[0], style.Size, style.LineHeight, style.LetterSpacing * style.Size, style.Underline, style.Strikethrough, fonts[1..], style.Kerning, style.Ligatures, run.Link is not null);
