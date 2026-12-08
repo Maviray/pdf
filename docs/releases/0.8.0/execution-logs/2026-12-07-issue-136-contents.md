@@ -63,3 +63,15 @@ Issue [#136](https://github.com/Maviray/pdf/issues/136). Plan: [2026-12-07-issue
   | Run | Commit | Result |
   | --- | --- | --- |
   | [47956870876](https://github.com/Maviray/pdf/actions/runs/47956870876) | `50bf3c8` | Build passed: 2,958 of 2,958, 389 of 389 without ICU, and the allocation guard within its ceilings: invoice 1,217,560 bytes, report 141,848,584, table 320,249,816, catalogue 617,881,736 |
+  | [47967717331](https://github.com/Maviray/pdf/actions/runs/47967717331) | `8d4d563` | Build passed, on the CI record. Merged on 2026-12-08 as `6c07873`, whose tree is `8d4d563`'s |
+
+## 2026-12-08, the minors
+
+- **The request:** after merging #141, the maintainer asked for the review's five minors in a separate pull request. The branch is `fix/136-review-minors`, cut from `develop` at `6c07873`.
+- **The fixes:**
+  - **An entry's parts have their own paths.** The title, the leader and the number are each adopted in a slot named `Title`, `Leader` or `Number`, so a path reads `Entry n > Leader > Text`. The full stop that measures the leader's dots is in `Leader` too. `AnEntrysPartsHaveTheirOwnPaths` was red, then green: under PDF/A, a font without a full stop is reported in `Leader`, and one without the digit in `Number`. `AContentsTitleRaisesDiagnosticsAsText` and `AContentsTooNarrowForItsTitlesThrows` expect `Title` now.
+  - **The wrapped-title test** puts the title in an 18 pt level style, checks that the leader's dots sit on its 9 pt pitch, and adds a second entry, which must start below the title's last line. It passed at once, since the behaviour was right; a mutant that takes the pitch from the style where the contents stands fails it.
+  - **`ContentsEntry.Heading`,** which nothing read, is gone.
+  - **`PassEnd.Navigation`** is non-nullable, since every pass sets it, and the null checks on it in `PassEnd` and `LayoutEngine` are gone.
+  - **The docs:** `Heading`'s summary says a contents page lists the heading, and that a chained section is where its entry points too. `Section`'s says `PageNumberOf` shows its page's number.
+- **The suite:** Release, 2,934 of 2,934, and the ten gate files keep their hashes.

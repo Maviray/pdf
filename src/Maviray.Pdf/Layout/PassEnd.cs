@@ -6,7 +6,7 @@ namespace Maviray.Pdf.Layout;
 /// plan, ruling 3; P2.16 plan, ruling 3). It also keeps what the pass learned of the document's sections and headings,
 /// which <see cref="Matches"/> compares when the passes settle places (P3.6 plan, ruling 9; P3.8 plan, ruling 2).
 /// </summary>
-internal sealed record PassEnd(int Count, IReadOnlyList<int> SetEnds, IReadOnlyList<IReadOnlyDictionary<string, decimal>> Tallies, NavigationRecorder? Navigation = null)
+internal sealed record PassEnd(int Count, IReadOnlyList<int> SetEnds, IReadOnlyList<IReadOnlyDictionary<string, decimal>> Tallies, NavigationRecorder Navigation)
 {
     private static readonly IReadOnlyDictionary<string, decimal> NoTallies = new Dictionary<string, decimal>(StringComparer.Ordinal);
 
@@ -25,10 +25,7 @@ internal sealed record PassEnd(int Count, IReadOnlyList<int> SetEnds, IReadOnlyL
         given is not null
         && Count == given.Count
         && (!usesPageInfo || (SetEnds.SequenceEqual(given.SetEnds) && SameTallies(given)))
-        && (!tracksPlaces || SamePlaces(given));
-
-    private bool SamePlaces(PassEnd other) =>
-        Navigation is null || other.Navigation is null ? Navigation == other.Navigation : Navigation.SamePlaces(other.Navigation);
+        && (!tracksPlaces || Navigation.SamePlaces(given.Navigation));
 
     private bool SameTallies(PassEnd other) =>
         Tallies.Count == other.Tallies.Count && Tallies.Zip(other.Tallies).All(pages => PageTallies.SameSums(pages.First, pages.Second));

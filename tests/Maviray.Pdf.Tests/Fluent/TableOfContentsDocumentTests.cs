@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using Maviray.Pdf.Tests.Fonts;
 using Maviray.Pdf.Tests.Validation;
 
 namespace Maviray.Pdf.Tests.Fluent;
@@ -197,7 +198,31 @@ public sealed class TableOfContentsDocumentTests
 
         Assert.NotEmpty(document.ToBytes());
         var missing = Assert.Single(seen, diagnostic => diagnostic.Kind == DiagnosticKind.MissingGlyph);
-        Assert.EndsWith("TableOfContents > Entry 1 > Text", missing.ElementPath, StringComparison.Ordinal);
+        Assert.EndsWith("TableOfContents > Entry 1 > Title > Text", missing.ElementPath, StringComparison.Ordinal);
+    }
+
+    // Each part of an entry has its own path, so under PDF/A a font without a full stop is reported in the leader, and
+    // one without the page's digit in the number, not in the title (L-05).
+    [Theory]
+    [InlineData('1', "Leader")]
+    [InlineData('.', "Number")]
+    public void AnEntrysPartsHaveTheirOwnPaths(char mapped, string part)
+    {
+        // A space, A, B and either the digit 1 or the full stop.
+        var fonts = new FontRegistry().RegisterNotoSans().Register("Test Font", new TestFontBuilder().Map(mapped, 2).Build());
+        var document = Document.Create(document =>
+        {
+            document.Settings(settings => settings.Fonts(fonts).Deterministic().Conformance(PdfConformance.PdfA2b));
+            document.Page(page => page.Content().Column(column =>
+            {
+                column.Item().TableOfContents(toc => toc.Level(1, style => style.FontFamily("Test Font")));
+                column.Item().Heading("AB").Text("Body");
+            }));
+        });
+
+        var error = Assert.Throws<LayoutException>(document.ToBytes);
+
+        Assert.EndsWith($"TableOfContents > Entry 1 > {part} > Text", error.ElementPath, StringComparison.Ordinal);
     }
 
     // A 30 pt item leaves the title no width once the number and the leader's least length are taken (Review Focus 2).
@@ -210,7 +235,7 @@ public sealed class TableOfContentsDocumentTests
             column.Item().Heading("Wide").Text("Wide");
         })).ToBytes());
 
-        Assert.Matches(@"TableOfContents > Entry 1 > Text: a character is [\d.]+ pt wide and the space is", error.Message);
+        Assert.Matches(@"TableOfContents > Entry 1 > Title > Text: a character is [\d.]+ pt wide and the space is", error.Message);
     }
 
     [Fact]

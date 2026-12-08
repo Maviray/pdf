@@ -69,7 +69,7 @@ internal static class LayoutEngine
             var canvas = tracksPlaces ? new PlaceCanvas(navigation) : (ICanvas)NullCanvas.Instance;
             var end = RunPass(sets, canvas, given, isRenderPass: false, diagnostics: null, navigation);
             ended.Add(end);
-            var comparesPlaces = listsPlaces || end.Navigation!.ListsPlaces || given?.Navigation?.ListsPlaces == true;
+            var comparesPlaces = listsPlaces || end.Navigation.ListsPlaces || given?.Navigation.ListsPlaces == true;
             if (end.Matches(given, usesPageInfo, comparesPlaces))
             {
                 // Before the canvas opens, so a link to a name no section has writes nothing (LK-03).
@@ -88,7 +88,7 @@ internal static class LayoutEngine
 
     private static void ThrowIfUnresolved(PassEnd end)
     {
-        if (end.Navigation?.Unresolved() is { } error)
+        if (end.Navigation.Unresolved() is { } error)
         {
             throw error;
         }
@@ -169,7 +169,7 @@ internal static class LayoutEngine
     /// </summary>
     private static LayoutException Unsettled(IReadOnlyList<PassEnd> ended, bool comparesPlaces)
     {
-        var places = comparesPlaces && ended.All(end => end.Navigation is not null) ? NavigationRecorder.Changed([.. ended.Select(end => end.Navigation!)]) : null;
+        var places = comparesPlaces ? NavigationRecorder.Changed([.. ended.Select(end => end.Navigation)]) : null;
         var reason = places ?? Counted(ended);
 
         // A pass that didn't settle changed something one of them names.

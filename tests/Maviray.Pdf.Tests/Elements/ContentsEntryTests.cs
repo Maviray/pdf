@@ -43,12 +43,14 @@ public sealed class ContentsEntryTests
         Assert.All(Enumerable.Range(Math.Max(ks[0].Min(), ks[1].Min()), shared.Count), k => Assert.Contains(k, shared));
     }
 
+    // The wrapped title is in an 18 pt level style, so its pitch is 9 pt, and the next entry, in the default style, starts
+    // below its last line (Review Focus 1).
     [Fact]
     public void AWrappedTitleCarriesItsLeaderAndNumberOnItsLastLine()
     {
-        var title = string.Join(' ', Enumerable.Repeat("word", 60));
-        var contents = Contents();
-        var page = Page(Known(new PlacedHeading(title, 1, null, 7, 700)));
+        var title = string.Join(' ', Enumerable.Repeat("word", 40));
+        var contents = Contents(new TextStyle().FontSize(18));
+        var page = Page(Known(new PlacedHeading(title, 1, null, 7, 700), new PlacedHeading("Next", 2, null, 8, 600)));
         var height = contents.Measure(new Size(Width, 742), page).Size.Height;
 
         var calls = Draw(contents, page);
@@ -57,9 +59,13 @@ public sealed class ContentsEntryTests
         Assert.True(titleLines.Count > 1, $"The title takes {titleLines.Count} line.");
         var last = titleLines[^1];
         var baseline = Baseline(last);
+        var leader = Lines(calls, IsLeader)[0];
         Assert.Equal(baseline, Baseline(Assert.Single(Lines(calls, text => text == "7"))), 0.001);
-        Assert.Equal(baseline, Baseline(Assert.Single(Lines(calls, IsLeader))), 0.001);
-        Assert.Equal(last.Y + Line(last).Height - titleLines[0].Y, height, 0.001);
+        Assert.Equal(baseline, Baseline(leader), 0.001);
+        Assert.All(Glyphs(leader), x => Assert.Equal(Width - (Math.Round((Width - x) / 9) * 9), x, 0.001));
+        var next = Assert.Single(Lines(calls, text => text == "Next"));
+        Assert.Equal(last.Y + Line(last).Height, next.Y, 0.001);
+        Assert.Equal(next.Y + Line(next).Height - titleLines[0].Y, height, 0.001);
     }
 
     [Fact]
@@ -78,7 +84,8 @@ public sealed class ContentsEntryTests
         }
     }
 
-    private static TableOfContentsElement Contents() => new(3, 12, 0, [.. Enumerable.Repeat(new TextStyle(), 6)], new TextStyle(), Fonts);
+    private static TableOfContentsElement Contents(TextStyle? levelOne = null) =>
+        new(3, 12, 0, [levelOne ?? new TextStyle(), .. Enumerable.Repeat(new TextStyle(), 5)], new TextStyle(), Fonts);
 
     private static NavigationRecorder Known(params PlacedHeading[] headings)
     {
