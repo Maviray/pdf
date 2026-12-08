@@ -34,6 +34,47 @@ public sealed class PageNumberOfDocumentTests
         Assert.Equal(["back", "to", "1"], Poppler.Words(path, 3).Select(word => word.Text));
     }
 
+    // Review Focus 4: a section in Roman front matter, from the body, and one in the body, from the front matter.
+    [Fact]
+    public void APageNumberOfShowsTheSectionsPageInItsFormat()
+    {
+        var path = GeneratedFiles.Save(Document.Create(document =>
+        {
+            document.Settings(settings => settings.Fonts(Fonts).Deterministic());
+            document.Page(page =>
+            {
+                page.PageNumbers(NumberFormat.LowerRoman);
+                page.Content().Column(column =>
+                {
+                    column.Item().Text(text =>
+                    {
+                        text.Span("see ");
+                        text.PageNumberOf("body");
+                    });
+                    column.Item().PageBreak();
+                    column.Item().Section("preface").Text("Preface");
+                });
+            });
+            document.Page(page =>
+            {
+                page.PageNumbers(NumberFormat.Decimal);
+                page.Content().Column(column =>
+                {
+                    column.Item().Text(text =>
+                    {
+                        text.Span("back to ");
+                        text.PageNumberOf("preface");
+                    });
+                    column.Item().PageBreak();
+                    column.Item().Section("body").Text("Body");
+                });
+            });
+        }).ToBytes());
+
+        Assert.Equal(["see", "2"], Poppler.Words(path, 1).Select(word => word.Text));
+        Assert.Equal(["back", "to", "ii"], Poppler.Words(path, 3).Select(word => word.Text));
+    }
+
     [Fact]
     public void APageNumberOfInAFooterShowsTheSectionsPageOnEveryPage()
     {

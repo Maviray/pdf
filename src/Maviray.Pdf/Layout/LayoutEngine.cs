@@ -132,6 +132,11 @@ internal static class LayoutEngine
                 pageNumber++;
                 var label = Label(numbering, pageNumber - runStart, pageNumber);
                 var count = given is null ? label.Number : runs.LastNumber(s, given);
+                if (runs.Restarts)
+                {
+                    navigation.PageNumbered(label);
+                }
+
                 var isLast = given?.EndsSet(s, pageNumber) == true;
                 var told = Told(given, pageNumber, before);
                 var recorder = new TallyRecorder();

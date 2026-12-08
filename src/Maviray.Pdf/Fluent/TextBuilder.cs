@@ -37,7 +37,8 @@ public sealed class TextBuilder
     public TextSpanBuilder PageCount() => _node.Add(TextRunKind.PageCount, "");
 
     /// <summary>
-    /// A span that shows the number of the page the section <paramref name="name"/> is on: where its child is first drawn.
+    /// A span that shows the number of the page the section <paramref name="name"/> is on, where its child is first drawn,
+    /// as that page's numbering shows it: <c>ii</c> in front matter numbered in Roman numerals, <c>12</c> in the body.
     /// The document runs layout passes to find it; a name no drawn section has makes generating the document throw
     /// <see cref="LayoutException"/>. Chain <see cref="TextSpanBuilder.Link"/> to make the number a link to the section.
     /// </summary>

@@ -159,8 +159,9 @@ public sealed class PageBuilder
     /// <paramref name="format"/>, and the pages after it count on from there. The numbering runs on through the page sets
     /// after this one, up to the next that restarts it. A page set that doesn't call it continues the numbering before
     /// it, and a first page set that doesn't is numbered from 1, in <see cref="NumberFormat.Decimal"/>. Page-number and
-    /// page-count spans, and <see cref="PageInfo"/>, count within the run, in its format; diagnostics and element paths
-    /// keep the page's position in the document. A page whose number would be past 3,999 in Roman numerals, or past
+    /// page-count spans, and <see cref="PageInfo"/>, count within the run, in its format, and <c>PageNumberOf</c> spans and
+    /// contents pages show a page's number as its run does; diagnostics and element paths keep the page's position in the
+    /// document. A page whose number would be past 3,999 in Roman numerals, or past
     /// <see cref="int.MaxValue"/>, makes generating the document throw <see cref="LayoutException"/>. A later call
     /// replaces an earlier one.
     /// </summary>

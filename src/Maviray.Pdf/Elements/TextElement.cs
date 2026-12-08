@@ -1,4 +1,3 @@
-using System.Globalization;
 using Maviray.Pdf.Drawing;
 using Maviray.Pdf.Fonts;
 using Maviray.Pdf.Fonts.Layout;
@@ -369,7 +368,7 @@ internal sealed class TextElement : Element
             {
                 TextRunKind.PageNumber => page.Label.ToString(),
                 TextRunKind.PageCount => new PageLabel(page.PageCount, page.Label.Format).ToString(),
-                TextRunKind.PageNumberOf => page.Known?.PageOf(run.Text) is { } placed ? placed.ToString(CultureInfo.InvariantCulture) : page.Label.ToString(),
+                TextRunKind.PageNumberOf => page.Known?.PageOf(run.Text) is { } placed ? page.Known.LabelOf(placed).ToString() : page.Label.ToString(),
                 _ => run.Text,
             };
             var spanStyle = new SpanStyle(fonts[0], style.Size, style.LineHeight, style.LetterSpacing * style.Size, style.Underline, style.Strikethrough, fonts[1..], style.Kerning, style.Ligatures, run.Link is not null);
