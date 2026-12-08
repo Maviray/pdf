@@ -58,3 +58,8 @@ Issue [#136](https://github.com/Maviray/pdf/issues/136). Plan: [2026-12-07-issue
     - `Heading`'s XML doc names only the bookmark, not the contents entry; `Section`'s could mention `PageNumberOf`.
     - An entry's title, leader and number share the path `Entry n > Text`, so an error from the leader or the number, such as a PDF/A font without a full stop, reads as the title's.
 - **Task 4, the records:** this log, the plan's rulings 2 and 4 as the review corrected them, the release index's rows for #135, merged in #140, and #136, and #140's last CI run in #135's log, with its minors left deferred.
+- **CI** on pull request [#141](https://github.com/Maviray/pdf/pull/141):
+
+  | Run | Commit | Result |
+  | --- | --- | --- |
+  | [47956870876](https://github.com/Maviray/pdf/actions/runs/47956870876) | `50bf3c8` | Build passed: 2,958 of 2,958, 389 of 389 without ICU, and the allocation guard within its ceilings: invoice 1,217,560 bytes, report 141,848,584, table 320,249,816, catalogue 617,881,736 |
