@@ -6,7 +6,7 @@ Release 0.9.0 is the third part of phase P3 of the [design document](../../desig
 
 | Work item | Scope | Status |
 | --- | --- | --- |
-| P3 hyphenation, paragraphs and spans spec | Design of 0.9.0 and its six work items | In review, 2026-12-08. Design: [P3 Hyphenation, paragraphs and spans](specs/2026-12-08-p3-hyphenation-paragraphs-spans-design.md) |
+| P3 hyphenation, paragraphs and spans spec | Design of 0.9.0 and its six work items | In review, 2026-12-08, in [#150](https://github.com/Maviray/pdf/pull/150), whose CI run [48092379633](https://github.com/Maviray/pdf/actions/runs/48092379633) passed. Design: [P3 Hyphenation, paragraphs and spans](specs/2026-12-08-p3-hyphenation-paragraphs-spans-design.md) |
 
 ## Layout
 
