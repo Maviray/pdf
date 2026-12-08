@@ -14,6 +14,10 @@ public sealed class SourceRulesTests
 
     private static readonly Regex CultureTypes = new(@"\b(CultureInfo|CompareInfo|TextInfo)\b", RegexOptions.CultureInvariant);
 
+    // .NET's case mappings, the invariant ones included, go through ICU unless globalization is invariant, so the text
+    // engine lowercases by its own table, generated from UnicodeData.txt (spec T-01; P3.11 review).
+    private static readonly Regex DotNetCasing = new(@"\b(ToLower|ToUpper|ToLowerInvariant|ToUpperInvariant)\s*\(", RegexOptions.CultureInvariant);
+
     private static readonly Regex PartialType = new(@"\bpartial\s+(class|struct|record|interface)\b", RegexOptions.CultureInvariant);
 
     // CONTRIBUTING.md: one type per file, and no partial classes, in the tests as in the library.
@@ -45,6 +49,15 @@ public sealed class SourceRulesTests
 
         Assert.Contains("src/Maviray.Pdf/Text/TextNormalizer.cs", scanned);
         Assert.True(matches.Count == 0, "A culture type in src/Maviray.Pdf/Text/:\n" + string.Join("\n", matches));
+    }
+
+    [Fact]
+    public void TextEngineCallsNoDotNetCasing()
+    {
+        var (scanned, matches) = Scan("src/Maviray.Pdf/Text", DotNetCasing.IsMatch);
+
+        Assert.Contains("src/Maviray.Pdf/Text/Hyphenation/HyphenationCase.cs", scanned);
+        Assert.True(matches.Count == 0, ".NET casing in src/Maviray.Pdf/Text/:\n" + string.Join("\n", matches));
     }
 
     // A decomposed input written as raw characters looks like its expected result, and a tool that normalizes the
