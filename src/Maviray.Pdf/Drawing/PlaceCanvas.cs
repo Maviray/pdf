@@ -70,6 +70,11 @@ internal sealed class PlaceCanvas : ICanvas
     {
     }
 
+    /// <summary>Draws nothing: a layout pass writes no labels.</summary>
+    public void LabelPages(NumberFormat format, int start)
+    {
+    }
+
     /// <summary>Records the heading in the pass's recorder, on the current page, at its top in PDF space.</summary>
     public void AddHeading(string title, int level, string? section, double y) =>
         _recorder.HeadingPlaced(new PlacedHeading(title, level, section, _page, _height - (_y + y)));

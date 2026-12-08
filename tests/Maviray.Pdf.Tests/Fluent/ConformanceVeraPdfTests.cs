@@ -116,6 +116,34 @@ public sealed class ConformanceVeraPdfTests
         }),
         flavour);
 
+    // Roman front matter, then a decimal body with its count: /PageLabels in the catalog (spec PN-03).
+    [Theory]
+    [InlineData(PdfConformance.PdfA2b, "2b")]
+    [InlineData(PdfConformance.PdfA3b, "3b")]
+    public void ADocumentWithPageNumbersPasses(PdfConformance conformance, string flavour) => Check(
+        Document.Create(document =>
+        {
+            document.Settings(settings => settings.Fonts(Fonts).Conformance(conformance));
+            document.Page(page =>
+            {
+                page.PageNumbers(NumberFormat.LowerRoman);
+                page.Content().Text("Vorwort");
+                page.Footer().Text(text => text.PageNumber());
+            });
+            document.Page(page =>
+            {
+                page.PageNumbers(NumberFormat.Decimal);
+                page.Content().Text("Rechnung");
+                page.Footer().Text(text =>
+                {
+                    text.PageNumber();
+                    text.Span(" von ");
+                    text.PageCount();
+                });
+            });
+        }),
+        flavour);
+
     // A contents page of three levels, a heading chained with a section, and a linked PageNumberOf (spec TC-01, LK-04).
     [Theory]
     [InlineData(PdfConformance.PdfA2b, "2b")]

@@ -27,6 +27,32 @@ public sealed class PlacesPassTests
         Assert.Equal([new PlacedHeading("T", 2, null, 1, 692)], known.Headings);
     }
 
+    // A restarted set's labels reach the next pass with its places (P3.9 plan, ruling 7).
+    [Fact]
+    public void APagesLabelIsKnownToTheNextPass()
+    {
+        var probe = new KnownProbe("Probe");
+        var content = new Column([Block(742), Block(10), probe], 0);
+        var set = new PageSet(595, 842, new Margins(50, 50, 50, 50), null, null, content, null, listsPlaces: true, restart: new NumberingRestart(NumberFormat.LowerRoman, 1));
+
+        LayoutEngine.Generate([set], new RecordingCanvas());
+
+        var known = Assert.IsType<NavigationRecorder>(probe.Draws[^1].Known);
+        Assert.Equal(new PageLabel(2, NumberFormat.LowerRoman), known.LabelOf(2));
+        Assert.Equal("ii", known.LabelOf(2).ToString());
+    }
+
+    [Fact]
+    public void WithoutARestartNoLabelIsKept()
+    {
+        var probe = new KnownProbe("Probe");
+        var content = new Column([Block(742), Block(10), probe], 0);
+
+        LayoutEngine.Generate([Set(content, listsPlaces: true)], new RecordingCanvas());
+
+        Assert.Equal(new PageLabel(2, NumberFormat.Decimal), probe.Draws[^1].Known?.LabelOf(2));
+    }
+
     [Fact]
     public void ASectionsPageIsKnownToTheNextPass()
     {

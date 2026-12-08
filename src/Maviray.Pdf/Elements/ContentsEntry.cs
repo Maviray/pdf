@@ -42,14 +42,16 @@ internal sealed class ContentsEntry : Element
 
     /// <param name="number">The entry's number in its contents, from 1, which names it.</param>
     /// <param name="heading">The heading it lists.</param>
+    /// <param name="pageLabel">The label of the heading's page, as its numbering shows it (TC-01, PN-02).</param>
     /// <param name="style">The style of the heading's level.</param>
     /// <param name="inherited">The style where the contents stands, under the level's.</param>
     /// <param name="fonts">The registry its families are matched in.</param>
     /// <param name="indent">The contents' indent per level, in points.</param>
-    public ContentsEntry(int number, PlacedHeading heading, TextStyle style, TextStyle inherited, FontRegistry fonts, double indent)
+    public ContentsEntry(int number, PlacedHeading heading, string pageLabel, TextStyle style, TextStyle inherited, FontRegistry fonts, double indent)
         : base("Entry " + number.ToString(CultureInfo.InvariantCulture))
     {
         ArgumentNullException.ThrowIfNull(heading);
+        ArgumentNullException.ThrowIfNull(pageLabel);
         ArgumentNullException.ThrowIfNull(style);
         ArgumentNullException.ThrowIfNull(inherited);
         ArgumentNullException.ThrowIfNull(fonts);
@@ -60,7 +62,7 @@ internal sealed class ContentsEntry : Element
         _size = ResolvedTextStyle.Resolve(new TextStyle(), style, inherited).Size;
         _indent = indent * (heading.Level - 1);
         _title = Part("Title", Text(heading.Title, new TextStyle(), orphans: 1, widows: 1));
-        _number = Part("Number", Text(heading.Page.ToString(CultureInfo.InvariantCulture), new TextStyle()));
+        _number = Part("Number", Text(pageLabel, new TextStyle()));
 
         // One full stop, unspaced, whose width is the advance the leader's dots have.
         _stop = Part("Leader", Text(".", new TextStyle().LetterSpacing(0)));

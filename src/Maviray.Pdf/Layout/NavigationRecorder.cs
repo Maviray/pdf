@@ -16,6 +16,7 @@ internal sealed class NavigationRecorder
     private OrderedDictionary<string, string>? _links;
     private HashSet<object>? _headings;
     private List<PlacedHeading>? _placed;
+    private List<PageLabel>? _labels;
 
     /// <summary>
     /// Whether something in the pass lists places: a contents element, or a Text element with a <c>PageNumberOf</c> span
@@ -50,6 +51,23 @@ internal sealed class NavigationRecorder
         ArgumentNullException.ThrowIfNull(name);
         return _places is not null && _places.TryGetValue(name, out var page) ? page : null;
     }
+
+    /// <summary>
+    /// Records the label of the pass's next page, in page order (PN-02; P3.9 plan, ruling 7). The engine records them
+    /// only when the numbering restarts, so other documents keep none.
+    /// </summary>
+    public void PageNumbered(PageLabel label)
+    {
+        _labels ??= [];
+        _labels.Add(label);
+    }
+
+    /// <summary>
+    /// The label of page <paramref name="page"/>, counted from 1 through the document, as the pass numbered it, or its
+    /// position in <see cref="NumberFormat.Decimal"/> when no label was recorded.
+    /// </summary>
+    public PageLabel LabelOf(int page) =>
+        _labels is not null && page >= 1 && page <= _labels.Count ? _labels[page - 1] : new PageLabel(page, NumberFormat.Decimal);
 
     /// <summary>Records where a heading was first drawn (P3.8 plan, ruling 3).</summary>
     public void HeadingPlaced(PlacedHeading heading)

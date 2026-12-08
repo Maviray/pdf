@@ -14,9 +14,10 @@ internal sealed class PageContext
     private readonly ImmutableHashSet<Element> _relaxed;
     private readonly bool _relaxesEvery;
 
-    /// <param name="pageNumber">The page's number, counted from 1 through the whole document.</param>
-    /// <param name="pageCount">What a page-count span shows on this page: the page number in the first layout pass, and
-    /// the count the pass before ended with in every later one.</param>
+    /// <param name="pageNumber">The page's position, counted from 1 through the whole document, which paths, diagnostics
+    /// and places keep (PN-02).</param>
+    /// <param name="pageCount">What a page-count span shows on this page, as a number: the number of its run's last page,
+    /// as the pass before ended the run, or the page's own number in the first layout pass (PN-02).</param>
     /// <param name="isRenderPass">Whether this is the pass that draws on the output, not a layout pass.</param>
     /// <param name="diagnostics">Where diagnostics go, which only the render pass carries (L-14), or null.</param>
     /// <param name="isFirst">Whether the page is the first of its page set (CO-04).</param>
@@ -25,14 +26,17 @@ internal sealed class PageContext
     /// <param name="recorder">Where the tallies drawn on the page go (CO-06), or null.</param>
     /// <param name="navigation">Where the pass's sections report their places (LK-01), or null.</param>
     /// <param name="known">The places the pass before ended with (TC-02), or null in the first pass.</param>
-    public PageContext(int pageNumber, int pageCount, bool isRenderPass, DiagnosticSink? diagnostics = null, bool isFirst = false, bool isLast = false, PageTallies? tallies = null, TallyRecorder? recorder = null, NavigationRecorder? navigation = null, NavigationRecorder? known = null)
-        : this(pageNumber, pageCount, isRenderPass, diagnostics, isFirst, isLast, tallies ?? PageTallies.None, recorder, navigation, known, None, relaxesEvery: false)
+    /// <param name="label">The page's number in its run, and the run's format (PN-01), or null for its position in
+    /// <see cref="NumberFormat.Decimal"/>, as in a document that never restarts the numbering.</param>
+    public PageContext(int pageNumber, int pageCount, bool isRenderPass, DiagnosticSink? diagnostics = null, bool isFirst = false, bool isLast = false, PageTallies? tallies = null, TallyRecorder? recorder = null, NavigationRecorder? navigation = null, NavigationRecorder? known = null, PageLabel? label = null)
+        : this(pageNumber, pageCount, isRenderPass, diagnostics, isFirst, isLast, tallies ?? PageTallies.None, recorder, navigation, known, label ?? new PageLabel(pageNumber, NumberFormat.Decimal), None, relaxesEvery: false)
     {
     }
 
-    private PageContext(int pageNumber, int pageCount, bool isRenderPass, DiagnosticSink? diagnostics, bool isFirst, bool isLast, PageTallies tallies, TallyRecorder? recorder, NavigationRecorder? navigation, NavigationRecorder? known, ImmutableHashSet<Element> relaxed, bool relaxesEvery)
+    private PageContext(int pageNumber, int pageCount, bool isRenderPass, DiagnosticSink? diagnostics, bool isFirst, bool isLast, PageTallies tallies, TallyRecorder? recorder, NavigationRecorder? navigation, NavigationRecorder? known, PageLabel label, ImmutableHashSet<Element> relaxed, bool relaxesEvery)
     {
         Navigation = navigation;
+        Label = label;
         Known = known;
         PageNumber = pageNumber;
         PageCount = pageCount;
@@ -42,14 +46,19 @@ internal sealed class PageContext
         IsLast = isLast;
         Tallies = tallies;
         Recorder = recorder;
-        Info = new PageInfo(pageNumber, pageCount, isFirst, isLast, tallies);
+        Info = new PageInfo(label.Number, pageCount, isFirst, isLast, tallies);
         _relaxed = relaxed;
         _relaxesEvery = relaxesEvery;
     }
 
+    /// <summary>The page's position, counted from 1 through the whole document (PN-02).</summary>
     public int PageNumber { get; }
 
+    /// <summary>The number of the last page of the page's run, as a page-count span shows it in the run's format.</summary>
     public int PageCount { get; }
+
+    /// <summary>The page's number in its run, and the run's format, as a page-number span shows it (PN-01).</summary>
+    public PageLabel Label { get; }
 
     public bool IsRenderPass { get; }
 
@@ -86,9 +95,9 @@ internal sealed class PageContext
     public bool Relaxes(Element element) => _relaxesEvery || _relaxed.Contains(element);
 
     /// <summary>The same page, with keep-together relaxed for every element (TB-08).</summary>
-    public PageContext Relaxed() => new(PageNumber, PageCount, IsRenderPass, Diagnostics, IsFirst, IsLast, Tallies, Recorder, Navigation, Known, _relaxed, relaxesEvery: true);
+    public PageContext Relaxed() => new(PageNumber, PageCount, IsRenderPass, Diagnostics, IsFirst, IsLast, Tallies, Recorder, Navigation, Known, Label, _relaxed, relaxesEvery: true);
 
     /// <summary>The same page, with keep-together relaxed for <paramref name="element"/> too (TB-12).</summary>
     public PageContext Relaxed(Element element) =>
-        new(PageNumber, PageCount, IsRenderPass, Diagnostics, IsFirst, IsLast, Tallies, Recorder, Navigation, Known, _relaxed.Add(element), _relaxesEvery);
+        new(PageNumber, PageCount, IsRenderPass, Diagnostics, IsFirst, IsLast, Tallies, Recorder, Navigation, Known, Label, _relaxed.Add(element), _relaxesEvery);
 }

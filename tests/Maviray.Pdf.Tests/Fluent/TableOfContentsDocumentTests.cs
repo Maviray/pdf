@@ -37,6 +37,38 @@ public sealed class TableOfContentsDocumentTests
         Assert.Contains(PdfNavigation.Outline(path), item => item.Title == "Delta");
     }
 
+    // Review Focus 4: each number is its heading's page's label, in front matter and in the body.
+    [Fact]
+    public void ContentsNumbersAreTheirPagesLabels()
+    {
+        var path = GeneratedFiles.Save(Document.Create(document =>
+        {
+            document.Settings(settings => settings.Fonts(Fonts).Deterministic());
+            document.Page(page =>
+            {
+                page.Size(PageSize.A4).Margin(50).PageNumbers(NumberFormat.LowerRoman);
+                page.Content().Column(column =>
+                {
+                    column.Item().TableOfContents();
+                    column.Item().PageBreak();
+                    column.Item().Heading("Preface").Text("Preface");
+                });
+            });
+            document.Page(page =>
+            {
+                page.Size(PageSize.A4).Margin(50).PageNumbers(NumberFormat.Decimal);
+                page.Content().Column(column =>
+                {
+                    column.Item().Heading("Body").Text("Body");
+                    column.Item().PageBreak();
+                    column.Item().Heading("More").Text("More");
+                });
+            });
+        }).ToBytes());
+
+        Assert.Equal(["Preface", "ii", "Body", "1", "More", "2"], Listed(path, 1));
+    }
+
     [Fact]
     public void AContentsListsHeadingsBeforeIt()
     {

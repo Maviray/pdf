@@ -133,7 +133,7 @@ internal sealed class TableOfContentsElement : Element
         {
             _known = page.Known;
             var listed = _known?.Headings.Where(heading => heading.Level <= _levels) ?? [];
-            _entries = [.. listed.Select((heading, i) => Adopt(new ContentsEntry(i + 1, heading, _styles[heading.Level - 1], _inherited, _fonts, _indent)))];
+            _entries = [.. listed.Select((heading, i) => Adopt(new ContentsEntry(i + 1, heading, _known!.LabelOf(heading.Page).ToString(), _styles[heading.Level - 1], _inherited, _fonts, _indent)))];
         }
 
         return _entries;
