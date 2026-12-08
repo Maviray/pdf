@@ -1,4 +1,5 @@
 using Maviray.Pdf.Fonts;
+using Maviray.Pdf.Layout;
 using Maviray.Pdf.Text;
 using Maviray.Pdf.Writer;
 
@@ -6,14 +7,16 @@ namespace Maviray.Pdf.Elements;
 
 /// <summary>
 /// A Text element's preparation (spec L-07): the prepared paragraph, each span's colour, the faces that were
-/// substituted, and the page number and count it shows, 0 for one it doesn't.
+/// substituted, the page number and count it shows, 0 for one it doesn't, and the places its <c>PageNumberOf</c> spans
+/// were shown from, null for none (TC-02).
 /// </summary>
 internal sealed class PreparedText(
     PreparedParagraph paragraph,
     RgbColor[] colors,
     IReadOnlyList<FaceSubstitution> substitutions,
     int number,
-    int total)
+    int total,
+    NavigationRecorder? known = null)
 {
     public PreparedParagraph Paragraph { get; } = paragraph;
 
@@ -25,4 +28,6 @@ internal sealed class PreparedText(
     public int Number { get; } = number;
 
     public int Total { get; } = total;
+
+    public NavigationRecorder? Known { get; } = known;
 }

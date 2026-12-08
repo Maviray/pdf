@@ -11,4 +11,10 @@ internal sealed class LayoutNeeds
     /// over layout passes (CO-04).
     /// </summary>
     public bool PageInfo { get; set; }
+
+    /// <summary>
+    /// Whether a contents element or a <c>PageNumberOf</c> span lists sections' and headings' places, so the engine
+    /// settles them over layout passes (TC-02).
+    /// </summary>
+    public bool Places { get; set; }
 }

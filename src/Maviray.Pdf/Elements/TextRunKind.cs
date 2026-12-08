@@ -11,4 +11,7 @@ internal enum TextRunKind
 
     /// <summary>The document's page count.</summary>
     PageCount,
+
+    /// <summary>The page of the section named by the run's text (spec TC-02).</summary>
+    PageNumberOf,
 }

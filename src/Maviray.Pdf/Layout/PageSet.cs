@@ -17,7 +17,9 @@ internal sealed class PageSet
     /// <param name="footer">The footer, drawn at the bottom of the inner area of every page, or null.</param>
     /// <param name="usesPageInfo">Whether a page condition or a page component in it uses page information, so the engine
     /// settles it over layout passes (spec CO-04).</param>
-    public PageSet(double width, double height, Margins margins, RgbColor? background, Element? header, Element content, Element? footer, bool usesPageInfo = false)
+    /// <param name="listsPlaces">Whether a contents element or a <c>PageNumberOf</c> span in it lists places, so the engine
+    /// settles them over layout passes (spec TC-02).</param>
+    public PageSet(double width, double height, Margins margins, RgbColor? background, Element? header, Element content, Element? footer, bool usesPageInfo = false, bool listsPlaces = false)
     {
         ArgumentNullException.ThrowIfNull(content);
         Width = Positive(width, nameof(width));
@@ -32,6 +34,7 @@ internal sealed class PageSet
         Content = new Slot("Content", content);
         Footer = footer is null ? null : new Slot("Footer", footer);
         UsesPageInfo = usesPageInfo;
+        ListsPlaces = listsPlaces;
     }
 
     public double Width { get; }
@@ -50,6 +53,9 @@ internal sealed class PageSet
 
     /// <summary>Whether a page condition or a page component in it uses page information (CO-04).</summary>
     public bool UsesPageInfo { get; }
+
+    /// <summary>Whether a contents element or a <c>PageNumberOf</c> span in it lists places (TC-02).</summary>
+    public bool ListsPlaces { get; }
 
     /// <summary>Whether any of its slots shows the page count.</summary>
     public bool ShowsPageCount => Content.ShowsPageCount || Header?.ShowsPageCount == true || Footer?.ShowsPageCount == true;

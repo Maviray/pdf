@@ -269,6 +269,7 @@ sealed class Maviray.Pdf.TextBuilder
   Maviray.Pdf.TextBuilder Widows(int lines)
   Maviray.Pdf.TextSpanBuilder PageCount()
   Maviray.Pdf.TextSpanBuilder PageNumber()
+  Maviray.Pdf.TextSpanBuilder PageNumberOf(string name)
   Maviray.Pdf.TextSpanBuilder Span(string text)
 sealed class Maviray.Pdf.TextSpanBuilder
   Maviray.Pdf.TextSpanBuilder Bold()

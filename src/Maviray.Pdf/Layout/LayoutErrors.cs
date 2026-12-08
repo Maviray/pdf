@@ -23,6 +23,13 @@ internal static class LayoutErrors
     /// (L-06), is written as ∞.</summary>
     public static string Size(Size size) => Number(size.Width) + " × " + Number(size.Height) + " pt";
 
+    /// <summary>The values in order, the last joined with "and": <c>1, 2, 1 and 2</c>.</summary>
+    public static string Listed(IEnumerable<string> values)
+    {
+        var all = values.ToList();
+        return string.Join(", ", all.Take(all.Count - 1)) + " and " + all[^1];
+    }
+
     private static string Number(double points) =>
         double.IsPositiveInfinity(points) ? "∞" : points.ToString("0.##", CultureInfo.InvariantCulture);
 }
