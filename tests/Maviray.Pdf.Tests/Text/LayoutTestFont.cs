@@ -64,6 +64,8 @@ internal static class LayoutTestFont
         double letterSpacing = 0,
         bool underline = false,
         bool strikethrough = false,
-        TrueTypeFont? font = null) =>
-        new(font ?? Font, size, lineHeight, letterSpacing, underline, strikethrough);
+        TrueTypeFont? font = null,
+        bool kerning = false,
+        bool ligatures = false) =>
+        new(font ?? Font, size, lineHeight, letterSpacing, underline, strikethrough, kerning: kerning, ligatures: ligatures);
 }

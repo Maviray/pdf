@@ -39,10 +39,10 @@ internal static class TextGateText
     /// otherwise. At 220 points the underline ends one line, before a hanging space, and goes on at the next. The
     /// letter-spaced span holds its following space, so a narrower fill hangs a letter-spaced space.
     /// </summary>
-    public static IReadOnlyList<TextSpan> MixedSpans(TrueTypeFont regular, TrueTypeFont bold, TrueTypeFont italic)
+    public static IReadOnlyList<TextSpan> MixedSpans(TrueTypeFont regular, TrueTypeFont bold, TrueTypeFont italic, bool kerning = false, bool ligatures = false)
     {
         SpanStyle Style(TrueTypeFont font, double size = 10, double letterSpacing = 0, bool underline = false, bool strikethrough = false) =>
-            new(font, size, LineHeight, letterSpacing, underline, strikethrough);
+            new(font, size, LineHeight, letterSpacing, underline, strikethrough, kerning: kerning, ligatures: ligatures);
 
         return
         [

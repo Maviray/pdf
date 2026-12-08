@@ -21,10 +21,19 @@ public sealed class PageInfo
         _tallies = tallies ?? PageTallies.None;
     }
 
-    /// <summary>The page's number through the whole document, from 1, as a page-number span shows it.</summary>
+    /// <summary>
+    /// The page's number in its numbering, as a page-number span shows it, but as an integer: counted through the whole
+    /// document from 1, unless a page set restarts the numbering with <see cref="PageBuilder.PageNumbers"/>. Then it
+    /// counts from the restart's start.
+    /// </summary>
     public int Number { get; }
 
-    /// <summary>The document's page count, as a page-count span shows it.</summary>
+    /// <summary>
+    /// The number of the last page of the page's numbering, as a page-count span shows it, but as an integer: the
+    /// document's page count, unless a page set restarts the numbering with <see cref="PageBuilder.PageNumbers"/>. Then
+    /// it is the number of the last page of the page's run, which ends where the next restart begins, or with the
+    /// document.
+    /// </summary>
     public int Count { get; }
 
     /// <summary>Whether the page is the first of its page set.</summary>

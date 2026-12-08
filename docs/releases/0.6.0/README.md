@@ -1,6 +1,6 @@
 # Release 0.6.0: Text, canvas and rendering checks
 
-**Status:** being released from `release/v0.6.0`, updated 2026-12-06.
+**Status:** released 2026-12-06 as [v0.6.0](https://github.com/Maviray/pdf/releases/tag/v0.6.0) from [#118](https://github.com/Maviray/pdf/pull/118), updated 2026-12-06. P2 is complete: its gate passed in CI and in the viewer check.
 
 Release 0.6.0 carries the last part of phase P2 of the [design document](../../design/Maviray.Pdf-Design-Document.md): justified text, widow and orphan control, font fallback, the vector canvas, and the rendering checks that P2's gate asks for. With it, P2 is complete. Work items are GitHub issues in the milestone [v0.6.0](https://github.com/Maviray/pdf/milestone/6).
 

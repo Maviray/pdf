@@ -18,11 +18,15 @@ internal sealed class PageComponentNode(IPageComponent component) : Node
             needs.PageInfo = true;
         }
 
+        // One owner for this place, so its sections, composed again for each page, are the same sections (LK-01). A page
+        // component inside another is built again each time the outer one composes, so it keeps the outer one's owner
+        // (P3.6 review, Important 2).
+        var owned = context.Owner is null ? context with { Owner = new object() } : context;
         return new PageComponent(info =>
         {
             var slot = new ContainerSlot();
             component.Compose(slot, info);
-            return slot.Build(context);
+            return slot.Build(owned with { Composed = new HashSet<string>(StringComparer.Ordinal) });
         });
     }
 }

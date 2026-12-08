@@ -9,7 +9,7 @@ The library reads three kinds of file that come from its users: TrueType fonts, 
 A file is accepted, or refused with `InvalidDataException` or `NotSupportedException`. Anything else is a finding: another exception, a crash, more than 10 seconds or more than 2 GB on one file.
 
 - **An image** is accepted when the call reads it and a one-page document that draws it is written. Only the read may refuse it.
-- **A font** is accepted when it loads, every lookup works, and a subset of all its glyphs builds. A damaged glyph may refuse the subset.
+- **A font** is accepted when it loads, its layout tables shape a fixed text, every lookup works, and a subset of all its glyphs builds. A damaged glyph may refuse the subset. A damaged layout table is ignored, not refused, so it can't refuse the font; what its lookups give is checked instead.
 
 ## Where it lives
 
@@ -92,6 +92,7 @@ The two-dash options, `--target_path` and `--target_arg`, are the driver's. The 
 3. **Minimise it:** add `-minimize_crash=1 -runs=10000 -exact_artifact_path=<minimised file>` to that command. For a timeout, add `-timeout=10` as well, so the minimised file still hangs.
 4. **Add it to the corpus** as `tests/Maviray.Pdf.Tests/Fuzz/Corpus/<target>/finding-<target>-<what it shows>`. `EveryFileKeepsTheContract` now fails with the finding's exception: that is the red test.
    - The replay doesn't time a file. A timeout finding needs a timing test of its own.
+   - The replay has no heap limit, so an `OutOfMemoryException` finding may pass it, refused only after it allocated too much. Such a finding needs an allocation test of its own, as #131's `RowsTheDataCantHoldAreRefusedBeforeTheyAreAllocated` is.
 5. **Fix the parser.** Watch the test pass, run the whole suite, and commit, one commit per finding. A font fix doesn't change any font that loads today, so the fonts and text gate files keep their hashes (IM-10).
 
 ## The seeds
@@ -99,7 +100,8 @@ The two-dash options, `--target_path` and `--target_arg`, are the driver's. The 
 - The damage tests' files, from their builders;
 - three real JPEGs from the test images;
 - a PNG whose zlib header asks for a preset dictionary;
-- the four Noto Sans test fonts.
+- the four Noto Sans test fonts;
+- DejaVu Sans, for its legacy `kern` table, which no Noto Sans face has.
 
 `TheSeedsAreTheBuildersFiles` checks each seed byte for byte against its source. When a builder changes, write the seeds again with:
 

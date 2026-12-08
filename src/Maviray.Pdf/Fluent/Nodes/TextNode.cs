@@ -39,10 +39,16 @@ internal sealed class TextNode : Node
         }
     }
 
+    /// <summary>Builds the Text element, and records that a <c>PageNumberOf</c> span lists places (TC-02).</summary>
     public override Element Build(BuildContext context)
     {
         _built = true;
-        var runs = _spans.Select(span => new TextRun(span.Kind, span.Text, span.Style)).ToList();
+        if (context.Needs is { } needs && _spans.Any(span => span.Kind == TextRunKind.PageNumberOf))
+        {
+            needs.Places = true;
+        }
+
+        var runs = _spans.Select(span => new TextRun(span.Kind, span.Text, span.Style, span.Target)).ToList();
         return new TextElement(runs, new TextStyle(), context.Inherited, Alignment, context.Fonts, Orphans, Widows);
     }
 }

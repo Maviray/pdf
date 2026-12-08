@@ -63,6 +63,31 @@ public sealed class FuzzTargetsTests
         Assert.False(FuzzTargets.Run("png", broken));
     }
 
+    // The font target shapes a fixed text through the text engine (P3.4 plan, ruling 11): in Noto Sans the text's ff, ffl,
+    // ffi and ffl ligatures form, and its pairs such as AV, To and Wa kern.
+    [Fact]
+    public void TheFontTargetShapesTheFixedText()
+    {
+        var layout = FuzzTargets.ExerciseLayout(TestFonts.NotoSans("Regular"));
+
+        Assert.True(layout.Ligatures >= 4, $"{layout.Ligatures} ligatures formed.");
+        Assert.True(layout.KernedPairs >= 5, $"{layout.KernedPairs} pairs kerned.");
+    }
+
+    // Shaped, kerned and ligated, the fixed text is narrower in Noto Sans than plain (P3.3 plan, ruling 8).
+    [Fact]
+    public void TheFontTargetFillsTheFixedTextShaped()
+    {
+        var layout = FuzzTargets.ExerciseLayout(TestFonts.NotoSans("Regular"));
+
+        Assert.True(layout.ShapedWidth < layout.PlainWidth - 1, $"Shaped, the text is {layout.ShapedWidth} pt wide; plain, {layout.PlainWidth}.");
+    }
+
+    // A damaged layout table is ignored, not refused: the font is accepted (KL-03).
+    [Fact]
+    public void AFontWithADamagedGposIsAccepted() =>
+        Assert.True(FuzzTargets.Run("font", new TestFontBuilder().Table("GPOS", [0xDE, 0xAD, 0xBE, 0xEF]).Build()));
+
     [Fact]
     public void AFontWithADamagedGlyphIsExercisedToItsSubset()
     {

@@ -1,4 +1,5 @@
 using System.Globalization;
+using Maviray.Pdf.Drawing;
 using Maviray.Pdf.Elements;
 using Maviray.Pdf.Fluent.Nodes;
 using Maviray.Pdf.Imaging;
@@ -522,6 +523,35 @@ public static class ContainerExtensions
         compose(new TextBuilder(Wrap(container, new TextNode())));
     }
 
+    /// <summary>
+    /// A contents page (spec TC-01), with the default settings: an entry for each heading of the document down to level
+    /// 3, as <see cref="TableOfContents(IContainer, Action{TableOfContentsBuilder})"/> lists them.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    public static void TableOfContents(this IContainer container) => TableOfContents(container, _ => { });
+
+    /// <summary>
+    /// A contents page (spec TC-01): an entry for each heading of the document down to its depth, in the order the
+    /// headings are first drawn, including those drawn before it. Each entry is the heading's title, indented by its
+    /// level, a dot leader, and the number of the heading's page, as that page's numbering shows it, flush with the right
+    /// edge; a long title wraps, and the leader and the number follow its last line. The dots are set at a fixed pitch
+    /// from the right edge, so those of entries in the same style line up. Each entry is a link to its heading, and is
+    /// never split across pages: the contents splits between entries. The entries are text in the style where the
+    /// contents stands, with each level's style on top, and raise diagnostics as text does. A document with a contents
+    /// page runs layout passes to find its headings; with none, the contents takes no space and draws nothing.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="configure">Sets the depth, the indent, the spacing and the levels' styles, at this call.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="configure"/> is null.</exception>
+    public static void TableOfContents(this IContainer container, Action<TableOfContentsBuilder> configure)
+    {
+        var slot = ContainerSlot.Of(container);
+        ArgumentNullException.ThrowIfNull(configure);
+        var builder = new TableOfContentsBuilder();
+        configure(builder);
+        slot.Set(builder.Build());
+    }
+
     /// <summary>Ends the page here; what follows starts on the next page.</summary>
     /// <param name="container">The container to fill.</param>
     public static void PageBreak(this IContainer container) => ContainerSlot.Of(container).Set(new PageBreakNode());
@@ -555,6 +585,98 @@ public static class ContainerExtensions
     /// <returns>The container of the content.</returns>
     public static IContainer RequireSpace(this IContainer container, double height, Unit unit) =>
         Wrap(container, new RequireSpaceNode(Units.ToPoints(height, unit, nameof(height)))).Slot;
+
+    /// <summary>
+    /// Marks the content as a heading (spec BK-01): its place, the top of what it first draws, becomes a bookmark with
+    /// <paramref name="title"/>, nested under the nearest heading before it of a lower level. Every bookmark is open, and a
+    /// document with one opens with the viewer's bookmarks panel showing. A contents page, from
+    /// <see cref="TableOfContents(IContainer, Action{TableOfContentsBuilder})"/>, lists the heading down to its depth, with
+    /// <paramref name="title"/> and the number of the heading's page. A heading drawn again, in a header, a footer, a
+    /// table's repeated rows, a layer or a page component, counts once, where it is first drawn; one never drawn has no
+    /// bookmark and no entry. Chained with <see cref="Section"/>, in either order, its bookmark and its entry point at the
+    /// section. A heading adds no name to element paths.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="title">The bookmark's title, which needn't be the visible text. A line break in it becomes a
+    /// space.</param>
+    /// <param name="level">The level, from 1 for the top to 6.</param>
+    /// <returns>The container of the content.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="title"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="title"/> is empty or only white space.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="level"/> is outside 1 to 6.</exception>
+    public static IContainer Heading(this IContainer container, string title, int level = 1)
+    {
+        ArgumentNullException.ThrowIfNull(title);
+        if (string.IsNullOrWhiteSpace(title))
+        {
+            throw new ArgumentException("A heading's title can't be empty or only white space.", nameof(title));
+        }
+
+        if (level is < 1 or > 6)
+        {
+            throw new ArgumentOutOfRangeException(nameof(level), level, "A heading's level is 1 to 6.");
+        }
+
+        // P3.7 plan, ruling 1: each line break, CR LF as one, becomes a space.
+        var oneLine = title.ReplaceLineEndings(" ");
+        return Wrap(container, new HeadingNode(oneLine, level)).Slot;
+    }
+
+    /// <summary>
+    /// Makes the content a link to the section named <paramref name="name"/> (spec LK-02): on each page the content is
+    /// drawn on, its area there jumps to the section's place. A link has no border and doesn't change how the content
+    /// draws. Saving the document throws <see cref="LayoutException"/> when the link is drawn and no section of the name
+    /// is. A link adds no name to element paths.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="name">The section's name, by <see cref="Section"/>'s rule.</param>
+    /// <returns>The container of the content.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="name"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="name"/> breaks the rule for a section's name.</exception>
+    public static IContainer Link(this IContainer container, string name)
+    {
+        SectionName.Check(name, nameof(name));
+        return Wrap(container, new LinkNode(new SectionTarget(name))).Slot;
+    }
+
+    /// <summary>
+    /// Makes the content a link to the web address <paramref name="url"/> (spec LK-02): on each page the content is drawn
+    /// on, its area there opens the address. A link has no border and doesn't change how the content draws. The address
+    /// is written in ASCII: a host's non-ASCII letters in Punycode, and the rest percent-encoded. A link adds no name to
+    /// element paths.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="url">An absolute address with the scheme <c>http</c>, <c>https</c>, <c>mailto</c> or <c>tel</c>.</param>
+    /// <returns>The container of the content.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="url"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="url"/> isn't absolute, or has another scheme.</exception>
+    public static IContainer Hyperlink(this IContainer container, string url)
+    {
+        var address = LinkAddress.Parse(url, nameof(url));
+        return Wrap(container, new LinkNode(new AddressTarget(address))).Slot;
+    }
+
+    /// <summary>
+    /// Names the place of the content (spec LK-01): the top of its first drawn part, on the page where it is drawn. A link
+    /// to <paramref name="name"/>, from a container or a span, jumps there, and so does a URL such as
+    /// <c>report.pdf#nameddest=terms</c> in a viewer that opens named destinations. A span from
+    /// <see cref="TextBuilder.PageNumberOf"/> shows the number of its page. Content drawn again, in a header, a footer, a
+    /// table's repeated rows, a layer or a page component, is the same place, where it is first drawn. A section that is
+    /// never drawn has no place. A section adds no name to element paths.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="name">The section's name: 1 to 127 characters, each an ASCII letter, a digit, <c>-</c>, <c>_</c> or
+    /// <c>.</c>, compared ordinally. A document uses each name once. A second section of the name makes saving the
+    /// document throw <see cref="ArgumentException"/>, or <see cref="LayoutException"/> when either is in a page
+    /// component, whose content is built while the document is laid out.</param>
+    /// <returns>The container of the content.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="name"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="name"/> breaks the rule above.</exception>
+    public static IContainer Section(this IContainer container, string name)
+    {
+        SectionName.Check(name, nameof(name));
+        return Wrap(container, new SectionNode(name)).Slot;
+    }
 
     /// <summary>
     /// Shows the content only on the pages <paramref name="condition"/> picks (spec CO-05). In a header, a footer, or a

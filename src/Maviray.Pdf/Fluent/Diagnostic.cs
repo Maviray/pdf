@@ -21,11 +21,16 @@ public sealed class Diagnostic
     /// <summary>What happened, as a sentence.</summary>
     public string Message { get; }
 
-    /// <summary>The element it happened in, from the page down, such as <c>Page 3 &gt; Content &gt; Column &gt; Item 2 &gt; Text</c>.</summary>
+    /// <summary>
+    /// The element it happened in, from the page down, such as
+    /// <c>Page 3 &gt; Content &gt; Column &gt; Item 2 &gt; Text</c>. The page is its position in the document, counted
+    /// from 1, whatever number it shows (PN-02).
+    /// </summary>
     public string ElementPath { get; }
 
-    /// <summary>The page, counted from 1, where the element was first drawn. A character missing on a later page of
-    /// the same paragraph is reported with this page too.</summary>
+    /// <summary>The page, counted from 1 through the whole document, where the element was first drawn, whatever number
+    /// the page shows (PN-02). A character missing on a later page of the same paragraph is reported with this page
+    /// too.</summary>
     public int PageNumber { get; }
 
     /// <summary>The kind, the path and the message.</summary>

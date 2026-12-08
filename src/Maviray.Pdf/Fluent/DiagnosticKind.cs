@@ -15,4 +15,12 @@ public enum DiagnosticKind
     /// so the content splits where it is instead. Reported once for each, on the page where its content starts.
     /// </summary>
     KeepTogetherBroken,
+
+    /// <summary>
+    /// A font's OpenType layout table (GDEF, GSUB, GPOS or <c>kern</c>) that can't be read, so text that asks for kerning
+    /// or ligatures is drawn without what the table gives: unkerned, without ligatures, or kerned without skipping marks.
+    /// The font still draws, in PDF/A too. Reported once for each font and table, the first time text that uses the table
+    /// draws in the font.
+    /// </summary>
+    FontFeaturesIgnored,
 }

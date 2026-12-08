@@ -14,7 +14,7 @@ public sealed class TextStyleTests
         Assert.NotSame(plain, styled);
         Assert.Equal(ResolvedTextStyle.BuiltIn, ResolvedTextStyle.Resolve(plain, plain, plain));
         Assert.Equal(
-            new ResolvedTextStyle("Inter", 14, 700, true, Color.White, true, true, 0.05, 1.4, []),
+            new ResolvedTextStyle("Inter", 14, 700, true, Color.White, true, true, 0.05, 1.4, [], true, true),
             ResolvedTextStyle.Resolve(styled, new TextStyle(), new TextStyle()));
     }
 
@@ -55,7 +55,7 @@ public sealed class TextStyleTests
 
     [Fact]
     public void TheBuiltInDefault() =>
-        Assert.Equal(new ResolvedTextStyle("Noto Sans", 12, 400, false, Color.Black, false, false, 0, null, []), ResolvedTextStyle.BuiltIn);
+        Assert.Equal(new ResolvedTextStyle("Noto Sans", 12, 400, false, Color.Black, false, false, 0, null, [], true, true), ResolvedTextStyle.BuiltIn);
 
     [Theory]
     [InlineData(0)]
@@ -64,6 +64,48 @@ public sealed class TextStyleTests
     [InlineData(double.NaN)]
     [InlineData(double.PositiveInfinity)]
     public void RefusesABadSize(double size) => Assert.Throws<ArgumentOutOfRangeException>(() => new TextStyle().FontSize(size));
+
+    // KL-01: ligatures are inherited like any value, a span's Ligatures(false) undoes them, and nothing set means them, as
+    // the 0.7.0 gate turns them on (RG-01).
+    [Fact]
+    public void LigaturesAreInheritedAndUndone()
+    {
+        var inherited = new TextStyle().Ligatures(false);
+
+        Assert.False(ResolvedTextStyle.Resolve(new TextStyle(), new TextStyle(), inherited).Ligatures);
+        Assert.True(ResolvedTextStyle.Resolve(new TextStyle().Ligatures(), new TextStyle(), inherited).Ligatures);
+        Assert.False(ResolvedTextStyle.Resolve(new TextStyle(), new TextStyle().Ligatures(false), new TextStyle()).Ligatures);
+        Assert.True(ResolvedTextStyle.Resolve(new TextStyle(), new TextStyle(), new TextStyle()).Ligatures);
+        Assert.NotEqual(ResolvedTextStyle.BuiltIn, ResolvedTextStyle.Resolve(new TextStyle().Ligatures(false), new TextStyle(), new TextStyle()));
+    }
+
+    // KL-01: kerning is inherited like any value, a span's Kerning(false) undoes it, and nothing set means kerning, as the
+    // 0.7.0 gate turns it on (RG-01).
+    [Fact]
+    public void KerningIsInheritedAndUndone()
+    {
+        var inherited = new TextStyle().Kerning(false);
+
+        Assert.False(ResolvedTextStyle.Resolve(new TextStyle(), new TextStyle(), inherited).Kerning);
+        Assert.True(ResolvedTextStyle.Resolve(new TextStyle().Kerning(), new TextStyle(), inherited).Kerning);
+        Assert.False(ResolvedTextStyle.Resolve(new TextStyle(), new TextStyle().Kerning(false), new TextStyle()).Kerning);
+        Assert.True(ResolvedTextStyle.Resolve(new TextStyle(), new TextStyle(), new TextStyle()).Kerning);
+        Assert.NotEqual(ResolvedTextStyle.BuiltIn, ResolvedTextStyle.Resolve(new TextStyle().Kerning(false), new TextStyle(), new TextStyle()));
+    }
+
+    // A page that turns shaping off, and a span that turns it back on: the span shapes, and its sibling doesn't (Review
+    // Focus 1).
+    [Fact]
+    public void ASpanTurnsShapingBackOn()
+    {
+        var inherited = new TextStyle().Kerning(false).Ligatures(false);
+
+        var on = ResolvedTextStyle.Resolve(new TextStyle().Kerning().Ligatures(), new TextStyle(), inherited);
+        var sibling = ResolvedTextStyle.Resolve(new TextStyle(), new TextStyle(), inherited);
+
+        Assert.Equal((true, true), (on.Kerning, on.Ligatures));
+        Assert.Equal((false, false), (sibling.Kerning, sibling.Ligatures));
+    }
 
     [Fact]
     public void AcceptsTheLargestSize() => Assert.Equal(1000, ResolvedTextStyle.Resolve(new TextStyle().FontSize(1000), new TextStyle(), new TextStyle()).Size);

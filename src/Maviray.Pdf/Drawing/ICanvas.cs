@@ -43,4 +43,29 @@ internal interface ICanvas
     /// <paramref name="y"/>), scaled from its unit to points and clipped to its box (spec VG-02 to VG-04).
     /// </summary>
     void DrawVector(VectorDrawing drawing, double x, double y);
+
+    /// <summary>
+    /// Marks a named destination (spec LK-04) on the page, at height <paramref name="y"/>: where a link to
+    /// <paramref name="name"/> scrolls the page to.
+    /// </summary>
+    void AddDestination(string name, double y);
+
+    /// <summary>
+    /// Makes the area whose top-left corner is at (<paramref name="x"/>, <paramref name="y"/>),
+    /// <paramref name="width"/> × <paramref name="height"/>, a link to <paramref name="target"/> (spec LK-02). An area of
+    /// no width or no height is left out.
+    /// </summary>
+    void AddLink(double x, double y, double width, double height, LinkTarget target);
+
+    /// <summary>
+    /// Marks a heading (spec BK-01) on the page, at height <paramref name="y"/>: a bookmark with <paramref name="title"/>
+    /// at <paramref name="level"/>, which points at the section named <paramref name="section"/> if there is one.
+    /// </summary>
+    void AddHeading(string title, int level, string? section, double y);
+
+    /// <summary>
+    /// Labels the open page, and the pages after it, from <paramref name="start"/>, in <paramref name="format"/> (spec
+    /// PN-03): where a run of page numbers starts.
+    /// </summary>
+    void LabelPages(NumberFormat format, int start);
 }

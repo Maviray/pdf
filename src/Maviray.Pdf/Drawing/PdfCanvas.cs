@@ -103,7 +103,7 @@ internal sealed class PdfCanvas : ICanvas
     /// <remarks>
     /// Each glyph run is one text object: its colour, its font and size, one text matrix at the run's start on the
     /// baseline, and its glyphs with their extra advances (T-13). Each glyph's CID comes from its embedded font (F-07),
-    /// and each font is embedded on first use.
+    /// by its character, or a ligature's by its letters (KL-02), and each font is embedded on first use.
     /// </remarks>
     /// <exception cref="ArgumentException"><paramref name="spanColors"/> doesn't hold a colour for every span.</exception>
     public void DrawTextLine(TextLayout layout, int lineIndex, double x, double y, IReadOnlyList<RgbColor> spanColors)
@@ -131,7 +131,10 @@ internal sealed class PdfCanvas : ICanvas
             var extras = new double[run.Glyphs.Count];
             for (var i = 0; i < cids.Length; i++)
             {
-                cids[i] = font.Encode(run.Glyphs[i].GlyphId, run.Glyphs[i].CodePoint);
+                var glyph = run.Glyphs[i];
+                cids[i] = glyph.Ligature == 0
+                    ? font.Encode(glyph.GlyphId, glyph.CodePoint)
+                    : font.Encode(glyph.GlyphId, layout.Source.LigatureText(glyph.Ligature));
                 extras[i] = run.Glyphs[i].ExtraAdvance;
             }
 
@@ -147,6 +150,45 @@ internal sealed class PdfCanvas : ICanvas
         {
             FillRectangle(x + decoration.X, y + decoration.Top, decoration.Width, decoration.Thickness, spanColors[decoration.SpanIndex]);
         }
+    }
+
+    /// <remarks>The destination's top is in PDF space, where y is the page height minus the canvas's y (LK-04).</remarks>
+    public void AddDestination(string name, double y)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        var page = Page();
+        page.AddDestination(name, page.Height - (_y + y));
+    }
+
+    /// <remarks>The writer keeps the open page's index with the format and start, for the catalog's page labels.</remarks>
+    public void LabelPages(NumberFormat format, int start)
+    {
+        _ = Page();
+        _writer.LabelPages(format, start);
+    }
+
+    /// <remarks>The heading's top is in PDF space, where y is the page height minus the canvas's y (BK-02).</remarks>
+    public void AddHeading(string title, int level, string? section, double y)
+    {
+        ArgumentNullException.ThrowIfNull(title);
+        var page = Page();
+        page.AddHeading(title, level, section, page.Height - (_y + y));
+    }
+
+    /// <remarks>The area becomes a rectangle in PDF space, its bottom at the page height minus the canvas's y plus its
+    /// height (LK-04).</remarks>
+    public void AddLink(double x, double y, double width, double height, LinkTarget target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        var page = Page();
+        if (width <= 0 || height <= 0)
+        {
+            return;
+        }
+
+        var left = _x + x;
+        var top = page.Height - (_y + y);
+        page.AddLink(left, top - height, left + width, top, target);
     }
 
     /// <remarks>

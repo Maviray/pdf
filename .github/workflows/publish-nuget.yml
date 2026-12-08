@@ -69,6 +69,12 @@ jobs:
         id: version
         uses: gittools/actions/gitversion/execute@7417b1089e2c7de93510f1901d656ddf60bb024f # v4.7.0
 
+      # The benchmarks are never released, and their packages (BenchmarkDotNet, PDFsharp-MigraDoc and what those need) have
+      # no place in a job that can push tags and packages. So they leave this run's copy of the solution before anything
+      # is restored. The build workflow builds and checks them on every pull request.
+      - name: Leave the benchmarks out
+        run: dotnet sln Maviray.Pdf.slnx remove benchmarks/*/*.csproj tests/*.Benchmarks.Tests/*.csproj
+
       - name: Restore
         run: dotnet restore
 

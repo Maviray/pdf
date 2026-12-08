@@ -33,6 +33,12 @@ internal static class FontTools
     public static FontDump Dump(string fontPath) => FontDump.Parse(Run("dump", fontPath).StandardOutput);
 
     /// <summary>
+    /// What fontTools reads of the layout tables of <paramref name="fontPath"/>, with the P3.2 plan's rules applied. The
+    /// test fails if fontTools can't read them.
+    /// </summary>
+    public static LayoutDump Layout(string fontPath) => LayoutDump.Parse(Run("layout", fontPath).StandardOutput);
+
+    /// <summary>
     /// Compares every glyph of the subset at <paramref name="subsetPath"/> with its original glyph in
     /// <paramref name="originalPath"/>: outline, components, instructions and metrics. The test fails on any difference,
     /// or if fontTools can't read the subset with checksum errors raised.

@@ -1,3 +1,5 @@
+using System.Text;
+using Maviray.Pdf.Drawing;
 using Maviray.Pdf.Fonts;
 
 namespace Maviray.Pdf.Writer;
@@ -15,6 +17,10 @@ internal sealed class PdfDocumentWriter : IDisposable
     private readonly PdfReference _pageTree;
     private readonly PdfWriterOptions _options;
     private readonly PdfArray _kids = [];
+    private readonly List<(string Name, PdfReference Page, double Top)> _destinations = [];
+    private readonly List<PdfHeading> _headings = [];
+    private readonly List<(int Page, NumberFormat Format, int Start)> _labels = [];
+    private readonly Dictionary<int, PdfReference> _reservedPages = [];
     private PdfPageWriter? _openPage;
     private bool _closed;
 
@@ -55,6 +61,22 @@ internal sealed class PdfDocumentWriter : IDisposable
 
         _openPage = new PdfPageWriter(width, height, _fonts, _images);
         return _openPage;
+    }
+
+    /// <summary>
+    /// Labels the open page, and the pages after it, from <paramref name="start"/>, in <paramref name="format"/>: a range
+    /// of the catalog's <c>/PageLabels</c> (spec PN-03), written when the document closes.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">No page is open, or the document is closed.</exception>
+    public void LabelPages(NumberFormat format, int start)
+    {
+        ThrowIfClosed();
+        if (_openPage is null)
+        {
+            throw new InvalidOperationException("No page is open.");
+        }
+
+        _labels.Add((_kids.Count, format, start));
     }
 
     /// <summary>
@@ -137,7 +159,40 @@ internal sealed class PdfDocumentWriter : IDisposable
             dictionary.Set(PdfName.Contents, _file.Write(new PdfStream(new PdfDictionary(), content)));
         }
 
-        _kids.Add(_file.Write(dictionary));
+        if (page.Links.Count > 0)
+        {
+            var annotations = new PdfArray();
+            foreach (var link in page.Links)
+            {
+                annotations.Add(_file.Write(LinkAnnotation(link.Left, link.Bottom, link.Right, link.Top, link.Target)));
+            }
+
+            dictionary.Set(new PdfName("Annots"), annotations);
+        }
+
+        // A page a link reserved is written under its reserved number (P3.8 plan, ruling 8).
+        PdfReference pageReference;
+        if (_reservedPages.Remove(_kids.Count + 1, out var reserved))
+        {
+            _file.Write(reserved, dictionary);
+            pageReference = reserved;
+        }
+        else
+        {
+            pageReference = _file.Write(dictionary);
+        }
+
+        _kids.Add(pageReference);
+        foreach (var (name, top) in page.Destinations)
+        {
+            _destinations.Add((name, pageReference, top));
+        }
+
+        foreach (var (title, level, section, top) in page.Headings)
+        {
+            _headings.Add(new PdfHeading(title, level, section, pageReference, top));
+        }
+
         page.Content.Dispose();
         _openPage = null;
     }
@@ -182,7 +237,25 @@ internal sealed class PdfDocumentWriter : IDisposable
             catalogDictionary.Set(new PdfName("OutputIntents"), new PdfArray(_file.Write(OutputIntent(profile))));
         }
 
-        AttachmentWriter.Write(_file, _options.Attachments, information.CreationDate, catalogDictionary);
+        // The catalog's /Names holds the named destinations (LK-04), then the attachments' tree (E-05), and comes before
+        // /AF, so a file without destinations is written as before (P3.6 plan, ruling 8; review, minor 4).
+        var names = new PdfDictionary();
+        if (Destinations() is { } destinations)
+        {
+            names.Set(new PdfName("Dests"), destinations);
+        }
+
+        var associated = AttachmentWriter.Write(_file, _options.Attachments, information.CreationDate, names);
+        if (names.Count > 0)
+        {
+            catalogDictionary.Set(new PdfName("Names"), names);
+        }
+
+        if (associated is not null)
+        {
+            catalogDictionary.Set(new PdfName("AF"), associated);
+        }
+
         if (_options.Language is { } language)
         {
             catalogDictionary.Set(new PdfName("Lang"), PdfString.FromText(language));
@@ -193,10 +266,121 @@ internal sealed class PdfDocumentWriter : IDisposable
             catalogDictionary.Set(new PdfName("ViewerPreferences"), new PdfDictionary().Set(new PdfName("DisplayDocTitle"), PdfBoolean.True));
         }
 
+        // BK-02: the outline, and the viewer opens with its panel showing, only when there is a heading, so a document
+        // without headings is written as before (P3.7 plan, ruling 5).
+        if (_headings.Count > 0)
+        {
+            catalogDictionary.Set(new PdfName("Outlines"), OutlineWriter.Write(_file, _headings))
+                .Set(new PdfName("PageMode"), new PdfName("UseOutlines"));
+        }
+
+        // PN-03: one range for each run, inline, in page order, only when a page set restarts the numbering, so a document
+        // that never does is written as before (P3.9 plan, ruling 8).
+        if (_labels.Count > 0)
+        {
+            catalogDictionary.Set(new PdfName("PageLabels"), new PdfDictionary().Set(new PdfName("Nums"), PageLabelNumbers()));
+        }
+
         var catalog = _file.Write(catalogDictionary);
         var infoReference = _file.Write(InfoDictionary(information));
         _file.Close(catalog, infoReference);
         _closed = true;
+    }
+
+    /// <summary>
+    /// The reference of page <paramref name="pageNumber"/>, counted from 1 (spec LK-04; P3.8 plan, ruling 8): a written
+    /// page's own, or one reserved for a page not written yet, which <see cref="EndPage"/> writes that page under. Only a
+    /// link to a place reserves one, so a document without such a link keeps its object numbers (RG-01).
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="pageNumber"/> is less than 1.</exception>
+    internal PdfReference PageReference(int pageNumber)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(pageNumber, 1);
+        if (pageNumber <= _kids.Count)
+        {
+            return (PdfReference)_kids[pageNumber - 1];
+        }
+
+        if (!_reservedPages.TryGetValue(pageNumber, out var reference))
+        {
+            reference = _file.Reserve();
+            _reservedPages.Add(pageNumber, reference);
+        }
+
+        return reference;
+    }
+
+    // A link annotation (spec LK-04; P3.6 plan, ruling 8): no border, the print flag PDF/A needs, and a URI action for a
+    // web address, the section's name as a named destination, or a place as an explicit destination at its top, keeping
+    // the viewer's left edge and zoom.
+    private PdfDictionary LinkAnnotation(double left, double bottom, double right, double top, LinkTarget target)
+    {
+        var annotation = new PdfDictionary()
+            .Set(PdfName.Type, new PdfName("Annot"))
+            .Set(PdfName.Subtype, new PdfName("Link"))
+            .Set(new PdfName("Rect"), new PdfArray(new PdfReal(left), new PdfReal(bottom), new PdfReal(right), new PdfReal(top)))
+            .Set(new PdfName("Border"), new PdfArray(new PdfInteger(0), new PdfInteger(0), new PdfInteger(0)))
+            .Set(new PdfName("F"), new PdfInteger(4));
+        return target switch
+        {
+            AddressTarget address => annotation.Set(new PdfName("A"), new PdfDictionary()
+                .Set(new PdfName("S"), new PdfName("URI"))
+                .Set(new PdfName("URI"), new PdfString(Encoding.ASCII.GetBytes(address.Address)))),
+            SectionTarget section => annotation.Set(new PdfName("Dest"), PdfString.FromText(section.Name)),
+            PlaceTarget place => annotation.Set(
+                new PdfName("Dest"),
+                new PdfArray(PageReference(place.Page), new PdfName("XYZ"), PdfNull.Instance, new PdfReal(place.Top), PdfNull.Instance)),
+            _ => throw new ArgumentException($"A link to {target.GetType().Name} can't be written.", nameof(target)),
+        };
+    }
+
+    // The page labels' number tree (spec PN-03): one node, each range's first page, from 0, then its style, with /St only
+    // when the start isn't 1, and no prefix.
+    private PdfArray PageLabelNumbers()
+    {
+        var numbers = new PdfArray();
+        foreach (var (page, format, start) in _labels)
+        {
+            var range = new PdfDictionary().Set(new PdfName("S"), new PdfName(Style(format)));
+            if (start != 1)
+            {
+                range.Set(new PdfName("St"), new PdfInteger(start));
+            }
+
+            numbers.Add(new PdfInteger(page));
+            numbers.Add(range);
+        }
+
+        return numbers;
+
+        static string Style(NumberFormat format) => format switch
+        {
+            NumberFormat.Decimal => "D",
+            NumberFormat.LowerRoman => "r",
+            NumberFormat.UpperRoman => "R",
+            NumberFormat.LowerLetters => "a",
+            NumberFormat.UpperLetters => "A",
+            _ => throw new ArgumentOutOfRangeException(nameof(format), format, "The number format isn't a defined value."),
+        };
+    }
+
+    // The named destinations' tree (spec LK-04): one node, its keys sorted ordinally, each an /XYZ destination at its
+    // top, keeping the viewer's left edge and zoom. Null without destinations.
+    private PdfDictionary? Destinations()
+    {
+        if (_destinations.Count == 0)
+        {
+            return null;
+        }
+
+        var names = new PdfArray();
+        foreach (var (name, page, top) in _destinations.OrderBy(destination => destination.Name, StringComparer.Ordinal))
+        {
+            names.Add(PdfString.FromText(name));
+            names.Add(new PdfArray(page, new PdfName("XYZ"), PdfNull.Instance, new PdfReal(top), PdfNull.Instance));
+        }
+
+        return new PdfDictionary().Set(new PdfName("Names"), names);
     }
 
     /// <summary>What the RGB colours of the file mean: sRGB, by its ICC <paramref name="profile"/> (spec E-03).</summary>

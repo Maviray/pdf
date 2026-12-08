@@ -19,6 +19,7 @@ public sealed class PageBuilder
     private double _bottom;
     private Color? _background;
     private TextStyle _defaultStyle = new();
+    private NumberingRestart? _restart;
     private ContainerSlot? _header;
     private ContainerSlot? _content;
     private ContainerSlot? _footer;
@@ -153,6 +154,38 @@ public sealed class PageBuilder
         return this;
     }
 
+    /// <summary>
+    /// Restarts the page numbers at the page set's first page (spec PN-01, PN-04): it is numbered
+    /// <paramref name="start"/>, in <paramref name="format"/>, and the pages after it count on from there. The numbering
+    /// runs on through the page sets after this one, up to the next that restarts it. A page set that doesn't call it
+    /// continues the numbering before it, and a first page set that doesn't is numbered from 1, in
+    /// <see cref="NumberFormat.Decimal"/>. Page-number and page-count spans, and <see cref="PageInfo"/>, count within the
+    /// run, in its format, and <c>PageNumberOf</c> spans and contents pages show a page's number as its run does. The
+    /// file's page labels carry the same numbers, so a viewer's page box shows what the page shows (PN-03). Diagnostics and
+    /// element paths keep the page's position in the document. A page whose number would be past 3,999 in Roman numerals
+    /// or letters, or past <see cref="int.MaxValue"/>, makes generating the document throw <see cref="LayoutException"/>.
+    /// A later call replaces an earlier one.
+    /// </summary>
+    /// <param name="format">How the numbers are written.</param>
+    /// <param name="start">The number of the page set's first page, 1 or more.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="format"/> isn't a defined value, or
+    /// <paramref name="start"/> is less than 1.</exception>
+    public PageBuilder PageNumbers(NumberFormat format, int start = 1)
+    {
+        if (!Enum.IsDefined(format))
+        {
+            throw new ArgumentOutOfRangeException(nameof(format), format, "The number format isn't a defined value.");
+        }
+
+        if (start < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(start), start, "A page number starts at 1 or more.");
+        }
+
+        _restart = new NumberingRestart(format, start);
+        return this;
+    }
+
     /// <summary>The header, at the top of the area inside the margins on every page. It must fit in full.</summary>
     /// <exception cref="InvalidOperationException">The header was already asked for.</exception>
     public IContainer Header() => _header = Once(_header, "header");
@@ -165,14 +198,14 @@ public sealed class PageBuilder
     /// <exception cref="InvalidOperationException">The footer was already asked for.</exception>
     public IContainer Footer() => _footer = Once(_footer, "footer");
 
-    internal PageSet Build(FontRegistry fonts, PlacedImages? images = null)
+    internal PageSet Build(FontRegistry fonts, PlacedImages? images = null, SectionNames? sections = null)
     {
         var needs = new LayoutNeeds();
-        var context = new BuildContext(_defaultStyle, fonts, images, needs);
+        var context = new BuildContext(_defaultStyle, fonts, images, needs, sections);
         var header = _header?.Build(context);
         var content = _content?.Build(context) ?? new Column([], 0);
         var footer = _footer?.Build(context);
-        return new PageSet(_width, _height, new Margins(_left, _top, _right, _bottom), _background?.ToRgb(), header, content, footer, needs.PageInfo);
+        return new PageSet(_width, _height, new Margins(_left, _top, _right, _bottom), _background?.ToRgb(), header, content, footer, needs.PageInfo, needs.Places, _restart);
     }
 
     private static ContainerSlot Once(ContainerSlot? slot, string name) => slot is null

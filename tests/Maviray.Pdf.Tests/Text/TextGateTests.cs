@@ -88,13 +88,18 @@ public sealed class TextGateTests
         ["K\u00F6ln, M\u00FCnchen"],
     ];
 
+    // RG-01: the gate draws as the library's default does, kerned and ligated (P3.5 plan, ruling 2).
+    [Fact]
+    public void TheTextGateIsShaped() =>
+        Assert.All(GateParagraphs().SelectMany(paragraph => paragraph.Paragraph.Spans), span => Assert.True(span.Style.Kerning && span.Style.Ligatures));
+
     [Fact]
     public void TextGatePassesEveryCheck()
     {
         // The decomposed input is decomposed, so a tool that composed this source couldn't make the NFC check vacuous.
         Assert.NotEqual(TextGateText.Decomposed, TextNormalizer.ToNfc(TextGateText.Decomposed));
 
-        var paragraphs = Paragraphs();
+        var paragraphs = GateParagraphs();
         var layouts = paragraphs.Select(paragraph => PreparedParagraph.Prepare(paragraph.Paragraph).Fill(paragraph.Width)).ToArray();
         var tops = Tops(layouts);
         var expected = ExpectedLines.SelectMany(lines => lines).ToArray();
@@ -189,6 +194,17 @@ public sealed class TextGateTests
         Renders.Check(path, "text-gate", Renderer.Poppler, Renderer.Pdfium);
     }
 
+    // KL-04: the gate's paragraphs with kerning and ligatures off write 0.6.0's gate file, byte for byte; kerned, they
+    // write another. The prose holds no ff, fi or fl, so ligatures alone don't change it (P3.4 plan, ruling 9).
+    [Fact]
+    public void ShapingOffKeepsTheTextGate()
+    {
+        var off = GateFile(kerning: false, ligatures: false);
+
+        Assert.Equal("58c1f7f4b82760c92aeda6cd3513fa64e4f7d8ca7a95ca17cabbd0fb3577c4c9", Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(off)));
+        Assert.NotEqual(off, GateFile(kerning: true, ligatures: false));
+    }
+
     // At the gate's widths each no-break sequence sits mid-line, where a breakable space of the same advance would give
     // the same lines. At 100, 130 and 190 points they reach a line's end, and must stay whole. The same prose with
     // breakable spaces of the same advance, U+0020 for U+00A0 and U+2009 for U+202F, does break inside one at these
@@ -240,19 +256,28 @@ public sealed class TextGateTests
 
     private static string Breakable(string text) => text.Replace('\u00A0', ' ').Replace('\u202F', '\u2009');
 
-    /// <summary>The six paragraphs of the plan, in order, each with its width.</summary>
-    private static (Paragraph Paragraph, double Width)[] Paragraphs()
+    /// <summary>The gate's paragraphs: shaped, as the library's default draws (RG-01).</summary>
+    private static (Paragraph Paragraph, double Width)[] GateParagraphs() => Paragraphs(kerning: true, ligatures: true);
+
+    /// <summary>The six paragraphs of the plan, in order, each with its width, kerned and ligated as asked.</summary>
+    private static (Paragraph Paragraph, double Width)[] Paragraphs(bool kerning = false, bool ligatures = false)
     {
-        var style = new SpanStyle(Regular, 10, TextGateText.LineHeight);
+        var style = new SpanStyle(Regular, 10, TextGateText.LineHeight, kerning: kerning, ligatures: ligatures);
         return
         [
             (new Paragraph([new TextSpan(TextGateText.Prose, style)]), 220),
             (new Paragraph([new TextSpan(TextGateText.Prose, style)], TextAlignment.Center), 160),
             (new Paragraph([new TextSpan(TextGateText.Prose, style)], TextAlignment.Right), 160),
-            (new Paragraph(TextGateText.MixedSpans(Regular, Bold, Italic)), 220),
+            (new Paragraph(TextGateText.MixedSpans(Regular, Bold, Italic, kerning, ligatures)), 220),
             (new Paragraph([new TextSpan(TextGateText.LongWord, style)]), 70),
             (new Paragraph([new TextSpan(TextGateText.Decomposed, style)]), 220),
         ];
+    }
+
+    private static byte[] GateFile(bool kerning, bool ligatures)
+    {
+        var layouts = Paragraphs(kerning, ligatures).Select(paragraph => PreparedParagraph.Prepare(paragraph.Paragraph).Fill(paragraph.Width)).ToArray();
+        return Write(layouts, Tops(layouts));
     }
 
     /// <summary>Each paragraph's top, from the page's top: the first at 36 points, and each next 8 points below the one before.</summary>

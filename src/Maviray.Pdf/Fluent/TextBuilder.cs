@@ -5,8 +5,8 @@ using Maviray.Pdf.Text;
 namespace Maviray.Pdf;
 
 /// <summary>
-/// Builds a paragraph of spans: text, the page number and the page count, how its lines are aligned, and how many of
-/// them it keeps on each side of a page break.
+/// Builds a paragraph of spans: text, the page number, the page count and a section's page, how its lines are aligned,
+/// and how many of them it keeps on each side of a page break.
 /// </summary>
 public sealed class TextBuilder
 {
@@ -23,11 +23,34 @@ public sealed class TextBuilder
         return _node.Add(TextRunKind.Text, text);
     }
 
-    /// <summary>A span that shows the number of the page it is drawn on.</summary>
+    /// <summary>
+    /// A span that shows the number of the page it is drawn on, in its numbering's format: counted through the whole
+    /// document, unless a page set restarts the numbering with <see cref="PageBuilder.PageNumbers"/>.
+    /// </summary>
     public TextSpanBuilder PageNumber() => _node.Add(TextRunKind.PageNumber, "");
 
-    /// <summary>A span that shows the document's page count.</summary>
+    /// <summary>
+    /// A span that shows the number of the last page of its page's numbering, in its format: the document's page count,
+    /// unless a page set restarts the numbering with <see cref="PageBuilder.PageNumbers"/>. Then it is the number of the
+    /// last page of the page's run, which ends where the next restart begins, or with the document: <c>ii</c> in front
+    /// matter numbered <c>i</c>, <c>ii</c>.
+    /// </summary>
     public TextSpanBuilder PageCount() => _node.Add(TextRunKind.PageCount, "");
+
+    /// <summary>
+    /// A span that shows the number of the page the section <paramref name="name"/> is on, where its child is first drawn,
+    /// as that page's numbering shows it: <c>ii</c> in front matter numbered in Roman numerals, <c>12</c> in the body.
+    /// The document runs layout passes to find it; a name no drawn section has makes generating the document throw
+    /// <see cref="LayoutException"/>. Chain <see cref="TextSpanBuilder.Link"/> to make the number a link to the section.
+    /// </summary>
+    /// <param name="name">The section's name, by <see cref="ContainerExtensions.Section"/>'s rule.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="name"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="name"/> breaks the rule for a section's name.</exception>
+    public TextSpanBuilder PageNumberOf(string name)
+    {
+        SectionName.Check(name, nameof(name));
+        return _node.Add(TextRunKind.PageNumberOf, name);
+    }
 
     /// <summary>Lines start at the left edge, the default.</summary>
     public TextBuilder AlignLeft() => Align(TextAlignment.Left);

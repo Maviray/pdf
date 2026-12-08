@@ -13,7 +13,9 @@ internal sealed class TextLine(
     double height,
     double baseline,
     IReadOnlyList<GlyphRun> runs,
-    IReadOnlyList<TextDecoration> decorations)
+    IReadOnlyList<TextDecoration> decorations,
+    IReadOnlyList<LinkArea>? linkAreas = null,
+    double stretch = 0)
 {
     /// <summary>The UTF-16 start of the line's range in the prepared text.</summary>
     public int Start { get; } = start;
@@ -39,4 +41,13 @@ internal sealed class TextLine(
     public IReadOnlyList<GlyphRun> Runs { get; } = runs;
 
     public IReadOnlyList<TextDecoration> Decorations { get; } = decorations;
+
+    /// <summary>
+    /// What a justified line is spread by, beyond <see cref="Width"/> (TX-02), so the line draws from
+    /// <see cref="Offset"/> across <see cref="Width"/> plus this. 0 on any other line.
+    /// </summary>
+    public double Stretch { get; } = stretch;
+
+    /// <summary>The areas of the line's linked spans (LK-02), and one shared empty list on a line with none.</summary>
+    public IReadOnlyList<LinkArea> LinkAreas { get; } = linkAreas ?? [];
 }

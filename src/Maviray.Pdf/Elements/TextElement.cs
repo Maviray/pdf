@@ -1,6 +1,6 @@
-using System.Globalization;
 using Maviray.Pdf.Drawing;
 using Maviray.Pdf.Fonts;
+using Maviray.Pdf.Fonts.Layout;
 using Maviray.Pdf.Layout;
 using Maviray.Pdf.Text;
 using Maviray.Pdf.Writer;
@@ -11,7 +11,8 @@ namespace Maviray.Pdf.Elements;
 /// A paragraph of styled spans (spec L-07), named <c>Text</c> in paths.
 /// <list type="bullet">
 /// <item><b>Preparing.</b> Each span's style is resolved (L-08) and its font matched (L-09), and the paragraph is
-/// prepared once, or again whenever a page number or page count it shows changes.</item>
+/// prepared once, or again whenever a page number or page count it shows changes, or, for a <c>PageNumberOf</c> span,
+/// the places it is shown from (TC-02).</item>
 /// <item><b>Filling.</b> What is left of the paragraph, from its cursor, at the available width, keeping the last
 /// finite fill and the fill at an infinite width, which a Row measures an Auto item at again and again.</item>
 /// <item><b>Measuring.</b> The lines from its cursor that fit the height: all of them is <see cref="Fit.Full"/>, some
@@ -35,6 +36,7 @@ internal sealed class TextElement : Element
     private readonly FontRegistry _fonts;
     private readonly bool _showsPageNumber;
     private readonly bool _showsPageCount;
+    private readonly bool _showsPageNumberOf;
     private readonly int _orphans;
     private readonly int _widows;
 
@@ -73,6 +75,7 @@ internal sealed class TextElement : Element
         _fonts = fonts;
         _showsPageNumber = _runs.Any(run => run.Kind == TextRunKind.PageNumber);
         _showsPageCount = _runs.Any(run => run.Kind == TextRunKind.PageCount);
+        _showsPageNumberOf = _runs.Any(run => run.Kind == TextRunKind.PageNumberOf);
     }
 
     public override bool ShowsPageCount => _showsPageCount;
@@ -125,16 +128,50 @@ internal sealed class TextElement : Element
         var (count, _) = Placed(layout, available, page);
         for (var i = 0; i < count; i++)
         {
-            canvas.DrawTextLine(layout, i, 0, layout.Lines[i].Top, _prepared!.Colors);
+            var line = layout.Lines[i];
+            canvas.DrawTextLine(layout, i, 0, line.Top, _prepared!.Colors);
+
+            // LK-02: each linked span's area on the line, from its top to its bottom.
+            foreach (var area in line.LinkAreas)
+            {
+                var target = _runs[area.SpanIndex].Link!;
+                canvas.AddLink(area.X, line.Top, area.Width, line.Height, target);
+                if (target is SectionTarget section)
+                {
+                    page.Navigation?.Linked(section.Name, this, page);
+                }
+            }
         }
 
         if (count > 0)
         {
             var last = layout.Lines[count - 1];
+            ReportPageNumbersOf(layout.Lines[0].Start, last.Start + last.Length, page);
             MoveCursor(last.Start + last.Length);
         }
 
         return count > 0 || layout.Lines.Count == 0;
+    }
+
+    /// <summary>
+    /// Reports each <c>PageNumberOf</c> span whose first character lies in the drawn range, from <paramref name="start"/>
+    /// to <paramref name="end"/>, as a link to its section, so a name no section has is found (LK-03; P3.8 plan, ruling 5).
+    /// </summary>
+    private void ReportPageNumbersOf(int start, int end, PageContext page)
+    {
+        if (!_showsPageNumberOf || page.Navigation is not { } navigation)
+        {
+            return;
+        }
+
+        var starts = _prepared!.Paragraph.SpanStarts;
+        for (var i = 0; i < _runs.Length; i++)
+        {
+            if (_runs[i].Kind == TextRunKind.PageNumberOf && starts[i] >= start && starts[i] < end)
+            {
+                navigation.Linked(_runs[i].Text, this, page);
+            }
+        }
     }
 
     public override void Reset()
@@ -212,6 +249,12 @@ internal sealed class TextElement : Element
         return (count, new Size(width, height));
     }
 
+    /// <summary>
+    /// The lines the element has from its cursor at <paramref name="available"/>'s width, prepared for the page, which a
+    /// contents entry reads its title's last line and its number's baseline from (P3.8 plan, ruling 6).
+    /// </summary>
+    internal TextLayout LayoutAt(Size available, PageContext page) => Layout(available, page);
+
     /// <summary>What is left of the paragraph, from the cursor, filled at the available width and prepared for the page's numbers.</summary>
     private TextLayout Layout(Size available, PageContext page)
     {
@@ -282,9 +325,19 @@ internal sealed class TextElement : Element
 
     private PreparedText Prepare(Size available, PageContext page)
     {
-        var number = _showsPageNumber ? page.PageNumber : 0;
+        // A PageNumberOf span shows its own page for a name the pass before didn't place, so it depends on both (TC-02). It
+        // marks the pass as listing places, so the passes settle them (P3.8 review, Important 1).
+        if (_showsPageNumberOf)
+        {
+            page.Navigation?.MarkListsPlaces();
+        }
+
+        // The page's number in its run, not its position: a later pass may start the run elsewhere (P3.9 plan, ruling 5).
+        // A set's pages share one format, so the number is enough.
+        var number = _showsPageNumber || _showsPageNumberOf ? page.Label.Number : 0;
         var total = _showsPageCount ? page.PageCount : 0;
-        if (_prepared is { } prepared && prepared.Number == number && prepared.Total == total)
+        var known = _showsPageNumberOf ? page.Known : null;
+        if (_prepared is { } prepared && prepared.Number == number && prepared.Total == total && prepared.Known == known)
         {
             return prepared;
         }
@@ -313,16 +366,17 @@ internal sealed class TextElement : Element
 
             var text = run.Kind switch
             {
-                TextRunKind.PageNumber => page.PageNumber.ToString(CultureInfo.InvariantCulture),
-                TextRunKind.PageCount => page.PageCount.ToString(CultureInfo.InvariantCulture),
+                TextRunKind.PageNumber => page.Label.ToString(),
+                TextRunKind.PageCount => new PageLabel(page.PageCount, page.Label.Format).ToString(),
+                TextRunKind.PageNumberOf => page.Known?.PageOf(run.Text) is { } placed ? page.Known.LabelOf(placed).ToString() : page.Label.ToString(),
                 _ => run.Text,
             };
-            var spanStyle = new SpanStyle(fonts[0], style.Size, style.LineHeight, style.LetterSpacing * style.Size, style.Underline, style.Strikethrough, fonts[1..]);
+            var spanStyle = new SpanStyle(fonts[0], style.Size, style.LineHeight, style.LetterSpacing * style.Size, style.Underline, style.Strikethrough, fonts[1..], style.Kerning, style.Ligatures, run.Link is not null);
             spans.Add(new TextSpan(text, spanStyle));
             colors[i] = style.Color.ToRgb();
         }
 
-        _prepared = new PreparedText(PreparedParagraph.Prepare(new Paragraph(spans, _alignment)), colors, substitutions, number, total);
+        _prepared = new PreparedText(PreparedParagraph.Prepare(new Paragraph(spans, _alignment)), colors, substitutions, number, total, known);
         _finite = null;
         _infinite = null;
         return _prepared;
@@ -395,7 +449,42 @@ internal sealed class TextElement : Element
                 page.PageNumber,
                 $"No {Slant(substitution.Italic)} face of weight {substitution.Weight} in '{substitution.Family}'; {face.Family} {face.Weight} {Slant(face.Italic)} is used instead.");
         }
+
+        // KL-03: each font that text which kerns or ligates draws with names the layout tables it can't read, for what the
+        // text asks of them. Text that does neither never reads them.
+        var spans = prepared.Paragraph.Source.Spans;
+        for (var s = 0; s < spans.Count; s++)
+        {
+            var style = spans[s].Style;
+            for (var f = 0; (style.Kerning || style.Ligatures) && f < style.Fonts.Count; f++)
+            {
+                if (!prepared.Paragraph.UsesFont(s, f))
+                {
+                    continue;
+                }
+
+                var font = style.Fonts[f];
+                foreach (var table in font.Layout.IgnoredTables)
+                {
+                    if (IgnoredTableEffect(table, style, font.Layout) is { } effect)
+                    {
+                        sink.FontFeaturesIgnored(font, table, path, page.PageNumber, $"{FontName(font)}'s {table} table can't be read, so {effect}.");
+                    }
+                }
+            }
+        }
     }
+
+    // What the span's kerning or ligatures lose without the table (KL-03), or null for a table they don't use. Ligatures
+    // skip nothing, so they don't use GDEF (P3.4 plan, ruling 8), and kerning uses it only through GPOS's kern lookups.
+    private static string? IgnoredTableEffect(string table, SpanStyle style, FontLayout layout) => table switch
+    {
+        "GDEF" when style.Kerning && layout.KerningLookups.Count > 0 => "its kerning skips no marks",
+        "GSUB" when style.Ligatures => "its text has no ligatures",
+        "GPOS" when style.Kerning => layout.LegacyKerning is not null ? "its text is kerned by its kern table" : "its text isn't kerned",
+        "kern" when style.Kerning => "its text isn't kerned",
+        _ => null,
+    };
 
     private static string FontName(TrueTypeFont font) => font.PostScriptName ?? font.FamilyName ?? "The font";
 

@@ -14,6 +14,9 @@ namespace Maviray.Pdf.Elements;
 /// <param name="LetterSpacing">The letter spacing in em.</param>
 /// <param name="LineHeight">The line height as a multiple of the size, or null for the font's normal one.</param>
 /// <param name="Fallbacks">The families a character falls back to, in order (TX-04): none for the built-in default.</param>
+/// <param name="Kerning">Whether the text is kerned (KL-01): by default since the 0.7.0 gate (RG-01).</param>
+/// <param name="Ligatures">Whether the text forms standard ligatures (KL-01): by default since the 0.7.0 gate
+/// (RG-01).</param>
 internal sealed record ResolvedTextStyle(
     string Family,
     double Size,
@@ -24,11 +27,13 @@ internal sealed record ResolvedTextStyle(
     bool Strikethrough,
     double LetterSpacing,
     double? LineHeight,
-    IReadOnlyList<string> Fallbacks)
+    IReadOnlyList<string> Fallbacks,
+    bool Kerning,
+    bool Ligatures)
 {
     /// <summary>The built-in default: Noto Sans, 12 pt, weight 400, upright, black, no decoration, no letter spacing,
-    /// and the font's normal line height.</summary>
-    public static ResolvedTextStyle BuiltIn { get; } = new("Noto Sans", 12, 400, false, Color.Black, false, false, 0, null, []);
+    /// the font's normal line height, kerned and with standard ligatures (RG-01).</summary>
+    public static ResolvedTextStyle BuiltIn { get; } = new("Noto Sans", 12, 400, false, Color.Black, false, false, 0, null, [], true, true);
 
     /// <summary>Whether every value is the same, the fallbacks compared name by name rather than as one list object.</summary>
     public bool Equals(ResolvedTextStyle? other) =>
@@ -42,10 +47,12 @@ internal sealed record ResolvedTextStyle(
         && Strikethrough == other.Strikethrough
         && LetterSpacing.Equals(other.LetterSpacing)
         && Nullable.Equals(LineHeight, other.LineHeight)
-        && Fallbacks.SequenceEqual(other.Fallbacks, StringComparer.Ordinal);
+        && Fallbacks.SequenceEqual(other.Fallbacks, StringComparer.Ordinal)
+        && Kerning == other.Kerning
+        && Ligatures == other.Ligatures;
 
     public override int GetHashCode() =>
-        HashCode.Combine(HashCode.Combine(Family, Size, Weight, Italic, Color), Underline, Strikethrough, LetterSpacing, LineHeight, Fallbacks.Count);
+        HashCode.Combine(HashCode.Combine(Family, Size, Weight, Italic, Color), Underline, Strikethrough, LetterSpacing, LineHeight, Fallbacks.Count, Kerning, Ligatures);
 
     public static ResolvedTextStyle Resolve(TextStyle span, TextStyle element, TextStyle inherited)
     {
@@ -63,6 +70,8 @@ internal sealed record ResolvedTextStyle(
             style.IsStruckThrough ?? BuiltIn.Strikethrough,
             style.LetterSpacingEm ?? BuiltIn.LetterSpacing,
             style.LineHeightMultiple ?? BuiltIn.LineHeight,
-            style.Family is null ? BuiltIn.Fallbacks : style.Fallbacks ?? []);
+            style.Family is null ? BuiltIn.Fallbacks : style.Fallbacks ?? [],
+            style.IsKerned ?? BuiltIn.Kerning,
+            style.IsLigated ?? BuiltIn.Ligatures);
     }
 }

@@ -10,6 +10,7 @@ internal readonly ref struct FontTableReader
 {
     private readonly ReadOnlySpan<byte> _data;
     private readonly string _tag;
+    private readonly ReadBudget? _budget;
 
     public FontTableReader(ReadOnlySpan<byte> data, string tag)
     {
@@ -17,7 +18,27 @@ internal readonly ref struct FontTableReader
         _tag = tag;
     }
 
+    /// <summary>A reader whose <see cref="Spend"/> draws on <paramref name="budget"/>.</summary>
+    public FontTableReader(ReadOnlySpan<byte> data, string tag, ReadBudget budget)
+        : this(data, tag)
+    {
+        _budget = budget;
+    }
+
     public int Length => _data.Length;
+
+    /// <summary>
+    /// Spends <paramref name="entries"/> of the reader's budget, before they are read. A reader without one spends
+    /// nothing.
+    /// </summary>
+    /// <exception cref="InvalidDataException">The budget has run out.</exception>
+    public void Spend(long entries)
+    {
+        if (_budget is not null && !_budget.TrySpend(entries))
+        {
+            throw Error($"reads more than {_budget.Allowance} entries from its {_data.Length} bytes, so its parts must overlap or repeat");
+        }
+    }
 
     public ushort UInt16(int offset) => BinaryPrimitives.ReadUInt16BigEndian(Need(offset, 2));
 

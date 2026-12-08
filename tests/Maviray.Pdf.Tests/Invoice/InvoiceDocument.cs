@@ -26,9 +26,15 @@ internal static class InvoiceDocument
 
     /// <summary>
     /// The invoice, as an e-invoice when <paramref name="xml"/> is given. Its pages are the same either way. Diagnostics go
-    /// to <paramref name="onDiagnostic"/>, when it is given.
+    /// to <paramref name="onDiagnostic"/>, when it is given, and <paramref name="textStyle"/> adds to the page's default
+    /// text style, as KL-04's test sets kerning.
     /// </summary>
-    public static Document Create(InvoiceData invoice, FontRegistry fonts, byte[]? xml = null, Action<Diagnostic>? onDiagnostic = null) =>
+    public static Document Create(
+        InvoiceData invoice,
+        FontRegistry fonts,
+        byte[]? xml = null,
+        Action<Diagnostic>? onDiagnostic = null,
+        Func<TextStyle, TextStyle>? textStyle = null) =>
         Document.Create(document =>
     {
         document.Settings(settings =>
@@ -53,7 +59,7 @@ internal static class InvoiceDocument
         {
             page.Size(PageSize.A4);
             page.Margin(MarginCentimetres, Unit.Centimetre);
-            page.DefaultTextStyle(style => style.FontSize(9));
+            page.DefaultTextStyle(style => textStyle is null ? style.FontSize(9) : textStyle(style.FontSize(9)));
             page.Header().Column(header => Header(header, invoice));
             page.Content().Column(content => Content(content, invoice));
             page.Footer().Column(footer => Footer(footer, invoice));

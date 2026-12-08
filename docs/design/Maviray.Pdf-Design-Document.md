@@ -1,6 +1,6 @@
 # Maviray.Pdf — Fully Managed .NET PDF Generation Library
 
-**Design Document · Draft v0.12** · Dec 5, 2026 · Yan Doldonov
+**Design Document · Draft v0.15** · Dec 7, 2026 · Yan Doldonov
 
 ## Summary
 
@@ -15,7 +15,7 @@ Why fully managed:
 
 The trade-off is that we own the hard parts that Skia and HarfBuzz would otherwise provide: font subsetting, text shaping and line breaking. Scope control is therefore the main risk, and the roadmap is built around it.
 
-This is draft v0.12. Draft v0.2 recorded four decisions: the name Maviray.Pdf, a revenue-gated licence, a public source repository, and net10.0 as the only target framework. Draft v0.3 settled the questions that were still open:
+This is draft v0.15. Draft v0.2 recorded four decisions: the name Maviray.Pdf, a revenue-gated licence, a public source repository, and net10.0 as the only target framework. Draft v0.3 settled the questions that were still open:
 
 - the one document that defines v1;
 - API naming, the default unit and a default font;
@@ -40,6 +40,12 @@ Draft v0.11 takes in the [P2 text, canvas and rendering spec](../releases/0.6.0/
 
 Draft v0.12 adds to the roadmap what QuestPDF offers and this document didn't plan, at the maintainer's request of 2026-12-05 (FR-26 to FR-38). P3 gains transformations, multi-column and inline flow, page layers and pages that grow with their content, rounded corners and shadows, richer paragraphs and spans, page numbers per section, and the system fonts package. P4 gains image downsampling and more image formats, and P5 colour fonts and emoji. A new phase, P6, holds operations on existing PDFs and output as images, SVG and XPS. Each is a separate package, so the core stays small and free of native code.
 
+Draft v0.13 takes in the [P3 kerning, ligatures and benchmarks spec](../releases/0.7.0/specs/2026-12-06-p3-kerning-ligatures-benchmarks-design.md). Release 0.7.0 starts P3, whose releases follow the order the maintainer chose. Text is kerned from GPOS or the legacy `kern` table, and ligated from GSUB's `liga`, by default, with a switch for each, and a ligature copies out as its letters. A font's layout tables are read on first use, and a damaged one is ignored with a diagnostic. The benchmarks compare the library with PDFsharp/MigraDoc only, release 0.7.0 measures the baseline the performance targets come from, and CI guards allocations.
+
+Draft v0.14 records P3's performance targets, proposed from release 0.7.0's [benchmark run after shaping](../qa/reports/2026-12-06-benchmark-run-after-shaping.md) and approved by the maintainer with the merge of its gate's pull request (P3 kerning, ligatures and benchmarks spec, BM-03).
+
+Draft v0.15 takes in the [P3 links, bookmarks, contents and page numbering spec](../releases/0.8.0/specs/2026-12-07-p3-navigation-design.md). Release 0.8.0 marks named places with `Section`, and makes any container or span a link to one of them or to a web address. A heading, marked once with `Heading`, makes a nested bookmark and an entry in a ready-made contents page, with dot leaders and page numbers that the layout passes settle. A page set can restart the page numbers, in Roman numerals or letters, and the file's page labels agree. A document that uses none of it doesn't change.
+
 It is the input for the functional specification and, later, the implementation plan. Open questions records every answer, and the questions deferred to the phase that needs them.
 
 ## Goals and non-goals
@@ -53,7 +59,7 @@ Version 1 targets data-driven business documents in European languages: invoices
 3. **Correct Unicode text.** Embedded, subsetted fonts cover Latin (including German, Turkish and Azerbaijani), Cyrillic and Greek. Copy, paste and search work in every viewer.
 4. **Zero native dependencies.** The library is safe for trimming and Native AOT and runs in Blazor WebAssembly.
 5. **Small, standards-conformant output.** Files pass qpdf structure checks, and PDF/A output passes veraPDF.
-6. **Fast enough for server batch jobs.** Memory is bounded by the page being written, not by the document. Concrete targets are set after the first benchmark.
+6. **Fast enough for server batch jobs.** Memory is bounded by the page being written, not by the document. Concrete targets are set after the first benchmark, release 0.7.0's.
 7. **Ready for accessibility.** The element tree is designed so tagged PDF (PDF/UA) can be added without breaking the API.
 
 **Non-goals for v1**
@@ -140,7 +146,7 @@ There are 35 starting requirements, each with an ID that the spec and the tests 
 | NFR-05 | Memory bounded by the current page: each page is flushed to the output stream when finished | Must | P1 |
 | NFR-06 | Output renders correctly in Acrobat, Chrome (PDFium), Firefox (pdf.js), macOS Preview and poppler | Must | P1 |
 | NFR-07 | Deterministic mode: the same input and settings produce byte-identical files | Should | P1 |
-| NFR-08 | Performance targets per benchmark scenario, fixed after the P1 baseline | Should | P3 |
+| NFR-08 | Performance targets per benchmark scenario, fixed after the baseline of release 0.7.0 | Should | P3 |
 | NFR-09 | Public API fully covered by XML docs; semantic versioning from 1.0 | Must | P2 |
 | NFR-10 | Font and image parsers are fuzz-tested, because they read untrusted input | Must | P2 |
 
@@ -225,7 +231,8 @@ Document.Create(doc =>
 - **Containers chain.** Every modifier is an extension method on `IContainer`. It wraps the child slot and returns the inner `IContainer`, so `.Padding(10).Background(c).Text(...)` reads outside-in.
 - **One child per container, many per layout element.** Column, Row, Table and Layers take a descriptor callback; everything else wraps one child.
 - **Text has its own descriptor.** `Text(...)` returns a span descriptor for style chaining. `Text(t => ...)` builds rich text from spans, page numbers and links.
-- **Components.** `IComponent.Compose(IContainer)` packages reusable blocks such as an address box or a totals table. `IPageComponent.Compose(IContainer, PageInfo)` is composed again for every page it stands on, from what `PageInfo` gives: the page's number, the page count, whether it is the first or last page of its set, and the tallies that `Tally(key, amount)` adds up per page.
+- **Components.** `IComponent.Compose(IContainer)` packages reusable blocks such as an address box or a totals table. `IPageComponent.Compose(IContainer, PageInfo)` is composed again for every page it stands on, from what `PageInfo` gives: the page's number and the page count, within the page's numbering, whether it is the first or last page of its set, and the tallies that `Tally(key, amount)` adds up per page.
+- **Navigation.** `Section(name)` marks a named place, and `Link(name)` and `Hyperlink(url)` make a container or a span a link to it or to a web address. `Heading(title, level)` makes a bookmark and an entry for `TableOfContents()`. `PageNumberOf(name)` shows a section's page number, and `PageNumbers(format, start)` restarts a page set's numbering (P3 navigation spec, NV-01).
 - **Units.** Points (1/72 inch) are the default in the public API and the only unit inside the library. Every size parameter also has an overload that takes a `Unit`: millimetres, centimetres or inches.
 - **Colours.** A `Color` struct for RGB with hex parsing; CMYK is added in P4.
 - **Settings.** Document-level options: PDF version, conformance level, compression level, deterministic mode, layout diagnostics.
@@ -269,11 +276,11 @@ public abstract class Element
 
 **Generation passes**
 
-1. **Layout pass.** Runs the paging loop against a null canvas. It counts pages and records the positions of named sections for total pages, tables of contents and internal links. No text encoding or image work is done. When a page count shows in the text, the layout pass repeats until it ends with the count it showed, at most three times (P1 layout spec, L-04). With page components or page conditions, it repeats until it ends with the page count, the last page of each set and the tallies it was given, at most four times (P2 composition spec, CO-04).
+1. **Layout pass.** Runs the paging loop against a null canvas. It counts pages, and records the pages of sections and headings for tables of contents and `PageNumberOf` spans. No text encoding or image work is done. When a page count shows in the text, the layout pass repeats until it ends with the count it showed, at most three times (P1 layout spec, L-04). With page components or page conditions, it repeats until it ends with the page count, the last page of each set and the tallies it was given, at most four times (P2 composition spec, CO-04). With a table of contents or a `PageNumberOf` span, it also repeats until it ends with the headings and the pages of sections and headings it was given, within the same four (P3 navigation spec, TC-02).
 2. **Reset.** Calls `Reset` on the whole tree.
 3. **Render pass.** Runs the loop again against the PDF canvas, with page totals and positions now known.
 
-If the tree uses no total-pages span, page component, page condition, table of contents or forward link, the layout pass is skipped.
+If the tree uses no total-pages span, page component, page condition, table of contents or `PageNumberOf` span, the layout pass is skipped. A link needs none: it points at a named destination, which is resolved when the file closes.
 
 ```mermaid
 flowchart LR
@@ -309,7 +316,9 @@ A page that ends with a partial fit loops back for the next page. Content that c
 | Page component | Content composed again for each page it stands on | Kept on one page | P2 |
 | Tally | Adds an amount to the tally of the page its child is drawn on | Follows the child | P2 |
 | Canvas | User-drawn vector content of a fixed size, clipped to its box | Never splits; moves to the next page | P2 |
-| Section, Hyperlink | Named location for links and contents; clickable area | Follows the child | P3 |
+| Section, Heading | A named place for links and page numbers; a heading's title and level for bookmarks and contents | Follows the child | P3 |
+| Link, Hyperlink | A clickable area over the child, to a section or a web address | Follows the child | P3 |
+| TableOfContents | The headings, with dot leaders and page numbers, each a link | Splits between entries | P3 |
 
 **Key algorithms**
 
@@ -330,7 +339,7 @@ Text is the largest engineering cost in a fully managed library, so v1 limits it
 2. **Itemize.** Spans are cut into runs that share one style, one font (after fallback), one script and one direction.
 3. **Shape.** Each run maps code points to glyph IDs and advances.
     - v1: `cmap` lookup plus `hmtx` advances.
-    - P3: pair kerning from GPOS (or the legacy `kern` table) and standard ligatures from GSUB.
+    - From 0.7.0: standard ligatures from GSUB's `liga`, then pair kerning from GPOS's `kern` or the legacy `kern` table, on runs of one span and one font. Both are on by default, and `Kerning(false)` and `Ligatures(false)` turn them off. A ligature forms only over whole clusters, never where a line can break, and copies out as its letters (P3 kerning, ligatures and benchmarks spec, KL-02).
     - P5: contextual shaping for Arabic and Hebrew behind the same `IShaper` interface.
 4. **Break lines.** Break opportunities follow the default rules of Unicode UAX #14 (line breaking). v1 uses greedy filling, and breaks a word too wide for its line between grapheme clusters. Soft hyphens work from P1; hyphenation (Liang patterns) arrives in P3. Optimal Knuth–Plass breaking is a later option.
 5. **Lay out lines.** Alignment, letter spacing, baseline and line height. The metrics come from `OS/2`'s typographic values when the font sets `USE_TYPO_METRICS`, and from `hhea` otherwise. Letter spacing, and from P2 justification, position glyphs explicitly with `TJ`, because the PDF word-spacing operator (`Tw`) does not work with two-byte glyph encodings. Justification shares a line's extra width equally among its U+0020 and U+00A0 spaces, and leaves the last line, and a line that ends at a required break, aligned left (P2 text, canvas and rendering spec, TX-02).
@@ -342,6 +351,7 @@ Text is the largest engineering cost in a fully managed library, so v1 limits it
 - **Matching.** Family, weight (100 to 900) and style, resolved to the nearest available face with CSS-style weight matching. P1 synthesizes nothing: a missing face falls back to the nearest one and raises a diagnostic. Synthetic bold and italic may follow later.
 - **Fallback.** A style names an ordered list of families, `FontFamily(family, fallbacks)`, inherited as one value. Each grapheme cluster comes from the first family that covers it, and the first family alone sets the line metrics and decorations. A cluster no font covers renders as `.notdef` and raises a diagnostic event (TX-04).
 - **Parsed once.** A loaded font is immutable and shared across documents and threads. Subset state belongs to each document.
+- **Layout tables.** GDEF, GSUB's `liga`, GPOS's `kern` and the legacy `kern` table are read on a font's first use, and kept with it. A table that can't be read is ignored, and a `FontFeaturesIgnored` diagnostic says so (OT-01, KL-03).
 - **Not in v1:** variable-font instancing, TrueType Collections (`.ttc`) and colour fonts. Each throws a clear `NotSupportedException`. Colour fonts and emoji follow in P5 (FR-36).
 
 ## Font subsetting and embedding
@@ -422,15 +432,16 @@ Images are passed through in their original encoding wherever PDF allows it. Dec
 
 ## Document features and conformance
 
-Navigation features build on the layout pass, which already knows where every named section lands. The conformance profiles mostly constrain what the writer may emit, so they are writer settings, not new elements.
+A contents page and `PageNumberOf` spans build on the layout passes, which know the page every section and heading lands on. Links point at named destinations, which the file resolves when it closes, so a link alone needs no layout pass. The conformance profiles mostly constrain what the writer may emit, so they are writer settings, not new elements.
 
 | Feature | How the PDF carries it | Phase |
 | --- | --- | --- |
 | Metadata | Info dictionary and `/Lang` in P1; an XMP metadata stream in every file from P2 | P1, P2 |
-| External hyperlinks | Link annotations with a URI action over the element's area | P3 |
-| Internal links | Named destinations created from Section elements | P3 |
-| Bookmarks | `/Outlines` tree built from sections and headings | P3 |
-| Table of contents | Page numbers taken from the layout pass | P3 |
+| External hyperlinks | Link annotations with a URI action, `http`, `https`, `mailto` or `tel`, over the element's area on each page, or a span's on each line | P3 |
+| Internal links | Link annotations to the named destinations in `/Names /Dests`, one for each Section element | P3 |
+| Bookmarks | `/Outlines` tree built from headings, nested by level; `/PageMode /UseOutlines` opens the viewer's panel | P3 |
+| Table of contents | Entries from headings, with dot leaders and page numbers settled by the layout passes, each a link | P3 |
+| Page labels | `/PageLabels`, with a range for each page set that restarts the numbering, in its format | P3 |
 | PDF/A-2b | All fonts embedded (already true), XMP, sRGB OutputIntent with the library's own ICC profile, no encryption, document ID. A character its font doesn't have is an error | P2 |
 | PDF/A-3b and attachments | Embedded files with `/AFRelationship`, e.g. ZUGFeRD or Factur-X e-invoice XML, and the Factur-X XMP extension schema | P2 |
 | Tagged PDF and PDF/UA | Structure tree with marked content (`BDC`/`EMC`), role mapping, alt text, reading order; elements map to Heading, Paragraph, Table and Figure | P5 |
@@ -452,7 +463,7 @@ One document is generated on one thread, and many documents can be generated in 
 **CPU**
 
 - Measure results and text line layouts are cached (see Layout engine).
-- The layout pass skips glyph encoding and image work. When no total-pages span, table of contents or forward link is used, it is skipped entirely.
+- The layout pass skips glyph encoding and image work. When no total-pages span, page component, page condition, table of contents or `PageNumberOf` span is used, it is skipped entirely.
 - Flate compression of finished pages can run on a background worker while layout continues. This is optional and only applies to large documents.
 
 **Threading**
@@ -461,14 +472,23 @@ One document is generated on one thread, and many documents can be generated in 
 - Per-document state (subset builders, image cache, writer) is never shared.
 - No static mutable state outside the registry.
 
-**Benchmarks (BenchmarkDotNet).** Four scenarios set the targets after the P1 baseline:
+**Benchmarks (BenchmarkDotNet).** Four scenarios set the targets after the baseline that release 0.7.0 measures:
 
 1. A one-page invoice.
 2. A 100-page text report with headers, footers and page totals.
 3. A table of 5,000 rows across pages.
 4. An image-heavy catalogue of 50 pages.
 
-QuestPDF and PDFsharp/MigraDoc on the same scenarios serve as reference points, measuring time, allocations and file size.
+PDFsharp/MigraDoc on the same scenarios is the reference point, measuring time, allocations and file size. QuestPDF isn't one, at the maintainer's decision of 2026-12-06. The scenarios live in `benchmarks/Maviray.Pdf.Benchmarks`, and run on demand on one machine, because shared CI runners are too noisy for timings. CI guards each scenario's allocations against a ceiling instead. Release 0.7.0 measured the baseline and proposed the targets, which the maintainer approved (P3 kerning, ligatures and benchmarks spec, BM-01 to BM-04).
+
+**P3's targets.** P3's gate is met when each scenario meets its three, on the maintainer's development machine for the time, and in CI's allocation guard for the allocations. They come from release 0.7.0's [run after shaping](../qa/reports/2026-12-06-benchmark-run-after-shaping.md): its time plus 25%, its allocation ceiling, CI's figure plus 10%, and its file size plus 10%.
+
+| Scenario | Mean time | Allocated in one run | File size |
+| --- | --- | --- | --- |
+| Invoice | 1.12 ms | 1,339,035 bytes | 20,900 bytes |
+| Report | 168 ms | 155,738,933 bytes | 355,000 bytes |
+| Table | 461 ms | 349,650,779 bytes | 271,000 bytes |
+| Catalogue | 1,620 ms | 679,632,360 bytes | 26,600,000 bytes |
 
 ## Testing and validation
 
@@ -554,7 +574,7 @@ Scope is the biggest risk. Each phase therefore ends in a working, usable librar
 | Text shaping scope grows (complex scripts, variable fonts) | High | v1 limited to Latin, Cyrillic and Greek; `IShaper` seam for later; clear NotSupported errors |
 | Viewer incompatibilities (Acrobat, PDFium, pdf.js, Preview) | Medium | Multi-viewer rendering checks from P0; qpdf on every file |
 | Font edge cases: CFF, broken tables, odd cmaps | Medium | glyf fonts first; open-font test corpus; fuzzing |
-| Slower than Skia-based libraries | Medium | Benchmarks from P1; caching; streaming writer; profiling before optimizing |
+| Slower than Skia-based libraries | Medium | Benchmarks from release 0.7.0, and an allocation guard in CI; caching; streaming writer; profiling before optimizing |
 | IP dispute over similarity to QuestPDF | Medium | Clean-room rule; independent design record; distinct naming where practical |
 
 ## Open questions
@@ -592,7 +612,7 @@ Seven phases take Maviray.Pdf from a spike to a full-featured library. Each phas
 | **P5 · Advanced** | Tagged PDF and PDF/UA, AES-256 encryption, SVG subset. Right-to-left and complex scripts; colour fonts and emoji; previewer tool. | PDF/UA machine checks pass in veraPDF |
 | **P6 · Existing documents and other outputs** | `Maviray.Pdf.Operations`: a managed, fuzzed reader for existing PDFs; merge, overlay and underlay, select pages, encrypt and decrypt. `Maviray.Pdf.Export`: pages as PNG, SVG and XPS through canvases of its own. | The driving invoice merged with an existing PDF and encrypted passes qpdf, and its PNG pages match its approved renders |
 
-P1 is the first release worth dogfooding. Release 0.1.0 carries P0 and P1 together, because P0 has no public API. P2 ships in several releases. 0.2.0 carries its PDF/A and e-invoice part, which needs no tables or images and has a date: the German e-invoice rules of January 2027. 0.3.0 carries tables and keep-together, 0.4.0 images and the fuzzing of the parsers, 0.5.0 components, page conditions, tallies and layers, and 0.6.0 justified text, widow and orphan control, font fallback, the vector canvas and the rendering checks. P2's gate is checked when its last part, 0.6.0, ships. P3 ships in several releases too, because it has grown with the layout and text work of draft v0.12. The phases have no dates yet. Size them after P0, when the real pace of the writer and font work is known.
+P1 is the first release worth dogfooding. Release 0.1.0 carries P0 and P1 together, because P0 has no public API. P2 ships in several releases. 0.2.0 carries its PDF/A and e-invoice part, which needs no tables or images and has a date: the German e-invoice rules of January 2027. 0.3.0 carries tables and keep-together, 0.4.0 images and the fuzzing of the parsers, 0.5.0 components, page conditions, tallies and layers, and 0.6.0 justified text, widow and orphan control, font fallback, the vector canvas and the rendering checks. P2's gate is checked when its last part, 0.6.0, ships. P3 ships in several releases too, in the order the maintainer chose on 2026-12-06: 0.7.0 the benchmarks, kerning and ligatures; 0.8.0 links, bookmarks, a table of contents and page numbering; 0.9.0 hyphenation and richer paragraphs and spans; 0.10.0 transformations and the new layouts; and 0.11.0 CFF fonts, the system fonts package and P3's gate. The phases have no dates yet. Size them after P0, when the real pace of the writer and font work is known.
 
 ## References
 

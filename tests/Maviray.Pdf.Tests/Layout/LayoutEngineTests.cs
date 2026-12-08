@@ -189,6 +189,52 @@ public sealed class LayoutEngineTests
         Assert.Equal([(1, 1, true), (2, 2, true)], probe.Shown);
     }
 
+    // A page's own label needs no layout pass, so a restart alone adds none (P3.9 plan, ruling 6).
+    [Fact]
+    public void ARestartAloneRunsNoLayoutPass()
+    {
+        var first = new PageProbe("First", _ => 10);
+        var second = new PageProbe("Second", _ => 10);
+
+        LayoutEngine.Generate(
+            [Set(Blocks(10), footer: first), new PageSet(Width, Height, Margins, null, Head(), Blocks(1), second, restart: new NumberingRestart(NumberFormat.LowerRoman, 1))],
+            new RecordingCanvas());
+
+        Assert.All(first.Shown, shown => Assert.True(shown.Render));
+        Assert.Equal([(1, 1, true, false, true)], second.Shown);
+    }
+
+    // PN-03: the canvas hears where each run starts, right after its first page begins (P3.9 plan, ruling 8).
+    [Fact]
+    public void EachRunsFirstPageIsLabelled()
+    {
+        var canvas = new RecordingCanvas();
+
+        LayoutEngine.Generate(
+            [
+                new PageSet(Width, Height, Margins, null, Head(), Blocks(10), Foot(), restart: new NumberingRestart(NumberFormat.LowerRoman, 1)),
+                new PageSet(Width, Height, Margins, null, Head(), Blocks(1), Foot(), restart: new NumberingRestart(NumberFormat.Decimal, 1)),
+            ],
+            canvas);
+
+        Assert.Equal(3, canvas.Pages.Count);
+        Assert.Equal([("LowerRoman", 1)], Labels(canvas.Pages[0]));
+        Assert.Empty(Labels(canvas.Pages[1]));
+        Assert.Equal([("Decimal", 1)], Labels(canvas.Pages[2]));
+        Assert.Equal("Labels", canvas.Pages[0].Calls[0].Kind);
+        Assert.Equal("Labels", canvas.Pages[2].Calls[0].Kind);
+    }
+
+    [Fact]
+    public void WithoutARestartNoPageIsLabelled()
+    {
+        var canvas = new RecordingCanvas();
+
+        LayoutEngine.Generate([Set(Blocks(10)), Set(Blocks(1))], canvas);
+
+        Assert.DoesNotContain(canvas.Pages.SelectMany(page => page.Calls), call => call.Kind == "Labels");
+    }
+
     [Fact]
     public void TheFirstLayoutPassShowsThePageNumber() => Assert.Equal([(1, 1, false), (2, 2, false)], CountedTwoPages()[..2]);
 
@@ -290,6 +336,23 @@ public sealed class LayoutEngineTests
         Assert.Equal("Document: the last page of page set 1 keeps changing the layout: the passes ended it on pages 1, 2, 1 and 2.", error.Message);
     }
 
+    // With no page information, only the restart makes the passes compare the sets' last pages (P3.9 plan, ruling 6).
+    // Seven blocks of 100 fit a page under a block of 10, and not under one of 100. The first run's block is tall for a
+    // count of 1, so it swings between two pages and one; the second run's is tall for 2, so it swings between two pages
+    // and three, and the count stays 4.
+    [Fact]
+    public void WithARestartASetWhoseLastPageSwingsIsNamed()
+    {
+        var first = CountedBlocks(new PageCountBlock("First", count => count == 1 ? 100 : 10), 7);
+        var second = CountedBlocks(new PageCountBlock("Second", count => count == 2 ? 100 : 10), 14);
+
+        var error = Assert.Throws<LayoutException>(() => LayoutEngine.Generate(
+            [Set(first), new PageSet(Width, Height, Margins, null, Head(), second, Foot(), restart: new NumberingRestart(NumberFormat.Decimal, 1))],
+            new RecordingCanvas()));
+
+        Assert.Equal("Document: the last page of page set 1 keeps changing the layout: the passes ended it on pages 2, 1 and 2.", error.Message);
+    }
+
     [Fact]
     public void TheCanvasOpensOnlyAfterThePassesSettle()
     {
@@ -346,6 +409,9 @@ public sealed class LayoutEngineTests
     private static TestStack Tallied(int count, double height = 100, decimal amount = 1) =>
         new("Stack", Enumerable.Range(1, count).Select(i => new TallyBlock($"Block {i}", height, "n", amount)));
 
+    private static List<(string? Format, int Start)> Labels(RecordedPage page) =>
+        [.. page.Calls.Where(call => call.Kind == "Labels").Select(call => (call.Name, call.Level))];
+
     private static PageSet InfoSet(Element content, Element? header, Element? footer) =>
         new(Width, Height, Margins, null, header, content, footer, usesPageInfo: true);
 
@@ -358,6 +424,10 @@ public sealed class LayoutEngineTests
 
     private static TestStack Blocks(int count) =>
         new("Stack", Enumerable.Range(1, count).Select(i => new FixedBlock($"Block {i}", 200, 100, Blue)));
+
+    /// <summary><paramref name="count"/>, then <paramref name="blocks"/> blocks of 100.</summary>
+    private static TestStack CountedBlocks(PageCountBlock count, int blocks) =>
+        new("Stack", [count, .. Enumerable.Range(1, blocks).Select(i => new FixedBlock($"Block {i}", 200, 100, Blue))]);
 
     /// <summary>Two pages of content with a page-count footer: what it was shown in each pass, in order.</summary>
     private static (int Page, int Count, bool Render)[] CountedTwoPages()

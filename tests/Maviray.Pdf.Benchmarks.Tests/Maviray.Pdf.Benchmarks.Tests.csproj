@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Checks the benchmark scenarios' documents and the allocation guard (P3 kerning, ligatures and benchmarks spec, BM-01
+    and BM-04). It runs its tests one at a time (xunit.runner.json), because PDFsharp's font settings are global.
+  -->
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="xunit.runner.visualstudio">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <!-- Pinned here too, as in the benchmark project, above PDFsharp-MigraDoc's own (see Directory.Packages.props). -->
+    <PackageReference Include="System.Security.Cryptography.Pkcs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\benchmarks\Maviray.Pdf.Benchmarks\Maviray.Pdf.Benchmarks.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- qpdf, run as the main test project runs it: skipped when missing, unless validators are required. -->
+    <Compile Include="..\Maviray.Pdf.Tests\Validation\ExternalTool.cs" Link="Validation\ExternalTool.cs" />
+    <Compile Include="..\Maviray.Pdf.Tests\Validation\ToolResult.cs" Link="Validation\ToolResult.cs" />
+    <Compile Include="..\Maviray.Pdf.Tests\Validation\Qpdf.cs" Link="Validation\Qpdf.cs" />
+    <Content Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.IO.Compression;
 using Maviray.Pdf.Imaging;
 
 namespace Maviray.Pdf.Tests.Imaging;
@@ -292,6 +293,35 @@ public sealed class PngImageTests
             Assert.Throws<NotSupportedException>(() => PngImage.Read(masked)).Message);
     }
 
+    // #131, a fuzz finding: rows the image data can't hold are refused before they are allocated. The finding's shape is
+    // one row of 268,435,458 pixels at 4 bits, 134 MB, under the decoded limit, from a few bytes of zlib data.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RowsTheDataCantHoldAreRefusedBeforeTheyAreAllocated(bool interlaced)
+    {
+        var file = new TestPngBuilder(268_435_458, 1, 3, 4, interlaced).Palette((0, 0, 0))
+            .ImageData(Zlib(new byte[100], CompressionLevel.SmallestSize)).Build();
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var error = Assert.Throws<InvalidDataException>(() => PngImage.Read(file));
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Equal(Damaged + "its image data ends before its last row.", error.Message);
+        Assert.True(allocated < 1 << 20, $"Refusing it allocated {allocated:N0} bytes.");
+    }
+
+    // #131: deflate inflates at most 1,032 bytes from each byte, and zlib's smallest level comes within 0.4% of it on
+    // zeros. Such a PNG still reads, so a bound of 1,024 would fail here.
+    [Fact]
+    public void APngAsCompressedAsZlibGoesStillReads()
+    {
+        var zlib = Zlib(new byte[16_000_001], CompressionLevel.SmallestSize);
+        Assert.True(16_000_001 > 1_024L * zlib.Length, $"The data is only {16_000_001.0 / zlib.Length:F1} to 1.");
+
+        Assert.Equal(16_000_000, PngImage.Read(new TestPngBuilder(16_000_000, 1, 0, 8).ImageData(zlib).Build()).PixelWidth);
+    }
+
     [Theory]
     [InlineData(1, "its image data runs past its last row.")]
     [InlineData(-1, "its image data ends before its last row.")]
@@ -372,4 +402,15 @@ public sealed class PngImageTests
         Assert.Equal(width, PngImage.Read(new TestPngBuilder(width, height, type, depth, interlaced: true).Build()).PixelWidth);
 
     private static int Offset(List<byte[]> chunks, int index) => 8 + chunks.Take(index).Sum(chunk => chunk.Length);
+
+    private static byte[] Zlib(byte[] raw, CompressionLevel level)
+    {
+        using var output = new MemoryStream();
+        using (var zlib = new ZLibStream(output, level))
+        {
+            zlib.Write(raw);
+        }
+
+        return output.ToArray();
+    }
 }

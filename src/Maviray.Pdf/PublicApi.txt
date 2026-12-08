@@ -60,9 +60,12 @@ static class Maviray.Pdf.ContainerExtensions
   static Maviray.Pdf.IContainer BorderTop(this Maviray.Pdf.IContainer container, double width, Maviray.Pdf.Color color, bool stretch = true)
   static Maviray.Pdf.IContainer BorderTop(this Maviray.Pdf.IContainer container, double width, Maviray.Pdf.Unit unit, Maviray.Pdf.Color color, bool stretch = true)
   static Maviray.Pdf.IContainer DefaultTextStyle(this Maviray.Pdf.IContainer container, System.Func<Maviray.Pdf.TextStyle, Maviray.Pdf.TextStyle> configure)
+  static Maviray.Pdf.IContainer Heading(this Maviray.Pdf.IContainer container, string title, int level = 1)
   static Maviray.Pdf.IContainer Height(this Maviray.Pdf.IContainer container, double height)
   static Maviray.Pdf.IContainer Height(this Maviray.Pdf.IContainer container, double height, Maviray.Pdf.Unit unit)
+  static Maviray.Pdf.IContainer Hyperlink(this Maviray.Pdf.IContainer container, string url)
   static Maviray.Pdf.IContainer KeepTogether(this Maviray.Pdf.IContainer container)
+  static Maviray.Pdf.IContainer Link(this Maviray.Pdf.IContainer container, string name)
   static Maviray.Pdf.IContainer MaxHeight(this Maviray.Pdf.IContainer container, double height)
   static Maviray.Pdf.IContainer MaxHeight(this Maviray.Pdf.IContainer container, double height, Maviray.Pdf.Unit unit)
   static Maviray.Pdf.IContainer MaxWidth(this Maviray.Pdf.IContainer container, double width)
@@ -87,6 +90,7 @@ static class Maviray.Pdf.ContainerExtensions
   static Maviray.Pdf.IContainer PaddingVertical(this Maviray.Pdf.IContainer container, double vertical, Maviray.Pdf.Unit unit)
   static Maviray.Pdf.IContainer RequireSpace(this Maviray.Pdf.IContainer container, double height)
   static Maviray.Pdf.IContainer RequireSpace(this Maviray.Pdf.IContainer container, double height, Maviray.Pdf.Unit unit)
+  static Maviray.Pdf.IContainer Section(this Maviray.Pdf.IContainer container, string name)
   static Maviray.Pdf.IContainer ShowWhen(this Maviray.Pdf.IContainer container, System.Func<Maviray.Pdf.PageInfo, bool> condition)
   static Maviray.Pdf.IContainer Tally(this Maviray.Pdf.IContainer container, string key, decimal amount)
   static Maviray.Pdf.IContainer Width(this Maviray.Pdf.IContainer container, double width)
@@ -105,6 +109,8 @@ static class Maviray.Pdf.ContainerExtensions
   static void PageBreak(this Maviray.Pdf.IContainer container)
   static void Row(this Maviray.Pdf.IContainer container, System.Action<Maviray.Pdf.RowBuilder> compose)
   static void Table(this Maviray.Pdf.IContainer container, System.Action<Maviray.Pdf.TableBuilder> compose)
+  static void TableOfContents(this Maviray.Pdf.IContainer container)
+  static void TableOfContents(this Maviray.Pdf.IContainer container, System.Action<Maviray.Pdf.TableOfContentsBuilder> configure)
   static void Text(this Maviray.Pdf.IContainer container, System.Action<Maviray.Pdf.TextBuilder> compose)
   static void VerticalLine(this Maviray.Pdf.IContainer container, double thickness, Maviray.Pdf.Color color)
   static void VerticalLine(this Maviray.Pdf.IContainer container, double thickness, Maviray.Pdf.Unit unit, Maviray.Pdf.Color color)
@@ -116,6 +122,7 @@ sealed class Maviray.Pdf.Diagnostic
   string Message { get; }
 enum Maviray.Pdf.DiagnosticKind : int
   FontFaceSubstituted = 1
+  FontFeaturesIgnored = 3
   KeepTogetherBroken = 2
   MissingGlyph = 0
 sealed class Maviray.Pdf.Document
@@ -181,6 +188,12 @@ sealed class Maviray.Pdf.MetadataBuilder
   Maviray.Pdf.MetadataBuilder Language(string tag)
   Maviray.Pdf.MetadataBuilder Subject(string subject)
   Maviray.Pdf.MetadataBuilder Title(string title)
+enum Maviray.Pdf.NumberFormat : int
+  Decimal = 0
+  LowerLetters = 3
+  LowerRoman = 1
+  UpperLetters = 4
+  UpperRoman = 2
 sealed class Maviray.Pdf.PageBuilder
   Maviray.Pdf.IContainer Content()
   Maviray.Pdf.IContainer Footer()
@@ -201,6 +214,7 @@ sealed class Maviray.Pdf.PageBuilder
   Maviray.Pdf.PageBuilder MarginTop(double top, Maviray.Pdf.Unit unit)
   Maviray.Pdf.PageBuilder MarginVertical(double vertical)
   Maviray.Pdf.PageBuilder MarginVertical(double vertical, Maviray.Pdf.Unit unit)
+  Maviray.Pdf.PageBuilder PageNumbers(Maviray.Pdf.NumberFormat format, int start = 1)
   Maviray.Pdf.PageBuilder Size(Maviray.Pdf.PageSize size)
   Maviray.Pdf.PageBuilder Size(double width, double height, Maviray.Pdf.Unit unit = Maviray.Pdf.Unit.Point)
 sealed class Maviray.Pdf.PageInfo
@@ -253,6 +267,13 @@ sealed class Maviray.Pdf.TableColumnsBuilder
   Maviray.Pdf.TableColumnsBuilder Fixed(double width)
   Maviray.Pdf.TableColumnsBuilder Fixed(double width, Maviray.Pdf.Unit unit)
   Maviray.Pdf.TableColumnsBuilder Flex(double weight = 1)
+sealed class Maviray.Pdf.TableOfContentsBuilder
+  Maviray.Pdf.TableOfContentsBuilder Indent(double indent)
+  Maviray.Pdf.TableOfContentsBuilder Indent(double indent, Maviray.Pdf.Unit unit)
+  Maviray.Pdf.TableOfContentsBuilder Level(int level, System.Func<Maviray.Pdf.TextStyle, Maviray.Pdf.TextStyle> style)
+  Maviray.Pdf.TableOfContentsBuilder Levels(int count)
+  Maviray.Pdf.TableOfContentsBuilder Spacing(double spacing)
+  Maviray.Pdf.TableOfContentsBuilder Spacing(double spacing, Maviray.Pdf.Unit unit)
 sealed class Maviray.Pdf.TableSectionBuilder
   Maviray.Pdf.IContainer Cell(int columnSpan = 1, int rowSpan = 1)
 sealed class Maviray.Pdf.TextBuilder
@@ -264,6 +285,7 @@ sealed class Maviray.Pdf.TextBuilder
   Maviray.Pdf.TextBuilder Widows(int lines)
   Maviray.Pdf.TextSpanBuilder PageCount()
   Maviray.Pdf.TextSpanBuilder PageNumber()
+  Maviray.Pdf.TextSpanBuilder PageNumberOf(string name)
   Maviray.Pdf.TextSpanBuilder Span(string text)
 sealed class Maviray.Pdf.TextSpanBuilder
   Maviray.Pdf.TextSpanBuilder Bold()
@@ -271,9 +293,13 @@ sealed class Maviray.Pdf.TextSpanBuilder
   Maviray.Pdf.TextSpanBuilder FontFamily(string family)
   Maviray.Pdf.TextSpanBuilder FontFamily(string family, params string[] fallbacks)
   Maviray.Pdf.TextSpanBuilder FontSize(double size)
+  Maviray.Pdf.TextSpanBuilder Hyperlink(string url)
   Maviray.Pdf.TextSpanBuilder Italic(bool value = true)
+  Maviray.Pdf.TextSpanBuilder Kerning(bool value = true)
   Maviray.Pdf.TextSpanBuilder LetterSpacing(double em)
+  Maviray.Pdf.TextSpanBuilder Ligatures(bool value = true)
   Maviray.Pdf.TextSpanBuilder LineHeight(double multiple)
+  Maviray.Pdf.TextSpanBuilder Link(string name)
   Maviray.Pdf.TextSpanBuilder Strikethrough(bool value = true)
   Maviray.Pdf.TextSpanBuilder Underline(bool value = true)
   Maviray.Pdf.TextSpanBuilder Weight(Maviray.Pdf.FontWeight weight)
@@ -285,7 +311,9 @@ sealed class Maviray.Pdf.TextStyle
   Maviray.Pdf.TextStyle FontFamily(string family, params string[] fallbacks)
   Maviray.Pdf.TextStyle FontSize(double size)
   Maviray.Pdf.TextStyle Italic(bool value = true)
+  Maviray.Pdf.TextStyle Kerning(bool value = true)
   Maviray.Pdf.TextStyle LetterSpacing(double em)
+  Maviray.Pdf.TextStyle Ligatures(bool value = true)
   Maviray.Pdf.TextStyle LineHeight(double multiple)
   Maviray.Pdf.TextStyle Strikethrough(bool value = true)
   Maviray.Pdf.TextStyle Underline(bool value = true)

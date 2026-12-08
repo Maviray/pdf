@@ -78,5 +78,17 @@ internal sealed class RecordingCanvas : ICanvas
     public void DrawVector(VectorDrawing drawing, double x, double y) =>
         Page().Calls.Add(new CanvasCall("Vector", _x + x, _y + y, drawing.Width * drawing.Scale, drawing.Height * drawing.Scale, Drawing: drawing));
 
+    public void AddDestination(string name, double y) =>
+        Page().Calls.Add(new CanvasCall("Destination", _x, _y + y, Name: name));
+
+    public void AddHeading(string title, int level, string? section, double y) =>
+        Page().Calls.Add(new CanvasCall("Heading", _x, _y + y, Name: title, Level: level, Section: section));
+
+    public void AddLink(double x, double y, double width, double height, LinkTarget target) =>
+        Page().Calls.Add(new CanvasCall("Link", _x + x, _y + y, width, height, Target: target));
+
+    public void LabelPages(NumberFormat format, int start) =>
+        Page().Calls.Add(new CanvasCall("Labels", 0, 0, Name: format.ToString(), Level: start));
+
     private RecordedPage Page() => _page ?? throw new InvalidOperationException("No page is open.");
 }

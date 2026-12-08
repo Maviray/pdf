@@ -59,9 +59,11 @@ They check e-invoices with [Mustang](https://www.mustangproject.org), another Ja
 
 A check whose tool isn't installed is skipped, with a message naming the tool. CI installs all six and sets `MAVIRAY_PDF_REQUIRE_VALIDATORS=true`, which turns a missing tool into a failure. Set it yourself to make sure nothing was skipped.
 
-The generated PDFs and their renders are saved under the test output folder, in `generated/`, and CI uploads them as the `generated-pdfs` artifact of each pull request.
+The generated PDFs and their renders are saved under the test output folder, in `generated/`, and CI uploads them as the `generated-pdfs` artifact of each pull request. The benchmark tests' documents are left out of it.
 
 The parsers of fonts, JPEGs and PNGs are also fuzzed, in CI and by hand. The [fuzzing guide](docs/qa/guides/fuzzing.md) says how, and what to do with a finding.
+
+The benchmarks compare the library with PDFsharp/MigraDoc, and CI checks that the library's scenarios allocate no more than their ceilings. The [benchmarks guide](docs/qa/guides/benchmarks.md) says how to run them, and how to set a ceiling when the build's step *Check the benchmark scenarios' allocations* fails.
 
 ## Unicode data
 

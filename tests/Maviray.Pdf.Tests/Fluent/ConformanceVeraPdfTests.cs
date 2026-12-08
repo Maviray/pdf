@@ -39,6 +39,9 @@ public sealed class ConformanceVeraPdfTests
                 page.Content().Column(column =>
                 {
                     column.Item().Text("Yağız İğdır, Наталья Ковалёва").Italic();
+
+                    // Ligatures, so the ToUnicode maps a CID to several letters (RG-02; the P3.5 review's Important 2).
+                    column.Item().Text("Hoffmann Beschaffung: offizielle Pflege");
                     column.Item().Text(text =>
                     {
                         text.Span("unterstrichen").Underline();
@@ -66,6 +69,105 @@ public sealed class ConformanceVeraPdfTests
                 page.Size(PageSize.A5.Landscape());
                 page.Content().Text("Anhang");
             });
+        }),
+        flavour);
+
+    // Link annotations, a named destination and, in 3b, the destinations' tree beside the attachments' (P3 navigation
+    // spec, LK-04).
+    [Theory]
+    [InlineData(PdfConformance.PdfA2b, "2b")]
+    [InlineData(PdfConformance.PdfA3b, "3b")]
+    public void ADocumentWithLinksPasses(PdfConformance conformance, string flavour) => Check(
+        Document.Create(document =>
+        {
+            document.Settings(settings => settings.Fonts(Fonts).Conformance(conformance));
+            document.Metadata(metadata => metadata.Title("Links").Language("de-DE"));
+            if (conformance == PdfConformance.PdfA3b)
+            {
+                document.Attachment("notes.txt", Encoding.ASCII.GetBytes("notes"));
+            }
+
+            document.Page(page => page.Content().Column(column =>
+            {
+                column.Item().Link("terms").Text("Siehe die Zahlungsbedingungen.");
+                column.Item().Hyperlink("https://bücher.example/straße").Text("bücher.example");
+                column.Item().PageBreak();
+                column.Item().Section("terms").Text("Zahlungsbedingungen");
+            }));
+        }),
+        flavour);
+
+    // An outline of three levels, a title beyond ASCII and a heading chained with a section (P3 navigation spec, BK-02).
+    [Theory]
+    [InlineData(PdfConformance.PdfA2b, "2b")]
+    [InlineData(PdfConformance.PdfA3b, "3b")]
+    public void ADocumentWithBookmarksPasses(PdfConformance conformance, string flavour) => Check(
+        Document.Create(document =>
+        {
+            document.Settings(settings => settings.Fonts(Fonts).Conformance(conformance));
+            document.Metadata(metadata => metadata.Title("Bookmarks").Language("de-DE"));
+            document.Page(page => page.Content().Column(column =>
+            {
+                column.Item().Heading("Rechnung").Text("Rechnung");
+                column.Item().Heading("Positionen", 2).Text("Positionen");
+                column.Item().Heading("Счёт № 42", 3).Text("Счёт № 42");
+                column.Item().Section("terms").Heading("Zahlungsbedingungen", 2).Text("Zahlungsbedingungen");
+            }));
+        }),
+        flavour);
+
+    // Roman front matter, then a decimal body with its count: /PageLabels in the catalog (spec PN-03).
+    [Theory]
+    [InlineData(PdfConformance.PdfA2b, "2b")]
+    [InlineData(PdfConformance.PdfA3b, "3b")]
+    public void ADocumentWithPageNumbersPasses(PdfConformance conformance, string flavour) => Check(
+        Document.Create(document =>
+        {
+            document.Settings(settings => settings.Fonts(Fonts).Conformance(conformance));
+            document.Page(page =>
+            {
+                page.PageNumbers(NumberFormat.LowerRoman);
+                page.Content().Text("Vorwort");
+                page.Footer().Text(text => text.PageNumber());
+            });
+            document.Page(page =>
+            {
+                page.PageNumbers(NumberFormat.Decimal);
+                page.Content().Text("Rechnung");
+                page.Footer().Text(text =>
+                {
+                    text.PageNumber();
+                    text.Span(" von ");
+                    text.PageCount();
+                });
+            });
+        }),
+        flavour);
+
+    // A contents page of three levels, a heading chained with a section, and a linked PageNumberOf (spec TC-01, LK-04).
+    [Theory]
+    [InlineData(PdfConformance.PdfA2b, "2b")]
+    [InlineData(PdfConformance.PdfA3b, "3b")]
+    public void ADocumentWithContentsPasses(PdfConformance conformance, string flavour) => Check(
+        Document.Create(document =>
+        {
+            document.Settings(settings => settings.Fonts(Fonts).Conformance(conformance));
+            document.Metadata(metadata => metadata.Title("Contents").Language("de-DE"));
+            document.Page(page => page.Content().Column(column =>
+            {
+                column.Item().TableOfContents();
+                column.Item().Text(text =>
+                {
+                    text.Span("Siehe Seite ");
+                    text.PageNumberOf("terms").Link("terms");
+                });
+                column.Item().PageBreak();
+                column.Item().Heading("Rechnung").Text("Rechnung");
+                column.Item().Heading("Positionen", 2).Text("Positionen");
+                column.Item().Heading("Summen", 3).Text("Summen");
+                column.Item().PageBreak();
+                column.Item().Section("terms").Heading("Zahlungsbedingungen", 2).Text("Zahlungsbedingungen");
+            }));
         }),
         flavour);
 
