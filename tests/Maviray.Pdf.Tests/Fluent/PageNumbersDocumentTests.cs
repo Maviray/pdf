@@ -78,6 +78,20 @@ public sealed class PageNumbersDocumentTests
         Assert.Equal(["i of ii", "ii of ii", "1 of 3", "2 of 3", "3 of 3"], Footers(path, 5));
     }
 
+    // The front matter's run takes in the set after it, which doesn't restart, so its count is that set's last page.
+    [Fact]
+    public void APageCountCountsTheSetsItsRunContinuesInto()
+    {
+        var path = Save(document =>
+        {
+            Pages(document, 2, page => page.PageNumbers(NumberFormat.LowerRoman), NumberOfCount("of"));
+            Pages(document, 1, null, NumberOfCount("of"));
+            Pages(document, 2, page => page.PageNumbers(NumberFormat.Decimal), NumberOfCount("of"));
+        });
+
+        Assert.Equal(["i of iii", "ii of iii", "iii of iii", "1 of 2", "2 of 2"], Footers(path, 5));
+    }
+
     [Fact]
     public void PageInfoCountsWithinTheRun()
     {
