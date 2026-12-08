@@ -47,8 +47,9 @@ public sealed class LayoutException : Exception
 
     /// <summary>
     /// The path of the innermost element it happened in: the names from the page down, such as
-    /// <c>Page 3 &gt; Content &gt; Column &gt; Item 2 &gt; Row &gt; Flex 1 &gt; Text</c>. <c>Document</c> when the error isn't
-    /// about one element, and empty when the exception wasn't made by a layout.
+    /// <c>Page 3 &gt; Content &gt; Column &gt; Item 2 &gt; Row &gt; Flex 1 &gt; Text</c>. The page is its position
+    /// in the document, counted from 1, whatever number it shows (PN-02). <c>Document</c> when the error isn't about
+    /// one element, and empty when the exception wasn't made by a layout.
     /// </summary>
     public string ElementPath { get; }
 

@@ -25,6 +25,22 @@ public sealed class PageLabelsDocumentTests
         Assert.Equal(labels, Footers(path, 6));
     }
 
+    // The styles the test above doesn't write, each across its edge: IV to V, and z to aa.
+    [Fact]
+    public void UpperRomanAndLowerLettersAreLabelled()
+    {
+        var path = Save(document =>
+        {
+            Pages(document, 2, page => page.PageNumbers(NumberFormat.UpperRoman, 4));
+            Pages(document, 2, page => page.PageNumbers(NumberFormat.LowerLetters, 26));
+        });
+
+        Assert.Equal([(0, "/R", 4), (2, "/a", 26)], Ranges(path));
+        string[] labels = ["IV", "V", "z", "aa"];
+        Assert.Equal(labels, Pdfium.PageLabels(path));
+        Assert.Equal(labels, Footers(path, 4));
+    }
+
     [Fact]
     public void ARangeHasAStartOnlyWhenItIsntOne()
     {

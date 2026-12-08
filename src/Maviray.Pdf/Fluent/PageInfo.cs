@@ -31,7 +31,8 @@ public sealed class PageInfo
     /// <summary>
     /// The number of the last page of the page's numbering, as a page-count span shows it, but as an integer: the
     /// document's page count, unless a page set restarts the numbering with <see cref="PageBuilder.PageNumbers"/>. Then
-    /// it is the number of the last page before the next restart.
+    /// it is the number of the last page of the page's run, which ends where the next restart begins, or with the
+    /// document.
     /// </summary>
     public int Count { get; }
 

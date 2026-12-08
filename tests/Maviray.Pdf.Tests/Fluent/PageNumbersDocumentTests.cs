@@ -78,6 +78,20 @@ public sealed class PageNumbersDocumentTests
         Assert.Equal(["i of ii", "ii of ii", "1 of 3", "2 of 3", "3 of 3"], Footers(path, 5));
     }
 
+    // The front matter's run takes in the set after it, which doesn't restart, so its count is that set's last page.
+    [Fact]
+    public void APageCountCountsTheSetsItsRunContinuesInto()
+    {
+        var path = Save(document =>
+        {
+            Pages(document, 2, page => page.PageNumbers(NumberFormat.LowerRoman), NumberOfCount("of"));
+            Pages(document, 1, null, NumberOfCount("of"));
+            Pages(document, 2, page => page.PageNumbers(NumberFormat.Decimal), NumberOfCount("of"));
+        });
+
+        Assert.Equal(["i of iii", "ii of iii", "iii of iii", "1 of 2", "2 of 2"], Footers(path, 5));
+    }
+
     [Fact]
     public void PageInfoCountsWithinTheRun()
     {
@@ -97,6 +111,17 @@ public sealed class PageNumbersDocumentTests
             Sample(document => Pages(document, 2, page => page.PageNumbers(NumberFormat.UpperRoman, 3999), Number)).ToBytes());
 
         Assert.Equal("Page 2: the page would be number 4000, and Roman numerals end at 3999.", error.Message);
+        Assert.Equal("Page 2", error.ElementPath);
+    }
+
+    // PN-04. The footer shows no number: in letters, 3,999 is 154 of them.
+    [Fact]
+    public void ALetterNumberPastThreeThousandNineHundredNinetyNineThrows()
+    {
+        var error = Assert.Throws<LayoutException>(() =>
+            Sample(document => Pages(document, 2, page => page.PageNumbers(NumberFormat.UpperLetters, 3999), footer => footer.Text("Foot"))).ToBytes());
+
+        Assert.Equal("Page 2: the page would be number 4000, and letters end at 3999.", error.Message);
         Assert.Equal("Page 2", error.ElementPath);
     }
 

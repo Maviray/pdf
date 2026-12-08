@@ -34,6 +34,19 @@ public sealed class PageLabelTests
     public void LettersRepeatPastZ(NumberFormat format, int number, string text) =>
         Assert.Equal(text, new PageLabel(number, format).ToString());
 
+    // PN-04: letters end where Roman numerals do. 3,999 is u, 154 times.
+    [Fact]
+    public void LettersRunToThreeThousandNineHundredNinetyNine() =>
+        Assert.Equal(new string('u', 154), new PageLabel(3999, NumberFormat.LowerLetters).ToString());
+
+    [Theory]
+    [InlineData(NumberFormat.LowerRoman)]
+    [InlineData(NumberFormat.UpperRoman)]
+    [InlineData(NumberFormat.LowerLetters)]
+    [InlineData(NumberFormat.UpperLetters)]
+    public void ANumberPastThreeThousandNineHundredNinetyNineThrows(NumberFormat format) =>
+        Assert.Throws<ArgumentOutOfRangeException>(() => new PageLabel(4000, format).ToString());
+
     [Fact]
     public void DecimalHasNoGrouping() => Assert.Equal("12345", new PageLabel(12345, NumberFormat.Decimal).ToString());
 }
