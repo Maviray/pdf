@@ -1,6 +1,6 @@
 # Viewer check
 
-Status: 2026-12-06
+Status: 2026-12-08
 
 A check by hand that the gate files open cleanly and read correctly in the viewers CI can't run. It is repeated for each release (design document, Testing and validation).
 - **The hello-world file** is the P0 gate.
@@ -13,6 +13,7 @@ A check by hand that the gate files open cleanly and read correctly in the viewe
 - **The typography sampler**, a test document with justified text, widow and orphan control and fallback fonts (P2 text, canvas and rendering spec, GT-02), joins the 0.6.0 release check.
 - **The canvas sampler**, a test document with every shape, paint and clip of the vector canvas (GT-02), joins it too.
 - **The shaping sampler**, a test document with kerning and ligatures (P3 kerning, ligatures and benchmarks spec, RG-02), joins the 0.7.0 release check.
+- **The navigation sampler**, a test document with links, bookmarks, a contents page and page labels (P3 links, bookmarks, contents and page numbering spec, RG-02), joins the 0.8.0 release check.
 - **Since 0.7.0, text is kerned and ligated by default** (RG-01), so every file but hello world, the fonts file and the image sampler sets its letters a little differently from 0.6.0's.
 - **Since 0.4.0, the invoice and e-invoice files carry a logo** with transparency (images spec IM-11), the image viewers differ most on.
 - **Since 0.5.0, they carry their subtotal from page to page** (composition spec CO-11): a `Zwischensumme` row at the end of every page but the last, and an `Übertrag` row at the start of every page but the first.
@@ -34,6 +35,7 @@ This checklist is never ticked. For each run, copy the report template at the en
    - The typography sampler: `TypographySamplerTests/TheTypographySamplerPassesItsChecks.pdf`. Its first page's words, one to a line, `TheTypographySamplerPassesItsChecks.txt`, are beside it.
    - The canvas sampler: `CanvasSamplerTests/TheCanvasSamplerPassesItsChecks.pdf`.
    - The shaping sampler: `ShapingSamplerTests/TheShapingSamplerPassesItsChecks.pdf`. Its first page's words, one to a line, `TheShapingSamplerPassesItsChecks.txt`, are beside it.
+   - The navigation sampler: `NavigationSamplerTests/TheNavigationSamplerPassesItsChecks.pdf`.
 4. Note each PDF's SHA-256 for the report: `Get-FileHash <path> -Algorithm SHA256` in PowerShell. The writer's output is deterministic, so a later commit that produces the same hash is covered by the same verdicts.
 
 The other files in the artifact belong to other tests. Some are broken on purpose, to prove that the validators catch errors, so don't use them for this check.
@@ -266,6 +268,33 @@ Two A5 pages in portrait, white, in Noto Sans at 12 pt, inside a margin of 36 pt
   - **`A narrow column, 30 pt wide`,** then `Schifffahrtsgesellschaft` cut over five lines, about 1.1 cm wide: `Schi`, `fffah`, `rtsge`, `sells` and `chaft`. A cut after the first `f` would fall inside the `ff` ligature, so the first line ends before it.
 - **What to look out for:** no character shows as an empty box or a question mark, and no two letters overlap.
 
+## What the navigation sampler should look like
+
+Eleven A5 pages in portrait, white, in Noto Sans at 11 pt, inside a margin of 36 pt, about 1.3 cm. Headings are bold, and links are blue and underlined. Each page's number is centred at its foot.
+- **Page i:** `Navigation sampler`, large and bold, a third of the way down, and `Links, bookmarks, a contents page and page labels` below it.
+- **Pages ii and iii, the contents:** `Contents`, large and bold, then 45 entries, each with a row of dots and a page number at the right edge.
+  - The top-level entries are bold, and those below them are indented by one or two steps.
+  - `A heading whose title is too long for one line of the contents page, so its entry wraps` takes two lines, with its dots and number on the second.
+  - The list runs onto page iii from `Returns, part 3`.
+  - Its numbers are the pages' own: `ii` for `Contents`, `1` to `6` in the body, and `A` and `B` for the appendix.
+- **Page 1:**
+  - `Introduction`, with links to the payment terms, to page `3` and to the glossary;
+  - `Web links`, with `our website`, `info@example.com` and `bücher.example`;
+  - a link that wraps over two lines, then headings on the third and fourth levels, and a heading with a long title;
+  - under `Overlapping links`, a pale blue box, with a link inside it;
+  - under `A link over a page break`, a link that runs to the foot of the page.
+
+  Its footer reads `Page 1 of 6`, and the body's other pages count on to `Page 6 of 6`.
+- **Page 2:** the rest of that link, then `and then the paragraph ends`.
+- **Page 3:**
+  - `Payment terms`, with a link back to the introduction on page 1, then four short sections;
+  - the invoices' small logo, which links to the web;
+  - a table of two cells, whose right cell, `the glossary`, is a link.
+- **Pages 4 to 6:** the chapters `Delivery`, `Returns`, `Support` and `Privacy`, each with three parts and a detail under each.
+- **Page A:** `Appendix: glossary`, with two definitions.
+- **Page B:** `Appendix: addresses`, with a link to the payment terms on page 3.
+- **What to look out for:** no link has a border or a box round it, and no character shows as an empty box or a question mark.
+
 ## Viewers
 
 | Viewer | Engine | Make sure that |
@@ -279,14 +308,14 @@ Two A5 pages in portrait, white, in Noto Sans at 12 pt, inside a margin of 36 pt
 
 1. **Opens cleanly.** The file opens with no error, warning or "repaired" message. Acrobat's PDF/A bar on the e-invoice file is neither.
 2. **Looks right.**
-   - The page matches its description above. For the hello-world file, that's the four elements, their sizes, positions and colours, and nothing else. For the fonts file, it's the 24 lines in their styles, with every character and accent drawn. For the text file, it's the six paragraphs, their alignment and their decorations. For the invoice, it's the ten pages, with the header, its logo and the footer on each and the totals on the last. For the e-invoice, it's the same ten pages. For the image sampler, it's the five pages: each image at its size and place, upright, in its colours, the CMYK ones not inverted, and white where a PNG is transparent. For the composition sampler, it's the four pages: the header's, the footer's and the content's lines on each as listed, the blue-grey area under the text, and `SAMPLE` over it at the same place on every page. For the typography sampler, it's the seven pages: page 1's lines flush at both edges but for those that end short, its spaces, page 2's symbols on their baselines, and each case's lines on the pages listed. For the canvas sampler, it's the two pages: each row's drawings as listed, the caps, joins and overlaps as described, and the framed drawing at the top of page 2. For the shaping sampler, it's the two pages: the unkerned lines a little wider than their kerned twins, the ligatures joined where listed and apart where not, and the justified paragraph flush at both edges.
+   - The page matches its description above. For the hello-world file, that's the four elements, their sizes, positions and colours, and nothing else. For the fonts file, it's the 24 lines in their styles, with every character and accent drawn. For the text file, it's the six paragraphs, their alignment and their decorations. For the invoice, it's the ten pages, with the header, its logo and the footer on each and the totals on the last. For the e-invoice, it's the same ten pages. For the image sampler, it's the five pages: each image at its size and place, upright, in its colours, the CMYK ones not inverted, and white where a PNG is transparent. For the composition sampler, it's the four pages: the header's, the footer's and the content's lines on each as listed, the blue-grey area under the text, and `SAMPLE` over it at the same place on every page. For the typography sampler, it's the seven pages: page 1's lines flush at both edges but for those that end short, its spaces, page 2's symbols on their baselines, and each case's lines on the pages listed. For the canvas sampler, it's the two pages: each row's drawings as listed, the caps, joins and overlaps as described, and the framed drawing at the top of page 2. For the shaping sampler, it's the two pages: the unkerned lines a little wider than their kerned twins, the ligatures joined where listed and apart where not, and the justified paragraph flush at both edges. For the navigation sampler, it's the eleven pages as listed, the contents' entries with their dots and numbers, and no border round any link.
    - Check the page size in the viewer's document properties:
      - Acrobat: *File › Properties › Page Size*;
      - Chrome: *⋮ › Document properties*;
      - Firefox: *» › Document Properties*.
 
-     The size is A4, 210 × 297 mm (8.27 × 11.69 in), portrait. The image sampler's 595 × 842 pt may show as 209.9 × 297 mm. The composition sampler isn't A4: its 420 × 600 pt show as 148.2 × 211.7 mm (5.83 × 8.33 in), portrait. The typography, canvas and shaping samplers are A5: 148 × 210 mm (5.83 × 8.27 in), 419.5 × 595.3 pt, portrait.
-3. **Text copies out exactly.** The image sampler has no text, and the composition and canvas samplers are checked by their look, so this check applies to none of them. For the typography and shaping samplers, it applies to page 1 only.
+     The size is A4, 210 × 297 mm (8.27 × 11.69 in), portrait. The image sampler's 595 × 842 pt may show as 209.9 × 297 mm. The composition sampler isn't A4: its 420 × 600 pt show as 148.2 × 211.7 mm (5.83 × 8.33 in), portrait. The typography, canvas, shaping and navigation samplers are A5: 148 × 210 mm (5.83 × 8.27 in), 419.5 × 595.3 pt, portrait.
+3. **Text copies out exactly.** The image sampler has no text, the composition and canvas samplers are checked by their look, and the navigation sampler by its look and check 6, so this check applies to none of them. For the typography and shaping samplers, it applies to page 1 only.
    - Select all the text on the page, copy it, then run the file's snippet below in PowerShell. Both compare character by character (ordinal), so a lookalike or a decomposed accent, such as `o` followed by U+0308 instead of `ö`, counts as a difference. PowerShell's own `-ceq` and `Compare-Object` treat those as equal.
    - For the hello-world file, the snippet holds the two lines:
 
@@ -352,6 +381,32 @@ Two A5 pages in portrait, white, in Noto Sans at 12 pt, inside a margin of 36 pt
 
      It prints `Exact` when every byte is the same. `Different`, or an error, fails the file.
    - Open the attachment from the panel. Acrobat may ask a security question first, and hands the file to the program that opens `.xml` files. It shows an XML whose first element is `rsm:CrossIndustryInvoice`. If Acrobat's settings or the machine's don't allow opening it, record that in the notes. It doesn't fail the file, because the saved bytes were compared.
+6. **The navigation sampler only: bookmarks, page labels, links, a named destination and overlapping links.**
+   - **Bookmarks.** Open the bookmarks panel, unless it opened with the file: in Acrobat, *Bookmarks*; in Chrome, the sidebar's document outline; in Firefox, *Toggle Sidebar › Show Document Outline*.
+     - Record whether it opened by itself, as the file asks.
+     - It lists the 46 headings, nested as the contents indents them. `A note on level four` sits under `A level-three heading`, though the contents doesn't list it.
+     - Click `Payment terms`: the viewer shows the page labelled 3, with the heading at the top of the window.
+   - **Page labels.** The page box shows `i` on the first page, `1` on the fourth and `A` on the tenth. Type `iii` in it and press Enter: the viewer goes to the third page. A viewer that shows only positions, 1 to 11, is recorded, and doesn't fail the file.
+   - **Links.** Click each of these, and go back after each:
+     - on page ii, the entries `Introduction`, `Payment terms` and `Appendix: glossary`, and on page iii, `Privacy, part 3, detail`: each goes to its heading;
+     - on page 1:
+       - `payment terms`, `3` and the two-line link go to `Payment terms`;
+       - `the glossary` goes to `Appendix: glossary`;
+       - the link at the foot of the page, and its end on page 2, go to `Appendix: glossary`;
+     - on page 3, `the introduction` goes to the introduction's first paragraph, and the table's `the glossary` to `Appendix: glossary`;
+     - on page B, `payment terms` goes to `Payment terms`;
+     - the web links show or open their addresses: `https://example.com/`, `mailto:info@example.com`, `https://xn--bcher-kva.example/stra%C3%9Fe`, which a viewer may show as `https://bücher.example/straße`, and the logo's `https://example.com/logo`. The addresses don't exist, so cancel if the viewer asks before opening one.
+   - **A named destination.** Open the file at the destination `terms`:
+     - **Chrome and Firefox:** put `#nameddest=terms` after the file's `file:///` URL in the address bar, and press Enter.
+     - **Acrobat:** close it, then run this in PowerShell, with the PDF's path:
+
+       ```powershell
+       & 'C:\Program Files\Adobe\Acrobat DC\Acrobat\Acrobat.exe' /A 'nameddest=terms' '<path>\TheNavigationSamplerPassesItsChecks.pdf'
+       ```
+
+     The viewer should open at `Payment terms`. A viewer that opens the first page instead is recorded, and doesn't fail the file.
+   - **Overlapping links.** On page 1, click `These words link to the web`, inside the pale blue box. Record which link the viewer follows: the web address `https://example.com/inner`, or the box's link to the introduction. Either passes.
+   - **What passes:** the bookmarks, the links and, where the viewer shows them, the page labels go where they should. Four things are recorded only: whether the bookmarks panel opened by itself, whether the page box shows labels, whether the named destination works, and which of the overlapping links the viewer follows.
 
 A viewer passes when all its checks pass. A viewer that can't be checked, such as Preview without a Mac, is recorded as "not checked", with the reason.
 
@@ -472,6 +527,17 @@ Checklist: [viewer-check.md](../checklists/viewer-check.md). Files from the `gen
 | Google Chrome | | | | | n/a | |
 | Mozilla Firefox | | | | | n/a | |
 | macOS Preview | | | | | n/a | |
+
+## Navigation sampler
+
+`NavigationSamplerTests/TheNavigationSamplerPassesItsChecks.pdf`, SHA-256 `<hash>`.
+
+| Viewer | Version | Opens cleanly | Looks right | Bookmarks (opened by itself?) | Page labels (shown?) | Links | Named destination | Overlap: link followed | No repair (Acrobat) | Verdict |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Adobe Acrobat Reader | | | | | | | | | | |
+| Google Chrome | | | | | | | | | n/a | |
+| Mozilla Firefox | | | | | | | | | n/a | |
+| macOS Preview | | | | | | | | | n/a | |
 
 **Gate:** pass or fail, for each file. A file passes when Acrobat Reader, Chrome and Firefox all pass it.
 

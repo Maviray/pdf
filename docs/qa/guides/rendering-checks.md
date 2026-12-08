@@ -1,6 +1,6 @@
 # Rendering checks
 
-Status: 2026-12-06
+Status: 2026-12-08
 
 Every page of every gate document is rendered in CI by poppler and by PDFium, and compared with a render approved before. A change in how a page looks then fails the pull request that makes it, unless that pull request approves the new render. This guide describes how the check runs, how to read a failure, and how to approve a render or a new setup. The decisions behind it are VR-01 to VR-04 in the [P2 text, canvas and rendering spec](../../releases/0.6.0/specs/2026-12-05-p2-text-canvas-rendering-design.md).
 
@@ -18,6 +18,7 @@ Every page of every gate document is rendered in CI by poppler and by PDFium, an
 | `typography-sampler` | `TypographySamplerTests.TheTypographySamplerPassesItsChecks` | poppler and PDFium |
 | `canvas-sampler` | `CanvasSamplerTests.TheCanvasSamplerPassesItsChecks` | poppler and PDFium |
 | `shaping-sampler` | `ShapingSamplerTests.TheShapingSamplerPassesItsChecks` | poppler and PDFium |
+| `navigation-sampler` | `NavigationSamplerTests.TheNavigationSamplerPassesItsChecks` | poppler and PDFium |
 
 - **The resolution:** every page is rendered at 144 dpi, two pixels to the point.
   - At 72 dpi both renderers snap a thin fill's edges to whole pixels, and poppler snaps a line's baseline, so a change of half a point could draw no change at all.
