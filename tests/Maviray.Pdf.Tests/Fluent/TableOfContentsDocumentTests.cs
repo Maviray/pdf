@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Maviray.Pdf.Tests.Validation;
 
 namespace Maviray.Pdf.Tests.Fluent;
@@ -10,6 +11,8 @@ public sealed class TableOfContentsDocumentTests
     private const double Left = 50;
 
     private const double Right = 545.2756;
+
+    private const double PageHeight = 841.8898;
 
     private static readonly FontRegistry Fonts = new FontRegistry().RegisterNotoSans();
 
@@ -208,6 +211,71 @@ public sealed class TableOfContentsDocumentTests
         })).ToBytes());
 
         Assert.Matches(@"TableOfContents > Entry 1 > Text: a character is [\d.]+ pt wide and the space is", error.Message);
+    }
+
+    [Fact]
+    public void AnEntryIsALinkToItsHeading()
+    {
+        var path = Save(content => content.Column(column =>
+        {
+            column.Item().TableOfContents();
+            column.Item().PageBreak();
+            column.Item().Height(10);
+            column.Item().PageBreak();
+            column.Item().Height(100);
+            column.Item().Heading("Plain").Text("Plain");
+        }));
+
+        var link = Assert.Single(PdfNavigation.Links(path));
+        Assert.Equal((1, null, 3), (link.Page, link.Dest, link.DestPage));
+        Assert.Equal(Left, link.Left, 0.001);
+        Assert.Equal(Right, link.Right, 0.001);
+        Assert.Equal(PageHeight - 150, link.DestTop!.Value, 0.001);
+        Assert.Equal(Assert.Single(PdfNavigation.Outline(path)).Top, link.DestTop!.Value, 0.001);
+        Assert.All(Poppler.Words(path, 1), word => Assert.True(link.Covers(word, PageHeight), $"{word.Text} isn't inside the link."));
+    }
+
+    [Fact]
+    public void AnEntryOfAChainedHeadingLinksToItsSection()
+    {
+        var path = Save(content => content.Column(column =>
+        {
+            column.Item().TableOfContents();
+            column.Item().PageBreak();
+            column.Item().Section("terms").Heading("Payment terms").Text("Terms");
+        }));
+
+        var link = Assert.Single(PdfNavigation.Links(path));
+        Assert.Equal(("terms", 1, (int?)null), (link.Dest, link.Page, link.DestPage));
+    }
+
+    [Fact]
+    public void AnEntryLinksBackToAnEarlierPage()
+    {
+        var path = Save(content => content.Column(column =>
+        {
+            column.Item().Heading("Before").Text("Before");
+            column.Item().PageBreak();
+            column.Item().TableOfContents();
+        }));
+
+        var link = Assert.Single(PdfNavigation.Links(path));
+        Assert.Equal((2, 1), (link.Page, link.DestPage));
+        Assert.Equal(PageHeight - 50, link.DestTop!.Value, 0.001);
+    }
+
+    // RG-01: P3.7's HeadingsAndLinksNest document, which has links and headings but no contents, keeps the bytes 97106b9
+    // wrote, so its object numbers don't move for the reserved pages.
+    [Fact]
+    public void ADocumentWithoutContentsKeepsItsObjectNumbers()
+    {
+        var bytes = Sample(content => content.Column(column =>
+        {
+            column.Item().Hyperlink("https://example.com").Heading("Linked").Width(50).Height(10);
+            column.Item().Heading("Holder").Hyperlink("https://example.com/2").Width(50).Height(10);
+        })).ToBytes();
+
+        Assert.Equal("3ea18ee1a5ee8d63d51650e09d496776eea43454008892c09215e4532d00356a", Convert.ToHexStringLower(SHA256.HashData(bytes)));
     }
 
     [Fact]

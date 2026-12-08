@@ -19,6 +19,9 @@ namespace Maviray.Pdf.Elements;
 /// <item>The leader and the number sit on the title's last baseline. The entry is the title's height, and at its full
 /// width; at an infinite width, the width of its parts. It is never split: it is <see cref="Fit.Full"/> or
 /// <see cref="Fit.None"/>.</item>
+/// <item>Its whole box is a link to its heading (LK-04; ruling 8): to the section chained with it, by name, or to its
+/// place, by an explicit destination. The section exists, since its heading was drawn, so the link isn't reported to
+/// the pass's recorder.</item>
 /// </list>
 /// </summary>
 internal sealed class ContentsEntry : Element
@@ -31,6 +34,7 @@ internal sealed class ContentsEntry : Element
     private readonly TextElement _title;
     private readonly TextElement _number;
     private readonly TextElement _stop;
+    private readonly LinkTarget _target;
     private (double Pitch, double Stop, double Number)? _metrics;
     private TextElement? _leader;
     private int _dots;
@@ -49,6 +53,7 @@ internal sealed class ContentsEntry : Element
         ArgumentNullException.ThrowIfNull(inherited);
         ArgumentNullException.ThrowIfNull(fonts);
         Heading = heading;
+        _target = heading.Section is { } section ? new SectionTarget(section) : new PlaceTarget(heading.Page, heading.Top);
         _style = style;
         _inherited = inherited;
         _fonts = fonts;
@@ -112,6 +117,7 @@ internal sealed class ContentsEntry : Element
         }
 
         OnBaseline(_number, available.Width - number, baseline, canvas, page);
+        canvas.AddLink(0, 0, available.Width, measurement.Size.Height, _target);
         return true;
     }
 

@@ -69,9 +69,24 @@ internal static class PdfNavigation
                     uri = Text(Resolve(objects, action).GetProperty("/URI"));
                 }
 
-                var dest = annotation.TryGetProperty("/Dest", out var named) ? Text(named) : null;
+                string? dest = null;
+                int? destPage = null;
+                double? destTop = null;
+                if (annotation.TryGetProperty("/Dest", out var value) && Resolve(objects, value) is var destination)
+                {
+                    if (destination.ValueKind == JsonValueKind.Array)
+                    {
+                        destPage = pages.IndexOf(destination[0].GetString()!) + 1;
+                        destTop = destination[3].GetDouble();
+                    }
+                    else
+                    {
+                        dest = Text(destination);
+                    }
+                }
+
                 links.Add(new PdfLinkAnnotation(
-                    p + 1, rect[0].GetDouble(), rect[1].GetDouble(), rect[2].GetDouble(), rect[3].GetDouble(), uri, dest, annotation.Clone()));
+                    p + 1, rect[0].GetDouble(), rect[1].GetDouble(), rect[2].GetDouble(), rect[3].GetDouble(), uri, dest, annotation.Clone(), destPage, destTop));
             }
         }
 
