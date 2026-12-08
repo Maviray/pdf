@@ -1,6 +1,6 @@
 # Release 0.7.0: Kerning, ligatures and benchmarks
 
-**Status:** in progress, updated 2026-12-07.
+**Status:** released 2026-12-08 in [0.8.0](../0.8.0/README.md), tagged `v0.8.0`, not on its own, updated 2026-12-08.
 
 Release 0.7.0 starts phase P3 of the [design document](../../design/Maviray.Pdf-Design-Document.md). It benchmarks four scenarios against PDFsharp/MigraDoc, with a baseline and a guard on allocations, and kerns and ligates text, on by default. Work items are GitHub issues in the milestone [v0.7.0](https://github.com/Maviray/pdf/milestone/7).
 
@@ -14,12 +14,7 @@ Release 0.7.0 starts phase P3 of the [design document](../../design/Maviray.Pdf-
 | [#125](https://github.com/Maviray/pdf/issues/125) P3.5 | 0.7.0 gate | Merged, 2026-12-07, in [#130](https://github.com/Maviray/pdf/pull/130). Plan: [issue 125](plans/2026-12-06-issue-125-gate.md). Log: [issue 125](execution-logs/2026-12-06-issue-125-gate.md). Benchmarks after shaping: [benchmark run](../../qa/reports/2026-12-06-benchmark-run-after-shaping.md) |
 | [#131](https://github.com/Maviray/pdf/issues/131) | Bug: the PNG reader allocated a row before reading its data, found by #130's fuzz run | Merged, 2026-12-07, in [#132](https://github.com/Maviray/pdf/pull/132). Plan: [issue 131](plans/2026-12-07-issue-131-png-row-memory.md). Log: [issue 131](execution-logs/2026-12-07-issue-131-png-row-memory.md) |
 
-**The release waits,** at the maintainer's call of 2026-12-07: every work item is merged, and [0.8.0](../0.8.0/README.md) started first. Whether 0.7.0 ships alone, from `develop` at `2abf9af`, or with 0.8.0, is decided later.
-
-Before the release:
-
-- The [viewer check](../../qa/checklists/viewer-check.md) is run on every gate document, the shaping sampler among them.
-- `main` is an ancestor of `develop`, since 0.6.0's release and back-merge were merged with merge commits. Check it again at the cut: if it no longer holds, `main` is merged into `release/v0.7.0` with the strategy `ours`.
+**The release waited,** at the maintainer's call of 2026-12-07: every work item was merged, and [0.8.0](../0.8.0/README.md) started first. On 2026-12-08 the maintainer chose to ship 0.7.0's work with 0.8.0's, in one release made from `release/v0.8.0`, so 0.7.0 isn't published on its own. The viewer check, with the shaping sampler among its files, is 0.8.0's.
 
 ## Layout
 
