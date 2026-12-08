@@ -77,3 +77,4 @@ Issue [#137](https://github.com/Maviray/pdf/issues/137). Plan: [2026-12-08-issue
 
   | Run | Commit | Result |
   | --- | --- | --- |
+  | [48023921809](https://github.com/Maviray/pdf/actions/runs/48023921809) | `846b23d` | Build passed: 3,016 of 3,016, 389 of 389 without ICU, and the allocation guard within its ceilings: invoice 1,217,808 bytes, report 141,789,256, table 320,509,552, catalogue 617,875,520 |
