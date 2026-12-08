@@ -1,6 +1,7 @@
 using Maviray.Pdf.Elements;
 using Maviray.Pdf.Layout;
 using Maviray.Pdf.Tests.Drawing;
+using Maviray.Pdf.Text;
 using Maviray.Pdf.Writer;
 
 namespace Maviray.Pdf.Tests.Layout;
@@ -95,6 +96,53 @@ public sealed class PlacesPassTests
 
         Assert.Equal(4, probe.Draws.Count);
     }
+
+    // P3.8 review, Important 1: CO-04's values settle at the fourth pass while the heading's page still swings. Nothing
+    // lists places, so the heading doesn't hold the passes back, and the document generates as on 97106b9.
+    [Fact]
+    public void AHeadingNothingListsDoesntHoldPageInformationBack()
+    {
+        double[] first = [742, 35, 0, 0, 0];
+        double[] second = [0, 742, 742, 0, 0];
+        var content = new Column(
+            [new PageProbe("First", page => first[page.Count - 1]), Block(700), new HeadingElement(Block(10), "H", 1, null), Block(40), new PageProbe("Second", page => second[page.Count - 1])],
+            0);
+
+        var count = LayoutEngine.Generate([Set(content, usesPageInfo: true)], new RecordingCanvas());
+
+        Assert.Equal(3, count);
+    }
+
+    // A contents a page component composes lists places as one built with the set does: the second pass's entry pushes
+    // the heading to page 2 with the count unchanged, and a third pass lists it there.
+    [Fact]
+    public void AContentsAPageComponentComposesSettlesItsPlaces()
+    {
+        var probe = new SinkProbe("Probe");
+        var content = new Column([new PageComponent(_ => Contents()), Block(725), new HeadingElement(Block(10), "H", 1, null), Block(300), probe], 0);
+
+        LayoutEngine.Generate([Set(content, usesPageInfo: true)], new RecordingCanvas());
+
+        Assert.Equal(4, probe.Draws.Count);
+    }
+
+    [Fact]
+    public void WhatListsPlacesMarksItsPass()
+    {
+        var contents = new NavigationRecorder();
+        var pageNumberOf = new NavigationRecorder();
+        var pageNumber = new NavigationRecorder();
+        var space = new Size(495, 742);
+
+        _ = Contents().Measure(space, new PageContext(1, 1, isRenderPass: false, navigation: contents));
+        _ = Text(TextRunKind.PageNumberOf, "s").Measure(space, new PageContext(1, 1, isRenderPass: false, navigation: pageNumberOf));
+        _ = Text(TextRunKind.PageNumber, "").Measure(space, new PageContext(1, 1, isRenderPass: false, navigation: pageNumber));
+
+        Assert.Equal((true, true, false), (contents.ListsPlaces, pageNumberOf.ListsPlaces, pageNumber.ListsPlaces));
+    }
+
+    private static TextElement Text(TextRunKind kind, string text) =>
+        new([new TextRun(kind, text, new TextStyle())], new TextStyle(), new TextStyle(), TextAlignment.Left, Fonts);
 
     private static TableOfContentsElement Contents() => new(3, 12, 0, [.. Enumerable.Repeat(new TextStyle(), 6)], new TextStyle(), Fonts);
 

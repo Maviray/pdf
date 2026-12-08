@@ -55,8 +55,10 @@ internal static class LayoutEngine
             return rendered.Count;
         }
 
-        // A page component may compose a contents element or a PageNumberOf span, so page information settles places too.
-        // A document without sections or headings has none, so they settle at once (P3.8 plan, ruling 2).
+        // A page component may compose a contents element or a PageNumberOf span, so with page information the layout
+        // passes find places too. They compare them only when something lists them: a set built with it, or a pass that
+        // measured one, so a heading nothing lists doesn't hold the passes back (P3.8 plan, ruling 2; P3.8 review,
+        // Important 1).
         var tracksPlaces = usesPageInfo || listsPlaces;
         var cap = tracksPlaces ? MaxPageInfoPasses : MaxLayoutPasses;
         var ended = new List<PassEnd>(cap);
@@ -67,7 +69,8 @@ internal static class LayoutEngine
             var canvas = tracksPlaces ? new PlaceCanvas(navigation) : (ICanvas)NullCanvas.Instance;
             var end = RunPass(sets, canvas, given, isRenderPass: false, diagnostics: null, navigation);
             ended.Add(end);
-            if (end.Matches(given, usesPageInfo, tracksPlaces))
+            var comparesPlaces = listsPlaces || end.Navigation!.ListsPlaces || given?.Navigation?.ListsPlaces == true;
+            if (end.Matches(given, usesPageInfo, comparesPlaces))
             {
                 // Before the canvas opens, so a link to a name no section has writes nothing (LK-03).
                 ThrowIfUnresolved(end);
@@ -76,7 +79,7 @@ internal static class LayoutEngine
 
             if (pass == cap)
             {
-                throw Unsettled(ended, listsPlaces);
+                throw Unsettled(ended, comparesPlaces);
             }
 
             given = end;
@@ -160,14 +163,14 @@ internal static class LayoutEngine
     }
 
     /// <summary>
-    /// The error for passes that didn't settle (P2.15 plan, ruling 3; P2.16 plan, ruling 3; P3.8 plan, ruling 4). When a
-    /// set lists places, the places come first: a heading, then a section (TC-02); otherwise CO-04's values do. Each
-    /// names the first thing that changed between the last two passes.
+    /// The error for passes that didn't settle (P2.15 plan, ruling 3; P2.16 plan, ruling 3; P3.8 plan, ruling 4). When the
+    /// last two passes compared places, the places come first: a heading, then a section (TC-02); then, or otherwise
+    /// only, CO-04's values. Each names the first thing that changed between the last two passes.
     /// </summary>
-    private static LayoutException Unsettled(IReadOnlyList<PassEnd> ended, bool listsPlaces)
+    private static LayoutException Unsettled(IReadOnlyList<PassEnd> ended, bool comparesPlaces)
     {
-        var places = ended.All(end => end.Navigation is not null) ? NavigationRecorder.Changed([.. ended.Select(end => end.Navigation!)]) : null;
-        var reason = listsPlaces ? places ?? Counted(ended) : Counted(ended) ?? places;
+        var places = comparesPlaces && ended.All(end => end.Navigation is not null) ? NavigationRecorder.Changed([.. ended.Select(end => end.Navigation!)]) : null;
+        var reason = places ?? Counted(ended);
 
         // A pass that didn't settle changed something one of them names.
         return new LayoutException("Document", reason ?? throw new UnreachableException("The passes settled."), double.NaN, double.NaN);

@@ -122,9 +122,13 @@ internal sealed class TableOfContentsElement : Element
         return result;
     }
 
-    /// <summary>The entries for the places the page was given, made again when those change.</summary>
+    /// <summary>
+    /// The entries for the places the page was given, made again when those change. It marks the pass as listing places,
+    /// so the passes settle them, even when a page component composed the contents (P3.8 review, Important 1).
+    /// </summary>
     private ContentsEntry[] Entries(PageContext page)
     {
+        page.Navigation?.MarkListsPlaces();
         if (!ReferenceEquals(page.Known, _known))
         {
             _known = page.Known;

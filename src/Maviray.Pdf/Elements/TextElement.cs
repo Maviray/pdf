@@ -326,7 +326,13 @@ internal sealed class TextElement : Element
 
     private PreparedText Prepare(Size available, PageContext page)
     {
-        // A PageNumberOf span shows its own page for a name the pass before didn't place, so it depends on both (TC-02).
+        // A PageNumberOf span shows its own page for a name the pass before didn't place, so it depends on both (TC-02). It
+        // marks the pass as listing places, so the passes settle them (P3.8 review, Important 1).
+        if (_showsPageNumberOf)
+        {
+            page.Navigation?.MarkListsPlaces();
+        }
+
         var number = _showsPageNumber || _showsPageNumberOf ? page.PageNumber : 0;
         var total = _showsPageCount ? page.PageCount : 0;
         var known = _showsPageNumberOf ? page.Known : null;

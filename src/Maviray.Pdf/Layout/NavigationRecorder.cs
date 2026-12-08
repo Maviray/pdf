@@ -17,6 +17,13 @@ internal sealed class NavigationRecorder
     private HashSet<object>? _headings;
     private List<PlacedHeading>? _placed;
 
+    /// <summary>
+    /// Whether something in the pass lists places: a contents element, or a Text element with a <c>PageNumberOf</c> span
+    /// (TC-02). The passes compare places only then, so a heading nothing lists doesn't hold back page information's
+    /// passes (P3.8 review, Important 1).
+    /// </summary>
+    public bool ListsPlaces { get; private set; }
+
     /// <summary>Where each heading was first drawn, in the order of BK-01, by the layout passes that settle places.</summary>
     public IReadOnlyList<PlacedHeading> Headings => _placed is null ? [] : _placed;
 
@@ -33,6 +40,9 @@ internal sealed class NavigationRecorder
         _places ??= new OrderedDictionary<string, int>(StringComparer.Ordinal);
         return _places.TryAdd(name, page.PageNumber);
     }
+
+    /// <summary>Records that something in the pass lists places, as it is measured or drawn.</summary>
+    public void MarkListsPlaces() => ListsPlaces = true;
 
     /// <summary>The page section <paramref name="name"/> was first drawn on, or null if the pass didn't draw it.</summary>
     public int? PageOf(string name)
