@@ -1,0 +1,91 @@
+using Maviray.Pdf.Tests.Text.Hyphenation;
+using Maviray.Pdf.Tests.Validation;
+
+namespace Maviray.Pdf.Tests.Fluent;
+
+// Hyphenation in documents (spec HY-01, RG-01), read back through poppler, in Noto Sans at 30 pt on pages 260 pt wide
+// inside their margins, with the test patterns registered as en. "hyphenation hy" and its hyphen are 229.7 pt and
+// "hyphenation hyphen" 292.5, so the first line ends at hy-. The hyphen copies out as U+00AD (T-07).
+public sealed class HyphenationDocumentTests
+{
+    private const string Words = "hyphenation hyphenation hyphenation";
+    private const string FirstLine = "hyphenation hy\u00AD";
+
+    private static readonly FontRegistry Fonts = new FontRegistry().RegisterNotoSans();
+    private static readonly HyphenationRegistry English = new HyphenationRegistry().Register(TestHyphenationPatterns.English);
+
+    // PDFium reads the hyphen, U+00AD at a line's end, as its soft-hyphen marker U+FFFE, joining the lines, and Chrome's
+    // viewer leaves the marker out when it copies, so the copy holds each word whole.
+    [Fact]
+    public void TheMetadataLanguageHyphenates()
+    {
+        var path = Save(Sample("en", English, text => text.Span(Words)));
+        var lines = Lines(path);
+
+        Assert.Equal(FirstLine, lines[0]);
+        Assert.Equal(Words, Joined(lines));
+        var copied = Pdfium.Text(path, 1).Replace("\uFFFE", string.Empty, StringComparison.Ordinal);
+        Assert.Equal(Words, string.Join(' ', copied.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)));
+    }
+
+    [Fact]
+    public void ASpanLanguageOverridesTheDocuments()
+    {
+        var english = Lines(Save(Sample("de", English, text => text.Span(Words).Language("en")), "english"));
+        var german = Lines(Save(Sample("en", English, text => text.Span(Words).Language("de")), "german"));
+
+        Assert.Equal(FirstLine, english[0]);
+        Assert.DoesNotContain(german, line => line.EndsWith('\u00AD'));
+    }
+
+    [Fact]
+    public void HyphenateFalseKeepsAStylesWordsWhole()
+    {
+        var lines = Lines(Save(Sample("en", English, text => text.Span(Words).Hyphenate(false))));
+
+        Assert.DoesNotContain(lines, line => line.EndsWith('\u00AD'));
+        Assert.Equal(["hyphenation", "hyphenation", "hyphenation"], lines);
+    }
+
+    // On pages with room for one line, the first page ends at hy-, and the next starts with the rest of the word
+    // (Review Focus 1).
+    [Fact]
+    public void AHyphenatedLineEndsAPage()
+    {
+        var path = Save(Sample("en", English, text => text.Span(Words), height: 100));
+
+        var pages = Poppler.ExtractText(path).Split('\f');
+        Assert.Equal(FirstLine, pages[0].Trim('\r', '\n', ' '));
+        Assert.StartsWith("phenation", pages[1].Trim('\r', '\n', ' '), StringComparison.Ordinal);
+    }
+
+    // A document in de with only English patterns hyphenates nothing, and is the one it is with none (RG-01).
+    [Fact]
+    public void NoMatchingPatternsWriteTheSameBytes() =>
+        Assert.Equal(
+            Sample("de", new HyphenationRegistry(), text => text.Span(Words)).ToBytes(),
+            Sample("de", English, text => text.Span(Words)).ToBytes());
+
+    private static Document Sample(string language, HyphenationRegistry registry, Action<TextBuilder> compose, double height = 300) => Document.Create(document =>
+    {
+        document.Settings(settings => settings.Fonts(Fonts).Hyphenation(registry).Deterministic());
+        document.Metadata(metadata => metadata.Language(language));
+        document.Page(page =>
+        {
+            page.Size(300, height).Margin(20);
+            page.DefaultTextStyle(style => style.FontSize(30));
+            page.Content().Text(compose);
+        });
+    });
+
+    private static string Save(Document document, string suffix = "", [System.Runtime.CompilerServices.CallerMemberName] string name = "") =>
+        GeneratedFiles.Save(document.ToBytes(), name: name + suffix);
+
+    // pdftotext's lines in physical layout, which keeps a line that ends in a hyphen apart from the next, without the
+    // indent, spaces and carriage returns around them, and none empty.
+    private static List<string> Lines(string path) =>
+        [.. Poppler.ExtractText(path, physicalLayout: true).Split('\n', '\f').Select(line => line.Trim(' ', '\r')).Where(line => line.Length > 0)];
+
+    // The lines joined, a line that ends in the hyphen joined to the next without it.
+    private static string Joined(List<string> lines) => string.Join(' ', lines).Replace("\u00AD ", string.Empty, StringComparison.Ordinal);
+}
