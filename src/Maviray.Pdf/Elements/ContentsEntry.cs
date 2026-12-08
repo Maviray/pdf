@@ -30,6 +30,8 @@ internal sealed class ContentsEntry : Element
     private readonly TextStyle _style;
     private readonly TextStyle _inherited;
     private readonly FontRegistry _fonts;
+    private readonly HyphenationRegistry? _hyphenation;
+    private readonly string? _language;
     private readonly double _size;
     private readonly double _indent;
     private readonly TextElement _title;
@@ -47,7 +49,10 @@ internal sealed class ContentsEntry : Element
     /// <param name="inherited">The style where the contents stands, under the level's.</param>
     /// <param name="fonts">The registry its families are matched in.</param>
     /// <param name="indent">The contents' indent per level, in points.</param>
-    public ContentsEntry(int number, PlacedHeading heading, string pageLabel, TextStyle style, TextStyle inherited, FontRegistry fonts, double indent)
+    /// <param name="hyphenation">The registry the title's patterns are found in, if any, so it wraps as its heading does (HY-01).</param>
+    /// <param name="language">The document's language, for a title without one of its own (HY-01).</param>
+    public ContentsEntry(
+        int number, PlacedHeading heading, string pageLabel, TextStyle style, TextStyle inherited, FontRegistry fonts, double indent, HyphenationRegistry? hyphenation = null, string? language = null)
         : base("Entry " + number.ToString(CultureInfo.InvariantCulture))
     {
         ArgumentNullException.ThrowIfNull(heading);
@@ -59,6 +64,8 @@ internal sealed class ContentsEntry : Element
         _style = style;
         _inherited = inherited;
         _fonts = fonts;
+        _hyphenation = hyphenation;
+        _language = language;
         _size = ResolvedTextStyle.Resolve(new TextStyle(), style, inherited).Size;
         _indent = indent * (heading.Level - 1);
         _title = Part("Title", Text(heading.Title, new TextStyle(), orphans: 1, widows: 1));
@@ -182,5 +189,5 @@ internal sealed class ContentsEntry : Element
     }
 
     private TextElement Text(string text, TextStyle span, int orphans = 2, int widows = 2) =>
-        new([new TextRun(TextRunKind.Text, text, span)], _style, _inherited, TextAlignment.Left, _fonts, orphans, widows);
+        new([new TextRun(TextRunKind.Text, text, span)], _style, _inherited, TextAlignment.Left, _fonts, orphans, widows, _hyphenation, _language);
 }

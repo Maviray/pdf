@@ -59,6 +59,34 @@ public sealed class HyphenationDocumentTests
         Assert.StartsWith("phenation", pages[1].Trim('\r', '\n', ' '), StringComparison.Ordinal);
     }
 
+    // A contents title wraps as its heading does (plan ruling 9). On pages 360 pt wide inside their margins, the title has
+    // 360 less the number and four 15 pt pitches, about 283 pt: "hyphenation hy" and its hyphen fit, and "hyphenation
+    // hyphenation" doesn't.
+    [Fact]
+    public void AContentsTitleHyphenatesAsItsHeadingDoes()
+    {
+        var path = GeneratedFiles.Save(Document.Create(document =>
+        {
+            document.Settings(settings => settings.Fonts(Fonts).Hyphenation(English).Deterministic());
+            document.Metadata(metadata => metadata.Language("en"));
+            document.Page(page =>
+            {
+                page.Size(400, 400).Margin(20);
+                page.DefaultTextStyle(style => style.FontSize(30));
+                page.Content().Column(column =>
+                {
+                    column.Item().TableOfContents();
+                    column.Item().PageBreak();
+                    column.Item().Heading(Words, 1).Text(Words);
+                });
+            });
+        }).ToBytes());
+
+        var pages = Poppler.ExtractText(path, physicalLayout: true).Split('\f');
+        Assert.Contains(PageLines(pages[0]), line => line.EndsWith('\u00AD'));
+        Assert.Contains(PageLines(pages[1]), line => line.EndsWith('\u00AD'));
+    }
+
     // A document in de with only English patterns hyphenates nothing, and is the one it is with none (RG-01).
     [Fact]
     public void NoMatchingPatternsWriteTheSameBytes() =>
@@ -85,6 +113,10 @@ public sealed class HyphenationDocumentTests
     // indent, spaces and carriage returns around them, and none empty.
     private static List<string> Lines(string path) =>
         [.. Poppler.ExtractText(path, physicalLayout: true).Split('\n', '\f').Select(line => line.Trim(' ', '\r')).Where(line => line.Length > 0)];
+
+    // One page's lines, as Lines gives them.
+    private static List<string> PageLines(string page) =>
+        [.. page.Split('\n').Select(line => line.Trim(' ', '\r')).Where(line => line.Length > 0)];
 
     // The lines joined, a line that ends in the hyphen joined to the next without it.
     private static string Joined(List<string> lines) => string.Join(' ', lines).Replace("\u00AD ", string.Empty, StringComparison.Ordinal);
