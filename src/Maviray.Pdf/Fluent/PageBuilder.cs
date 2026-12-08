@@ -172,7 +172,7 @@ public sealed class PageBuilder
         var header = _header?.Build(context);
         var content = _content?.Build(context) ?? new Column([], 0);
         var footer = _footer?.Build(context);
-        return new PageSet(_width, _height, new Margins(_left, _top, _right, _bottom), _background?.ToRgb(), header, content, footer, needs.PageInfo);
+        return new PageSet(_width, _height, new Margins(_left, _top, _right, _bottom), _background?.ToRgb(), header, content, footer, needs.PageInfo, needs.Places);
     }
 
     private static ContainerSlot Once(ContainerSlot? slot, string name) => slot is null

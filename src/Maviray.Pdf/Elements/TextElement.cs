@@ -12,7 +12,8 @@ namespace Maviray.Pdf.Elements;
 /// A paragraph of styled spans (spec L-07), named <c>Text</c> in paths.
 /// <list type="bullet">
 /// <item><b>Preparing.</b> Each span's style is resolved (L-08) and its font matched (L-09), and the paragraph is
-/// prepared once, or again whenever a page number or page count it shows changes.</item>
+/// prepared once, or again whenever a page number or page count it shows changes, or, for a <c>PageNumberOf</c> span,
+/// the places it is shown from (TC-02).</item>
 /// <item><b>Filling.</b> What is left of the paragraph, from its cursor, at the available width, keeping the last
 /// finite fill and the fill at an infinite width, which a Row measures an Auto item at again and again.</item>
 /// <item><b>Measuring.</b> The lines from its cursor that fit the height: all of them is <see cref="Fit.Full"/>, some
@@ -36,6 +37,7 @@ internal sealed class TextElement : Element
     private readonly FontRegistry _fonts;
     private readonly bool _showsPageNumber;
     private readonly bool _showsPageCount;
+    private readonly bool _showsPageNumberOf;
     private readonly int _orphans;
     private readonly int _widows;
 
@@ -74,6 +76,7 @@ internal sealed class TextElement : Element
         _fonts = fonts;
         _showsPageNumber = _runs.Any(run => run.Kind == TextRunKind.PageNumber);
         _showsPageCount = _runs.Any(run => run.Kind == TextRunKind.PageCount);
+        _showsPageNumberOf = _runs.Any(run => run.Kind == TextRunKind.PageNumberOf);
     }
 
     public override bool ShowsPageCount => _showsPageCount;
@@ -144,10 +147,32 @@ internal sealed class TextElement : Element
         if (count > 0)
         {
             var last = layout.Lines[count - 1];
+            ReportPageNumbersOf(layout.Lines[0].Start, last.Start + last.Length, page);
             MoveCursor(last.Start + last.Length);
         }
 
         return count > 0 || layout.Lines.Count == 0;
+    }
+
+    /// <summary>
+    /// Reports each <c>PageNumberOf</c> span whose first character lies in the drawn range, from <paramref name="start"/>
+    /// to <paramref name="end"/>, as a link to its section, so a name no section has is found (LK-03; P3.8 plan, ruling 5).
+    /// </summary>
+    private void ReportPageNumbersOf(int start, int end, PageContext page)
+    {
+        if (!_showsPageNumberOf || page.Navigation is not { } navigation)
+        {
+            return;
+        }
+
+        var starts = _prepared!.Paragraph.SpanStarts;
+        for (var i = 0; i < _runs.Length; i++)
+        {
+            if (_runs[i].Kind == TextRunKind.PageNumberOf && starts[i] >= start && starts[i] < end)
+            {
+                navigation.Linked(_runs[i].Text, this, page);
+            }
+        }
     }
 
     public override void Reset()
@@ -225,6 +250,12 @@ internal sealed class TextElement : Element
         return (count, new Size(width, height));
     }
 
+    /// <summary>
+    /// The lines the element has from its cursor at <paramref name="available"/>'s width, prepared for the page, which a
+    /// contents entry reads its title's last line and its number's baseline from (P3.8 plan, ruling 6).
+    /// </summary>
+    internal TextLayout LayoutAt(Size available, PageContext page) => Layout(available, page);
+
     /// <summary>What is left of the paragraph, from the cursor, filled at the available width and prepared for the page's numbers.</summary>
     private TextLayout Layout(Size available, PageContext page)
     {
@@ -295,9 +326,17 @@ internal sealed class TextElement : Element
 
     private PreparedText Prepare(Size available, PageContext page)
     {
-        var number = _showsPageNumber ? page.PageNumber : 0;
+        // A PageNumberOf span shows its own page for a name the pass before didn't place, so it depends on both (TC-02). It
+        // marks the pass as listing places, so the passes settle them (P3.8 review, Important 1).
+        if (_showsPageNumberOf)
+        {
+            page.Navigation?.MarkListsPlaces();
+        }
+
+        var number = _showsPageNumber || _showsPageNumberOf ? page.PageNumber : 0;
         var total = _showsPageCount ? page.PageCount : 0;
-        if (_prepared is { } prepared && prepared.Number == number && prepared.Total == total)
+        var known = _showsPageNumberOf ? page.Known : null;
+        if (_prepared is { } prepared && prepared.Number == number && prepared.Total == total && prepared.Known == known)
         {
             return prepared;
         }
@@ -328,6 +367,7 @@ internal sealed class TextElement : Element
             {
                 TextRunKind.PageNumber => page.PageNumber.ToString(CultureInfo.InvariantCulture),
                 TextRunKind.PageCount => page.PageCount.ToString(CultureInfo.InvariantCulture),
+                TextRunKind.PageNumberOf => (page.Known?.PageOf(run.Text) ?? page.PageNumber).ToString(CultureInfo.InvariantCulture),
                 _ => run.Text,
             };
             var spanStyle = new SpanStyle(fonts[0], style.Size, style.LineHeight, style.LetterSpacing * style.Size, style.Underline, style.Strikethrough, fonts[1..], style.Kerning, style.Ligatures, run.Link is not null);
@@ -335,7 +375,7 @@ internal sealed class TextElement : Element
             colors[i] = style.Color.ToRgb();
         }
 
-        _prepared = new PreparedText(PreparedParagraph.Prepare(new Paragraph(spans, _alignment)), colors, substitutions, number, total);
+        _prepared = new PreparedText(PreparedParagraph.Prepare(new Paragraph(spans, _alignment)), colors, substitutions, number, total, known);
         _finite = null;
         _infinite = null;
         return _prepared;

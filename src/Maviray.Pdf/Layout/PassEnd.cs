@@ -3,8 +3,8 @@ namespace Maviray.Pdf.Layout;
 /// <summary>
 /// What a pass ended with (spec CO-04): the page count, the page each page set ended on, in order, and each page's
 /// tallies. The next layout pass is given it, and the passes have settled when one ends with what it was given (P2.15
-/// plan, ruling 3; P2.16 plan, ruling 3). It also keeps what the pass learned of the document's sections, which
-/// <see cref="Matches"/> doesn't compare (P3.6 plan, ruling 9).
+/// plan, ruling 3; P2.16 plan, ruling 3). It also keeps what the pass learned of the document's sections and headings,
+/// which <see cref="Matches"/> compares when the passes settle places (P3.6 plan, ruling 9; P3.8 plan, ruling 2).
 /// </summary>
 internal sealed record PassEnd(int Count, IReadOnlyList<int> SetEnds, IReadOnlyList<IReadOnlyDictionary<string, decimal>> Tallies, NavigationRecorder? Navigation = null)
 {
@@ -18,11 +18,17 @@ internal sealed record PassEnd(int Count, IReadOnlyList<int> SetEnds, IReadOnlyL
         pageNumber >= 1 && pageNumber <= Tallies.Count ? Tallies[pageNumber - 1] : NoTallies;
 
     /// <summary>
-    /// Whether this pass ended as <paramref name="given"/> did: its count, and with page information, its sets' ends and
-    /// every page's tallies.
+    /// Whether this pass ended as <paramref name="given"/> did: its count; with page information, its sets' ends and every
+    /// page's tallies; and when <paramref name="tracksPlaces"/>, its sections' and headings' places (TC-02).
     /// </summary>
-    public bool Matches(PassEnd? given, bool usesPageInfo) =>
-        given is not null && Count == given.Count && (!usesPageInfo || (SetEnds.SequenceEqual(given.SetEnds) && SameTallies(given)));
+    public bool Matches(PassEnd? given, bool usesPageInfo, bool tracksPlaces) =>
+        given is not null
+        && Count == given.Count
+        && (!usesPageInfo || (SetEnds.SequenceEqual(given.SetEnds) && SameTallies(given)))
+        && (!tracksPlaces || SamePlaces(given));
+
+    private bool SamePlaces(PassEnd other) =>
+        Navigation is null || other.Navigation is null ? Navigation == other.Navigation : Navigation.SamePlaces(other.Navigation);
 
     private bool SameTallies(PassEnd other) =>
         Tallies.Count == other.Tallies.Count && Tallies.Zip(other.Tallies).All(pages => PageTallies.SameSums(pages.First, pages.Second));

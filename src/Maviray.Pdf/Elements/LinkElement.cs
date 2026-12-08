@@ -47,7 +47,7 @@ internal sealed class LinkElement : Element
             page.Navigation?.Linked(section.Name, this, page);
         }
 
-        if (canvas is NullCanvas)
+        if (canvas is NullCanvas or PlaceCanvas)
         {
             return _child.Draw(available, canvas, page);
         }

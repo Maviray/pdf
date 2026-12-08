@@ -523,6 +523,35 @@ public static class ContainerExtensions
         compose(new TextBuilder(Wrap(container, new TextNode())));
     }
 
+    /// <summary>
+    /// A contents page (spec TC-01), with the default settings: an entry for each heading of the document down to level
+    /// 3, as <see cref="TableOfContents(IContainer, Action{TableOfContentsBuilder})"/> lists them.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    public static void TableOfContents(this IContainer container) => TableOfContents(container, _ => { });
+
+    /// <summary>
+    /// A contents page (spec TC-01): an entry for each heading of the document down to its depth, in the order the
+    /// headings are first drawn, including those drawn before it. Each entry is the heading's title, indented by its
+    /// level, a dot leader, and the number of the heading's page, flush with the right edge; a long title wraps, and the
+    /// leader and the number follow its last line. The dots are set at a fixed pitch from the right edge, so those of
+    /// entries in the same style line up. Each entry is a link to its heading, and is never split across pages: the
+    /// contents splits between entries. The entries are text in the style where the contents stands, with each level's
+    /// style on top, and raise diagnostics as text does. A document with a contents page runs layout passes to find its
+    /// headings; with none, the contents takes no space and draws nothing.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="configure">Sets the depth, the indent, the spacing and the levels' styles, at this call.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="configure"/> is null.</exception>
+    public static void TableOfContents(this IContainer container, Action<TableOfContentsBuilder> configure)
+    {
+        var slot = ContainerSlot.Of(container);
+        ArgumentNullException.ThrowIfNull(configure);
+        var builder = new TableOfContentsBuilder();
+        configure(builder);
+        slot.Set(builder.Build());
+    }
+
     /// <summary>Ends the page here; what follows starts on the next page.</summary>
     /// <param name="container">The container to fill.</param>
     public static void PageBreak(this IContainer container) => ContainerSlot.Of(container).Set(new PageBreakNode());

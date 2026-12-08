@@ -4,9 +4,10 @@ namespace Maviray.Pdf.Tests.Validation;
 
 /// <summary>
 /// A link annotation read back from a PDF (spec LK-04): its page from 1, its <c>/Rect</c>, its <c>URI</c> action's
-/// address or its <c>/Dest</c> name, and its whole dictionary as qpdf's JSON gives it.
+/// address or its <c>/Dest</c>, and its whole dictionary as qpdf's JSON gives it. A named <c>/Dest</c> is its name; an
+/// explicit one, <c>[page /XYZ null top null]</c>, is its page from 1 and its top.
 /// </summary>
-internal sealed record PdfLinkAnnotation(int Page, double Left, double Bottom, double Right, double Top, string? Uri, string? Dest, JsonElement Dictionary)
+internal sealed record PdfLinkAnnotation(int Page, double Left, double Bottom, double Right, double Top, string? Uri, string? Dest, JsonElement Dictionary, int? DestPage = null, double? DestTop = null)
 {
     /// <summary>
     /// Whether the area covers <paramref name="word"/>, on a page <paramref name="pageHeight"/> points tall: its left and

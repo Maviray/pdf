@@ -50,7 +50,7 @@ internal sealed class SectionElement : Element
         if (Measure(available, page).Fit == Fit.None
             || ((_child is HeadingElement heading ? heading.Child : _child) is ShowWhen condition && condition.Hides(page))
             || page.Navigation?.Place(_name, this, page) != true
-            || canvas is NullCanvas)
+            || canvas is NullCanvas or PlaceCanvas)
         {
             return _child.Draw(available, canvas, page);
         }

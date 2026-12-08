@@ -19,6 +19,7 @@ internal sealed class PdfDocumentWriter : IDisposable
     private readonly PdfArray _kids = [];
     private readonly List<(string Name, PdfReference Page, double Top)> _destinations = [];
     private readonly List<PdfHeading> _headings = [];
+    private readonly Dictionary<int, PdfReference> _reservedPages = [];
     private PdfPageWriter? _openPage;
     private bool _closed;
 
@@ -152,7 +153,18 @@ internal sealed class PdfDocumentWriter : IDisposable
             dictionary.Set(new PdfName("Annots"), annotations);
         }
 
-        var pageReference = _file.Write(dictionary);
+        // A page a link reserved is written under its reserved number (P3.8 plan, ruling 8).
+        PdfReference pageReference;
+        if (_reservedPages.Remove(_kids.Count + 1, out var reserved))
+        {
+            _file.Write(reserved, dictionary);
+            pageReference = reserved;
+        }
+        else
+        {
+            pageReference = _file.Write(dictionary);
+        }
+
         _kids.Add(pageReference);
         foreach (var (name, top) in page.Destinations)
         {
@@ -251,9 +263,33 @@ internal sealed class PdfDocumentWriter : IDisposable
         _closed = true;
     }
 
+    /// <summary>
+    /// The reference of page <paramref name="pageNumber"/>, counted from 1 (spec LK-04; P3.8 plan, ruling 8): a written
+    /// page's own, or one reserved for a page not written yet, which <see cref="EndPage"/> writes that page under. Only a
+    /// link to a place reserves one, so a document without such a link keeps its object numbers (RG-01).
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="pageNumber"/> is less than 1.</exception>
+    internal PdfReference PageReference(int pageNumber)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(pageNumber, 1);
+        if (pageNumber <= _kids.Count)
+        {
+            return (PdfReference)_kids[pageNumber - 1];
+        }
+
+        if (!_reservedPages.TryGetValue(pageNumber, out var reference))
+        {
+            reference = _file.Reserve();
+            _reservedPages.Add(pageNumber, reference);
+        }
+
+        return reference;
+    }
+
     // A link annotation (spec LK-04; P3.6 plan, ruling 8): no border, the print flag PDF/A needs, and a URI action for a
-    // web address or the section's name as a named destination.
-    private static PdfDictionary LinkAnnotation(double left, double bottom, double right, double top, LinkTarget target)
+    // web address, the section's name as a named destination, or a place as an explicit destination at its top, keeping
+    // the viewer's left edge and zoom.
+    private PdfDictionary LinkAnnotation(double left, double bottom, double right, double top, LinkTarget target)
     {
         var annotation = new PdfDictionary()
             .Set(PdfName.Type, new PdfName("Annot"))
@@ -267,6 +303,9 @@ internal sealed class PdfDocumentWriter : IDisposable
                 .Set(new PdfName("S"), new PdfName("URI"))
                 .Set(new PdfName("URI"), new PdfString(Encoding.ASCII.GetBytes(address.Address)))),
             SectionTarget section => annotation.Set(new PdfName("Dest"), PdfString.FromText(section.Name)),
+            PlaceTarget place => annotation.Set(
+                new PdfName("Dest"),
+                new PdfArray(PageReference(place.Page), new PdfName("XYZ"), PdfNull.Instance, new PdfReal(place.Top), PdfNull.Instance)),
             _ => throw new ArgumentException($"A link to {target.GetType().Name} can't be written.", nameof(target)),
         };
     }

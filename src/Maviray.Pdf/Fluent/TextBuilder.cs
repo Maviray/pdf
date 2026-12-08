@@ -5,8 +5,8 @@ using Maviray.Pdf.Text;
 namespace Maviray.Pdf;
 
 /// <summary>
-/// Builds a paragraph of spans: text, the page number and the page count, how its lines are aligned, and how many of
-/// them it keeps on each side of a page break.
+/// Builds a paragraph of spans: text, the page number, the page count and a section's page, how its lines are aligned,
+/// and how many of them it keeps on each side of a page break.
 /// </summary>
 public sealed class TextBuilder
 {
@@ -28,6 +28,20 @@ public sealed class TextBuilder
 
     /// <summary>A span that shows the document's page count.</summary>
     public TextSpanBuilder PageCount() => _node.Add(TextRunKind.PageCount, "");
+
+    /// <summary>
+    /// A span that shows the number of the page the section <paramref name="name"/> is on: where its child is first drawn.
+    /// The document runs layout passes to find it; a name no drawn section has makes generating the document throw
+    /// <see cref="LayoutException"/>. Chain <see cref="TextSpanBuilder.Link"/> to make the number a link to the section.
+    /// </summary>
+    /// <param name="name">The section's name, by <see cref="ContainerExtensions.Section"/>'s rule.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="name"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="name"/> breaks the rule for a section's name.</exception>
+    public TextSpanBuilder PageNumberOf(string name)
+    {
+        SectionName.Check(name, nameof(name));
+        return _node.Add(TextRunKind.PageNumberOf, name);
+    }
 
     /// <summary>Lines start at the left edge, the default.</summary>
     public TextBuilder AlignLeft() => Align(TextAlignment.Left);
