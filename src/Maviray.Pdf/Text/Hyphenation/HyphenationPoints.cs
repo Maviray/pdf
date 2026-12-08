@@ -18,8 +18,15 @@ internal static class HyphenationPoints
     /// <param name="spans">Its spans, whose styles give their patterns.</param>
     /// <param name="spanStarts">Where each span starts in <paramref name="text"/>, then the text's length.</param>
     /// <param name="clusterStarts">Whether a grapheme cluster starts at each UTF-16 index.</param>
-    /// <param name="insideLigature">Whether one ligature draws the letters on both sides of a UTF-16 index.</param>
-    public static List<int>? Find(string text, IReadOnlyList<TextSpan> spans, IReadOnlyList<int> spanStarts, IReadOnlyList<bool> clusterStarts, Func<int, bool> insideLigature)
+    /// <param name="codePointAt">The code point that starts at each UTF-16 index.</param>
+    /// <param name="ligatureContinuing">Each ligature's code points after its first cluster, as [first, end), in order.</param>
+    public static List<int>? Find(
+        string text,
+        IReadOnlyList<TextSpan> spans,
+        IReadOnlyList<int> spanStarts,
+        ReadOnlySpan<bool> clusterStarts,
+        ReadOnlySpan<int> codePointAt,
+        ReadOnlySpan<(int First, int End)> ligatureContinuing)
     {
         List<int>? points = null;
         for (var s = 0; s < spans.Count; s++)
@@ -59,7 +66,7 @@ internal static class HyphenationPoints
                 foreach (var point in patterns.Points(lowered))
                 {
                     var index = start + point;
-                    if (clusterStarts[index] && !insideLigature(index))
+                    if (clusterStarts[index] && !InsideLigature(ligatureContinuing, codePointAt[index]))
                     {
                         (points ??= []).Add(index);
                     }
@@ -68,6 +75,30 @@ internal static class HyphenationPoints
         }
 
         return points;
+    }
+
+    // Whether one ligature draws the code points on both sides of a code point's start (KL-02).
+    private static bool InsideLigature(ReadOnlySpan<(int First, int End)> continuing, int codePoint)
+    {
+        int low = 0, high = continuing.Length - 1;
+        while (low <= high)
+        {
+            var middle = (low + high) / 2;
+            if (codePoint < continuing[middle].First)
+            {
+                high = middle - 1;
+            }
+            else if (codePoint >= continuing[middle].End)
+            {
+                low = middle + 1;
+            }
+            else
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     // Whether the code point at a UTF-16 index, read no further than end, is a letter; and its UTF-16 length.

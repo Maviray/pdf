@@ -159,7 +159,7 @@ internal sealed class PreparedParagraph
 
         // HY-01: the patterns' points are found once ligatures have formed, so that none falls inside one, and each is a
         // break opportunity where a line that ends draws its span's hyphen (P3.11 plan, ruling 7).
-        if (HyphenationPoints.Find(text, spans, spanStarts, arrays.ClusterStarts, index => InsideLigature(arrays, index)) is { } points)
+        if (HyphenationPoints.Find(text, spans, spanStarts, arrays.ClusterStarts, arrays.CodePointAt, arrays.LigatureContinuing) is { } points)
         {
             var hyphenPoints = new bool[text.Length + 1];
             foreach (var point in points)
@@ -395,32 +395,6 @@ internal sealed class PreparedParagraph
         end > start && end < ClusterCount
         && (_clusterKinds[end - 1] == ClusterKind.SoftHyphen || (_hyphenBefore.Length > 0 && _hyphenBefore[end]))
         && _lastDrawnBefore[end] >= start;
-
-    // HY-01: whether one ligature draws the code points on both sides of a UTF-16 index (KL-02).
-    private static bool InsideLigature(Arrays arrays, int index)
-    {
-        var codePoint = arrays.CodePointAt[index];
-        var continuing = arrays.LigatureContinuing;
-        int low = 0, high = continuing.Length - 1;
-        while (low <= high)
-        {
-            var middle = (low + high) / 2;
-            if (codePoint < continuing[middle].First)
-            {
-                high = middle - 1;
-            }
-            else if (codePoint >= continuing[middle].End)
-            {
-                low = middle + 1;
-            }
-            else
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
 
     private int SpanOfCluster(int cluster) => _codePointSpans[_clusterFirst[cluster]];
 
