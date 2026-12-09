@@ -1,6 +1,6 @@
 # Release 0.9.0: Hyphenation, paragraphs and spans
 
-**Status:** in progress, updated 2026-12-08.
+**Status:** in progress, updated 2026-12-09.
 
 Release 0.9.0 is the third part of phase P3 of the [design document](../../design/Maviray.Pdf-Design-Document.md). It hyphenates text in German, English, Russian and Turkish, with the patterns in a package of their own. It gives one text spaced and indented paragraphs, a line limit with an ellipsis, and elements set in its lines. It gives spans superscript and subscript, a background, and styled underlines and strikethroughs. Work items are GitHub issues in the milestone v0.9.0.
 
@@ -13,6 +13,7 @@ Release 0.9.0 is the third part of phase P3 of the [design document](../../desig
 | [#154](https://github.com/Maviray/pdf/issues/154) P3.14 | Paragraph features | Not started |
 | [#155](https://github.com/Maviray/pdf/issues/155) P3.15 | Inline elements | Not started |
 | [#156](https://github.com/Maviray/pdf/issues/156) P3.16 | 0.9.0 gate | Not started |
+| [#159](https://github.com/Maviray/pdf/issues/159) bug | CI's validator install, while Ubuntu's snapshot archive answers with errors | In review, 2026-12-09. The archive failed #158's CI-record run three times, before any test ran. The install now retries each download and each apt command, and skips the indexes it doesn't read |
 
 ## Layout
 
