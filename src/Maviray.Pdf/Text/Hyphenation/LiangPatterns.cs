@@ -37,9 +37,11 @@ internal sealed class LiangPatterns
             }
         }
 
+        // An exception is lowercased by the patterns' language, as TeX lowercases it, so it matches the lowercased word
+        // (P3.11 review). Lowercasing keeps each code point's UTF-16 length, so the points stay between the same letters.
         foreach (var exception in file.Exceptions)
         {
-            var word = exception.Replace("-", string.Empty, StringComparison.Ordinal);
+            var word = HyphenationCase.Lower(exception.Replace("-", string.Empty, StringComparison.Ordinal), language);
             var points = new List<int>();
             for (int i = 0, letters = 0; i < exception.Length; i++)
             {
