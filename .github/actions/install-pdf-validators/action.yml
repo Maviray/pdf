@@ -27,6 +27,14 @@ runs:
         Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
         Check-Valid-Until: no
         EOF
+        # The archive sometimes answers 5xx, or 404 for a file it holds, for a while. So apt tries each download five more
+        # times, and fetches only the indexes the install reads: not the translations, nor command-not-found's, which the
+        # runner's image turns on.
+        sudo tee /etc/apt/apt.conf.d/99snapshot-downloads > /dev/null <<EOF
+        Acquire::Retries "5";
+        Acquire::Languages "none";
+        Acquire::IndexTargets::deb::CNF::DefaultEnabled "false";
+        EOF
         echo "MAVIRAY_PDF_UBUNTU_SNAPSHOT=$SNAPSHOT" >> "$GITHUB_ENV"
 
     - name: Install and print the versions
@@ -35,8 +43,18 @@ runs:
         PYPDFIUM2: 5.15.2
         PYPDFIUM2_SHA256: dc31aea5b0fb9fefc9b537a65f4113980b2c40798445736a7e6565bc85161e37
       run: |
-        sudo apt-get update
-        sudo apt-get install -y --no-install-recommends qpdf poppler-utils python3-fonttools python3-pil python3-pip
+        # A command that still fails after apt's retries runs again, up to five times in all, waiting 30 s longer each time.
+        # An index the update can't fetch fails it, rather than leaving its suite out. An install that runs again downloads
+        # only the packages it doesn't have yet.
+        again() {
+          for attempt in 1 2 3 4 5; do
+            if "$@"; then return 0; fi
+            if [ "$attempt" = 5 ]; then return 1; fi
+            sleep $((30 * attempt))
+          done
+        }
+        again sudo apt-get update --error-on=any
+        again sudo apt-get install -y --no-install-recommends qpdf poppler-utils python3-fonttools python3-pil python3-pip
         echo "pypdfium2==$PYPDFIUM2 --hash=sha256:$PYPDFIUM2_SHA256" > "$RUNNER_TEMP/pypdfium2.txt"
         sudo python3 -m pip install --break-system-packages --no-deps --only-binary=:all: --require-hashes -r "$RUNNER_TEMP/pypdfium2.txt"
         qpdf --version
