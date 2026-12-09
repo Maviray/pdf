@@ -92,3 +92,17 @@ Issue [#151](https://github.com/Maviray/pdf/issues/151). Plan: [2026-12-08-issue
   | Run | Commit | Result |
   | --- | --- | --- |
   | [48112260564](https://github.com/Maviray/pdf/actions/runs/48112260564) | `9379573` | Build passed: 3,082 of 3,082, 438 of 438 without ICU, and the allocation guard within its ceilings: invoice 1,224,384 bytes, report 141,981,048, table 322,443,424, catalogue 617,928,080 |
+  | [48113343748](https://github.com/Maviray/pdf/actions/runs/48113343748) | `422d33a` | Build passed, on the CI record: 3,082 of 3,082, 438 of 438 without ICU, and the allocation guard within its ceilings: invoice 1,224,384 bytes, report 141,986,712, table 322,658,464, catalogue 617,936,336. Merged on 2026-12-09 as `f90ab82`, whose tree is `422d33a`'s |
+
+## 2026-12-09, the minors
+
+- **The request:** after merging #157, the maintainer asked for the review's six minors to be fixed in a follow-up pull request. The branch is `fix/151-review-minors`, cut from `develop` at `f90ab82`.
+- **The fixes** (`c10b360`, `9c668d2`, `fa90663`, `10a4789`, `d146264`). Each new test failed on the old code, then passed:
+  - **Exceptions are lowercased** by the patterns' language, as TeX lowercases them, so `\hyphenation{Ta-ble}` matches `table`. `AnExceptionIsLowercased` failed in both its halves: in English, `Ta-ble` gave `table` no points, and in Turkish, `I-rak` gave `ırak` none.
+  - **A string that starts with U+FEFF** reads as a stream does: `FromTex(string)` skips the byte order mark. `AByteOrderMarkIsSkipped` failed with the error that the mark stands outside the file's blocks.
+  - **A minimum below 1 counts as 1,** as in TeX, so no exception puts a point before a word's first letter or after its last. `AMinimumBelowOneIsOne` failed with minimums of 0 and 0.
+  - **A soft hyphen leaves to the author the run between the break opportunities around it,** as the plan's ruling 8 says, not only the letters next to it. The opportunity after the soft hyphen is its own, so it doesn't bound the run. The check reads the breaks the paragraph found before adding points. `ASoftHyphenDecidesUpToTheBreaksAroundIt` failed for `hyphenation'ab` and `hyphenation1`, each followed by a soft hyphen and `cd`: both split `hyphenation`.
+  - **The concurrency test starts both documents together.** Each runs on a thread of its own, and a `Barrier(2)` releases both at once, as `FontLayoutTests.ThreadsReadingTheLayoutTogetherShareIt` does. It passed at once: the fix is the test's, and no code changed under it.
+  - **`MetadataBuilder.Language`'s doc** says the tag is also the language of text whose style sets none, so it decides that text's hyphenation.
+- **The suite:** 3,061 of 3,061 in Release, and the text tests with globalization invariant 443 of 443. The ten gate files and the navigation sampler keep their hashes.
+- **The records:** this section, #157's CI-record run in the table above, and the release index's row for #151.
