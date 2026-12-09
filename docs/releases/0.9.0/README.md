@@ -13,7 +13,7 @@ Release 0.9.0 is the third part of phase P3 of the [design document](../../desig
 | [#154](https://github.com/Maviray/pdf/issues/154) P3.14 | Paragraph features | Not started |
 | [#155](https://github.com/Maviray/pdf/issues/155) P3.15 | Inline elements | Not started |
 | [#156](https://github.com/Maviray/pdf/issues/156) P3.16 | 0.9.0 gate | Not started |
-| [#159](https://github.com/Maviray/pdf/issues/159) bug | CI's validator install, while Ubuntu's snapshot archive answers with errors | In review, 2026-12-09. The archive failed #158's CI-record run three times, before any test ran. The install now retries each download and each apt command, and skips the indexes it doesn't read |
+| [#159](https://github.com/Maviray/pdf/issues/159) bug | CI's validator install, while Ubuntu's snapshot archive answers with errors | In review, 2026-12-09. The archive failed #158's CI-record run three times, before any test ran. The install now retries each download and each apt command, and skips the indexes it doesn't read. To fit the retries, the build's time limit rises from 15 minutes to 30, and the publishing's from 20 to 35 |
 
 ## Layout
 
