@@ -39,6 +39,8 @@ internal sealed class TextElement : Element
     private readonly bool _showsPageNumberOf;
     private readonly int _orphans;
     private readonly int _widows;
+    private readonly HyphenationRegistry? _hyphenation;
+    private readonly string? _language;
 
     private PreparedText? _prepared;
     private TextLayout? _finite;
@@ -57,7 +59,9 @@ internal sealed class TextElement : Element
     /// <param name="fonts">The registry its families are matched in.</param>
     /// <param name="orphans">The fewest lines it leaves at the foot of a page when it splits there, at least 1 (TX-03).</param>
     /// <param name="widows">The fewest lines it carries to the head of the next page, at least 1 (TX-03).</param>
-    public TextElement(IReadOnlyList<TextRun> runs, TextStyle style, TextStyle inherited, TextAlignment alignment, FontRegistry fonts, int orphans = 2, int widows = 2)
+    /// <param name="hyphenation">The registry its spans' hyphenation patterns come from, or null for none (HY-01).</param>
+    /// <param name="language">The document's language, which a span without one of its own is in, or null (HY-01).</param>
+    public TextElement(IReadOnlyList<TextRun> runs, TextStyle style, TextStyle inherited, TextAlignment alignment, FontRegistry fonts, int orphans = 2, int widows = 2, HyphenationRegistry? hyphenation = null, string? language = null)
         : base("Text")
     {
         ArgumentNullException.ThrowIfNull(runs);
@@ -68,6 +72,8 @@ internal sealed class TextElement : Element
         ArgumentOutOfRangeException.ThrowIfLessThan(widows, 1);
         _orphans = orphans;
         _widows = widows;
+        _hyphenation = hyphenation;
+        _language = language;
         _runs = [.. runs];
         _style = style;
         _inherited = inherited;
@@ -371,7 +377,10 @@ internal sealed class TextElement : Element
                 TextRunKind.PageNumberOf => page.Known?.PageOf(run.Text) is { } placed ? page.Known.LabelOf(placed).ToString() : page.Label.ToString(),
                 _ => run.Text,
             };
-            var spanStyle = new SpanStyle(fonts[0], style.Size, style.LineHeight, style.LetterSpacing * style.Size, style.Underline, style.Strikethrough, fonts[1..], style.Kerning, style.Ligatures, run.Link is not null);
+            // HY-01: the patterns of the span's language, else the document's, unless the span says Hyphenate(false).
+            var language = style.Language ?? _language;
+            var patterns = style.Hyphenate && language is not null ? _hyphenation?.Find(language)?.Table : null;
+            var spanStyle = new SpanStyle(fonts[0], style.Size, style.LineHeight, style.LetterSpacing * style.Size, style.Underline, style.Strikethrough, fonts[1..], style.Kerning, style.Ligatures, run.Link is not null, patterns);
             spans.Add(new TextSpan(text, spanStyle));
             colors[i] = style.Color.ToRgb();
         }

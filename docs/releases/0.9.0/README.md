@@ -2,11 +2,17 @@
 
 **Status:** in progress, updated 2026-12-08.
 
-Release 0.9.0 is the third part of phase P3 of the [design document](../../design/Maviray.Pdf-Design-Document.md). It hyphenates text in German, English, Russian and Turkish, with the patterns in a package of their own. It gives one text spaced and indented paragraphs, a line limit with an ellipsis, and elements set in its lines. It gives spans superscript and subscript, a background, and styled underlines and strikethroughs. Work items are GitHub issues in the milestone v0.9.0, created once the spec is approved.
+Release 0.9.0 is the third part of phase P3 of the [design document](../../design/Maviray.Pdf-Design-Document.md). It hyphenates text in German, English, Russian and Turkish, with the patterns in a package of their own. It gives one text spaced and indented paragraphs, a line limit with an ellipsis, and elements set in its lines. It gives spans superscript and subscript, a background, and styled underlines and strikethroughs. Work items are GitHub issues in the milestone v0.9.0.
 
 | Work item | Scope | Status |
 | --- | --- | --- |
-| P3 hyphenation, paragraphs and spans spec | Design of 0.9.0 and its six work items | In review, 2026-12-08, in [#150](https://github.com/Maviray/pdf/pull/150), whose CI run [48092379633](https://github.com/Maviray/pdf/actions/runs/48092379633) passed. Design: [P3 Hyphenation, paragraphs and spans](specs/2026-12-08-p3-hyphenation-paragraphs-spans-design.md) |
+| P3 hyphenation, paragraphs and spans spec | Design of 0.9.0 and its six work items | Approved, 2026-12-08, in [#150](https://github.com/Maviray/pdf/pull/150), merged as `d1057e3`. Its CI run [48092379633](https://github.com/Maviray/pdf/actions/runs/48092379633) passed, and the run on its CI record, [48093847769](https://github.com/Maviray/pdf/actions/runs/48093847769), on `d90e573`, passed too. Design: [P3 Hyphenation, paragraphs and spans](specs/2026-12-08-p3-hyphenation-paragraphs-spans-design.md) |
+| [#151](https://github.com/Maviray/pdf/issues/151) P3.11 | Hyphenation | In review, 2026-12-08, in [#157](https://github.com/Maviray/pdf/pull/157). Plan: [issue 151](plans/2026-12-08-issue-151-hyphenation.md). Log: [issue 151](execution-logs/2026-12-08-issue-151-hyphenation.md) |
+| [#152](https://github.com/Maviray/pdf/issues/152) P3.12 | The hyphenation patterns package | Not started |
+| [#153](https://github.com/Maviray/pdf/issues/153) P3.13 | Span features | Not started |
+| [#154](https://github.com/Maviray/pdf/issues/154) P3.14 | Paragraph features | Not started |
+| [#155](https://github.com/Maviray/pdf/issues/155) P3.15 | Inline elements | Not started |
+| [#156](https://github.com/Maviray/pdf/issues/156) P3.16 | 0.9.0 gate | Not started |
 
 ## Layout
 

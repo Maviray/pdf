@@ -15,7 +15,7 @@ internal static class UnicodeTableGenerator
     public static IReadOnlyList<GeneratedFile> Generate()
     {
         var model = NormalizationModel.Load();
-        return [NfcProperties(model), Decompositions(model), Compositions(model), LineBreaks(LineBreakModel.Load()), Characters(CharacterModel.Load())];
+        return [NfcProperties(model), Decompositions(model), Compositions(model), LineBreaks(LineBreakModel.Load()), Characters(CharacterModel.Load()), Lowercases(CharacterModel.Load())];
     }
 
     private static GeneratedFile NfcProperties(NormalizationModel model) =>
@@ -51,6 +51,28 @@ internal static class UnicodeTableGenerator
                 | (model.IsSpaceSeparator(codePoint) ? 1 << 1 : 0)
                 | (model.IsDefaultIgnorable(codePoint) ? 1 << 2 : 0),
             "An entry holds general category Cc in bit 0, general category Zs in bit 1, and Default_Ignorable_Code_Point in bit 2.");
+
+    private static GeneratedFile Lowercases(CharacterModel model)
+    {
+        var codePoints = model.LowercasedCodePoints;
+        var writer = new CSharpTableWriter(
+            "LowercaseData",
+            "The simple lowercase mappings, by which hyphenation lowercases a word for its patterns (HY-01).",
+            ["UnicodeData.txt"]);
+        writer.HexArray(
+            "CodePoints",
+            "int",
+            codePoints.Select(c => (ulong)c),
+            4,
+            "The code points whose simple lowercase mapping is another code point, in ascending order.");
+        writer.HexArray(
+            "Lowercases",
+            "int",
+            codePoints.Select(c => (ulong)model.SimpleLowercase(c)),
+            4,
+            "The simple lowercase mapping of each, in the same order.");
+        return writer.ToFile();
+    }
 
     /// <summary>
     /// A table of one byte or ushort entry per code point. The entries are cut into blocks of 2^BlockShift code points, and

@@ -49,6 +49,6 @@ internal sealed class TextNode : Node
         }
 
         var runs = _spans.Select(span => new TextRun(span.Kind, span.Text, span.Style, span.Target)).ToList();
-        return new TextElement(runs, new TextStyle(), context.Inherited, Alignment, context.Fonts, Orphans, Widows);
+        return new TextElement(runs, new TextStyle(), context.Inherited, Alignment, context.Fonts, Orphans, Widows, context.Hyphenation, context.Language);
     }
 }

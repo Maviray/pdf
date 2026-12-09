@@ -23,6 +23,8 @@ internal sealed class TableOfContentsElement : Element
     private readonly TextStyle[] _styles;
     private readonly TextStyle _inherited;
     private readonly FontRegistry _fonts;
+    private readonly HyphenationRegistry? _hyphenation;
+    private readonly string? _language;
     private NavigationRecorder? _known;
     private ContentsEntry[] _entries = [];
     private int _cursor;
@@ -33,7 +35,10 @@ internal sealed class TableOfContentsElement : Element
     /// <param name="styles">Each level's style, from level 1 to 6.</param>
     /// <param name="inherited">The style where it stands, under each level's.</param>
     /// <param name="fonts">The registry its families are matched in.</param>
-    public TableOfContentsElement(int levels, double indent, double spacing, IReadOnlyList<TextStyle> styles, TextStyle inherited, FontRegistry fonts)
+    /// <param name="hyphenation">The registry its titles' patterns are found in, if any (HY-01).</param>
+    /// <param name="language">The document's language, for titles without one of their own (HY-01).</param>
+    public TableOfContentsElement(
+        int levels, double indent, double spacing, IReadOnlyList<TextStyle> styles, TextStyle inherited, FontRegistry fonts, HyphenationRegistry? hyphenation = null, string? language = null)
         : base("TableOfContents")
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(levels, 1);
@@ -52,6 +57,8 @@ internal sealed class TableOfContentsElement : Element
         _styles = [.. styles];
         _inherited = inherited;
         _fonts = fonts;
+        _hyphenation = hyphenation;
+        _language = language;
     }
 
     public override Measurement Measure(Size available, PageContext page) => Run(available, page, null, out _);
@@ -133,7 +140,7 @@ internal sealed class TableOfContentsElement : Element
         {
             _known = page.Known;
             var listed = _known?.Headings.Where(heading => heading.Level <= _levels) ?? [];
-            _entries = [.. listed.Select((heading, i) => Adopt(new ContentsEntry(i + 1, heading, _known!.LabelOf(heading.Page).ToString(), _styles[heading.Level - 1], _inherited, _fonts, _indent)))];
+            _entries = [.. listed.Select((heading, i) => Adopt(new ContentsEntry(i + 1, heading, _known!.LabelOf(heading.Page).ToString(), _styles[heading.Level - 1], _inherited, _fonts, _indent, _hyphenation, _language)))];
         }
 
         return _entries;

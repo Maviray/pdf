@@ -17,7 +17,22 @@ public sealed class SettingsBuilder
 
     internal FontRegistry Registry { get; private set; } = FontRegistry.Default;
 
+    internal HyphenationRegistry Hyphenations { get; private set; } = HyphenationRegistry.Default;
+
     internal Action<Diagnostic>? Handler { get; private set; }
+
+    /// <summary>
+    /// The hyphenation patterns the document's text uses, by language (HY-01, HY-02): <see cref="HyphenationRegistry.Default"/>
+    /// unless set. Text in a language the registry has patterns for is hyphenated.
+    /// </summary>
+    /// <param name="registry">The registry.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="registry"/> is null.</exception>
+    public SettingsBuilder Hyphenation(HyphenationRegistry registry)
+    {
+        ArgumentNullException.ThrowIfNull(registry);
+        Hyphenations = registry;
+        return this;
+    }
 
     /// <summary>
     /// Deterministic output: the same document and settings give identical bytes on every platform. The file's ID is

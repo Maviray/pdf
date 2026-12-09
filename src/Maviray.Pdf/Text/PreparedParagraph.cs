@@ -1,5 +1,6 @@
 using System.Text;
 using Maviray.Pdf.Fonts;
+using Maviray.Pdf.Text.Hyphenation;
 
 namespace Maviray.Pdf.Text;
 
@@ -53,6 +54,9 @@ internal sealed class PreparedParagraph
     // Per cluster: whether it continues a ligature, drawing nothing (KL-02); empty when no ligature formed.
     private readonly bool[] _continues;
 
+    // Per cluster and the text's end: whether a hyphenation point is before it (HY-01); empty when there is none.
+    private readonly bool[] _hyphenBefore;
+
     // Per span.
     private readonly PreparedGlyph?[] _spanHyphens;
     private readonly int[] _spanHyphenFonts;
@@ -89,6 +93,7 @@ internal sealed class PreparedParagraph
         _stretchable = arrays.Stretchable;
         _word = arrays.Word;
         _continues = arrays.Continues;
+        _hyphenBefore = arrays.HyphenBefore;
         _spanHyphens = arrays.SpanHyphens;
         _spanHyphenFonts = arrays.SpanHyphenFonts;
         _spanAbove = arrays.SpanAbove;
@@ -150,6 +155,23 @@ internal sealed class PreparedParagraph
         {
             arrays.LigatureTexts = ligated.Texts;
             arrays.LigatureContinuing = ligated.Continuing;
+        }
+
+        // HY-01: the patterns' points are found once ligatures have formed, so that none falls inside one, and each is a
+        // break opportunity where a line that ends draws its span's hyphen (P3.11 plan, ruling 7).
+        if (HyphenationPoints.Find(text, spans, spanStarts, arrays.ClusterStarts, arrays.CodePointAt, arrays.LigatureContinuing) is { } points)
+        {
+            var hyphenPoints = new bool[text.Length + 1];
+            foreach (var point in points)
+            {
+                if (breaks[point] == LineBreakKind.None)
+                {
+                    breaks[point] = LineBreakKind.Allowed;
+                    hyphenPoints[point] = true;
+                }
+            }
+
+            arrays.HyphenPoints = hyphenPoints;
         }
 
         arrays.KerningAfter = GlyphKerning.Measure(spans, arrays.CodePointSpans, arrays.CodePointFonts, arrays.GlyphStarts, arrays.Glyphs);
@@ -337,15 +359,15 @@ internal sealed class PreparedParagraph
     /// <summary>
     /// The width of a line of clusters <c>[start, end)</c>: the drawn advances, and each drawn cluster's letter
     /// spacing but the last one's, without the trailing spaces and break character. When the line ends right after a
-    /// soft hyphen and text follows, the hyphen is drawn, as the line's last cluster.
+    /// soft hyphen, or at a hyphenation point, and text follows, the hyphen is drawn, as the line's last cluster.
     /// </summary>
     private double LineWidth(int start, int end)
     {
-        if (EndsAtSoftHyphen(start, end) && _spanHyphens[SpanOfCluster(end - 1)] is { } hyphen)
+        if (EndsAtHyphen(start, end) && _spanHyphens[SpanOfCluster(end - 1)] is { } hyphen)
         {
             // KL-02: the cluster before the hyphen keeps its letter spacing, but its kerning pairs with the next line.
             var width = _prefixWidth[end] - _prefixWidth[start] + hyphen.Advance;
-            var before = _lastDrawnBefore[end - 1];
+            var before = _lastDrawnBefore[end];
             return ClusterKerning(before) == 0 ? width : width - ClusterKerning(before);
         }
 
@@ -365,11 +387,14 @@ internal sealed class PreparedParagraph
     }
 
     /// <summary>
-    /// Whether a line of clusters <c>[start, end)</c> ends right after a soft hyphen that follows drawn text, with text
-    /// after it: the case where the soft hyphen draws a hyphen (T-07).
+    /// Whether a line of clusters <c>[start, end)</c> ends right after a soft hyphen, or at a hyphenation point, after
+    /// drawn text and with text after it: the cases where the line draws a hyphen (T-07, HY-01). A soft hyphen draws
+    /// nothing, so the last drawn cluster before the end is the one the hyphen follows in both.
     /// </summary>
-    private bool EndsAtSoftHyphen(int start, int end) =>
-        end > start && end < ClusterCount && _clusterKinds[end - 1] == ClusterKind.SoftHyphen && _lastDrawnBefore[end - 1] >= start;
+    private bool EndsAtHyphen(int start, int end) =>
+        end > start && end < ClusterCount
+        && (_clusterKinds[end - 1] == ClusterKind.SoftHyphen || (_hyphenBefore.Length > 0 && _hyphenBefore[end]))
+        && _lastDrawnBefore[end] >= start;
 
     private int SpanOfCluster(int cluster) => _codePointSpans[_clusterFirst[cluster]];
 
@@ -452,9 +477,9 @@ internal sealed class PreparedParagraph
     private (List<GlyphRun> Runs, List<TextDecoration> Decorations, List<LinkArea>? Links) Place(int start, int end, double offset, double baseline, bool cut, double stretch)
     {
         var contentEnd = Math.Max(start, _contentEnd[end]);
-        var hyphen = !cut && EndsAtSoftHyphen(start, end) ? _spanHyphens[SpanOfCluster(end - 1)] : null;
+        var hyphen = !cut && EndsAtHyphen(start, end) ? _spanHyphens[SpanOfCluster(end - 1)] : null;
         var lastDrawn = hyphen is null ? _lastDrawnBefore[contentEnd] : -1;
-        var beforeHyphen = hyphen is null ? -1 : _lastDrawnBefore[end - 1];
+        var beforeHyphen = hyphen is null ? -1 : _lastDrawnBefore[end];
         var (firstWord, lastWord, share) = Shares(start, contentEnd, stretch);
 
         var runs = new List<GlyphRun>();
@@ -849,6 +874,15 @@ internal sealed class PreparedParagraph
         arrays.NegativeAfter = negativeAfter;
         arrays.Stretchable = stretchable;
         arrays.Word = word;
+        if (arrays.HyphenPoints.Length > 0)
+        {
+            arrays.HyphenBefore = new bool[count + 1];
+            for (var k = 0; k < count; k++)
+            {
+                arrays.HyphenBefore[k] = arrays.HyphenPoints[arrays.CodePointStarts[first[k]]];
+            }
+        }
+
         var continuing = arrays.LigatureContinuing;
         if (continuing.Length > 0)
         {
@@ -1030,6 +1064,12 @@ internal sealed class PreparedParagraph
 
         /// <summary>Per cluster, whether it continues a ligature (KL-02).</summary>
         public bool[] Continues { get; set; } = [];
+
+        /// <summary>Per UTF-16 index, whether it is a hyphenation point (HY-01); empty when there is none.</summary>
+        public bool[] HyphenPoints { get; set; } = [];
+
+        /// <summary>Per cluster and the text's end, whether a hyphenation point is before it (HY-01).</summary>
+        public bool[] HyphenBefore { get; set; } = [];
 
         /// <summary>Each glyph's kerning after it, in points (KL-02).</summary>
         public double[] KerningAfter { get; set; } = [];

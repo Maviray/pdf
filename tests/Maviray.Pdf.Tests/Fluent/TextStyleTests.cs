@@ -14,7 +14,7 @@ public sealed class TextStyleTests
         Assert.NotSame(plain, styled);
         Assert.Equal(ResolvedTextStyle.BuiltIn, ResolvedTextStyle.Resolve(plain, plain, plain));
         Assert.Equal(
-            new ResolvedTextStyle("Inter", 14, 700, true, Color.White, true, true, 0.05, 1.4, [], true, true),
+            new ResolvedTextStyle("Inter", 14, 700, true, Color.White, true, true, 0.05, 1.4, [], true, true, null, true),
             ResolvedTextStyle.Resolve(styled, new TextStyle(), new TextStyle()));
     }
 
@@ -55,7 +55,7 @@ public sealed class TextStyleTests
 
     [Fact]
     public void TheBuiltInDefault() =>
-        Assert.Equal(new ResolvedTextStyle("Noto Sans", 12, 400, false, Color.Black, false, false, 0, null, [], true, true), ResolvedTextStyle.BuiltIn);
+        Assert.Equal(new ResolvedTextStyle("Noto Sans", 12, 400, false, Color.Black, false, false, 0, null, [], true, true, null, true), ResolvedTextStyle.BuiltIn);
 
     [Theory]
     [InlineData(0)]
@@ -91,6 +91,32 @@ public sealed class TextStyleTests
         Assert.False(ResolvedTextStyle.Resolve(new TextStyle(), new TextStyle().Kerning(false), new TextStyle()).Kerning);
         Assert.True(ResolvedTextStyle.Resolve(new TextStyle(), new TextStyle(), new TextStyle()).Kerning);
         Assert.NotEqual(ResolvedTextStyle.BuiltIn, ResolvedTextStyle.Resolve(new TextStyle().Kerning(false), new TextStyle(), new TextStyle()));
+    }
+
+    // A span's language and Hyphenate inherit as any style value (spec NA-01, HY-01): with no language set anywhere, the
+    // document's applies, and hyphenation is on unless a style turns it off.
+    [Fact]
+    public void LanguageAndHyphenateAreInheritedAndUndone()
+    {
+        var inherited = new TextStyle().Language("de-DE").Hyphenate(false);
+
+        Assert.Equal(("de-DE", false), Values(ResolvedTextStyle.Resolve(new TextStyle(), new TextStyle(), inherited)));
+        Assert.Equal(("en", true), Values(ResolvedTextStyle.Resolve(new TextStyle().Language("en").Hyphenate(), new TextStyle(), inherited)));
+        Assert.Equal(("tr", false), Values(ResolvedTextStyle.Resolve(new TextStyle(), new TextStyle().Language("tr").Hyphenate(false), new TextStyle())));
+        Assert.Equal((null, true), Values(ResolvedTextStyle.Resolve(new TextStyle(), new TextStyle(), new TextStyle())));
+        Assert.NotEqual(ResolvedTextStyle.BuiltIn, ResolvedTextStyle.Resolve(new TextStyle().Language("en"), new TextStyle(), new TextStyle()));
+
+        static (string?, bool) Values(ResolvedTextStyle style) => (style.Language, style.Hyphenate);
+    }
+
+    [Fact]
+    public void ALanguageIsCheckedAsTheMetadatasIs()
+    {
+        var error = Assert.Throws<ArgumentException>(() => new TextStyle().Language("de DE"));
+
+        Assert.Equal("tag", error.ParamName);
+        Assert.StartsWith("'de DE' isn't a language tag: write letters and digits in parts of 1 to 8, joined by hyphens, such as de-DE.", error.Message, StringComparison.Ordinal);
+        Assert.Throws<ArgumentNullException>(() => new TextStyle().Language(null!));
     }
 
     // A page that turns shaping off, and a span that turns it back on: the span shapes, and its sibling doesn't (Review

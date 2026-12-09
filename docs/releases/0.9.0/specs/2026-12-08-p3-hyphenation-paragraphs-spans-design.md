@@ -1,6 +1,6 @@
 # P3 Hyphenation, paragraphs and spans: design
 
-**Status:** draft, for the maintainer's approval, 2026-12-08. Release 0.9.0. The third spec for phase P3 of the [design document](../../../design/Maviray.Pdf-Design-Document.md), which this spec amends to draft v0.16. It builds on:
+**Status:** approved, 2026-12-08, in [#150](https://github.com/Maviray/pdf/pull/150). Release 0.9.0. The third spec for phase P3 of the [design document](../../../design/Maviray.Pdf-Design-Document.md), which this spec amends to draft v0.16. It builds on:
 - the [P1 text spec](../../0.1.0/specs/2026-11-23-p1-text-design.md), for line breaking, soft hyphens and their copy-out (T-06 to T-11);
 - the [P1 layout spec](../../0.1.0/specs/2026-11-23-p1-layout-design.md), for the Text element and its splitting across pages (L-07);
 - the [P2 text, canvas and rendering spec](../../0.6.0/specs/2026-12-05-p2-text-canvas-rendering-design.md), for justification, widows and orphans, font fallback and the approved renders (TX-02 to TX-04, VR-01 to VR-04);
