@@ -6,8 +6,8 @@ namespace Maviray.Pdf.Text.Hyphenation;
 /// <summary>
 /// Where a paragraph's words may be hyphenated (spec HY-01; P3.11 plan, ruling 8): in each span with patterns, each run of
 /// letters, lowercased by the patterns' language, split at Liang's points. A point is kept only where a grapheme cluster
-/// starts and no ligature joins the letters on its two sides. A run that a soft hyphen joins to other letters is the
-/// author's to break, so the patterns leave it alone.
+/// starts and no ligature joins the letters on its two sides. A run with a soft hyphen between the break opportunities
+/// around it is the author's to break, so the patterns leave it alone.
 /// </summary>
 internal static class HyphenationPoints
 {
@@ -20,10 +20,12 @@ internal static class HyphenationPoints
     /// <param name="clusterStarts">Whether a grapheme cluster starts at each UTF-16 index.</param>
     /// <param name="codePointAt">The code point that starts at each UTF-16 index.</param>
     /// <param name="ligatureContinuing">Each ligature's code points after its first cluster, as [first, end), in order.</param>
+    /// <param name="breaks">The break opportunity before each UTF-16 index, before any point is added.</param>
     public static List<int>? Find(
         string text,
         IReadOnlyList<TextSpan> spans,
         IReadOnlyList<int> spanStarts,
+        ReadOnlySpan<LineBreakKind> breaks,
         ReadOnlySpan<bool> clusterStarts,
         ReadOnlySpan<int> codePointAt,
         ReadOnlySpan<(int First, int End)> ligatureContinuing)
@@ -51,7 +53,7 @@ internal static class HyphenationPoints
                     i += width;
                 }
 
-                if (JoinedBySoftHyphen(text, start, i))
+                if (JoinedBySoftHyphen(text, breaks, start, i))
                 {
                     continue;
                 }
@@ -115,38 +117,34 @@ internal static class HyphenationPoints
             or UnicodeCategory.TitlecaseLetter or UnicodeCategory.ModifierLetter or UnicodeCategory.OtherLetter
             or UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark or UnicodeCategory.EnclosingMark;
 
-    // Whether a soft hyphen stands in the run of letters and soft hyphens around [start, end), across spans.
-    private static bool JoinedBySoftHyphen(string text, int start, int end)
+    // Whether a soft hyphen stands between the break opportunities around [start, end), across spans. The opportunity after
+    // a soft hyphen is its own, so it doesn't bound the word (P3.11 review).
+    private static bool JoinedBySoftHyphen(string text, ReadOnlySpan<LineBreakKind> breaks, int start, int end)
     {
-        for (var i = start; i > 0;)
+        for (var i = start; i > 0; i--)
         {
             if (text[i - 1] == SoftHyphen)
             {
                 return true;
             }
 
-            Rune.DecodeLastFromUtf16(text.AsSpan(0, i), out var rune, out var width);
-            if (!IsLetter(rune))
+            if (breaks[i] != LineBreakKind.None)
+            {
+                break;
+            }
+        }
+
+        for (var i = end; i < text.Length; i++)
+        {
+            if (breaks[i] != LineBreakKind.None)
             {
                 break;
             }
 
-            i -= width;
-        }
-
-        for (var i = end; i < text.Length;)
-        {
             if (text[i] == SoftHyphen)
             {
                 return true;
             }
-
-            if (!IsLetterAt(text, i, text.Length, out var width))
-            {
-                break;
-            }
-
-            i += width;
         }
 
         return false;
