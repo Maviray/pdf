@@ -61,7 +61,8 @@ public sealed class HyphenationRegistryTests
     }
 
     // Two documents generated at once, sharing a registry whose table is built on first use, give the bytes each gives
-    // alone (Review Focus 5).
+    // alone (Review Focus 5). Each runs on a thread of its own, and both start together, so the first use is shared
+    // (P3.11 review).
     [Fact]
     public void AConcurrentDocumentGivesTheSameBytes()
     {
@@ -69,7 +70,15 @@ public sealed class HyphenationRegistryTests
         var shared = new HyphenationRegistry().Register(HyphenationPatterns.FromTex("en", TestHyphenationPatterns.Tex));
 
         var both = new byte[2][];
-        Parallel.For(0, 2, i => both[i] = Sample(shared));
+        using var start = new Barrier(both.Length);
+        var threads = Enumerable.Range(0, both.Length).Select(i => new Thread(() =>
+        {
+            start.SignalAndWait();
+            both[i] = Sample(shared);
+        })).ToList();
+
+        threads.ForEach(t => t.Start());
+        threads.ForEach(t => t.Join());
 
         Assert.Equal(alone, both[0]);
         Assert.Equal(alone, both[1]);
