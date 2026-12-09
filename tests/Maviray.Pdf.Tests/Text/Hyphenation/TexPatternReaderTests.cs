@@ -37,6 +37,30 @@ public sealed class TexPatternReaderTests
         Assert.Equal((2, 2), (file.LeftMin, file.RightMin));
     }
 
+    // A string read from a file saved with a byte order mark starts with U+FEFF, which the stream overload drops too
+    // (P3.11 review).
+    [Fact]
+    public void AByteOrderMarkIsSkipped()
+    {
+        var file = TexPatternReader.Read("\uFEFF" + TestHyphenationPatterns.Header(1, 1) + "\\patterns{ a1b }");
+
+        Assert.Equal(["a1b"], file.Patterns);
+        Assert.Equal((1, 1), (file.LeftMin, file.RightMin));
+    }
+
+    // TeX reads a minimum below 1 as 1, so no point stands before a word's first letter or after its last, even an
+    // exception's (P3.11 review).
+    [Fact]
+    public void AMinimumBelowOneIsOne()
+    {
+        var content = TestHyphenationPatterns.Header(0, 0) + "\\patterns{ a1b }\n\\hyphenation{ -abc- }";
+
+        var file = TexPatternReader.Read(content);
+
+        Assert.Equal((1, 1), (file.LeftMin, file.RightMin));
+        Assert.Empty(HyphenationPatterns.FromTex("en", content).Table.Points("abc"));
+    }
+
     [Fact]
     public void WithoutMinimumsTheyAreTwoAndThree()
     {

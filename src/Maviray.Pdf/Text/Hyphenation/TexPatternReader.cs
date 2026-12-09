@@ -6,7 +6,8 @@ namespace Maviray.Pdf.Text.Hyphenation;
 /// Reads a hyph-utf8 pattern file (spec HY-02; P3.11 plan, rulings 1 and 2):
 /// <list type="bullet">
 /// <item>its <c>\patterns{…}</c> and <c>\hyphenation{…}</c> blocks, each at most once, the first required;</item>
-/// <item>its typesetting minimums, from the header's <c>hyphenmins:</c> entry, else 2 and 3, TeX's defaults.</item>
+/// <item>its typesetting minimums, from the header's <c>hyphenmins:</c> entry, else 2 and 3, TeX's defaults. As in TeX,
+/// a minimum below 1 counts as 1.</item>
 /// </list>
 /// A comment runs from <c>%</c> to the line's end, <c>\message{…}</c> is skipped, and <c>\endinput</c> ends the file.
 /// </summary>
@@ -14,11 +15,19 @@ internal static class TexPatternReader
 {
     private const string PatternsCommand = "\\patterns";
     private const string ExceptionsCommand = "\\hyphenation";
+    private const char ByteOrderMark = (char)0xFEFF;
 
     /// <exception cref="FormatException">The file is malformed. The message begins <c>Line n:</c>.</exception>
     public static TexPatternFile Read(string content)
     {
         ArgumentNullException.ThrowIfNull(content);
+
+        // A string read from a file saved with a byte order mark starts with one, as the stream overload's reader drops.
+        if (content.Length > 0 && content[0] == ByteOrderMark)
+        {
+            content = content[1..];
+        }
+
         var lines = content.Split('\n');
         var tokens = Tokens(lines);
         List<string>? patterns = null;
@@ -273,7 +282,8 @@ internal static class TexPatternReader
             }
         }
 
-        return (left, right);
+        // TeX reads a minimum below 1 as 1, so no point stands before a word's first letter or after its last (P3.11 review).
+        return (Math.Max(1, left), Math.Max(1, right));
     }
 
     private static int? Value(string text, string key) =>
