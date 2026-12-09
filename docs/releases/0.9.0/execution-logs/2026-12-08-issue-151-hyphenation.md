@@ -106,3 +106,8 @@ Issue [#151](https://github.com/Maviray/pdf/issues/151). Plan: [2026-12-08-issue
   - **`MetadataBuilder.Language`'s doc** says the tag is also the language of text whose style sets none, so it decides that text's hyphenation.
 - **The suite:** 3,061 of 3,061 in Release, and the text tests with globalization invariant 443 of 443. The ten gate files and the navigation sampler keep their hashes.
 - **The records:** this section, #157's CI-record run in the table above, and the release index's row for #151.
+- **CI** on pull request [#158](https://github.com/Maviray/pdf/pull/158):
+
+  | Run | Commit | Result |
+  | --- | --- | --- |
+  | [48256962673](https://github.com/Maviray/pdf/actions/runs/48256962673) | `0d69570` | Build passed: 3,087 of 3,087, 443 of 443 without ICU, and the allocation guard within its ceilings: invoice 1,224,384 bytes, report 141,948,680, table 322,730,704, catalogue 617,918,728 |
