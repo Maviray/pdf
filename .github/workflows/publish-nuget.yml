@@ -29,7 +29,9 @@ env:
 jobs:
   publish:
     runs-on: ubuntu-26.04
-    timeout-minutes: 20
+    # The validator install may spend about 15 minutes retrying Ubuntu's snapshot archive, before the build, the tests
+    # and the publishing.
+    timeout-minutes: 35
     permissions:
       contents: write # push the release tag and create the GitHub release (main only)
       packages: write # push the package to GitHub Packages

@@ -24,7 +24,9 @@ jobs:
   build:
     name: Build and test
     runs-on: ubuntu-26.04
-    timeout-minutes: 15
+    # The validator install may spend about 15 minutes retrying Ubuntu's snapshot archive, before the 10 that building
+    # and testing take.
+    timeout-minutes: 30
 
     steps:
       - name: Check out the pull request
