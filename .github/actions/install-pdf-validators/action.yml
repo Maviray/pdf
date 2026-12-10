@@ -1,8 +1,10 @@
 # Installs the validators that aren't Java programs, at pinned versions, for every workflow (spec D-11, F-13, IM-11,
-# VR-02). The workflows pin the runner, ubuntu-26.04, and the snapshot's suites follow the runner's release.
-# - qpdf, poppler, fontTools, Pillow and pip are Ubuntu packages from Ubuntu's snapshot archive at one date, so they,
-#   and every dependency the step installs, change only when the date moves. Libraries already on the runner's image
-#   stay as the image has them, so the step prints the ones poppler draws with.
+# VR-02, VR-05). The workflows pin the runner, ubuntu-26.04, and the archives' suites follow the runner's release.
+# - qpdf, poppler, fontTools and Pillow are Ubuntu packages at the versions Ubuntu's snapshot archive held at one date.
+#   packages.txt pins every package the step installs to its version, so they change only when the date moves.
+#   Libraries already on the runner's image stay as the image has them, so the step prints the ones poppler draws with.
+# - The packages come from Ubuntu's archive, through the Azure copy the runners use. The snapshot archive is a second
+#   source, added only when a pinned version has left Ubuntu's archive.
 # - pypdfium2 comes from PyPI, pinned by its version and its Linux wheel's checksum.
 # The approved renders were made with these (VR-03), so a new date or pypdfium2 comes in a pull request of its own that
 # approves every render again. The date reaches the tests in MAVIRAY_PDF_UBUNTU_SNAPSHOT.
@@ -12,14 +14,22 @@ description: Installs qpdf, poppler, fontTools, Pillow and pypdfium2 at pinned v
 runs:
   using: composite
   steps:
-    - name: Take Ubuntu packages from the snapshot archive
+    - name: Take Ubuntu packages from Ubuntu's archive
       shell: bash
       env:
         SNAPSHOT: 20261201T000000Z
       run: |
         . /etc/os-release
         sudo rm -f /etc/apt/sources.list /etc/apt/sources.list.d/*
-        sudo tee /etc/apt/sources.list.d/ubuntu-snapshot.sources > /dev/null <<EOF
+        sudo tee /etc/apt/sources.list.d/ubuntu.sources > /dev/null <<EOF
+        Types: deb
+        URIs: http://azure.archive.ubuntu.com/ubuntu
+        Suites: $VERSION_CODENAME $VERSION_CODENAME-updates $VERSION_CODENAME-security
+        Components: main universe
+        Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+        EOF
+        # The snapshot archive, kept aside for a pinned version that has left Ubuntu's archive.
+        tee "$RUNNER_TEMP/ubuntu-snapshot.sources" > /dev/null <<EOF
         Types: deb
         URIs: https://snapshot.ubuntu.com/ubuntu/$SNAPSHOT
         Suites: $VERSION_CODENAME $VERSION_CODENAME-updates $VERSION_CODENAME-security
@@ -27,10 +37,10 @@ runs:
         Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
         Check-Valid-Until: no
         EOF
-        # The archive sometimes answers 5xx, or 404 for a file it holds, for a while. So apt tries each download five more
+        # An archive sometimes answers 5xx, or 404 for a file it holds, for a while. So apt tries each download five more
         # times, and fetches only the indexes the install reads: not the translations, nor command-not-found's, which the
         # runner's image turns on.
-        sudo tee /etc/apt/apt.conf.d/99snapshot-downloads > /dev/null <<EOF
+        sudo tee /etc/apt/apt.conf.d/99archive-downloads > /dev/null <<EOF
         Acquire::Retries "5";
         Acquire::Languages "none";
         Acquire::IndexTargets::deb::CNF::DefaultEnabled "false";
@@ -53,8 +63,26 @@ runs:
             sleep $((30 * attempt))
           done
         }
+        # Every package at its pinned version, so no other version is installed. A version Ubuntu's archive no longer holds
+        # is taken from the snapshot archive. pip is on the runner's image, so it has no version.
+        pins=$(sed 's/#.*//' "$GITHUB_ACTION_PATH/packages.txt" | tr -d '\r' | xargs)
+        # The pins whose version no source holds. apt-cache madison lists each version a source holds, one per line.
+        missing() {
+          for pin in $pins; do
+            apt-cache madison "${pin%%=*}" | awk -F'|' '{ gsub(/ /, "", $2); print $2 }' | grep -xF "${pin#*=}" > /dev/null || echo "$pin"
+          done
+        }
         again sudo apt-get update --error-on=any
-        again sudo apt-get install -y --no-install-recommends qpdf poppler-utils python3-fonttools python3-pil python3-pip
+        if [ -n "$(missing)" ]; then
+          echo "Not in Ubuntu's archive, so taken from the snapshot archive:" $(missing)
+          sudo cp "$RUNNER_TEMP/ubuntu-snapshot.sources" /etc/apt/sources.list.d/
+          again sudo apt-get update --error-on=any
+          if [ -n "$(missing)" ]; then
+            echo "::error::Neither Ubuntu's archive nor the snapshot archive holds:" $(missing)
+            exit 1
+          fi
+        fi
+        again sudo apt-get install -y --no-install-recommends $pins python3-pip
         echo "pypdfium2==$PYPDFIUM2 --hash=sha256:$PYPDFIUM2_SHA256" > "$RUNNER_TEMP/pypdfium2.txt"
         sudo python3 -m pip install --break-system-packages --no-deps --only-binary=:all: --require-hashes -r "$RUNNER_TEMP/pypdfium2.txt"
         qpdf --version
