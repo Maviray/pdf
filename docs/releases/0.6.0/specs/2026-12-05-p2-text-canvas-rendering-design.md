@@ -1,6 +1,6 @@
 # P2 Text, canvas and rendering checks: design
 
-**Status:** approved, 2026-12-05, in [#106](https://github.com/Maviray/pdf/pull/106). Release 0.6.0. The fifth and last spec for phase P2 of the [design document](../../../design/Maviray.Pdf-Design-Document.md) (draft v0.11). It builds on the [P1 text spec](../../0.1.0/specs/2026-11-23-p1-text-design.md), the [P1 layout spec](../../0.1.0/specs/2026-11-23-p1-layout-design.md), the [P2 tables spec](../../0.3.0/specs/2026-12-02-p2-tables-design.md), the [P2 images spec](../../0.4.0/specs/2026-12-03-p2-images-design.md) and the [P2 composition spec](../../0.5.0/specs/2026-12-03-p2-composition-design.md).
+**Status:** approved, 2026-12-05, in [#106](https://github.com/Maviray/pdf/pull/106); VR-05 added 2026-12-10, in [#161](https://github.com/Maviray/pdf/issues/161). Release 0.6.0. The fifth and last spec for phase P2 of the [design document](../../../design/Maviray.Pdf-Design-Document.md) (draft v0.11). It builds on the [P1 text spec](../../0.1.0/specs/2026-11-23-p1-text-design.md), the [P1 layout spec](../../0.1.0/specs/2026-11-23-p1-layout-design.md), the [P2 tables spec](../../0.3.0/specs/2026-12-02-p2-tables-design.md), the [P2 images spec](../../0.4.0/specs/2026-12-03-p2-images-design.md) and the [P2 composition spec](../../0.5.0/specs/2026-12-03-p2-composition-design.md).
 
 ## Intent
 
@@ -287,6 +287,8 @@ Hello world is rendered by PDFium only. Its Helvetica isn't embedded, so poppler
 - **The workflows run on `ubuntu-26.04`.** `ubuntu-latest` already was 26.04, and 24.04's validators are two years older: its qpdf no longer catches a made-up JPEG.
 - **The image's own libraries aren't pinned.** Every package the workflows install comes from the snapshot. The libraries already on the runner's image, which poppler draws with, such as FreeType and lcms2, stay as the image has them. The install step prints their versions.
 
+*2026-12-10: [VR-05](#vr-05-where-the-packages-come-from) replaces where the packages come from, above and in this amendment. The versions stay the snapshot date's.*
+
 ### VR-03 Approved renders
 
 - **Where:** they live in the test project, one PNG for each document, page and renderer, with a manifest.
@@ -311,6 +313,15 @@ Hello world is rendered by PDFium only. Its Helvetica isn't embedded, so poppler
   - pass when CI renders the same file again.
 - Tests of the comparer make each of these files and check its verdict.
 - A failure names the document, the page and the renderer, and gives the number of pixels that differ and the box around them.
+
+### VR-05 Where the packages come from
+
+Added 2026-12-10, in [#161](https://github.com/Maviray/pdf/issues/161), after Ubuntu's snapshot archive failed for more than a day. It replaces VR-02's source of the packages, which was the snapshot archive alone.
+
+- **The versions stay the snapshot's.** A list next to the install step pins every package apt installs on the runner to the version the snapshot archive held at VR-02's date. pip, which the runner's image already has, is the one package asked for without a version. The list moves with the date, in the pull request that moves it, as VR-03 says.
+- **The packages come from Ubuntu's archive,** through the Azure copy that the runners use. The snapshot archive is added as a second source only when a pinned version has left Ubuntu's archive.
+- **No other version is installed.** apt installs a pinned package at its version or not at all. A version that neither archive holds fails the run, which names it.
+- **Why:** from 2026-12-09, the snapshot archive failed for more than a day, and no run could install the validators, retries or not. Ubuntu's archive held every pinned version: 14 of the 19 packages are in the release's own suite, which doesn't change, and the other 5 hadn't been updated since the date.
 
 ### GT-01 What doesn't change
 
