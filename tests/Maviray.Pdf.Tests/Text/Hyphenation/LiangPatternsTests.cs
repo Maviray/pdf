@@ -36,6 +36,18 @@ public sealed class LiangPatternsTests
         Assert.Empty(table.Points("abcdef"));
     }
 
+    // An exception is lowercased by the patterns' language, as TeX lowercases it, so it matches the lowercased word: in
+    // Turkish, I-rak matches \u0131rak (P3.11 review).
+    [Fact]
+    public void AnExceptionIsLowercased()
+    {
+        var english = HyphenationPatterns.FromTex("en", "\\patterns{ x1y }\n\\hyphenation{ Ta-ble }").Table;
+        var turkish = HyphenationPatterns.FromTex("tr", TestHyphenationPatterns.Header(1, 1) + "\\patterns{ x1y }\n\\hyphenation{ I-rak }").Table;
+
+        Assert.Equal([2], english.Points("table"));
+        Assert.Equal([1], turkish.Points("\u0131rak"));
+    }
+
     // A pattern at a word's edge, marked by a dot, matches only there.
     [Fact]
     public void ADotMatchesOnlyAtTheEdge()

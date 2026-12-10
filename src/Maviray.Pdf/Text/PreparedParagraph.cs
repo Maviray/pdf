@@ -159,7 +159,7 @@ internal sealed class PreparedParagraph
 
         // HY-01: the patterns' points are found once ligatures have formed, so that none falls inside one, and each is a
         // break opportunity where a line that ends draws its span's hyphen (P3.11 plan, ruling 7).
-        if (HyphenationPoints.Find(text, spans, spanStarts, arrays.ClusterStarts, arrays.CodePointAt, arrays.LigatureContinuing) is { } points)
+        if (HyphenationPoints.Find(text, spans, spanStarts, breaks, arrays.ClusterStarts, arrays.CodePointAt, arrays.LigatureContinuing) is { } points)
         {
             var hyphenPoints = new bool[text.Length + 1];
             foreach (var point in points)

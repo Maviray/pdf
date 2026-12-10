@@ -90,6 +90,19 @@ public sealed class HyphenationLayoutTests
         Assert.True(EndsInHyphen(layout.Lines[0]));
     }
 
+    // An author's soft hyphen decides between the break opportunities around it, other than its own. UAX #14 doesn't
+    // break around an apostrophe or a digit between letters, so hyphenation takes no points in either text, and at 60,
+    // where its soft hyphen's line doesn't fit, the word is cut, with no hyphen. Without the soft hyphen, the patterns
+    // split it at hyphen- (P3.11 review).
+    [Theory]
+    [InlineData("hyphenation'ab\u00ADcd")]
+    [InlineData("hyphenation1\u00ADcd")]
+    public void ASoftHyphenDecidesUpToTheBreaksAroundIt(string text)
+    {
+        Assert.DoesNotContain(Fill(text, 60, English).Lines, EndsInHyphen);
+        Assert.Contains(Fill(text.Replace("\u00AD", string.Empty, StringComparison.Ordinal), 60, English).Lines, EndsInHyphen);
+    }
+
     // A run of letters ends at punctuation, so (hyphenation), hyphenates as hyphenation. The unmapped brackets draw as
     // .notdef, 5 pt, as a comma does.
     [Fact]
