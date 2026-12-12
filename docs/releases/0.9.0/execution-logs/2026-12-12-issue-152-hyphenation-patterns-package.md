@@ -92,3 +92,8 @@ Issue [#152](https://github.com/Maviray/pdf/issues/152). Plan: [2026-12-12-issue
     - **The package's description** says to call `RegisterDefaultPatterns()` on a registry, but a new registry does nothing until a document's settings name it. The fonts package names `FontRegistry.Default.RegisterNotoSans()`, which works as it stands.
     - **`EarlierPatternsAreReplacedAndLaterOnesWin`** checks that the caller's earlier patterns are gone, but not that the package's took their place.
 - **After the fix:** 3,099 of 3,099 in Release.
+- **CI** on pull request [#163](https://github.com/Maviray/pdf/pull/163):
+
+  | Run | Commit | Result |
+  | --- | --- | --- |
+  | [49013252955](https://github.com/Maviray/pdf/actions/runs/49013252955) | `d4a4e8c` | Build passed, its install taking 18 s from Ubuntu's archive: 3,125 of 3,125, 443 of 443 without ICU, and the allocation guard within its ceilings: invoice 1,224,384 bytes, report 141,951,008, table 322,443,832, catalogue 617,932,120. `TheResourcesAreTheRecordedFiles` passed on Linux, which is Review Focus 2's other leg |
