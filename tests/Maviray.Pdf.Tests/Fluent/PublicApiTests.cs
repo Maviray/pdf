@@ -41,6 +41,7 @@ public sealed class PublicApiTests
     [Theory]
     [InlineData("Maviray.Pdf")]
     [InlineData("Maviray.Pdf.Fonts.Default")]
+    [InlineData("Maviray.Pdf.Hyphenation")]
     public void ThePublicApiMatchesItsListing(string assemblyName)
     {
         var actual = Listing(Assembly.Load(assemblyName));

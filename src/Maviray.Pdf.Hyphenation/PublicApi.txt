@@ -1,0 +1,2 @@
+static class Maviray.Pdf.DefaultHyphenationPatterns
+  static Maviray.Pdf.HyphenationRegistry RegisterDefaultPatterns(this Maviray.Pdf.HyphenationRegistry registry)

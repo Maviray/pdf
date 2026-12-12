@@ -87,6 +87,26 @@ public sealed class HyphenationDocumentTests
         Assert.Contains(PageLines(pages[1]), line => line.EndsWith('\u00AD'));
     }
 
+    // The patterns package's German file in a document (HY-03): each line that ends in the hyphen ends at one of the
+    // word's points, Zah-lungs-be-din-gun-gen, and the copy holds each word whole. At 20 pt the word fits a line whole,
+    // so every split is the ordinary kind, of a word at the line's end that doesn't fit.
+    [Fact]
+    public void ThePackagesGermanPatternsHyphenateADocument()
+    {
+        const string german = "Zahlungsbedingungen Zahlungsbedingungen Zahlungsbedingungen Zahlungsbedingungen Zahlungsbedingungen";
+        var path = Save(Sample("de-DE", new HyphenationRegistry().RegisterDefaultPatterns(), text => text.Span(german).FontSize(20)));
+        var lines = Lines(path);
+
+        var hyphenated = lines.Where(line => line.EndsWith('­')).ToList();
+        Assert.NotEmpty(hyphenated);
+        Assert.All(hyphenated, line => Assert.Contains(
+            line.TrimEnd('­').Split(' ')[^1],
+            new[] { "Zah", "Zahlungs", "Zahlungsbe", "Zahlungsbedin", "Zahlungsbedingun" }));
+        Assert.Equal(german, Joined(lines));
+        var copied = Pdfium.Text(path, 1).Replace("￾", string.Empty, StringComparison.Ordinal);
+        Assert.Equal(german, string.Join(' ', copied.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)));
+    }
+
     // A document in de with only English patterns hyphenates nothing, and is the one it is with none (RG-01).
     [Fact]
     public void NoMatchingPatternsWriteTheSameBytes() =>
