@@ -109,3 +109,8 @@ Issue [#152](https://github.com/Maviray/pdf/issues/152). Plan: [2026-12-12-issue
     - **On the real code** it passes, with its class, 31 of 31.
 - **The suite:** 3,099 of 3,099 in Release. The ten gate files and the navigation sampler keep their hashes.
 - **The records:** this section, #163's CI-record run in the table above, and the release index's row for #152.
+- **CI** on pull request [#164](https://github.com/Maviray/pdf/pull/164):
+
+  | Run | Commit | Result |
+  | --- | --- | --- |
+  | [49019898473](https://github.com/Maviray/pdf/actions/runs/49019898473) | `d89f79c` | Build passed, its install taking 20 s from Ubuntu's archive: 3,125 of 3,125, 443 of 443 without ICU, and the allocation guard within its ceilings: invoice 1,224,384 bytes, report 141,887,016, table 322,668,440, catalogue 617,918,944 |
