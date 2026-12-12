@@ -56,7 +56,8 @@ public sealed class SpanFeaturesDocumentTests
     }
 
     // A background over a line break, then each line style as an underline and as a strikethrough, in a colour of its
-    // own. The background is the first thing on its line, so its fill, in yellow, comes before the page's first text.
+    // own. Both lines' backgrounds, in yellow, are filled before the page's first text, so the second line's covers
+    // nothing of the first's (the final review).
     [Fact]
     public void EveryStyleAndABackgroundDraw()
     {
@@ -79,7 +80,7 @@ public sealed class SpanFeaturesDocumentTests
         Assert.Contains(" c\n", content, StringComparison.Ordinal);
         var fill = content.IndexOf("1 1 0 rg\n", StringComparison.Ordinal);
         Assert.True(fill >= 0 && fill < content.IndexOf("BT\n", StringComparison.Ordinal), "The background isn't filled before the first text.");
-        Assert.Matches(new Regex(@"^1 1 0 rg\n\S+ \S+ \S+ \S+ re\nf\n"), content[fill..]);
+        Assert.Matches(new Regex(@"^1 1 0 rg\n\S+ \S+ \S+ \S+ re\nf\n\S+ \S+ \S+ \S+ re\nf\n"), content[fill..]);
     }
 
     private static Document Sample(Action<TextBuilder> compose) => Document.Create(document =>

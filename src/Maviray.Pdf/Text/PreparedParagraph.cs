@@ -964,15 +964,17 @@ internal sealed class PreparedParagraph
                 ? (position * scale, size * scale)
                 : (0.3 * style.Size, underline.Item2);
 
-            // SP-03: a double or wavy line reaches past its rectangle, and the span's extent makes room for it.
+            // SP-03: a double or wavy line reaches past its rectangle, and a raised or lowered span's line lies off its
+            // moved text, so the span's extent makes room for them.
+            var moved = style.Shift != 0;
             if (style.Underline)
             {
-                MakeRoom(arrays, s, style.UnderlineStyle, DecorationKind.Underline, underline);
+                MakeRoom(arrays, s, style.UnderlineStyle, DecorationKind.Underline, underline, moved);
             }
 
             if (style.Strikethrough)
             {
-                MakeRoom(arrays, s, style.StrikethroughStyle, DecorationKind.Strikethrough, arrays.SpanStrikethroughs[s]);
+                MakeRoom(arrays, s, style.StrikethroughStyle, DecorationKind.Strikethrough, arrays.SpanStrikethroughs[s], moved);
             }
         }
     }
@@ -980,20 +982,25 @@ internal sealed class PreparedParagraph
     /// <summary>
     /// Grows span <paramref name="s"/>'s extent to the band its line reaches (P3.13 plan, ruling 5), from the line's top
     /// edge <c>s</c> above the baseline and its thickness <c>t</c>: a double underline from <c>s - 3t</c> to <c>s</c>, a
-    /// double strikethrough and a wave from <c>s - 2t</c> to <c>s + t</c>. A solid, dotted or dashed line stays inside its
-    /// rectangle and changes no line (RG-01).
+    /// double strikethrough and a wave from <c>s - 2t</c> to <c>s + t</c>, and any other line from <c>s - t</c> to
+    /// <c>s</c>. A solid, dotted or dashed line of a span that isn't <paramref name="moved"/> changes no line (RG-01). A
+    /// raised or lowered span's line stays on the baseline, off its moved text, so the line makes room for it too (the
+    /// final review). A negative thickness, from a font's <c>post</c> table, counts as the rectangle it gives.
     /// </summary>
-    private static void MakeRoom(Arrays arrays, int s, TextLineStyle style, DecorationKind kind, (double Top, double Thickness) line)
+    private static void MakeRoom(Arrays arrays, int s, TextLineStyle style, DecorationKind kind, (double Top, double Thickness) line, bool moved)
     {
-        if (style is not (TextLineStyle.Double or TextLineStyle.Wavy))
+        if (style is not (TextLineStyle.Double or TextLineStyle.Wavy) && !moved)
         {
             return;
         }
 
-        var (top, thickness) = line;
-        var (low, high) = style == TextLineStyle.Double && kind == DecorationKind.Underline
-            ? (top - 3 * thickness, top)
-            : (top - 2 * thickness, top + thickness);
+        var (top, thickness) = line.Thickness < 0 ? (line.Top - line.Thickness, -line.Thickness) : line;
+        var (low, high) = style switch
+        {
+            TextLineStyle.Double when kind == DecorationKind.Underline => (top - 3 * thickness, top),
+            TextLineStyle.Double or TextLineStyle.Wavy => (top - 2 * thickness, top + thickness),
+            _ => (top - thickness, top),
+        };
         arrays.SpanAbove[s] = Math.Max(arrays.SpanAbove[s], high);
         arrays.SpanBelow[s] = Math.Max(arrays.SpanBelow[s], -low);
     }

@@ -118,16 +118,6 @@ internal sealed class PdfCanvas : ICanvas
 
         var page = Page();
         var line = layout.Lines[lineIndex];
-
-        // SP-02: the backgrounds first, so the text and its lines are drawn over them (P3.13 plan, ruling 6).
-        foreach (var background in line.Backgrounds)
-        {
-            if (paints[background.SpanIndex].Background is { } fill)
-            {
-                FillRectangle(x + background.X, y + background.Top, background.Width, background.Height, fill);
-            }
-        }
-
         foreach (var run in line.Runs)
         {
             if (run.Glyphs.Count == 0)
@@ -164,10 +154,16 @@ internal sealed class PdfCanvas : ICanvas
     }
 
     // A decoration in its style (SP-03; P3.13 plan, ruling 6), from its rectangle: a solid line is the rectangle, a
-    // double one two of them, and a dotted, dashed or wavy one a stroke of its thickness along its centre.
+    // double one two of them, and a dotted, dashed or wavy one a stroke of its thickness along its centre. A negative
+    // thickness, from a font's post table, gives the other styles the same rectangle, from its top (the final review).
     private void DrawDecoration(TextDecoration decoration, double x, double y, RgbColor color)
     {
         var (left, top, width, thickness) = (x + decoration.X, y + decoration.Top, decoration.Width, decoration.Thickness);
+        if (thickness < 0 && decoration.Style != TextLineStyle.Solid)
+        {
+            (top, thickness) = (top + thickness, -thickness);
+        }
+
         switch (decoration.Style)
         {
             case TextLineStyle.Double when decoration.Kind == DecorationKind.Underline:

@@ -151,6 +151,18 @@ public sealed class DecorationTests
         Assert.Equal((8.0, 7.0), (line.Height, line.Baseline));
     }
 
+    // A font whose underline is 1 pt thick, though its post table says -1 pt, from 1.5 pt below the baseline: its
+    // rectangle is 1.5 to 0.5 pt below, so its wave reaches 2.5 pt below the baseline (the final review).
+    [Fact]
+    public void ALineOfANegativeThicknessMakesRoomByItsRectangle()
+    {
+        var font = LayoutTestFont.Create(b => b.Underline(-150, -100));
+
+        var line = Fill(("ab", new SpanStyle(font, 10, underline: true, underlineStyle: TextLineStyle.Wavy)));
+
+        Assert.Equal((10.5, 8.0), (line.Height, line.Baseline));
+    }
+
     private static TextLine Fill(params (string Text, SpanStyle Style)[] spans) =>
         PreparedParagraph.Prepare(new Paragraph(spans.Select(s => new TextSpan(s.Text, s.Style)))).Fill(1000).Lines[0];
 }

@@ -132,10 +132,26 @@ internal sealed class TextElement : Element
         }
 
         var (count, _) = Placed(layout, available, page);
+        var paints = _prepared!.Paints;
+
+        // SP-02: every placed line's backgrounds before any line, so no line's background covers the text and lines of
+        // the line above it (P3.13's final review).
         for (var i = 0; i < count; i++)
         {
             var line = layout.Lines[i];
-            canvas.DrawTextLine(layout, i, 0, line.Top, _prepared!.Paints);
+            foreach (var background in line.Backgrounds)
+            {
+                if (paints[background.SpanIndex].Background is { } fill)
+                {
+                    canvas.FillRectangle(background.X, line.Top + background.Top, background.Width, background.Height, fill);
+                }
+            }
+        }
+
+        for (var i = 0; i < count; i++)
+        {
+            var line = layout.Lines[i];
+            canvas.DrawTextLine(layout, i, 0, line.Top, paints);
 
             // LK-02: each linked span's area on the line, from its top to its bottom.
             foreach (var area in line.LinkAreas)

@@ -130,6 +130,27 @@ public sealed class ScriptTests
         Assert.Equal([new LinkArea(1, 5, 2.5)], line.LinkAreas);
     }
 
+    // A line of nothing but a raised or lowered span holds its solid, dotted or dashed line, which stays at the span's
+    // size on the baseline (rulings 3 and 5; the final review): a superscript's underline, 1 pt below the baseline, is
+    // under its raised text, and a subscript's strikethrough, 3 pt above it, is over its lowered text.
+    [Theory]
+    [InlineData(true, false, TextLineStyle.Solid)]
+    [InlineData(true, false, TextLineStyle.Dotted)]
+    [InlineData(true, false, TextLineStyle.Dashed)]
+    [InlineData(false, true, TextLineStyle.Solid)]
+    public void ALoneMovedSpansLineStaysInItsLine(bool raised, bool strikethrough, TextLineStyle style)
+    {
+        var script = raised ? ScriptPosition.Superscript : ScriptPosition.Subscript;
+        var lined = strikethrough
+            ? new SpanStyle(ScriptsFont, 10, strikethrough: true, strikethroughStyle: style, script: script)
+            : new SpanStyle(ScriptsFont, 10, underline: true, underlineStyle: style, script: script);
+
+        var line = Line(("2", lined));
+
+        var decoration = Assert.Single(line.Decorations);
+        Assert.InRange(decoration.Top, 0, line.Height - decoration.Thickness);
+    }
+
     private static SpanStyle Style(TrueTypeFont font, ScriptPosition script) => new(font, 10, script: script);
 
     private static TextLine Line(params (string Text, SpanStyle Style)[] spans) =>

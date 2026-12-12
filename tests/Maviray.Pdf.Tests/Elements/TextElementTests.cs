@@ -121,14 +121,15 @@ public sealed class TextElementTests
     public void ALinesStyleAndColourReachTheCanvas()
     {
         var red = Color.FromHex("#CC0000");
-        var style = new TextStyle().Underline(TextLineStyle.Wavy, red).Strikethrough(TextLineStyle.Double);
+        var blue = Color.FromHex("#1F4E79");
+        var style = new TextStyle().Underline(TextLineStyle.Wavy, red).Strikethrough(TextLineStyle.Double, blue);
         var text = new TextElement([new TextRun(TextRunKind.Text, "ab", style)], Base, new TextStyle(), TextAlignment.Left, Fonts);
 
         var (_, calls) = ElementCanvas.Draw(text, new Size(495, 100));
 
         var line = Assert.Single(calls);
         Assert.Equal([TextLineStyle.Wavy, TextLineStyle.Double], line.Layout!.Lines[line.LineIndex].Decorations.Select(decoration => decoration.Style));
-        Assert.Equal([new SpanPaint(Color.Black.ToRgb(), red.ToRgb(), Color.Black.ToRgb())], line.Paints);
+        Assert.Equal([new SpanPaint(Color.Black.ToRgb(), red.ToRgb(), blue.ToRgb())], line.Paints);
     }
 
     // A span's background reaches the canvas in its paint, and a span without one has none (spec SP-02).
@@ -140,9 +141,32 @@ public sealed class TextElementTests
 
         var (_, calls) = ElementCanvas.Draw(text, new Size(495, 100));
 
-        var line = Assert.Single(calls);
+        var line = Assert.Single(calls, call => call.Kind == "TextLine");
         Assert.Equal<RgbColor?>([yellow.ToRgb(), null], line.Paints!.Select(paint => paint.Background));
         Assert.Equal([true, false], line.Layout!.Source.Source.Spans.Select(span => span.Style.Background));
+    }
+
+    // Every placed line's backgrounds are filled before any line is drawn, so the next line's background never covers
+    // the text and lines above it (spec SP-02; the final review). The 20 pt run puts the first background right of the
+    // line's start and below its top.
+    [Fact]
+    public void EveryLinesBackgroundIsFilledBeforeAnyLine()
+    {
+        var yellow = Color.FromHex("#FFFF00");
+        var text = new TextElement(
+            [new TextRun(TextRunKind.Text, "AB ", new TextStyle().FontSize(20)), new TextRun(TextRunKind.Text, "cd ef gh ij kl mn op", new TextStyle().BackgroundColor(yellow))],
+            Base, new TextStyle(), TextAlignment.Left, Fonts);
+
+        var (_, calls) = ElementCanvas.Draw(text, new Size(80, 200));
+
+        var lines = calls.Where(call => call.Kind == "TextLine").ToList();
+        var layout = lines[0].Layout!;
+        var first = layout.Lines[0].Backgrounds[0];
+        Assert.True(first.X > 0 && first.Top > 0, $"The first background is at ({first.X}, {first.Top}).");
+        Assert.True(lines.Count(line => layout.Lines[line.LineIndex].Backgrounds.Count > 0) >= 2, "The background is on one line.");
+        var expected = lines.SelectMany(line => layout.Lines[line.LineIndex].Backgrounds
+            .Select(background => new CanvasCall("Rectangle", background.X, line.Y + background.Top, background.Width, background.Height, yellow.ToRgb())));
+        Assert.Equal(expected, calls.TakeWhile(call => call.Kind == "Rectangle"));
     }
 
     [Fact]

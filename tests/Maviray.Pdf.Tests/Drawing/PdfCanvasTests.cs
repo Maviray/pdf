@@ -19,6 +19,7 @@ public sealed class PdfCanvasTests
 
     private static readonly RgbColor Red = new(1, 0, 0);
     private static readonly RgbColor Blue = new(0, 0, 1);
+    private static readonly RgbColor Green = new(0, 1, 0);
 
     [Fact]
     public void ARectangleAtTheTopLeftLandsAtThePagesTopLeft()
@@ -154,7 +155,8 @@ public sealed class PdfCanvasTests
     }
 
     // abcd is 20 pt wide, and each line 0.5 pt thick (P3.13 plan, ruling 6): a dotted line has 20 dots 1 pt apart, a
-    // dashed one dashes of 1.5 pt and gaps of 1 pt, and a wave 14 half-waves of 1.5 pt, rising first.
+    // dashed one dashes of 1.5 pt and gaps of 1 pt, and a wave 14 half-waves of 1.5 pt, rising first, then falling.
+    // An underline is drawn in red and a strikethrough in green (ruling 7).
     [Theory]
     [InlineData(TextLineStyle.Double, false)]
     [InlineData(TextLineStyle.Double, true)]
@@ -170,16 +172,17 @@ public sealed class PdfCanvasTests
         var decoration = Assert.Single(layout.Lines[0].Decorations);
         Assert.Equal((style, 20.0, 0.5), (decoration.Style, decoration.Width, decoration.Thickness));
 
-        var file = Draw(canvas => canvas.DrawTextLine(layout, 0, 72, 100, [new SpanPaint(Blue, Red, Red)]));
+        var file = Draw(canvas => canvas.DrawTextLine(layout, 0, 72, 100, [new SpanPaint(Blue, Red, Green)]));
 
         var centre = Centre(decoration);
+        var colour = strikethrough ? "0 1 0" : "1 0 0";
         var expected = style switch
         {
-            TextLineStyle.Double when strikethrough => "1 0 0 rg\n" + Rectangle(decoration, -0.5) + Rectangle(decoration, 0.5),
-            TextLineStyle.Double => "1 0 0 rg\n" + Rectangle(decoration, 0) + Rectangle(decoration, 1),
-            TextLineStyle.Dotted => $"q\n1 0 0 RG\n0.5 w\n1 J\n[0 1] 0 d\n{Number(72.25)} {Number(centre)} m\n{Number(91.75)} {Number(centre)} l\nS\nQ\n",
-            TextLineStyle.Dashed => $"q\n1 0 0 RG\n0.5 w\n[1.5 1] 0 d\n{Number(72)} {Number(centre)} m\n{Number(92)} {Number(centre)} l\nS\nQ\n",
-            _ => $"q\n{Number(72)} {Number(centre - 1)} {Number(20)} {Number(2)} re\nW n\n1 0 0 RG\n0.5 w\n{Number(72)} {Number(centre)} m\n",
+            TextLineStyle.Double when strikethrough => $"{colour} rg\n" + Rectangle(decoration, -0.5) + Rectangle(decoration, 0.5),
+            TextLineStyle.Double => $"{colour} rg\n" + Rectangle(decoration, 0) + Rectangle(decoration, 1),
+            TextLineStyle.Dotted => $"q\n{colour} RG\n0.5 w\n1 J\n[0 1] 0 d\n{Number(72.25)} {Number(centre)} m\n{Number(91.75)} {Number(centre)} l\nS\nQ\n",
+            TextLineStyle.Dashed => $"q\n{colour} RG\n0.5 w\n[1.5 1] 0 d\n{Number(72)} {Number(centre)} m\n{Number(92)} {Number(centre)} l\nS\nQ\n",
+            _ => $"q\n{Number(72)} {Number(centre - 1)} {Number(20)} {Number(2)} re\nW n\n{colour} RG\n0.5 w\n{Number(72)} {Number(centre)} m\n",
         };
         var at = file.IndexOf(expected, StringComparison.Ordinal);
         Assert.True(at >= 0, $"No {style} line in the content:\n{file}");
@@ -190,7 +193,40 @@ public sealed class PdfCanvasTests
             Assert.Equal(14, curves.Length);
             Assert.All(curves, curve => Assert.EndsWith(" c", curve, StringComparison.Ordinal));
             Assert.Equal($"{Number(72.5)} {Number(centre + 2.0 / 3)} {Number(73)} {Number(centre + 2.0 / 3)} {Number(73.5)} {Number(centre)} c", curves[0]);
+            Assert.Equal($"{Number(74)} {Number(centre - 2.0 / 3)} {Number(74.5)} {Number(centre - 2.0 / 3)} {Number(75)} {Number(centre)} c", curves[1]);
         }
+    }
+
+    // A line drawn under an offset moves with it, as its text does (the final review).
+    [Fact]
+    public void AStrokedLineFollowsTheOffset()
+    {
+        var layout = Layout(new TextSpan("abcd", Lined(TextLineStyle.Dashed, strikethrough: false)));
+        var centre = Number(Centre(Assert.Single(layout.Lines[0].Decorations)) - 20);
+
+        var file = Draw(canvas =>
+        {
+            canvas.PushOffset(10, 20);
+            canvas.DrawTextLine(layout, 0, 72, 100, [new(Blue)]);
+            canvas.PopOffset();
+        });
+
+        Assert.Contains($"{Number(82)} {centre} m\n{Number(102)} {centre} l\n", file, StringComparison.Ordinal);
+    }
+
+    // A font whose post table gives its underline a thickness of -50: the dotted line is stroked 0.5 pt wide, along the
+    // middle of the rectangle a solid line fills, 1 pt to 0.5 pt below the baseline (the final review).
+    [Fact]
+    public void ANegativeThicknessIsStrokedAlongItsRectangle()
+    {
+        var font = LayoutTestFont.Create(b => b.Underline(-100, -50));
+        var layout = Layout(new TextSpan("abcd", new SpanStyle(font, 10, underline: true, underlineStyle: TextLineStyle.Dotted)));
+        var underline = Assert.Single(layout.Lines[0].Decorations);
+
+        var file = Draw(canvas => canvas.DrawTextLine(layout, 0, 72, 100, [new(Blue)]));
+
+        var centre = Number(PageHeight - (100 + underline.Top + underline.Thickness / 2));
+        Assert.Contains($"0.5 w\n1 J\n[0 1] 0 d\n{Number(72.25)} {centre} m\n", file, StringComparison.Ordinal);
     }
 
     // A run of one letter, 5 pt wide: its dots, dashes and wave stay inside it (Review Focus 4).
@@ -227,23 +263,6 @@ public sealed class PdfCanvasTests
 
         var centre = Number(Centre(underline));
         Assert.Contains($"{Number(72)} {centre} m\n{Number(72 + underline.Width)} {centre} l\n", file, StringComparison.Ordinal);
-    }
-
-    // A background is filled in its paint's colour before the line's text (P3.13 plan, ruling 6).
-    [Fact]
-    public void ABackgroundIsFilledBeforeTheText()
-    {
-        var yellow = new RgbColor(1, 1, 0);
-        var layout = Layout(new TextSpan("ab", new SpanStyle(LayoutTestFont.Font, 10, background: true)));
-        var background = Assert.Single(layout.Lines[0].Backgrounds);
-
-        var file = Draw(canvas => canvas.DrawTextLine(layout, 0, 72, 100, [new SpanPaint(Blue, Blue, Blue, yellow)]));
-
-        var fill = $"1 1 0 rg\n{Number(72 + background.X)} {Number(PageHeight - (100 + background.Top) - background.Height)} " +
-            $"{Number(background.Width)} {Number(background.Height)} re\nf\n";
-        var at = file.IndexOf(fill, StringComparison.Ordinal);
-        Assert.True(at >= 0, $"No background {fill.TrimEnd()} in the content:\n{file}");
-        Assert.True(at < file.IndexOf("BT\n", StringComparison.Ordinal), "The background is filled after the text.");
     }
 
     [Fact]
