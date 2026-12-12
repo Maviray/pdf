@@ -7,7 +7,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Packing turns this into a dependency on the Maviray.Pdf package of the same version (spec HY-03). -->
+    <!-- Packing turns this into a dependency on the Maviray.Pdf package of exactly the same version (spec HY-03), pinned by
+         src/Directory.Build.targets. -->
     <ProjectReference Include="..\Maviray.Pdf\Maviray.Pdf.csproj" />
   </ItemGroup>
 

@@ -1,0 +1,15 @@
+<Project>
+  <!--
+    Pins each add-on package's dependency on Maviray.Pdf to exactly the package's own version, [X], instead of NuGet's
+    "X or later" (spec L-15, HY-03). The packages ship together at one version, and before 1.0.0 any release may change
+    the API an add-on calls, such as FontRegistry.Register or HyphenationPatterns.FromTex, which would only fail at run
+    time. NuGet's pack targets have no public setting for a project reference's range, so this rewrites the versions
+    they collect; PackageTests fails if a later SDK stops honouring it. Maviray.Pdf itself has no project reference, so
+    this changes nothing for it.
+  -->
+  <Target Name="PinMavirayPdfVersion" AfterTargets="_GetProjectReferenceVersions">
+    <ItemGroup>
+      <_ProjectReferencesWithVersions ProjectVersion="[%(ProjectVersion)]" />
+    </ItemGroup>
+  </Target>
+</Project>
