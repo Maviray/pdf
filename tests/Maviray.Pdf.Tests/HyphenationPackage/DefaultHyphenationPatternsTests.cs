@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Runtime.Loader;
 using System.Security.Cryptography;
 using System.Text;
 using Maviray.Pdf.Tests.Text.Hyphenation;
@@ -113,14 +114,36 @@ public sealed class DefaultHyphenationPatternsTests
         Assert.Same(TestHyphenationPatterns.English, after.Find("en"));
     }
 
+    // Eight threads make the process's first call together (Review Focus 4), so they race to read the files. Other tests
+    // have usually read them by now, so the test loads a fresh copy of the package, whose files nobody has read yet.
+    // Maviray.Pdf still comes from the default context, so the registries are the test's own type. Explicit threads and a
+    // barrier start the calls together, where Parallel.For could wait for the thread pool to grow.
     [Fact]
     public void ManyThreadsShareOneSet()
     {
-        var registries = new HyphenationRegistry[8];
+        var context = new AssemblyLoadContext("unread patterns", isCollectible: true);
+        try
+        {
+            var register = context.LoadFromAssemblyPath(Package.Location)
+                .GetType(typeof(DefaultHyphenationPatterns).FullName!)!
+                .GetMethod(nameof(DefaultHyphenationPatterns.RegisterDefaultPatterns))!;
+            var registries = new HyphenationRegistry[8];
+            using var start = new Barrier(registries.Length);
+            var threads = Enumerable.Range(0, registries.Length).Select(i => new Thread(() =>
+            {
+                start.SignalAndWait();
+                registries[i] = (HyphenationRegistry)register.Invoke(null, [new HyphenationRegistry()])!;
+            })).ToList();
 
-        Parallel.For(0, registries.Length, i => registries[i] = new HyphenationRegistry().RegisterDefaultPatterns());
+            threads.ForEach(thread => thread.Start());
+            threads.ForEach(thread => thread.Join());
 
-        Assert.Single(registries.Select(registry => registry.Find("de")).Distinct(ReferenceEqualityComparer.Instance));
+            Assert.Single(registries.Select(registry => registry.Find("de")).Distinct(ReferenceEqualityComparer.Instance));
+        }
+        finally
+        {
+            context.Unload();
+        }
     }
 
     [Fact]
