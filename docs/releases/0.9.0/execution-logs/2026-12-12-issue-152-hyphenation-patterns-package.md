@@ -114,3 +114,4 @@ Issue [#152](https://github.com/Maviray/pdf/issues/152). Plan: [2026-12-12-issue
   | Run | Commit | Result |
   | --- | --- | --- |
   | [49019898473](https://github.com/Maviray/pdf/actions/runs/49019898473) | `d89f79c` | Build passed, its install taking 20 s from Ubuntu's archive: 3,125 of 3,125, 443 of 443 without ICU, and the allocation guard within its ceilings: invoice 1,224,384 bytes, report 141,887,016, table 322,668,440, catalogue 617,918,944 |
+  | [49020354126](https://github.com/Maviray/pdf/actions/runs/49020354126) | `5cc16c6` | Build passed, on the CI record, its install taking 37 s from Ubuntu's archive: 3,125 of 3,125, 443 of 443 without ICU, and the allocation guard within its ceilings: invoice 1,224,384 bytes, report 141,893,240, table 322,730,744, catalogue 617,909,824. Merged on 2026-12-12 as `d8f5d14`, whose tree is `5cc16c6`'s. Recorded in [#165](https://github.com/Maviray/pdf/pull/165), after `develop` was merged into it |

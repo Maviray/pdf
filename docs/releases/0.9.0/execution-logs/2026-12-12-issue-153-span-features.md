@@ -166,3 +166,7 @@ Issue [#153](https://github.com/Maviray/pdf/issues/153). Plan: [2026-12-12-issue
       The table uses 95.7% of its ceiling. The larger styles and the paints are the likely cause; keeping only the paints a span needs would win some of it back.
     - **The docs:** `TextStyle`'s summary and `ResolvedTextStyle.BuiltIn` don't mention scripts or backgrounds. And "though an outer style gives the underline another", in `Underline(style, color)` and `Strikethrough(style, color)`, reads ambiguously.
 - **After the fix:** 3,163 of 3,163 in Release, with every validator and none skipped. The ten gate files and the navigation sampler keep their hashes. RG-01's comparison, run again against `917afdc`, gives the same counts: 243 PDFs byte for byte, 113 that differ only in their dates, IDs and UUIDs, the same four theories, and the five new PDFs.
+- **`develop` merged in:** pull request [#165](https://github.com/Maviray/pdf/pull/165) couldn't merge, so CI didn't run.
+  - **Why:** #164 rewrote the release index's row for #152, next to this branch's row for #153, and git takes changes on adjacent lines as a conflict.
+  - **The fix:** with the maintainer's approval, `develop` was merged in, as `90561d1`, keeping both rows.
+  - **#164's records,** now that its section is on this branch: its CI-record run is in the P3.12 log beside its other run, and #152's row names #164.
