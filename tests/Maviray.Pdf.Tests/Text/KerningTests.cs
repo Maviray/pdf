@@ -82,6 +82,21 @@ public sealed class KerningTests
         Assert.Equal(4, line.Glyphs[2].X, 9);
     }
 
+    // A superscript at 10 on a font whose script values fall back is set at 6.5 pt, and kerned at that size (P3.13 plan,
+    // ruling 2).
+    [Fact]
+    public void ARaisedSpanIsKernedAtItsGlyphSize()
+    {
+        var raised = Positions(new SpanStyle(Kerned, 10, kerning: true, script: ScriptPosition.Superscript));
+        var plain = Positions(new SpanStyle(Kerned, 6.5, kerning: true));
+
+        Assert.Equal(plain, raised);
+
+        static double[] Positions(SpanStyle style) =>
+            [.. Glyphs(Assert.Single(PreparedParagraph.Prepare(new Paragraph([new TextSpan("aWaW", style)])).Fill(double.PositiveInfinity).Lines))
+                .Select(glyph => Math.Round(glyph.X, 9))];
+    }
+
     [Fact]
     public void NothingIsKernedAcrossSpans()
     {

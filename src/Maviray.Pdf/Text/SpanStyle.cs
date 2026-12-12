@@ -23,6 +23,7 @@ internal sealed class SpanStyle
     /// <param name="ligatures">Whether the span forms its fonts' standard ligatures (KL-02). Off by default.</param>
     /// <param name="linked">Whether the span is a link (LK-02), so its lines measure its areas. Off by default.</param>
     /// <param name="hyphenation">The patterns its words are hyphenated by (HY-01), or null for none, the default.</param>
+    /// <param name="script">Whether the span is a superscript or a subscript (SP-01). Neither by default.</param>
     public SpanStyle(
         TrueTypeFont font,
         double size,
@@ -34,7 +35,8 @@ internal sealed class SpanStyle
         bool kerning = false,
         bool ligatures = false,
         bool linked = false,
-        LiangPatterns? hyphenation = null)
+        LiangPatterns? hyphenation = null,
+        ScriptPosition script = ScriptPosition.None)
     {
         ArgumentNullException.ThrowIfNull(font);
         var fonts = new List<TrueTypeFont>(1 + (fallbacks?.Count ?? 0)) { font };
@@ -69,6 +71,14 @@ internal sealed class SpanStyle
         Ligatures = ligatures;
         Linked = linked;
         Hyphenation = hyphenation;
+        Script = script;
+        (GlyphSize, Shift) = script switch
+        {
+            ScriptPosition.None => (size, 0),
+            ScriptPosition.Superscript => Scaled(font, size, font.SuperscriptSize, font.SuperscriptOffset, 0.35, 1),
+            ScriptPosition.Subscript => Scaled(font, size, font.SubscriptSize, font.SubscriptOffset, 0.15, -1),
+            _ => throw new ArgumentOutOfRangeException(nameof(script), script, "The script position isn't one the library defines."),
+        };
     }
 
     /// <summary>The font: every line metric and decoration of the span comes from it (T-08, T-11, TX-04).</summary>
@@ -77,7 +87,23 @@ internal sealed class SpanStyle
     /// <summary><see cref="Font"/>, then the fallbacks, in the order a grapheme cluster tries them (TX-04).</summary>
     public IReadOnlyList<TrueTypeFont> Fonts { get; }
 
+    /// <summary>The font size in points: line height, letter spacing, decorations and link areas are measured at it.</summary>
     public double Size { get; }
+
+    /// <summary>Whether the span is a superscript, a subscript or neither (SP-01).</summary>
+    public ScriptPosition Script { get; }
+
+    /// <summary>
+    /// The size its glyphs are set at, in points: <see cref="Size"/> itself unless the span is a superscript or subscript,
+    /// whose size comes from its first font (P3.13 plan, rulings 2 and 4).
+    /// </summary>
+    public double GlyphSize { get; }
+
+    /// <summary>
+    /// How far its glyphs are raised above the line's baseline, in points: positive for a superscript, negative for a
+    /// subscript, and 0 for neither.
+    /// </summary>
+    public double Shift { get; }
 
     public double? LineHeight { get; }
 
@@ -101,4 +127,12 @@ internal sealed class SpanStyle
 
     /// <summary>The patterns its words are hyphenated by, after its language (HY-01), or null for none.</summary>
     public LiangPatterns? Hyphenation { get; }
+
+    // A script's size and shift from the font's OS/2 values (P3.13 plan, rulings 2 and 4): the offset counts by its
+    // magnitude, raising or lowering by direction, and a size of 0 or less, or no OS/2, takes the fallback for both:
+    // 0.65 em, raised or lowered by fallbackShift em.
+    private static (double GlyphSize, double Shift) Scaled(TrueTypeFont font, double size, int? glyphSize, int? offset, double fallbackShift, int direction) =>
+        glyphSize is > 0 && offset is int value
+            ? (glyphSize.Value * size / font.UnitsPerEm, direction * Math.Abs(value) * size / font.UnitsPerEm)
+            : (0.65 * size, direction * fallbackShift * size);
 }

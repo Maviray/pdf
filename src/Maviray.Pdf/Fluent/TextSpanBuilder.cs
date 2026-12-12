@@ -72,6 +72,14 @@ public sealed class TextSpanBuilder
     /// <param name="value">True to strike through, false for none.</param>
     public TextSpanBuilder Strikethrough(bool value = true) => Set(Style.Strikethrough(value));
 
+    /// <summary>Superscript, or text on the baseline, as <see cref="TextStyle.Superscript(bool)"/> describes it.</summary>
+    /// <param name="value">True for superscript, false for text on the baseline.</param>
+    public TextSpanBuilder Superscript(bool value = true) => Set(Style.Superscript(value));
+
+    /// <summary>Subscript, or text on the baseline, as <see cref="TextStyle.Subscript(bool)"/> describes it.</summary>
+    /// <param name="value">True for subscript, false for text on the baseline.</param>
+    public TextSpanBuilder Subscript(bool value = true) => Set(Style.Subscript(value));
+
     /// <summary>Space after each character but the last of a line, as a fraction of the font size.</summary>
     /// <param name="em">The spacing in em. It may be negative.</param>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="em"/> isn't finite.</exception>

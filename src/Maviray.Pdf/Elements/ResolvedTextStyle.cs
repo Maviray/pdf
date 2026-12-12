@@ -1,3 +1,5 @@
+using Maviray.Pdf.Text;
+
 namespace Maviray.Pdf.Elements;
 
 /// <summary>
@@ -19,6 +21,7 @@ namespace Maviray.Pdf.Elements;
 /// (RG-01).</param>
 /// <param name="Language">The text's language, a BCP 47 tag, or null for the document's (HY-01).</param>
 /// <param name="Hyphenate">Whether the text is hyphenated where its language has patterns (HY-01): by default.</param>
+/// <param name="Script">Whether the text is a superscript, a subscript or neither (SP-01): neither by default.</param>
 internal sealed record ResolvedTextStyle(
     string Family,
     double Size,
@@ -33,7 +36,8 @@ internal sealed record ResolvedTextStyle(
     bool Kerning,
     bool Ligatures,
     string? Language,
-    bool Hyphenate)
+    bool Hyphenate,
+    ScriptPosition Script = ScriptPosition.None)
 {
     /// <summary>The built-in default: Noto Sans, 12 pt, weight 400, upright, black, no decoration, no letter spacing,
     /// the font's normal line height, kerned and with standard ligatures (RG-01), in the document's language, and
@@ -56,10 +60,11 @@ internal sealed record ResolvedTextStyle(
         && Kerning == other.Kerning
         && Ligatures == other.Ligatures
         && string.Equals(Language, other.Language, StringComparison.Ordinal)
-        && Hyphenate == other.Hyphenate;
+        && Hyphenate == other.Hyphenate
+        && Script == other.Script;
 
     public override int GetHashCode() =>
-        HashCode.Combine(HashCode.Combine(Family, Size, Weight, Italic, Color), HashCode.Combine(Underline, Strikethrough, LetterSpacing, LineHeight), Fallbacks.Count, Kerning, Ligatures, Language, Hyphenate);
+        HashCode.Combine(HashCode.Combine(Family, Size, Weight, Italic, Color), HashCode.Combine(Underline, Strikethrough, LetterSpacing, LineHeight), Fallbacks.Count, Kerning, Ligatures, Language, Hyphenate, Script);
 
     public static ResolvedTextStyle Resolve(TextStyle span, TextStyle element, TextStyle inherited)
     {
@@ -81,6 +86,7 @@ internal sealed record ResolvedTextStyle(
             style.IsKerned ?? BuiltIn.Kerning,
             style.IsLigated ?? BuiltIn.Ligatures,
             style.LanguageTag ?? BuiltIn.Language,
-            style.IsHyphenated ?? BuiltIn.Hyphenate);
+            style.IsHyphenated ?? BuiltIn.Hyphenate,
+            style.Script ?? BuiltIn.Script);
     }
 }

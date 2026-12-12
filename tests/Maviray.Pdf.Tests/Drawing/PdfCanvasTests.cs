@@ -103,6 +103,40 @@ public sealed class PdfCanvasTests
         Assert.Contains($"1 0 0 1 {Number(82 + line.Runs[0].X)} {Number(PageHeight - (120 + line.Baseline))} Tm\n", file, StringComparison.Ordinal);
     }
 
+    // The scripts font sets a superscript at half the size, raised 5 pt; the line's baseline is 9 pt below its top
+    // (P3.13 plan, ruling 2).
+    [Fact]
+    public void ARaisedRunIsDrawnAtItsSizeAboveTheBaseline()
+    {
+        var font = LayoutTestFont.Create(b => b.Scripts(500, 200, 500, 500));
+        var layout = Layout(new TextSpan("x", new SpanStyle(font, 10)), new TextSpan("2", new SpanStyle(font, 10, script: ScriptPosition.Superscript)));
+        Assert.Equal(9, layout.Lines[0].Baseline);
+
+        var file = Draw(canvas => canvas.DrawTextLine(layout, 0, 72, 100, [Blue, Red]));
+
+        var plain = $"10 Tf\n1 0 0 1 {Number(72)} {Number(PageHeight - (100 + 9))} Tm\n";
+        var raised = $"5 Tf\n1 0 0 1 {Number(77)} {Number(PageHeight - (100 + 9 - 5))} Tm\n";
+        Assert.Contains(plain, file, StringComparison.Ordinal);
+        Assert.Contains(raised, file, StringComparison.Ordinal);
+    }
+
+    // The span's every run is at its glyph size and shift, those of its fallback font too (Review Focus 1).
+    [Fact]
+    public void AFallbackRunOfARaisedSpanIsRaisedToo()
+    {
+        var font = LayoutTestFont.Create(b => b.Scripts(500, 200, 500, 500));
+        var fallback = LayoutTestFont.Create(b => b.Map(0x00E4, LayoutTestFont.Letter));
+        var text = "a" + (char)0x00E4;
+        var layout = Layout(new TextSpan(text, new SpanStyle(font, 10, fallbacks: [fallback], script: ScriptPosition.Superscript)));
+        var line = layout.Lines[0];
+
+        var file = Draw(canvas => canvas.DrawTextLine(layout, 0, 72, 100, [Blue]));
+
+        Assert.Equal(2, line.Runs.Count);
+        var y = Number(PageHeight - (100 + line.Baseline - 5));
+        Assert.Equal(2, Regex.Count(file, "/\\S+ 5 Tf\n1 0 0 1 \\S+ " + Regex.Escape(y) + " Tm\n"));
+    }
+
     [Fact]
     public void ADecorationIsAFilledRectangleInItsSpansColour()
     {

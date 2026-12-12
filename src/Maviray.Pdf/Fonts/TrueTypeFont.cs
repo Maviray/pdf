@@ -78,6 +78,10 @@ internal sealed class TrueTypeFont
         CapHeight = os2?.CapHeight;
         StrikeoutSize = os2?.StrikeoutSize;
         StrikeoutPosition = os2?.StrikeoutPosition;
+        SubscriptSize = os2?.SubscriptSize;
+        SubscriptOffset = os2?.SubscriptOffset;
+        SuperscriptSize = os2?.SuperscriptSize;
+        SuperscriptOffset = os2?.SuperscriptOffset;
         UseTypographicMetrics = ((os2?.FsSelection ?? 0) & 0x0080) != 0;
         ItalicAngle = post?.ItalicAngle ?? 0;
         IsFixedPitch = post?.IsFixedPitch ?? false;
@@ -129,6 +133,18 @@ internal sealed class TrueTypeFont
 
     /// <summary><c>OS/2.yStrikeoutPosition</c>, the top of the strikethrough above the baseline, or null without <c>OS/2</c>.</summary>
     public int? StrikeoutPosition { get; }
+
+    /// <summary><c>OS/2.ySubscriptYSize</c>, a subscript's size in font units, or null without <c>OS/2</c>.</summary>
+    public int? SubscriptSize { get; }
+
+    /// <summary><c>OS/2.ySubscriptYOffset</c>, how far a subscript is lowered, or null without <c>OS/2</c>.</summary>
+    public int? SubscriptOffset { get; }
+
+    /// <summary><c>OS/2.ySuperscriptYSize</c>, a superscript's size in font units, or null without <c>OS/2</c>.</summary>
+    public int? SuperscriptSize { get; }
+
+    /// <summary><c>OS/2.ySuperscriptYOffset</c>, how far a superscript is raised, or null without <c>OS/2</c>.</summary>
+    public int? SuperscriptOffset { get; }
 
     /// <summary>Whether <c>OS/2.fsSelection</c> sets bit 7, USE_TYPO_METRICS: line spacing comes from the typographic metrics.</summary>
     public bool UseTypographicMetrics { get; }

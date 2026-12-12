@@ -1,3 +1,5 @@
+using Maviray.Pdf.Text;
+
 namespace Maviray.Pdf;
 
 /// <summary>
@@ -26,6 +28,7 @@ public sealed class TextStyle
         Color = source.Color;
         IsUnderlined = source.IsUnderlined;
         IsStruckThrough = source.IsStruckThrough;
+        Script = source.Script;
         LetterSpacingEm = source.LetterSpacingEm;
         LineHeightMultiple = source.LineHeightMultiple;
         IsKerned = source.IsKerned;
@@ -50,6 +53,9 @@ public sealed class TextStyle
     internal bool? IsUnderlined { get; private init; }
 
     internal bool? IsStruckThrough { get; private init; }
+
+    /// <summary>Superscript, subscript or neither, as one value: the nearer style's wins (SP-01).</summary>
+    internal ScriptPosition? Script { get; private init; }
 
     internal double? LetterSpacingEm { get; private init; }
 
@@ -148,6 +154,24 @@ public sealed class TextStyle
     /// <param name="value">True to strike through, false for none.</param>
     public TextStyle Strikethrough(bool value = true) => new(this) { IsStruckThrough = value };
 
+    /// <summary>
+    /// Superscript: the text set smaller and raised, by its font's superscript size and offset, or else at 0.65 em and
+    /// raised 0.35 em. A later <see cref="Subscript(bool)"/> replaces it, and <c>false</c> returns the text to the
+    /// baseline, undoing an inherited superscript or subscript. The line grows to make room for it. An underline or
+    /// strikethrough of the text stays on the baseline, at the text's full size.
+    /// </summary>
+    /// <param name="value">True for superscript, false for text on the baseline.</param>
+    public TextStyle Superscript(bool value = true) => new(this) { Script = value ? ScriptPosition.Superscript : ScriptPosition.None };
+
+    /// <summary>
+    /// Subscript: the text set smaller and lowered, by its font's subscript size and offset, or else at 0.65 em and
+    /// lowered 0.15 em. A later <see cref="Superscript(bool)"/> replaces it, and <c>false</c> returns the text to the
+    /// baseline, undoing an inherited superscript or subscript. The line grows to make room for it. An underline or
+    /// strikethrough of the text stays on the baseline, at the text's full size.
+    /// </summary>
+    /// <param name="value">True for subscript, false for text on the baseline.</param>
+    public TextStyle Subscript(bool value = true) => new(this) { Script = value ? ScriptPosition.Subscript : ScriptPosition.None };
+
     /// <summary>Space added after each character but the last of a line, as a fraction of the font size.</summary>
     /// <param name="em">The spacing in em, such as 0.05. It may be negative.</param>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="em"/> isn't a finite number.</exception>
@@ -228,6 +252,7 @@ public sealed class TextStyle
             Color = Color ?? parent.Color,
             IsUnderlined = IsUnderlined ?? parent.IsUnderlined,
             IsStruckThrough = IsStruckThrough ?? parent.IsStruckThrough,
+            Script = Script ?? parent.Script,
             LetterSpacingEm = LetterSpacingEm ?? parent.LetterSpacingEm,
             LineHeightMultiple = LineHeightMultiple ?? parent.LineHeightMultiple,
             IsKerned = IsKerned ?? parent.IsKerned,

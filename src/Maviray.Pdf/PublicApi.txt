@@ -312,6 +312,8 @@ sealed class Maviray.Pdf.TextSpanBuilder
   Maviray.Pdf.TextSpanBuilder LineHeight(double multiple)
   Maviray.Pdf.TextSpanBuilder Link(string name)
   Maviray.Pdf.TextSpanBuilder Strikethrough(bool value = true)
+  Maviray.Pdf.TextSpanBuilder Subscript(bool value = true)
+  Maviray.Pdf.TextSpanBuilder Superscript(bool value = true)
   Maviray.Pdf.TextSpanBuilder Underline(bool value = true)
   Maviray.Pdf.TextSpanBuilder Weight(Maviray.Pdf.FontWeight weight)
 sealed class Maviray.Pdf.TextStyle
@@ -329,6 +331,8 @@ sealed class Maviray.Pdf.TextStyle
   Maviray.Pdf.TextStyle Ligatures(bool value = true)
   Maviray.Pdf.TextStyle LineHeight(double multiple)
   Maviray.Pdf.TextStyle Strikethrough(bool value = true)
+  Maviray.Pdf.TextStyle Subscript(bool value = true)
+  Maviray.Pdf.TextStyle Superscript(bool value = true)
   Maviray.Pdf.TextStyle Underline(bool value = true)
   Maviray.Pdf.TextStyle Weight(Maviray.Pdf.FontWeight weight)
 enum Maviray.Pdf.Unit : int

@@ -140,8 +140,8 @@ internal sealed class PdfCanvas : ICanvas
 
             page.Content.SetFillColor(spanColors[run.SpanIndex])
                 .BeginText()
-                .SetFont(font, style.Size)
-                .SetTextMatrix(1, 0, 0, 1, _x + x + run.X, page.Height - (_y + y + line.Baseline))
+                .SetFont(font, style.GlyphSize)
+                .SetTextMatrix(1, 0, 0, 1, _x + x + run.X, page.Height - (_y + y + line.Baseline - style.Shift))
                 .ShowGlyphs(cids, extras)
                 .EndText();
         }

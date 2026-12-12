@@ -380,7 +380,7 @@ internal sealed class TextElement : Element
             // HY-01: the patterns of the span's language, else the document's, unless the span says Hyphenate(false).
             var language = style.Language ?? _language;
             var patterns = style.Hyphenate && language is not null ? _hyphenation?.Find(language)?.Table : null;
-            var spanStyle = new SpanStyle(fonts[0], style.Size, style.LineHeight, style.LetterSpacing * style.Size, style.Underline, style.Strikethrough, fonts[1..], style.Kerning, style.Ligatures, run.Link is not null, patterns);
+            var spanStyle = new SpanStyle(fonts[0], style.Size, style.LineHeight, style.LetterSpacing * style.Size, style.Underline, style.Strikethrough, fonts[1..], style.Kerning, style.Ligatures, run.Link is not null, patterns, style.Script);
             spans.Add(new TextSpan(text, spanStyle));
             colors[i] = style.Color.ToRgb();
         }

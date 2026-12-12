@@ -61,6 +61,19 @@ public sealed class TrueTypeFontTests
         Assert.False(font.UseTypographicMetrics);
     }
 
+    // OS/2's script sizes and offsets (P3.13 plan, ruling 1); Noto Sans Regular's are the plan's measured ones.
+    [Fact]
+    public void ReadsTheScriptValues()
+    {
+        var font = TrueTypeFont.Load(new TestFontBuilder().Scripts(500, 200, 450, 500).Build());
+        var none = TrueTypeFont.Load(new TestFontBuilder().Without("OS/2").Build());
+        var noto = TestFonts.NotoSans("Regular");
+
+        Assert.Equal<int?[]>([500, 200, 450, 500], [font.SubscriptSize, font.SubscriptOffset, font.SuperscriptSize, font.SuperscriptOffset]);
+        Assert.Equal<int?[]>([null, null, null, null], [none.SubscriptSize, none.SubscriptOffset, none.SuperscriptSize, none.SuperscriptOffset]);
+        Assert.Equal<int?[]>([600, 75, 600, 350], [noto.SubscriptSize, noto.SubscriptOffset, noto.SuperscriptSize, noto.SuperscriptOffset]);
+    }
+
     // The values the P1 Text spec quotes for Noto Sans Regular (T-08, T-11).
     [Fact]
     public void NotoSansRegularMatchesTheSpec()

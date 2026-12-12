@@ -1,4 +1,5 @@
 using Maviray.Pdf.Elements;
+using Maviray.Pdf.Text;
 
 namespace Maviray.Pdf.Tests.Fluent;
 
@@ -107,6 +108,24 @@ public sealed class TextStyleTests
         Assert.NotEqual(ResolvedTextStyle.BuiltIn, ResolvedTextStyle.Resolve(new TextStyle().Language("en"), new TextStyle(), new TextStyle()));
 
         static (string?, bool) Values(ResolvedTextStyle style) => (style.Language, style.Hyphenate);
+    }
+
+    // A script is one value (spec SP-01; P3.13 plan, ruling 8): the nearer one wins, and either one's false returns the
+    // text to the baseline.
+    [Fact]
+    public void AScriptIsOneValueInheritedAndUndone()
+    {
+        var inherited = new TextStyle().Superscript();
+
+        Assert.Equal(ScriptPosition.Superscript, Script(new TextStyle(), inherited));
+        Assert.Equal(ScriptPosition.Subscript, Script(new TextStyle().Subscript(), inherited));
+        Assert.Equal(ScriptPosition.None, Script(new TextStyle().Superscript(false), inherited));
+        Assert.Equal(ScriptPosition.None, Script(new TextStyle().Subscript(false), inherited));
+        Assert.Equal(ScriptPosition.Subscript, Script(new TextStyle().Superscript().Subscript(), new TextStyle()));
+        Assert.Equal(ScriptPosition.None, ResolvedTextStyle.BuiltIn.Script);
+        Assert.NotEqual(ResolvedTextStyle.BuiltIn, ResolvedTextStyle.Resolve(new TextStyle().Superscript(), new TextStyle(), new TextStyle()));
+
+        static ScriptPosition Script(TextStyle span, TextStyle inherited) => ResolvedTextStyle.Resolve(span, new TextStyle(), inherited).Script;
     }
 
     [Fact]

@@ -404,6 +404,21 @@ public sealed class LigatureTests
         }
     }
 
+    // A superscript at 10 on a font whose script values fall back is set at 6.5 pt, its ligatures too (P3.13 plan,
+    // ruling 2).
+    [Fact]
+    public void ARaisedSpansLigatureIsItsGlyphSize()
+    {
+        var raised = Positions(new SpanStyle(LigatureTestFont.Font, 10, ligatures: true, script: ScriptPosition.Superscript));
+        var plain = Positions(new SpanStyle(LigatureTestFont.Font, 6.5, ligatures: true));
+
+        Assert.Equal([FFI, Letter], raised.Select(glyph => glyph.GlyphId));
+        Assert.Equal(plain.Select(glyph => Math.Round(glyph.X, 9)), raised.Select(glyph => Math.Round(glyph.X, 9)));
+
+        static PositionedGlyph[] Positions(SpanStyle style) =>
+            Glyphs(Assert.Single(PreparedParagraph.Prepare(new Paragraph([new TextSpan("ffia", style)])).Fill(double.PositiveInfinity).Lines));
+    }
+
     // The ligature's index fits in the glyph records' padding, so they keep their size (ruling 4).
     [Fact]
     public void GlyphRecordsKeepTheirSize()

@@ -699,14 +699,14 @@ internal sealed class PreparedParagraph
             {
                 glyphs.RemoveRange(first, glyphs.Count - first);
                 missed.Clear();
-                covered = ResolvePart(text, codePointStarts, start, end, style.Fonts[f], f, style.Size, glyphs, glyphStarts, codePointFonts, missed, decomposition);
+                covered = ResolvePart(text, codePointStarts, start, end, style.Fonts[f], f, style.GlyphSize, glyphs, glyphStarts, codePointFonts, missed, decomposition);
             }
 
             if (!covered && style.Fonts.Count > 1)
             {
                 glyphs.RemoveRange(first, glyphs.Count - first);
                 missed.Clear();
-                ResolvePart(text, codePointStarts, start, end, style.Font, 0, style.Size, glyphs, glyphStarts, codePointFonts, missed, decomposition);
+                ResolvePart(text, codePointStarts, start, end, style.Font, 0, style.GlyphSize, glyphs, glyphStarts, codePointFonts, missed, decomposition);
             }
 
             foreach (var codePoint in missed)
@@ -925,9 +925,12 @@ internal sealed class PreparedParagraph
             var style = spans[s].Style;
             var font = style.Font;
             var (hyphenFont, hyphen) = FindHyphen(style.Fonts);
-            arrays.SpanHyphens[s] = hyphen == 0 ? null : Glyph(style.Fonts[hyphenFont], style.Size, hyphen, SoftHyphen);
+            arrays.SpanHyphens[s] = hyphen == 0 ? null : Glyph(style.Fonts[hyphenFont], style.GlyphSize, hyphen, SoftHyphen);
             arrays.SpanHyphenFonts[s] = hyphenFont;
-            (arrays.SpanAbove[s], arrays.SpanBelow[s]) = FontLineMetrics.Of(font).Extent(style.Size, style.LineHeight);
+
+            // SP-01: a raised or lowered span's extent is its smaller text's, moved by its shift (P3.13 plan, ruling 2).
+            var (above, below) = FontLineMetrics.Of(font).Extent(style.GlyphSize, style.LineHeight);
+            (arrays.SpanAbove[s], arrays.SpanBelow[s]) = (above + style.Shift, below - style.Shift);
 
             // T-11: each stroke's top edge above the baseline, and its thickness, in points, with the fallbacks.
             var scale = style.Size / font.UnitsPerEm;
