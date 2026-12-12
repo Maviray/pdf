@@ -380,11 +380,11 @@ internal sealed class TextElement : Element
             // HY-01: the patterns of the span's language, else the document's, unless the span says Hyphenate(false).
             var language = style.Language ?? _language;
             var patterns = style.Hyphenate && language is not null ? _hyphenation?.Find(language)?.Table : null;
-            var spanStyle = new SpanStyle(fonts[0], style.Size, style.LineHeight, style.LetterSpacing * style.Size, style.Underline, style.Strikethrough, fonts[1..], style.Kerning, style.Ligatures, run.Link is not null, patterns, style.Script, style.UnderlineStyle, style.StrikethroughStyle);
+            var spanStyle = new SpanStyle(fonts[0], style.Size, style.LineHeight, style.LetterSpacing * style.Size, style.Underline, style.Strikethrough, fonts[1..], style.Kerning, style.Ligatures, run.Link is not null, patterns, style.Script, style.UnderlineStyle, style.StrikethroughStyle, style.Background is not null);
             spans.Add(new TextSpan(text, spanStyle));
-            // SP-03: a line without a colour of its own is drawn in the text's.
+            // SP-03: a line without a colour of its own is drawn in the text's; SP-02: a span without a background has none.
             var color = style.Color.ToRgb();
-            paints[i] = new SpanPaint(color, style.UnderlineColor?.ToRgb() ?? color, style.StrikethroughColor?.ToRgb() ?? color);
+            paints[i] = new SpanPaint(color, style.UnderlineColor?.ToRgb() ?? color, style.StrikethroughColor?.ToRgb() ?? color, style.Background?.ToRgb());
         }
 
         _prepared = new PreparedText(PreparedParagraph.Prepare(new Paragraph(spans, _alignment)), paints, substitutions, number, total, known);

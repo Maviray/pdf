@@ -118,6 +118,16 @@ internal sealed class PdfCanvas : ICanvas
 
         var page = Page();
         var line = layout.Lines[lineIndex];
+
+        // SP-02: the backgrounds first, so the text and its lines are drawn over them (P3.13 plan, ruling 6).
+        foreach (var background in line.Backgrounds)
+        {
+            if (paints[background.SpanIndex].Background is { } fill)
+            {
+                FillRectangle(x + background.X, y + background.Top, background.Width, background.Height, fill);
+            }
+        }
+
         foreach (var run in line.Runs)
         {
             if (run.Glyphs.Count == 0)

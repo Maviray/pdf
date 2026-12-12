@@ -26,6 +26,7 @@ internal sealed class SpanStyle
     /// <param name="script">Whether the span is a superscript or a subscript (SP-01). Neither by default.</param>
     /// <param name="underlineStyle">How its underline is drawn (SP-03). Solid by default.</param>
     /// <param name="strikethroughStyle">How its strikethrough is drawn (SP-03). Solid by default.</param>
+    /// <param name="background">Whether the span has a background (SP-02), so its lines measure it. Off by default.</param>
     public SpanStyle(
         TrueTypeFont font,
         double size,
@@ -40,7 +41,8 @@ internal sealed class SpanStyle
         LiangPatterns? hyphenation = null,
         ScriptPosition script = ScriptPosition.None,
         TextLineStyle underlineStyle = TextLineStyle.Solid,
-        TextLineStyle strikethroughStyle = TextLineStyle.Solid)
+        TextLineStyle strikethroughStyle = TextLineStyle.Solid,
+        bool background = false)
     {
         ArgumentNullException.ThrowIfNull(font);
         var fonts = new List<TrueTypeFont>(1 + (fallbacks?.Count ?? 0)) { font };
@@ -77,6 +79,7 @@ internal sealed class SpanStyle
         Hyphenation = hyphenation;
         UnderlineStyle = underlineStyle;
         StrikethroughStyle = strikethroughStyle;
+        Background = background;
         Script = script;
         (GlyphSize, Shift) = script switch
         {
@@ -133,6 +136,9 @@ internal sealed class SpanStyle
     /// each, where no line can break. None forms with letter spacing.
     /// </summary>
     public bool Ligatures { get; }
+
+    /// <summary>Whether the span has a background, so each line it has text on measures where it fills (SP-02).</summary>
+    public bool Background { get; }
 
     /// <summary>Whether the span is a link, so each line it has text on measures its area (LK-02).</summary>
     public bool Linked { get; }

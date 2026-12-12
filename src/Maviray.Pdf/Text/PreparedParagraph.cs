@@ -64,6 +64,7 @@ internal sealed class PreparedParagraph
     private readonly double[] _spanBelow;
     private readonly (double Top, double Thickness)[] _spanUnderlines;
     private readonly (double Top, double Thickness)[] _spanStrikethroughs;
+    private readonly (double Ascent, double Descent)[] _spanBackgrounds;
 
     private PreparedParagraph(Paragraph source, string text, int[] spanStarts, MissingGlyph[] missing, Arrays arrays)
     {
@@ -100,6 +101,7 @@ internal sealed class PreparedParagraph
         _spanBelow = arrays.SpanBelow;
         _spanUnderlines = arrays.SpanUnderlines;
         _spanStrikethroughs = arrays.SpanStrikethroughs;
+        _spanBackgrounds = arrays.SpanBackgrounds;
     }
 
     /// <summary>What a cluster is to filling.</summary>
@@ -460,8 +462,8 @@ internal sealed class PreparedParagraph
             && !double.IsInfinity(available) && width < available
             ? available - width
             : 0;
-        var (runs, decorations, links) = Place(start, end, offset, above, cut, stretch);
-        return new TextLine(lineStart, lineEnd - lineStart, width, offset, top, above + below, above, runs, decorations, links, stretch);
+        var (runs, decorations, links, backgrounds) = Place(start, end, offset, above, above + below, cut, stretch);
+        return new TextLine(lineStart, lineEnd - lineStart, width, offset, top, above + below, above, runs, decorations, links, stretch, backgrounds);
     }
 
     /// <summary>
@@ -470,11 +472,12 @@ internal sealed class PreparedParagraph
     /// except on the line's last drawn cluster; a hyphen drawn at a soft hyphen at the line's end is that last
     /// cluster. A decoration covers each run of consecutive clusters of one decorated span, from the first one's
     /// start to the end of the last one's advance. A linked span's area is measured the same way (LK-02; P3.6 plan,
-    /// ruling 7), and the list is made only for a line with one. A justified line's <paramref name="stretch"/> is shared
-    /// equally by its stretchable spaces between its first and last word, after their glyphs (TX-02; P2.19 plan,
-    /// rulings 3, 4).
+    /// ruling 7), and the list is made only for a line with one, as a span's background is, cut to the line's
+    /// <paramref name="height"/> (SP-02). A justified line's <paramref name="stretch"/> is shared equally by its
+    /// stretchable spaces between its first and last word, after their glyphs (TX-02; P2.19 plan, rulings 3, 4).
     /// </summary>
-    private (List<GlyphRun> Runs, List<TextDecoration> Decorations, List<LinkArea>? Links) Place(int start, int end, double offset, double baseline, bool cut, double stretch)
+    private (List<GlyphRun> Runs, List<TextDecoration> Decorations, List<LinkArea>? Links, List<TextBackground>? Backgrounds) Place(
+        int start, int end, double offset, double baseline, double height, bool cut, double stretch)
     {
         var contentEnd = Math.Max(start, _contentEnd[end]);
         var hyphen = !cut && EndsAtHyphen(start, end) ? _spanHyphens[SpanOfCluster(end - 1)] : null;
@@ -485,6 +488,7 @@ internal sealed class PreparedParagraph
         var runs = new List<GlyphRun>();
         var decorations = new List<TextDecoration>();
         List<LinkArea>? links = null;
+        List<TextBackground>? backgrounds = null;
         var glyphs = new List<PositionedGlyph>();
         var runSpan = -1;
         var runFont = 0;
@@ -550,7 +554,7 @@ internal sealed class PreparedParagraph
         }
 
         FlushDecoration();
-        return (runs, decorations, links);
+        return (runs, decorations, links, backgrounds);
 
         void AddGlyph(int span, int font, PositionedGlyph glyph)
         {
@@ -592,6 +596,19 @@ internal sealed class PreparedParagraph
             if (style.Linked)
             {
                 (links ??= []).Add(new LinkArea(decorationSpan, decorationStart, width));
+            }
+
+            if (style.Background)
+            {
+                // SP-02: from the span's ascent above the baseline to its descent below it, cut to the line (P3.13 plan,
+                // ruling 3); a background cut to nothing is left out.
+                var (ascent, descent) = _spanBackgrounds[decorationSpan];
+                var top = Math.Max(0, baseline - ascent);
+                var bottom = Math.Min(height, baseline + descent);
+                if (bottom > top)
+                {
+                    (backgrounds ??= []).Add(new TextBackground(decorationSpan, decorationStart, width, top, bottom - top));
+                }
             }
 
             if (style.Underline)
@@ -920,6 +937,7 @@ internal sealed class PreparedParagraph
         arrays.SpanBelow = new double[spans.Count];
         arrays.SpanUnderlines = new (double, double)[spans.Count];
         arrays.SpanStrikethroughs = new (double, double)[spans.Count];
+        arrays.SpanBackgrounds = new (double, double)[spans.Count];
         for (var s = 0; s < spans.Count; s++)
         {
             var style = spans[s].Style;
@@ -929,11 +947,15 @@ internal sealed class PreparedParagraph
             arrays.SpanHyphenFonts[s] = hyphenFont;
 
             // SP-01: a raised or lowered span's extent is its smaller text's, moved by its shift (P3.13 plan, ruling 2).
-            var (above, below) = FontLineMetrics.Of(font).Extent(style.GlyphSize, style.LineHeight);
+            var metrics = FontLineMetrics.Of(font);
+            var (above, below) = metrics.Extent(style.GlyphSize, style.LineHeight);
             (arrays.SpanAbove[s], arrays.SpanBelow[s]) = (above + style.Shift, below - style.Shift);
 
             // T-11: each stroke's top edge above the baseline, and its thickness, in points, with the fallbacks.
             var scale = style.Size / font.UnitsPerEm;
+
+            // SP-02: a background reaches the span's ascent and descent at its size, on the line's baseline (ruling 3).
+            arrays.SpanBackgrounds[s] = (metrics.Ascent * scale, -metrics.Descent * scale);
             var underline = font.UnderlineThickness == 0
                 ? (-0.1 * style.Size, 0.05 * style.Size)
                 : (font.UnderlinePosition * scale, font.UnderlineThickness * scale);
@@ -1147,5 +1169,7 @@ internal sealed class PreparedParagraph
         public (double Top, double Thickness)[] SpanUnderlines { get; set; } = [];
 
         public (double Top, double Thickness)[] SpanStrikethroughs { get; set; } = [];
+
+        public (double Ascent, double Descent)[] SpanBackgrounds { get; set; } = [];
     }
 }

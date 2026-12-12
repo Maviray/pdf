@@ -31,6 +31,8 @@ public sealed class TextStyle
         Script = source.Script;
         UnderlineLook = source.UnderlineLook;
         StrikethroughLook = source.StrikethroughLook;
+        HasBackground = source.HasBackground;
+        Background = source.Background;
         LetterSpacingEm = source.LetterSpacingEm;
         LineHeightMultiple = source.LineHeightMultiple;
         IsKerned = source.IsKerned;
@@ -62,6 +64,12 @@ public sealed class TextStyle
 
     /// <summary>The strikethrough's style and colour, as <see cref="UnderlineLook"/>.</summary>
     internal (TextLineStyle Style, Color? Color)? StrikethroughLook { get; private init; }
+
+    /// <summary>Whether the style sets a background, a null one included (SP-02; P3.13 plan, ruling 8).</summary>
+    internal bool HasBackground { get; private init; }
+
+    /// <summary>The background colour, or null for none, when <see cref="HasBackground"/> is set.</summary>
+    internal Color? Background { get; private init; }
 
     /// <summary>Superscript, subscript or neither, as one value: the nearer style's wins (SP-01).</summary>
     internal ScriptPosition? Script { get; private init; }
@@ -211,6 +219,14 @@ public sealed class TextStyle
     /// <param name="value">True for subscript, false for text on the baseline.</param>
     public TextStyle Subscript(bool value = true) => new(this) { Script = value ? ScriptPosition.Subscript : ScriptPosition.None };
 
+    /// <summary>
+    /// A background colour, filled behind the text from its ascent to its descent, within its line. Each line the text
+    /// is on has its own, without the space the line breaks at. A superscript's or subscript's background is the one
+    /// its text would have on the baseline. <c>null</c> removes an inherited background.
+    /// </summary>
+    /// <param name="color">The colour, or null for none.</param>
+    public TextStyle BackgroundColor(Color? color) => new(this) { HasBackground = true, Background = color };
+
     /// <summary>Space added after each character but the last of a line, as a fraction of the font size.</summary>
     /// <param name="em">The spacing in em, such as 0.05. It may be negative.</param>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="em"/> isn't a finite number.</exception>
@@ -299,6 +315,8 @@ public sealed class TextStyle
             Script = Script ?? parent.Script,
             UnderlineLook = UnderlineLook ?? parent.UnderlineLook,
             StrikethroughLook = StrikethroughLook ?? parent.StrikethroughLook,
+            HasBackground = HasBackground || parent.HasBackground,
+            Background = HasBackground ? Background : parent.Background,
             LetterSpacingEm = LetterSpacingEm ?? parent.LetterSpacingEm,
             LineHeightMultiple = LineHeightMultiple ?? parent.LineHeightMultiple,
             IsKerned = IsKerned ?? parent.IsKerned,

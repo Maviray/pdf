@@ -229,6 +229,23 @@ public sealed class PdfCanvasTests
         Assert.Contains($"{Number(72)} {centre} m\n{Number(72 + underline.Width)} {centre} l\n", file, StringComparison.Ordinal);
     }
 
+    // A background is filled in its paint's colour before the line's text (P3.13 plan, ruling 6).
+    [Fact]
+    public void ABackgroundIsFilledBeforeTheText()
+    {
+        var yellow = new RgbColor(1, 1, 0);
+        var layout = Layout(new TextSpan("ab", new SpanStyle(LayoutTestFont.Font, 10, background: true)));
+        var background = Assert.Single(layout.Lines[0].Backgrounds);
+
+        var file = Draw(canvas => canvas.DrawTextLine(layout, 0, 72, 100, [new SpanPaint(Blue, Blue, Blue, yellow)]));
+
+        var fill = $"1 1 0 rg\n{Number(72 + background.X)} {Number(PageHeight - (100 + background.Top) - background.Height)} " +
+            $"{Number(background.Width)} {Number(background.Height)} re\nf\n";
+        var at = file.IndexOf(fill, StringComparison.Ordinal);
+        Assert.True(at >= 0, $"No background {fill.TrimEnd()} in the content:\n{file}");
+        Assert.True(at < file.IndexOf("BT\n", StringComparison.Ordinal), "The background is filled after the text.");
+    }
+
     [Fact]
     public void ADecorationIsAFilledRectangleInItsSpansColour()
     {

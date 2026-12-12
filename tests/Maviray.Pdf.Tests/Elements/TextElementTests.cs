@@ -6,6 +6,7 @@ using Maviray.Pdf.Tests.Drawing;
 using Maviray.Pdf.Tests.Fonts;
 using Maviray.Pdf.Tests.Layout;
 using Maviray.Pdf.Text;
+using Maviray.Pdf.Writer;
 
 namespace Maviray.Pdf.Tests.Elements;
 
@@ -128,6 +129,20 @@ public sealed class TextElementTests
         var line = Assert.Single(calls);
         Assert.Equal([TextLineStyle.Wavy, TextLineStyle.Double], line.Layout!.Lines[line.LineIndex].Decorations.Select(decoration => decoration.Style));
         Assert.Equal([new SpanPaint(Color.Black.ToRgb(), red.ToRgb(), Color.Black.ToRgb())], line.Paints);
+    }
+
+    // A span's background reaches the canvas in its paint, and a span without one has none (spec SP-02).
+    [Fact]
+    public void ABackgroundsColourReachesTheCanvas()
+    {
+        var yellow = Color.FromHex("#FFFF00");
+        var text = new TextElement([new TextRun(TextRunKind.Text, "ab ", new TextStyle().BackgroundColor(yellow)), Run("cd")], Base, new TextStyle(), TextAlignment.Left, Fonts);
+
+        var (_, calls) = ElementCanvas.Draw(text, new Size(495, 100));
+
+        var line = Assert.Single(calls);
+        Assert.Equal<RgbColor?>([yellow.ToRgb(), null], line.Paints!.Select(paint => paint.Background));
+        Assert.Equal([true, false], line.Layout!.Source.Source.Spans.Select(span => span.Style.Background));
     }
 
     [Fact]

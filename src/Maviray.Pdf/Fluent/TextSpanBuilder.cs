@@ -86,6 +86,10 @@ public sealed class TextSpanBuilder
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="style"/> isn't a <see cref="TextLineStyle"/>.</exception>
     public TextSpanBuilder Strikethrough(TextLineStyle style, Color? color = null) => Set(Style.Strikethrough(style, color));
 
+    /// <summary>A background colour, or none, as <see cref="TextStyle.BackgroundColor(Color?)"/> describes it.</summary>
+    /// <param name="color">The colour, or null for none.</param>
+    public TextSpanBuilder BackgroundColor(Color? color) => Set(Style.BackgroundColor(color));
+
     /// <summary>Superscript, or text on the baseline, as <see cref="TextStyle.Superscript(bool)"/> describes it.</summary>
     /// <param name="value">True for superscript, false for text on the baseline.</param>
     public TextSpanBuilder Superscript(bool value = true) => Set(Style.Superscript(value));

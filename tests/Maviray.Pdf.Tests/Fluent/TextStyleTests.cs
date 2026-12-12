@@ -175,6 +175,21 @@ public sealed class TextStyleTests
         Assert.Throws<ArgumentOutOfRangeException>(() => span.Strikethrough(style));
     }
 
+    // A background is set or not, and a null one removes an inherited one (spec SP-02; P3.13 plan, ruling 8).
+    [Fact]
+    public void ABackgroundIsInheritedAndRemoved()
+    {
+        var yellow = Color.FromHex("#FFFF00");
+        var blue = Color.FromHex("#0000FF");
+        var inherited = new TextStyle().BackgroundColor(yellow);
+
+        Assert.Equal((Color?)yellow, ResolvedTextStyle.Resolve(new TextStyle(), new TextStyle(), inherited).Background);
+        Assert.Null(ResolvedTextStyle.Resolve(new TextStyle().BackgroundColor(null), new TextStyle(), inherited).Background);
+        Assert.Equal((Color?)blue, ResolvedTextStyle.Resolve(new TextStyle().BackgroundColor(blue), new TextStyle().BackgroundColor(null), inherited).Background);
+        Assert.Null(ResolvedTextStyle.Resolve(new TextStyle(), new TextStyle().BackgroundColor(null), inherited).Background);
+        Assert.Null(ResolvedTextStyle.BuiltIn.Background);
+    }
+
     [Fact]
     public void ALanguageIsCheckedAsTheMetadatasIs()
     {
