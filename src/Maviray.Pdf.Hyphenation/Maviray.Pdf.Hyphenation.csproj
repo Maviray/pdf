@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <PackageId>Maviray.Pdf.Hyphenation</PackageId>
-    <Description>Hyphenation patterns for Maviray.Pdf in German, British and American English, Russian and Turkish, from hyph-utf8, compiled in: call RegisterDefaultPatterns() on a HyphenationRegistry, and text in those languages hyphenates.</Description>
+    <Description>Hyphenation patterns for Maviray.Pdf in German, British and American English, Russian and Turkish, from hyph-utf8, compiled in: call HyphenationRegistry.Default.RegisterDefaultPatterns(), and text in those languages hyphenates.</Description>
     <PackageTags>pdf;hyphenation;maviray</PackageTags>
   </PropertyGroup>
 

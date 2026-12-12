@@ -97,3 +97,20 @@ Issue [#152](https://github.com/Maviray/pdf/issues/152). Plan: [2026-12-12-issue
   | Run | Commit | Result |
   | --- | --- | --- |
   | [49013252955](https://github.com/Maviray/pdf/actions/runs/49013252955) | `d4a4e8c` | Build passed, its install taking 18 s from Ubuntu's archive: 3,125 of 3,125, 443 of 443 without ICU, and the allocation guard within its ceilings: invoice 1,224,384 bytes, report 141,951,008, table 322,443,832, catalogue 617,932,120. `TheResourcesAreTheRecordedFiles` passed on Linux, which is Review Focus 2's other leg |
+  | [49013885178](https://github.com/Maviray/pdf/actions/runs/49013885178) | `a29f2ad` | Build passed, on the CI record, its install taking 21 s from Ubuntu's archive: 3,125 of 3,125, 443 of 443 without ICU, and the allocation guard within its ceilings: invoice 1,224,384 bytes, report 141,972,288, table 322,498,952, catalogue 617,918,240. Merged on 2026-12-12 as `917afdc`, whose tree is `a29f2ad`'s |
+
+## 2026-12-12, the minors
+
+- **The request:** after merging #163, the maintainer asked for the review's two minors to be fixed in a follow-up pull request. The branch is `fix/152-review-minors`, cut from `develop` at `917afdc`.
+- **The fixes:**
+  - **The package's description** (`c3ab4c8`) names `HyphenationRegistry.Default.RegisterDefaultPatterns()`, the call that works as it stands, as the fonts package's description names `FontRegistry.Default.RegisterNotoSans()`. Packed, the nuspec carries the new text. No test pins a package's description, as none pins the fonts package's.
+  - **`EarlierPatternsAreReplacedAndLaterOnesWin`** (`aa9c697`) checks that the package's American English patterns took the place of the caller's, with `Assert.Same` against a fresh registry's `Find("en")`. Before, it checked only that the caller's were gone.
+    - **With the mutant** "the files read on every call", the old test passed and the new one failed, at that `Assert.Same`.
+    - **On the real code** it passes, with its class, 31 of 31.
+- **The suite:** 3,099 of 3,099 in Release. The ten gate files and the navigation sampler keep their hashes.
+- **The records:** this section, #163's CI-record run in the table above, and the release index's row for #152.
+- **CI** on pull request [#164](https://github.com/Maviray/pdf/pull/164):
+
+  | Run | Commit | Result |
+  | --- | --- | --- |
+  | [49019898473](https://github.com/Maviray/pdf/actions/runs/49019898473) | `d89f79c` | Build passed, its install taking 20 s from Ubuntu's archive: 3,125 of 3,125, 443 of 443 without ICU, and the allocation guard within its ceilings: invoice 1,224,384 bytes, report 141,887,016, table 322,668,440, catalogue 617,918,944 |
