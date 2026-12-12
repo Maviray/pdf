@@ -54,3 +54,41 @@ Issue [#152](https://github.com/Maviray/pdf/issues/152). Plan: [2026-12-12-issue
     - this log, with the plan;
     - the release index's rows for #151 and #152;
     - #158's CI-record run in the #151 log.
+- **The review:** one fresh reviewer, on Opus, read the whole branch, `a2d3d25..13d9744`.
+  - **What it verified,** in a worktree of its own:
+    - **The files:**
+      - all five match ruling 2's SHA-256 in the working tree, in git's blobs, and in fresh downloads from hyph-utf8 at `f813b21e`;
+      - that commit is the release of 2026-02-21, and `CTAN-2024.12.31` is the newest tag;
+      - the files hold no CR and no byte order mark.
+    - **Review Focus 2,** on Windows with `core.autocrlf=true`: the checkout keeps LF, and the hash test passes. The Linux leg is the pull request's CI run.
+    - **The three packages,** packed at a version of its own:
+      - both add-ons depend on exactly that version of `Maviray.Pdf`;
+      - each carries its XML docs;
+      - the hyphenation package has no `.tex` entry, and its DLL holds each file's bytes whole;
+      - the core's DLL holds no 2 KB run of any of the files, and no `\patterns{`.
+    - **The notices:**
+      - the MIT texts and the American English notice match their headers word for word, and so do the copyright lines;
+      - the LPPL versions, "or later" and the addresses match the Russian and Turkish headers;
+      - both LPPL files allow "or later", so LPPL 1.3c applies. With each file as the Work, as its header implies, clause 2 allows a complete, unmodified copy with no further condition. LPPL 1.0's "prominent file listing all the files covered" is met by the notices;
+      - each file's header also travels inside the DLL, so the MIT notice goes with the binary.
+    - **The pin** in `src/Directory.Build.targets` reaches only the projects under `src/`.
+    - **A mutant of its own:** with the two English files swapped, `EachLanguageHyphenatesASampleWord` fails, `organisation` splitting as `or-gan-i-sa-tion`. That shows `en-GB` reaches the British file.
+    - **The rulings:** the 20 pt document test, and the separate commit that escapes the test sources, are sound.
+  - **Critical:** none.
+  - **Important,** fixed by a test that failed first:
+    - **`ManyThreadsShareOneSet` never saw the patterns' first use.** Other tests had read the files before it ran, so a cache that races, `_loaded ??= Load()`, passed it in three runs of its class. That kind of cache would let each racing registry build its own 13 MB German table, which ruling 3 prevents. The code was right; the test missed what Review Focus 4 asks for.
+    - **The fix** (`1f65d8e`): the test loads a fresh copy of the package in a collectible `AssemblyLoadContext`, so the files are unread, and starts eight threads together on a barrier. `Maviray.Pdf` still comes from the default context, so the registries are the test's own type.
+    - **The proof:** with the racing cache, the test failed in 2 of 2 runs, with eight sets. With the real code, it passed in 3 of 3.
+  - **Rulings on what the reviewer set aside:**
+    - **`en-AU`, `en-NZ`, `en-IE`, `en-ZA` and `en-IN` take the American patterns,** as HY-01 maps `en-AU` to `en`. A caller can register British patterns for such a tag after the call.
+    - **`en-GB-oxendict` and `en-Latn-GB` fall back to `en`,** not `en-GB`. That is the core's lookup, the tag and then its language subtag, which P3.11 shipped.
+    - **`de-1901` and `de-CH-1901` take the reformed patterns through `de`.** HY-03 fixes the five files, and other variants are a non-goal.
+    - **The five registrations aren't one atomic step.** A document generated on the same registry during the call could see some languages and not others. That can happen only during setup, and one `Register` per tag is P3.11's design.
+    - **A failed load is remembered for the process.** Only a broken build can fail it, and the hash and registration tests catch one.
+    - **The README,** which is also the packages' NuGet readme, doesn't mention the patterns package yet. RG-03 refreshes it on the release branch.
+    - **Pattern quality,** such as the American file's known `de-mo-c-rat`, is hyph-utf8's. The spec's Risks accept its points as they are.
+    - **No benchmark covers the times above,** as the spec's risk says. This log records them.
+  - **Minors, for the maintainer:**
+    - **The package's description** says to call `RegisterDefaultPatterns()` on a registry, but a new registry does nothing until a document's settings name it. The fonts package names `FontRegistry.Default.RegisterNotoSans()`, which works as it stands.
+    - **`EarlierPatternsAreReplacedAndLaterOnesWin`** checks that the caller's earlier patterns are gone, but not that the package's took their place.
+- **After the fix:** 3,099 of 3,099 in Release.
