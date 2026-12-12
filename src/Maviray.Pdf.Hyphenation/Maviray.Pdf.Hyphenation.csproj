@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <PackageId>Maviray.Pdf.Hyphenation</PackageId>
+    <Description>Hyphenation patterns for Maviray.Pdf in German, British and American English, Russian and Turkish, from hyph-utf8, compiled in: call RegisterDefaultPatterns() on a HyphenationRegistry, and text in those languages hyphenates.</Description>
+    <PackageTags>pdf;hyphenation;maviray</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Packing turns this into a dependency on the Maviray.Pdf package of exactly the same version (spec HY-03), pinned by
+         src/Directory.Build.targets. -->
+    <ProjectReference Include="..\Maviray.Pdf\Maviray.Pdf.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- hyph-utf8's five pattern files (spec HY-03), unchanged, embedded under their file names. Their notices are in
+         THIRD-PARTY-NOTICES.md, which every package carries. -->
+    <EmbeddedResource Include="Patterns\hyph-*.tex" LogicalName="%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>

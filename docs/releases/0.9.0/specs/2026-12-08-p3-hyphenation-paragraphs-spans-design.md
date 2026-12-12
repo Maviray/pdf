@@ -1,6 +1,6 @@
 # P3 Hyphenation, paragraphs and spans: design
 
-**Status:** approved, 2026-12-08, in [#150](https://github.com/Maviray/pdf/pull/150). Release 0.9.0. The third spec for phase P3 of the [design document](../../../design/Maviray.Pdf-Design-Document.md), which this spec amends to draft v0.16. It builds on:
+**Status:** approved, 2026-12-08, in [#150](https://github.com/Maviray/pdf/pull/150); HY-03 amended 2026-12-12, in [#152](https://github.com/Maviray/pdf/issues/152). Release 0.9.0. The third spec for phase P3 of the [design document](../../../design/Maviray.Pdf-Design-Document.md), which this spec amends to draft v0.16. It builds on:
 - the [P1 text spec](../../0.1.0/specs/2026-11-23-p1-text-design.md), for line breaking, soft hyphens and their copy-out (T-06 to T-11);
 - the [P1 layout spec](../../0.1.0/specs/2026-11-23-p1-layout-design.md), for the Text element and its splitting across pages (L-07);
 - the [P2 text, canvas and rendering spec](../../0.6.0/specs/2026-12-05-p2-text-canvas-rendering-design.md), for justification, widows and orphans, font fallback and the approved renders (TX-02 to TX-04, VR-01 to VR-04);
@@ -196,7 +196,7 @@ Every new style value inherits as today's do (L-08): page, container, span. Each
 ### HY-03 The patterns package
 
 - **`Maviray.Pdf.Hyphenation`** depends on `Maviray.Pdf` at its exact version, as the default fonts package does.
-- **It embeds** `hyph-de-1996.tex`, `hyph-en-gb.tex`, `hyph-en-us.tex`, `hyph-ru.tex` and `hyph-tr.tex`, byte for byte as hyph-utf8 publishes them, from one tagged release of hyph-utf8 that the package's notices name.
+- **It embeds** `hyph-de-1996.tex`, `hyph-en-gb.tex`, `hyph-en-us.tex`, `hyph-ru.tex` and `hyph-tr.tex`, byte for byte as hyph-utf8 publishes them, from one release of hyph-utf8, which the package's notices name by its date and its commit. *Amended 2026-12-12: the newest German patterns are in hyph-utf8's release of 2026-02-21, which has no tag.*
 - **`RegisterDefaultPatterns()`** registers them as `de`, `en-GB`, `en`, `ru` and `tr`, and returns the registry.
 - **`THIRD-PARTY-NOTICES.md`** gains a section for each file: its copyright lines and licence, quoted from its header, and the LPPL's address for the Russian and Turkish files. A test checks that each file in the package is byte for byte the one named, by SHA-256.
 
