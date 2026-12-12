@@ -61,12 +61,12 @@ public sealed class DefaultHyphenationPatternsTests
 
     [Theory]
     [InlineData("de", "Zahlungsbedingungen", "Zah-lungs-be-din-gun-gen")]
-    [InlineData("de", "Straßenbahn", "Stra-ßen-bahn")]
+    [InlineData("de", "Stra\u00DFenbahn", "Stra-\u00DFen-bahn")]
     [InlineData("en-GB", "organisation", "or-gan-isa-tion")]
     [InlineData("en", "organization", "or-ga-ni-za-tion")]
-    [InlineData("ru", "документация", "до-ку-мен-та-ция")]
-    [InlineData("tr", "kitaplarımız", "ki-tap-la-rı-mız")]
-    [InlineData("tr", "İstanbul", "İs-tan-bul")]
+    [InlineData("ru", "\u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442\u0430\u0446\u0438\u044F", "\u0434\u043E-\u043A\u0443-\u043C\u0435\u043D-\u0442\u0430-\u0446\u0438\u044F")]
+    [InlineData("tr", "kitaplar\u0131m\u0131z", "ki-tap-la-r\u0131-m\u0131z")]
+    [InlineData("tr", "\u0130stanbul", "\u0130s-tan-bul")]
     public void EachLanguageHyphenatesASampleWord(string tag, string word, string hyphenated)
     {
         var table = new HyphenationRegistry().RegisterDefaultPatterns().Find(tag)!.Table;

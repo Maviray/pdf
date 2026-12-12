@@ -97,13 +97,13 @@ public sealed class HyphenationDocumentTests
         var path = Save(Sample("de-DE", new HyphenationRegistry().RegisterDefaultPatterns(), text => text.Span(german).FontSize(20)));
         var lines = Lines(path);
 
-        var hyphenated = lines.Where(line => line.EndsWith('­')).ToList();
+        var hyphenated = lines.Where(line => line.EndsWith('\u00AD')).ToList();
         Assert.NotEmpty(hyphenated);
         Assert.All(hyphenated, line => Assert.Contains(
-            line.TrimEnd('­').Split(' ')[^1],
+            line.TrimEnd('\u00AD').Split(' ')[^1],
             new[] { "Zah", "Zahlungs", "Zahlungsbe", "Zahlungsbedin", "Zahlungsbedingun" }));
         Assert.Equal(german, Joined(lines));
-        var copied = Pdfium.Text(path, 1).Replace("￾", string.Empty, StringComparison.Ordinal);
+        var copied = Pdfium.Text(path, 1).Replace("\uFFFE", string.Empty, StringComparison.Ordinal);
         Assert.Equal(german, string.Join(' ', copied.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)));
     }
 
