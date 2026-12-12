@@ -170,3 +170,9 @@ Issue [#153](https://github.com/Maviray/pdf/issues/153). Plan: [2026-12-12-issue
   - **Why:** #164 rewrote the release index's row for #152, next to this branch's row for #153, and git takes changes on adjacent lines as a conflict.
   - **The fix:** with the maintainer's approval, `develop` was merged in, as `90561d1`, keeping both rows.
   - **#164's records,** now that its section is on this branch: its CI-record run is in the P3.12 log beside its other run, and #152's row names #164.
+  - **On the merged tree:** 3,163 of 3,163 in Release, with every validator and none skipped.
+- **CI** on pull request [#165](https://github.com/Maviray/pdf/pull/165):
+
+  | Run | Commit | Result |
+  | --- | --- | --- |
+  | [49032633734](https://github.com/Maviray/pdf/actions/runs/49032633734) | `7cdc2dc` | Build passed, its install taking 22 s from Ubuntu's archive: 3,189 of 3,189, 476 of 476 without ICU, and the allocation guard within its ceilings: invoice 1,258,896 bytes, report 142,438,144, table 334,257,112, catalogue 618,186,368. The table uses 95.6% of its ceiling |
