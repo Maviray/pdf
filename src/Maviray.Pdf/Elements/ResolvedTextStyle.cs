@@ -22,6 +22,10 @@ namespace Maviray.Pdf.Elements;
 /// <param name="Language">The text's language, a BCP 47 tag, or null for the document's (HY-01).</param>
 /// <param name="Hyphenate">Whether the text is hyphenated where its language has patterns (HY-01): by default.</param>
 /// <param name="Script">Whether the text is a superscript, a subscript or neither (SP-01): neither by default.</param>
+/// <param name="UnderlineStyle">The underline's style (SP-03): solid by default.</param>
+/// <param name="UnderlineColor">The underline's colour, or null for the text's, the default.</param>
+/// <param name="StrikethroughStyle">The strikethrough's style (SP-03): solid by default.</param>
+/// <param name="StrikethroughColor">The strikethrough's colour, or null for the text's, the default.</param>
 internal sealed record ResolvedTextStyle(
     string Family,
     double Size,
@@ -37,7 +41,11 @@ internal sealed record ResolvedTextStyle(
     bool Ligatures,
     string? Language,
     bool Hyphenate,
-    ScriptPosition Script = ScriptPosition.None)
+    ScriptPosition Script = ScriptPosition.None,
+    TextLineStyle UnderlineStyle = TextLineStyle.Solid,
+    Color? UnderlineColor = null,
+    TextLineStyle StrikethroughStyle = TextLineStyle.Solid,
+    Color? StrikethroughColor = null)
 {
     /// <summary>The built-in default: Noto Sans, 12 pt, weight 400, upright, black, no decoration, no letter spacing,
     /// the font's normal line height, kerned and with standard ligatures (RG-01), in the document's language, and
@@ -61,10 +69,14 @@ internal sealed record ResolvedTextStyle(
         && Ligatures == other.Ligatures
         && string.Equals(Language, other.Language, StringComparison.Ordinal)
         && Hyphenate == other.Hyphenate
-        && Script == other.Script;
+        && Script == other.Script
+        && UnderlineStyle == other.UnderlineStyle
+        && UnderlineColor == other.UnderlineColor
+        && StrikethroughStyle == other.StrikethroughStyle
+        && StrikethroughColor == other.StrikethroughColor;
 
     public override int GetHashCode() =>
-        HashCode.Combine(HashCode.Combine(Family, Size, Weight, Italic, Color), HashCode.Combine(Underline, Strikethrough, LetterSpacing, LineHeight), Fallbacks.Count, Kerning, Ligatures, Language, Hyphenate, Script);
+        HashCode.Combine(HashCode.Combine(Family, Size, Weight, Italic, Color), HashCode.Combine(Underline, Strikethrough, LetterSpacing, LineHeight), HashCode.Combine(Fallbacks.Count, Kerning, Ligatures, Language, Hyphenate, Script), HashCode.Combine(UnderlineStyle, UnderlineColor, StrikethroughStyle, StrikethroughColor));
 
     public static ResolvedTextStyle Resolve(TextStyle span, TextStyle element, TextStyle inherited)
     {
@@ -87,6 +99,10 @@ internal sealed record ResolvedTextStyle(
             style.IsLigated ?? BuiltIn.Ligatures,
             style.LanguageTag ?? BuiltIn.Language,
             style.IsHyphenated ?? BuiltIn.Hyphenate,
-            style.Script ?? BuiltIn.Script);
+            style.Script ?? BuiltIn.Script,
+            style.UnderlineLook?.Style ?? BuiltIn.UnderlineStyle,
+            style.UnderlineLook is { } underline ? underline.Color : BuiltIn.UnderlineColor,
+            style.StrikethroughLook?.Style ?? BuiltIn.StrikethroughStyle,
+            style.StrikethroughLook is { } strikethrough ? strikethrough.Color : BuiltIn.StrikethroughColor);
     }
 }

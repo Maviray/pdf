@@ -135,7 +135,7 @@ internal sealed class TextElement : Element
         for (var i = 0; i < count; i++)
         {
             var line = layout.Lines[i];
-            canvas.DrawTextLine(layout, i, 0, line.Top, _prepared!.Colors);
+            canvas.DrawTextLine(layout, i, 0, line.Top, _prepared!.Paints);
 
             // LK-02: each linked span's area on the line, from its top to its bottom.
             foreach (var area in line.LinkAreas)
@@ -349,7 +349,7 @@ internal sealed class TextElement : Element
         }
 
         var spans = new List<TextSpan>(_runs.Length);
-        var colors = new RgbColor[_runs.Length];
+        var paints = new SpanPaint[_runs.Length];
         var substitutions = new List<FaceSubstitution>();
         for (var i = 0; i < _runs.Length; i++)
         {
@@ -380,12 +380,14 @@ internal sealed class TextElement : Element
             // HY-01: the patterns of the span's language, else the document's, unless the span says Hyphenate(false).
             var language = style.Language ?? _language;
             var patterns = style.Hyphenate && language is not null ? _hyphenation?.Find(language)?.Table : null;
-            var spanStyle = new SpanStyle(fonts[0], style.Size, style.LineHeight, style.LetterSpacing * style.Size, style.Underline, style.Strikethrough, fonts[1..], style.Kerning, style.Ligatures, run.Link is not null, patterns, style.Script);
+            var spanStyle = new SpanStyle(fonts[0], style.Size, style.LineHeight, style.LetterSpacing * style.Size, style.Underline, style.Strikethrough, fonts[1..], style.Kerning, style.Ligatures, run.Link is not null, patterns, style.Script, style.UnderlineStyle, style.StrikethroughStyle);
             spans.Add(new TextSpan(text, spanStyle));
-            colors[i] = style.Color.ToRgb();
+            // SP-03: a line without a colour of its own is drawn in the text's.
+            var color = style.Color.ToRgb();
+            paints[i] = new SpanPaint(color, style.UnderlineColor?.ToRgb() ?? color, style.StrikethroughColor?.ToRgb() ?? color);
         }
 
-        _prepared = new PreparedText(PreparedParagraph.Prepare(new Paragraph(spans, _alignment)), colors, substitutions, number, total, known);
+        _prepared = new PreparedText(PreparedParagraph.Prepare(new Paragraph(spans, _alignment)), paints, substitutions, number, total, known);
         _finite = null;
         _infinite = null;
         return _prepared;

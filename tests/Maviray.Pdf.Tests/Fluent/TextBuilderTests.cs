@@ -1,4 +1,5 @@
 using System.Text;
+using Maviray.Pdf.Drawing;
 using Maviray.Pdf.Elements;
 using Maviray.Pdf.Fluent.Nodes;
 using Maviray.Pdf.Layout;
@@ -30,7 +31,7 @@ public sealed class TextBuilderTests
 
         var span = line.Layout!.Source.Source.Spans[0];
         Assert.Equal(("NotoSans-Bold", 14.0), (span.Style.Font.PostScriptName, span.Style.Size));
-        Assert.Equal([Color.FromHex("#CC0000").ToRgb()], line.SpanColors);
+        Assert.Equal([new SpanPaint(Color.FromHex("#CC0000").ToRgb())], line.Paints);
     }
 
     [Fact]

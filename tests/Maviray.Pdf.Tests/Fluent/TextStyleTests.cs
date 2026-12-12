@@ -1,4 +1,5 @@
 using Maviray.Pdf.Elements;
+using Maviray.Pdf.Fluent.Nodes;
 using Maviray.Pdf.Text;
 
 namespace Maviray.Pdf.Tests.Fluent;
@@ -126,6 +127,52 @@ public sealed class TextStyleTests
         Assert.NotEqual(ResolvedTextStyle.BuiltIn, ResolvedTextStyle.Resolve(new TextStyle().Superscript(), new TextStyle(), new TextStyle()));
 
         static ScriptPosition Script(TextStyle span, TextStyle inherited) => ResolvedTextStyle.Resolve(span, new TextStyle(), inherited).Script;
+    }
+
+    // A line's style and colour are set together and inherit together, and turning the line off and on keeps them
+    // (spec SP-03; P3.13 plan, ruling 8). A style set without a colour takes the text's.
+    [Fact]
+    public void ALineStyleAndColourInheritTogether()
+    {
+        var red = Color.FromHex("#CC0000");
+        var underlined = new TextStyle().Underline(TextLineStyle.Wavy, red);
+        var struck = new TextStyle().Strikethrough(TextLineStyle.Wavy, red);
+
+        Assert.Equal((true, TextLineStyle.Wavy, (Color?)red), Underline(new TextStyle(), new TextStyle(), underlined));
+        Assert.Equal((false, TextLineStyle.Wavy, (Color?)red), Underline(new TextStyle().Underline(false), new TextStyle(), underlined));
+        Assert.Equal((true, TextLineStyle.Wavy, (Color?)red), Underline(new TextStyle().Underline(), new TextStyle().Underline(false), underlined));
+        Assert.Equal((true, TextLineStyle.Dotted, (Color?)null), Underline(new TextStyle().Underline(TextLineStyle.Dotted), new TextStyle(), underlined));
+
+        Assert.Equal((true, TextLineStyle.Wavy, (Color?)red), Strikethrough(new TextStyle(), new TextStyle(), struck));
+        Assert.Equal((false, TextLineStyle.Wavy, (Color?)red), Strikethrough(new TextStyle().Strikethrough(false), new TextStyle(), struck));
+        Assert.Equal((true, TextLineStyle.Wavy, (Color?)red), Strikethrough(new TextStyle().Strikethrough(), new TextStyle().Strikethrough(false), struck));
+        Assert.Equal((true, TextLineStyle.Dotted, (Color?)null), Strikethrough(new TextStyle().Strikethrough(TextLineStyle.Dotted), new TextStyle(), struck));
+
+        static (bool, TextLineStyle, Color?) Underline(TextStyle span, TextStyle element, TextStyle inherited)
+        {
+            var style = ResolvedTextStyle.Resolve(span, element, inherited);
+            return (style.Underline, style.UnderlineStyle, style.UnderlineColor);
+        }
+
+        static (bool, TextLineStyle, Color?) Strikethrough(TextStyle span, TextStyle element, TextStyle inherited)
+        {
+            var style = ResolvedTextStyle.Resolve(span, element, inherited);
+            return (style.Strikethrough, style.StrikethroughStyle, style.StrikethroughColor);
+        }
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(5)]
+    public void RefusesAnUnknownLineStyle(int value)
+    {
+        var style = (TextLineStyle)value;
+        var span = new ContainerSlot().Text("x");
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => new TextStyle().Underline(style));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new TextStyle().Strikethrough(style));
+        Assert.Throws<ArgumentOutOfRangeException>(() => span.Underline(style));
+        Assert.Throws<ArgumentOutOfRangeException>(() => span.Strikethrough(style));
     }
 
     [Fact]

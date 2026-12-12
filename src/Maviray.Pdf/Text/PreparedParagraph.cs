@@ -597,13 +597,13 @@ internal sealed class PreparedParagraph
             if (style.Underline)
             {
                 var (top, thickness) = _spanUnderlines[decorationSpan];
-                decorations.Add(new TextDecoration(DecorationKind.Underline, decorationSpan, decorationStart, width, baseline - top, thickness));
+                decorations.Add(new TextDecoration(DecorationKind.Underline, decorationSpan, decorationStart, width, baseline - top, thickness, style.UnderlineStyle));
             }
 
             if (style.Strikethrough)
             {
                 var (top, thickness) = _spanStrikethroughs[decorationSpan];
-                decorations.Add(new TextDecoration(DecorationKind.Strikethrough, decorationSpan, decorationStart, width, baseline - top, thickness));
+                decorations.Add(new TextDecoration(DecorationKind.Strikethrough, decorationSpan, decorationStart, width, baseline - top, thickness, style.StrikethroughStyle));
             }
         }
     }
@@ -941,7 +941,39 @@ internal sealed class PreparedParagraph
             arrays.SpanStrikethroughs[s] = font.StrikeoutSize is int size && size > 0 && font.StrikeoutPosition is int position
                 ? (position * scale, size * scale)
                 : (0.3 * style.Size, underline.Item2);
+
+            // SP-03: a double or wavy line reaches past its rectangle, and the span's extent makes room for it.
+            if (style.Underline)
+            {
+                MakeRoom(arrays, s, style.UnderlineStyle, DecorationKind.Underline, underline);
+            }
+
+            if (style.Strikethrough)
+            {
+                MakeRoom(arrays, s, style.StrikethroughStyle, DecorationKind.Strikethrough, arrays.SpanStrikethroughs[s]);
+            }
         }
+    }
+
+    /// <summary>
+    /// Grows span <paramref name="s"/>'s extent to the band its line reaches (P3.13 plan, ruling 5), from the line's top
+    /// edge <c>s</c> above the baseline and its thickness <c>t</c>: a double underline from <c>s - 3t</c> to <c>s</c>, a
+    /// double strikethrough and a wave from <c>s - 2t</c> to <c>s + t</c>. A solid, dotted or dashed line stays inside its
+    /// rectangle and changes no line (RG-01).
+    /// </summary>
+    private static void MakeRoom(Arrays arrays, int s, TextLineStyle style, DecorationKind kind, (double Top, double Thickness) line)
+    {
+        if (style is not (TextLineStyle.Double or TextLineStyle.Wavy))
+        {
+            return;
+        }
+
+        var (top, thickness) = line;
+        var (low, high) = style == TextLineStyle.Double && kind == DecorationKind.Underline
+            ? (top - 3 * thickness, top)
+            : (top - 2 * thickness, top + thickness);
+        arrays.SpanAbove[s] = Math.Max(arrays.SpanAbove[s], high);
+        arrays.SpanBelow[s] = Math.Max(arrays.SpanBelow[s], -low);
     }
 
     /// <summary>

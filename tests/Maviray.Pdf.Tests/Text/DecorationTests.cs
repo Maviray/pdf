@@ -89,6 +89,68 @@ public sealed class DecorationTests
         Assert.Equal(10.69, line.Baseline, 9);
     }
 
+    // P3.13 plan, rulings 5 and 6: a styled line has a solid one's rectangle, and its style.
+    [Fact]
+    public void ADecorationCarriesItsStyle()
+    {
+        var style = new SpanStyle(LayoutTestFont.Font, 10, underline: true, strikethrough: true, underlineStyle: TextLineStyle.Dashed, strikethroughStyle: TextLineStyle.Wavy);
+
+        var line = Fill(("ab", style));
+
+        Assert.Equal(
+            [
+                new TextDecoration(DecorationKind.Underline, 0, 0, 10, 9, 0.5, TextLineStyle.Dashed),
+                new TextDecoration(DecorationKind.Strikethrough, 0, 0, 10, 5, 0.5, TextLineStyle.Wavy),
+            ],
+            line.Decorations);
+    }
+
+    // The second line is 2t below the first, so a double underline reaches 2.5 pt below the baseline (ruling 5).
+    [Fact]
+    public void ADoubleUnderlineMakesRoomBelow()
+    {
+        var line = Fill(("ab", new SpanStyle(LayoutTestFont.Font, 10, underline: true, underlineStyle: TextLineStyle.Double)));
+
+        Assert.Equal((10.5, 8.0), (line.Height, line.Baseline));
+    }
+
+    // A strikeout 8 pt above the baseline: a double strikethrough's upper line reaches 8.5 pt, a solid one 8 pt.
+    [Fact]
+    public void ADoubleStrikethroughAboveTheAscentRaisesTheLine()
+    {
+        var font = LayoutTestFont.Create(b => b.Strikeout(50, 800));
+
+        var doubled = Fill(("ab", new SpanStyle(font, 10, strikethrough: true, strikethroughStyle: TextLineStyle.Double)));
+        var solid = Fill(("ab", new SpanStyle(font, 10, strikethrough: true)));
+
+        Assert.Equal((10.5, 8.5), (doubled.Height, doubled.Baseline));
+        Assert.Equal((10.0, 8.0), (solid.Height, solid.Baseline));
+    }
+
+    // At a line height of 0.8 the line is 8 pt high, with its baseline 7 pt below its top: a wave reaches 2 pt below
+    // the baseline, and a double underline 2.5 pt.
+    [Fact]
+    public void AWaveMakesRoomWhereItReaches()
+    {
+        var wavy = Fill(("ab", new SpanStyle(LayoutTestFont.Font, 10, 0.8, underline: true, underlineStyle: TextLineStyle.Wavy)));
+        var doubled = Fill(("ab", new SpanStyle(LayoutTestFont.Font, 10, 0.8, underline: true, underlineStyle: TextLineStyle.Double)));
+
+        Assert.Equal((9.0, 7.0), (wavy.Height, wavy.Baseline));
+        Assert.Equal((9.5, 7.0), (doubled.Height, doubled.Baseline));
+    }
+
+    // RG-01: these lines change no line, as a solid one doesn't today.
+    [Theory]
+    [InlineData(TextLineStyle.Solid)]
+    [InlineData(TextLineStyle.Dotted)]
+    [InlineData(TextLineStyle.Dashed)]
+    public void ASolidDottedOrDashedLineLeavesTheLine(TextLineStyle style)
+    {
+        var line = Fill(("ab", new SpanStyle(LayoutTestFont.Font, 10, 0.8, underline: true, strikethrough: true, underlineStyle: style, strikethroughStyle: style)));
+
+        Assert.Equal((8.0, 7.0), (line.Height, line.Baseline));
+    }
+
     private static TextLine Fill(params (string Text, SpanStyle Style)[] spans) =>
         PreparedParagraph.Prepare(new Paragraph(spans.Select(s => new TextSpan(s.Text, s.Style)))).Fill(1000).Lines[0];
 }

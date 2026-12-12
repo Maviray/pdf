@@ -1,4 +1,5 @@
 using System.Text;
+using Maviray.Pdf.Drawing;
 using Maviray.Pdf.Elements;
 using Maviray.Pdf.Layout;
 using Maviray.Pdf.Tests.Drawing;
@@ -110,8 +111,23 @@ public sealed class TextElementTests
         var (_, calls) = ElementCanvas.Draw(text, new Size(495, 100));
 
         var line = Assert.Single(calls);
-        Assert.Equal([Color.Black.ToRgb(), red.ToRgb()], line.SpanColors);
+        Assert.Equal([new SpanPaint(Color.Black.ToRgb()), new SpanPaint(red.ToRgb())], line.Paints);
         Assert.Equal("NotoSans-Bold", line.Layout!.Source.Source.Spans[1].Style.Font.PostScriptName);
+    }
+
+    // A line's own colour reaches the canvas, and a line without one takes the text's (spec SP-03; P3.13 plan, ruling 7).
+    [Fact]
+    public void ALinesStyleAndColourReachTheCanvas()
+    {
+        var red = Color.FromHex("#CC0000");
+        var style = new TextStyle().Underline(TextLineStyle.Wavy, red).Strikethrough(TextLineStyle.Double);
+        var text = new TextElement([new TextRun(TextRunKind.Text, "ab", style)], Base, new TextStyle(), TextAlignment.Left, Fonts);
+
+        var (_, calls) = ElementCanvas.Draw(text, new Size(495, 100));
+
+        var line = Assert.Single(calls);
+        Assert.Equal([TextLineStyle.Wavy, TextLineStyle.Double], line.Layout!.Lines[line.LineIndex].Decorations.Select(decoration => decoration.Style));
+        Assert.Equal([new SpanPaint(Color.Black.ToRgb(), red.ToRgb(), Color.Black.ToRgb())], line.Paints);
     }
 
     [Fact]

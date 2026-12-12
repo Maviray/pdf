@@ -36,7 +36,7 @@ internal sealed class NullCanvas : ICanvas
     {
     }
 
-    public void DrawTextLine(TextLayout layout, int lineIndex, double x, double y, IReadOnlyList<RgbColor> spanColors)
+    public void DrawTextLine(TextLayout layout, int lineIndex, double x, double y, IReadOnlyList<SpanPaint> paints)
     {
     }
 

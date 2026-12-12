@@ -24,6 +24,8 @@ internal sealed class SpanStyle
     /// <param name="linked">Whether the span is a link (LK-02), so its lines measure its areas. Off by default.</param>
     /// <param name="hyphenation">The patterns its words are hyphenated by (HY-01), or null for none, the default.</param>
     /// <param name="script">Whether the span is a superscript or a subscript (SP-01). Neither by default.</param>
+    /// <param name="underlineStyle">How its underline is drawn (SP-03). Solid by default.</param>
+    /// <param name="strikethroughStyle">How its strikethrough is drawn (SP-03). Solid by default.</param>
     public SpanStyle(
         TrueTypeFont font,
         double size,
@@ -36,7 +38,9 @@ internal sealed class SpanStyle
         bool ligatures = false,
         bool linked = false,
         LiangPatterns? hyphenation = null,
-        ScriptPosition script = ScriptPosition.None)
+        ScriptPosition script = ScriptPosition.None,
+        TextLineStyle underlineStyle = TextLineStyle.Solid,
+        TextLineStyle strikethroughStyle = TextLineStyle.Solid)
     {
         ArgumentNullException.ThrowIfNull(font);
         var fonts = new List<TrueTypeFont>(1 + (fallbacks?.Count ?? 0)) { font };
@@ -71,6 +75,8 @@ internal sealed class SpanStyle
         Ligatures = ligatures;
         Linked = linked;
         Hyphenation = hyphenation;
+        UnderlineStyle = underlineStyle;
+        StrikethroughStyle = strikethroughStyle;
         Script = script;
         (GlyphSize, Shift) = script switch
         {
@@ -112,6 +118,12 @@ internal sealed class SpanStyle
     public bool Underline { get; }
 
     public bool Strikethrough { get; }
+
+    /// <summary>How the underline is drawn, when the span has one (SP-03).</summary>
+    public TextLineStyle UnderlineStyle { get; }
+
+    /// <summary>How the strikethrough is drawn, when the span has one (SP-03).</summary>
+    public TextLineStyle StrikethroughStyle { get; }
 
     /// <summary>Whether the span is kerned (KL-02): pairs of its glyphs, in one font, by that font's layout tables.</summary>
     public bool Kerning { get; }

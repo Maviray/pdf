@@ -68,9 +68,23 @@ public sealed class TextSpanBuilder
     /// <param name="value">True to underline, false for none.</param>
     public TextSpanBuilder Underline(bool value = true) => Set(Style.Underline(value));
 
+    /// <summary>An underline in a style and colour, as <see cref="TextStyle.Underline(TextLineStyle, Color?)"/>
+    /// describes it.</summary>
+    /// <param name="style">The line's style.</param>
+    /// <param name="color">The line's colour, or null for the text's.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="style"/> isn't a <see cref="TextLineStyle"/>.</exception>
+    public TextSpanBuilder Underline(TextLineStyle style, Color? color = null) => Set(Style.Underline(style, color));
+
     /// <summary>A line through the text, or none to undo an inherited one.</summary>
     /// <param name="value">True to strike through, false for none.</param>
     public TextSpanBuilder Strikethrough(bool value = true) => Set(Style.Strikethrough(value));
+
+    /// <summary>A line through the text in a style and colour, as
+    /// <see cref="TextStyle.Strikethrough(TextLineStyle, Color?)"/> describes it.</summary>
+    /// <param name="style">The line's style.</param>
+    /// <param name="color">The line's colour, or null for the text's.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="style"/> isn't a <see cref="TextLineStyle"/>.</exception>
+    public TextSpanBuilder Strikethrough(TextLineStyle style, Color? color = null) => Set(Style.Strikethrough(style, color));
 
     /// <summary>Superscript, or text on the baseline, as <see cref="TextStyle.Superscript(bool)"/> describes it.</summary>
     /// <param name="value">True for superscript, false for text on the baseline.</param>

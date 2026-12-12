@@ -105,15 +105,15 @@ internal sealed class PdfCanvas : ICanvas
     /// baseline, and its glyphs with their extra advances (T-13). Each glyph's CID comes from its embedded font (F-07),
     /// by its character, or a ligature's by its letters (KL-02), and each font is embedded on first use.
     /// </remarks>
-    /// <exception cref="ArgumentException"><paramref name="spanColors"/> doesn't hold a colour for every span.</exception>
-    public void DrawTextLine(TextLayout layout, int lineIndex, double x, double y, IReadOnlyList<RgbColor> spanColors)
+    /// <exception cref="ArgumentException"><paramref name="paints"/> doesn't hold a paint for every span.</exception>
+    public void DrawTextLine(TextLayout layout, int lineIndex, double x, double y, IReadOnlyList<SpanPaint> paints)
     {
         ArgumentNullException.ThrowIfNull(layout);
-        ArgumentNullException.ThrowIfNull(spanColors);
+        ArgumentNullException.ThrowIfNull(paints);
         var spans = layout.Source.Source.Spans;
-        if (spanColors.Count != spans.Count)
+        if (paints.Count != spans.Count)
         {
-            throw new ArgumentException($"The paragraph has {spans.Count} spans, and {spanColors.Count} colours were given.", nameof(spanColors));
+            throw new ArgumentException($"The paragraph has {spans.Count} spans, and {paints.Count} paints were given.", nameof(paints));
         }
 
         var page = Page();
@@ -138,7 +138,7 @@ internal sealed class PdfCanvas : ICanvas
                 extras[i] = run.Glyphs[i].ExtraAdvance;
             }
 
-            page.Content.SetFillColor(spanColors[run.SpanIndex])
+            page.Content.SetFillColor(paints[run.SpanIndex].Text)
                 .BeginText()
                 .SetFont(font, style.GlyphSize)
                 .SetTextMatrix(1, 0, 0, 1, _x + x + run.X, page.Height - (_y + y + line.Baseline - style.Shift))
@@ -148,8 +148,79 @@ internal sealed class PdfCanvas : ICanvas
 
         foreach (var decoration in line.Decorations)
         {
-            FillRectangle(x + decoration.X, y + decoration.Top, decoration.Width, decoration.Thickness, spanColors[decoration.SpanIndex]);
+            var paint = paints[decoration.SpanIndex];
+            DrawDecoration(decoration, x, y, decoration.Kind == DecorationKind.Underline ? paint.Underline : paint.Strikethrough);
         }
+    }
+
+    // A decoration in its style (SP-03; P3.13 plan, ruling 6), from its rectangle: a solid line is the rectangle, a
+    // double one two of them, and a dotted, dashed or wavy one a stroke of its thickness along its centre.
+    private void DrawDecoration(TextDecoration decoration, double x, double y, RgbColor color)
+    {
+        var (left, top, width, thickness) = (x + decoration.X, y + decoration.Top, decoration.Width, decoration.Thickness);
+        switch (decoration.Style)
+        {
+            case TextLineStyle.Double when decoration.Kind == DecorationKind.Underline:
+                // The second line is 2t below the first.
+                FillRectangle(left, top, width, thickness, color);
+                FillRectangle(left, top + 2 * thickness, width, thickness, color);
+                break;
+            case TextLineStyle.Double:
+                // A strikethrough's two lines are t above and t below its single one.
+                FillRectangle(left, top - thickness, width, thickness, color);
+                FillRectangle(left, top + thickness, width, thickness, color);
+                break;
+            case TextLineStyle.Dotted or TextLineStyle.Dashed or TextLineStyle.Wavy:
+                StrokeDecoration(decoration.Style, left, top, width, thickness, color);
+                break;
+            default:
+                FillRectangle(left, top, width, thickness, color);
+                break;
+        }
+    }
+
+    // A dotted line is round dots 2t apart, from t/2 in, its path ending t past the last dot, so in a gap where every
+    // viewer draws that dot; a dashed one is dashes of 3t and gaps of 2t; a wave is a cubic per 3t, rising first, with
+    // both controls 4t/3 from the centre, so it peaks t from it, clipped to 2t either side of the centre.
+    private void StrokeDecoration(TextLineStyle style, double left, double top, double width, double thickness, RgbColor color)
+    {
+        var page = Page();
+        var content = page.Content;
+        var start = _x + left;
+        var centre = page.Height - (_y + top + thickness / 2);
+        content.SaveState();
+        if (style == TextLineStyle.Wavy)
+        {
+            content.Rectangle(start, centre - 2 * thickness, width, 4 * thickness).ClipAndEndPath();
+        }
+
+        content.SetStrokeColor(color).SetLineWidth(thickness);
+        switch (style)
+        {
+            case TextLineStyle.Dotted:
+                var dots = Math.Max(0, Math.Floor((width - thickness) / (2 * thickness)));
+                content.SetLineCap(LineCap.Round).SetDash([0, 2 * thickness])
+                    .MoveTo(start + thickness / 2, centre)
+                    .LineTo(start + thickness / 2 + dots * 2 * thickness + thickness, centre);
+                break;
+            case TextLineStyle.Dashed:
+                content.SetDash([3 * thickness, 2 * thickness]).MoveTo(start, centre).LineTo(start + width, centre);
+                break;
+            default:
+                content.MoveTo(start, centre);
+                var half = 3 * thickness;
+                var height = 4 * thickness / 3;
+                for (var k = 0; k * half < width; k++)
+                {
+                    var from = start + k * half;
+                    var peak = k % 2 == 0 ? centre + height : centre - height;
+                    content.CurveTo(from + thickness, peak, from + 2 * thickness, peak, from + half, centre);
+                }
+
+                break;
+        }
+
+        content.Stroke().RestoreState();
     }
 
     /// <remarks>The destination's top is in PDF space, where y is the page height minus the canvas's y (LK-04).</remarks>
