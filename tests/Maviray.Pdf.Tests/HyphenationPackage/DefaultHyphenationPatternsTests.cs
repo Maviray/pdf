@@ -110,7 +110,7 @@ public sealed class DefaultHyphenationPatternsTests
         var before = new HyphenationRegistry().Register(TestHyphenationPatterns.English).RegisterDefaultPatterns();
         var after = new HyphenationRegistry().RegisterDefaultPatterns().Register(TestHyphenationPatterns.English);
 
-        Assert.NotSame(TestHyphenationPatterns.English, before.Find("en"));
+        Assert.Same(new HyphenationRegistry().RegisterDefaultPatterns().Find("en"), before.Find("en"));
         Assert.Same(TestHyphenationPatterns.English, after.Find("en"));
     }
 
