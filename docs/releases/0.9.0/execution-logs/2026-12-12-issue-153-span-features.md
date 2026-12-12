@@ -106,4 +106,63 @@ Issue [#153](https://github.com/Maviray/pdf/issues/153). Plan: [2026-12-12-issue
   - **A ruling:** #164's CI-record run is recorded here, not in the P3.12 log as the plan says.
     - **Why:** [#164](https://github.com/Maviray/pdf/pull/164), still open, adds that log's section for its fixes and rewrites the index's row for #152. Editing the same lines here would conflict with it.
     - **The run:** [49020354126](https://github.com/Maviray/pdf/actions/runs/49020354126), on `5cc16c6`, passed. Its install took 37 s, all from Ubuntu's archive: 3,125 of 3,125, 443 of 443 without ICU, and the allocation guard within its ceilings: invoice 1,224,384 bytes, report 141,893,240, table 322,730,744, catalogue 617,909,824.
+    - **#164 merged** on 2026-12-12 as `d8f5d14`, whose tree is `5cc16c6`'s, while this branch was in review. The index's row for #152 and the P3.12 log stay as `develop` has them.
   - **The suite:** 3,156 of 3,156 in Release, with every validator and none skipped. The ten gate files and the navigation sampler keep their hashes.
+- **The review:** one fresh reviewer, on Opus, read the whole branch, `917afdc..1137240`.
+  - **What it verified,** in a worktree of its own:
+    - **RG-01:** with no shift, and the glyph size equal to the size, every sum is the same double as before, and a solid line in the text's colour is the same call.
+    - **The geometry:** each style matches SP-03 and the plan's bands. The double lines are `t` apart, the last dot ends inside the run, and the wave peaks at `t`. Each stroke is inside `q` and `Q`, so no dash or cap reaches later drawing.
+    - **Review Focus 1, 3, 4 and 5 hold.** For the fifth, a soft hyphen in a raised span was drawn in the raised run at 5 pt, raised with it.
+    - **Review Focus 2's geometry holds,** each line with its own lines and backgrounds. Its drawing order didn't, as the second finding shows.
+    - **The rulings** are sound, this log's record of #164's run among them.
+    - **Its mutants:** two full Release suites with mutants applied passed, 3,156 of 3,156 both times.
+  - **Critical:** none.
+  - **Important,** each fixed by a test that failed first, in `fdfda3a`:
+    - **A raised or lowered span's own line could fall outside its line.** A superscript's line stays on the baseline at its size (ruling 3), but only double and wavy lines made room (ruling 5). So in a line holding nothing but an underlined superscript, the underline sat 5.5 pt below the line's bottom, under whatever came next.
+      - **The fix:** a raised or lowered span's extent also makes room for its solid, dotted or dashed line. A span that isn't moved changes no line, as before.
+      - **The proof:** `ScriptTests.ALoneMovedSpansLineStaysInItsLine` failed for a superscript's solid, dotted and dashed underline and a subscript's strikethrough, and passes now. With every solid line making room, `ASolidDottedOrDashedLineLeavesTheLine` fails three times.
+    - **A line's background covered the line above it.** Each line filled its backgrounds before its own text but after the line above it. At a line height of 1, the second line's background cut off the first line's descenders and underline.
+      - **The fix:** the text fills every placed line's backgrounds before it draws any line, and the canvas no longer fills them with each line. A text without a background is drawn as before.
+      - **The proof:** `TextElementTests.EveryLinesBackgroundIsFilledBeforeAnyLine` failed, and passes now. `EveryStyleAndABackgroundDraw` now checks that both of its lines' backgrounds come before the page's first text, which failed before the fix.
+      - **`PdfCanvasTests.ABackgroundIsFilledBeforeTheText`** is removed, as the canvas no longer fills backgrounds. The element's test checks the fills' places and colours instead.
+    - **Eight mutants in the new drawing code passed every test:**
+      - a stroke that ignores the canvas's x or y offset;
+      - a wave that never falls;
+      - a background without its X or its top, or in the first span's paint;
+      - a strikethrough's own colour dropped, by the element or by the canvas.
+
+      Four tests now catch them:
+      - `AStrokedLineFollowsTheOffset` draws a dashed line under an offset.
+      - `EachLineStyleIsDrawnByItsGeometry` gives the strikethrough a colour of its own, and checks the wave's second half.
+      - `ALinesStyleAndColourReachTheCanvas` gives the strikethrough a colour of its own.
+      - `EveryLinesBackgroundIsFilledBeforeAnyLine` puts the background off the line's start and top, in the second span.
+
+      Each mutant now fails one of them.
+  - **A ruling on what the reviewer set aside, now a finding:** a font whose `post` table gives the underline a negative thickness.
+    - **What happened:** a solid line drew, but a dotted, dashed or wavy one threw `ArgumentOutOfRangeException`, so the whole document failed.
+    - **Why it's a finding:** a font is the caller's input, and a style shouldn't turn a font that draws into one that throws.
+    - **The fix:** those styles draw, and make room, from the same rectangle the solid line fills, with a positive thickness. The solid line is drawn as before.
+    - **The proof:** `PdfCanvasTests.ANegativeThicknessIsStrokedAlongItsRectangle` threw, and `DecorationTests.ALineOfANegativeThicknessMakesRoomByItsRectangle` found the line 10 pt high, not 10.5. Both pass now.
+  - **Rulings on what the reviewer set aside:**
+    - **Seams between two spans' backgrounds** are the viewer's anti-aliasing. SP-02 gives each run one rectangle.
+    - **A font's script sizes and offsets are used as they are,** however large. SP-01 takes the font's values, and the line makes room for what they give.
+    - **The X sizes of a font's scripts are ignored,** so a script is scaled evenly, as word processors scale it. SP-01 names the sizes and offsets.
+    - **PDFium copies `x²` out as `x\r\n2`.** Ruling 9 leaves it to P3.16.
+    - **A pattern starts again where two spans with the same style meet.** SP-03 starts each run's pattern at its left edge.
+    - **Glyphs reach past their line at a line height below 1,** as before this branch. Only its clash with backgrounds was new, and that is fixed.
+    - **A dash array rounds to `[0 0]` below a thickness of about 0.0005 pt.** That needs a font size under about 0.01 pt, which draws nothing visible.
+    - **Contents entries inherit span styles** as any text does, and the caller chooses their style.
+  - **Minors, for the maintainer:**
+    - **Adjacent backgrounds with letter spacing leave a gap** of the spacing, as decorations are measured (SP-02).
+    - **Allocations grow for documents that use none of the features,** within the ceilings. On Windows, from `917afdc` to the fixed branch:
+
+      | Scenario | `917afdc` | Branch | Change |
+      | --- | --- | --- | --- |
+      | invoice | 1,224,416 | 1,258,928 | +2.8% |
+      | report | 142,003,216 | 142,553,016 | +0.4% |
+      | table | 322,735,568 | 334,515,960 | +3.6% |
+      | catalogue | 617,920,288 | 618,183,032 | +0.04% |
+
+      The table uses 95.7% of its ceiling. The larger styles and the paints are the likely cause; keeping only the paints a span needs would win some of it back.
+    - **The docs:** `TextStyle`'s summary and `ResolvedTextStyle.BuiltIn` don't mention scripts or backgrounds. And "though an outer style gives the underline another", in `Underline(style, color)` and `Strikethrough(style, color)`, reads ambiguously.
+- **After the fix:** 3,163 of 3,163 in Release, with every validator and none skipped. The ten gate files and the navigation sampler keep their hashes. RG-01's comparison, run again against `917afdc`, gives the same counts: 243 PDFs byte for byte, 113 that differ only in their dates, IDs and UUIDs, the same four theories, and the five new PDFs.
