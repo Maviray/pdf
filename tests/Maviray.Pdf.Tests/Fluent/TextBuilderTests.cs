@@ -212,7 +212,7 @@ public sealed class TextBuilderTests
             {
                 var error = Assert.Throws<ArgumentOutOfRangeException>(call);
                 Assert.Equal("lines", error.ParamName);
-                Assert.StartsWith("A paragraph keeps at least one line on each side of a page break.", error.Message, StringComparison.Ordinal);
+                Assert.StartsWith("A text keeps at least one line on each side of a page break.", error.Message, StringComparison.Ordinal);
             }
         });
 

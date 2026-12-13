@@ -89,7 +89,7 @@ public sealed class TextBuilder
     {
         var points = Units.ToPoints(spacing, unit, nameof(spacing));
         _node.ThrowIfBuilt();
-        _node.ParagraphSpacing = points;
+        _node.Format = _node.Format with { Spacing = points };
         return this;
     }
 
@@ -114,15 +114,15 @@ public sealed class TextBuilder
     {
         var points = Units.ToPoints(indent, unit, nameof(indent));
         _node.ThrowIfBuilt();
-        _node.FirstLineIndent = points;
+        _node.Format = _node.Format with { Indent = points };
         return this;
     }
 
     /// <summary>
     /// The most lines the text draws, over all its paragraphs and pages. When text is left over, its last line ends in
     /// an ellipsis, U+2026, or three full stops in a font without it: whole characters are dropped from that line's end
-    /// until the ellipsis fits, and the line isn't justified. Blank lines left over are dropped without one. Widows and
-    /// orphans count the lines kept.
+    /// until the ellipsis fits, and the line isn't justified. In a font with neither, the line just ends, unjustified and
+    /// without a hyphen. Blank lines left over are dropped without one. Widows and orphans count the lines kept.
     /// </summary>
     /// <param name="lines">At least 1.</param>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="lines"/> is less than 1.</exception>
@@ -134,7 +134,7 @@ public sealed class TextBuilder
         }
 
         _node.ThrowIfBuilt();
-        _node.MaxLines = lines;
+        _node.Format = _node.Format with { MaxLines = lines };
         return this;
     }
 
@@ -166,7 +166,7 @@ public sealed class TextBuilder
     {
         if (lines < 1)
         {
-            throw new ArgumentOutOfRangeException(nameof(lines), lines, "A paragraph keeps at least one line on each side of a page break.");
+            throw new ArgumentOutOfRangeException(nameof(lines), lines, "A text keeps at least one line on each side of a page break.");
         }
 
         _node.ThrowIfBuilt();

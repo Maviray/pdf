@@ -11,6 +11,10 @@ public sealed class MaxLinesTests
 {
     private static readonly TrueTypeFont EllipsisFont = LayoutTestFont.Create(b => b.Map(0x2026, LayoutTestFont.WideW));
 
+    // P3.14's final review: the bare font has neither U+2026 nor a full stop, so its ellipsis draws nothing and the cut
+    // line just ends, as a line of what it keeps.
+    private static readonly TrueTypeFont BareFont = LayoutTestFont.Create(b => b.Map('.', 0));
+
     [Fact]
     public void TheFirstLinesAreKept()
     {
@@ -212,6 +216,37 @@ public sealed class MaxLinesTests
         Assert.Equal(35, natural.Width);
         Assert.Equal(natural.Lines.Select(line => (line.Start, line.Length)), again.Lines.Select(line => (line.Start, line.Length)));
         Assert.Equal(natural.Lines.SelectMany(Glyphs), again.Lines.SelectMany(Glyphs));
+    }
+
+    // "aa bb cc" is 35 pt, kept whole, and isn't spread to 40.
+    [Fact]
+    public void WithoutAnEllipsisTheCutLineIsntJustified()
+    {
+        var line = Assert.Single(Fill(40, 1, TextAlignment.Justify, ("aa bb cc dd ee ff", LayoutTestFont.Style(font: BareFont))).Lines);
+
+        Assert.Equal("aa bb cc", Text(line));
+        Assert.Equal((35.0, 0.0), (line.Width, line.Stretch));
+    }
+
+    // "abc" and its hyphen fit 20 pt, but the cut line draws no hyphen.
+    [Fact]
+    public void WithoutAnEllipsisTheCutLineDrawsNoHyphen()
+    {
+        var line = Assert.Single(Fill(20, 1, ("abc\u00ADdef gh", LayoutTestFont.Style(font: BareFont))).Lines);
+
+        Assert.Equal("abc", Text(line));
+        Assert.Equal(15, line.Width);
+    }
+
+    // With nothing after it, b drops its letter spacing, as a line's last cluster does.
+    [Fact]
+    public void WithoutAnEllipsisTheLastClusterDropsItsLetterSpacing()
+    {
+        var line = Fill(100, 1, ("ab\ncd", LayoutTestFont.Style(letterSpacing: 1, font: BareFont))).Lines[0];
+
+        Assert.Equal("ab", Text(line));
+        Assert.Equal(0, Glyphs(line)[1].ExtraAdvance);
+        Assert.Equal(11, line.Width);
     }
 
     [Fact]

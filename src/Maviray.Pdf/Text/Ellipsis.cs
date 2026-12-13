@@ -3,7 +3,8 @@ namespace Maviray.Pdf.Text;
 /// <summary>
 /// The ellipsis a text cut by its line limit ends in (spec PA-02; P3.14 plan, ruling 5): U+2026 from the first of its
 /// span's fonts that has it, else three full stops from the first that has one, letter-spaced as the span is, the last
-/// without. Its glyphs are at the span's glyph size, so a raised or lowered span's ellipsis is as small as its text.
+/// without, else none, so that the cut line just ends (P3.14's final review). Its glyphs are at the span's glyph size,
+/// so a raised or lowered span's ellipsis is as small as its text.
 /// </summary>
 internal sealed class Ellipsis
 {
@@ -16,7 +17,7 @@ internal sealed class Ellipsis
         Font = font;
         Glyphs = glyphs;
         Spacing = spacing;
-        var width = spacing * (glyphs.Length - 1);
+        var width = glyphs.Length > 1 ? spacing * (glyphs.Length - 1) : 0;
         foreach (var glyph in glyphs)
         {
             width += glyph.Advance;
@@ -31,7 +32,11 @@ internal sealed class Ellipsis
     /// <summary>The index of the span's font its glyphs come from.</summary>
     public int Font { get; }
 
+    /// <summary>Its glyphs, in order: U+2026's, three full stops', or none when the span's fonts have neither.</summary>
     public IReadOnlyList<PreparedGlyph> Glyphs { get; }
+
+    /// <summary>Whether it has a glyph to draw.</summary>
+    public bool Draws => Glyphs.Count > 0;
 
     /// <summary>The letter spacing after each glyph but the last.</summary>
     public double Spacing { get; }
@@ -39,8 +44,8 @@ internal sealed class Ellipsis
     /// <summary>Its advances and the spacing between them.</summary>
     public double Width { get; }
 
-    /// <summary>The ellipsis of span <paramref name="span"/>, or null when none of its fonts has U+2026 or a full stop.</summary>
-    public static Ellipsis? Find(SpanStyle style, int span)
+    /// <summary>The ellipsis of span <paramref name="span"/>, with no glyph when none of its fonts has U+2026 or a full stop.</summary>
+    public static Ellipsis Find(SpanStyle style, int span)
     {
         ArgumentNullException.ThrowIfNull(style);
         var fonts = style.Fonts;
@@ -63,6 +68,6 @@ internal sealed class Ellipsis
             }
         }
 
-        return null;
+        return new Ellipsis(span, 0, [], 0);
     }
 }

@@ -9,11 +9,13 @@ using Maviray.Pdf.Text;
 namespace Maviray.Pdf.Tests.Elements;
 
 // A text's paragraph features on pages (spec PA-01, PA-02; P3.14 plan, rulings 3 to 5), in Noto Sans at 10 pt with a
-// line height of 1.2, so each line is 12 pt. The texts are built from line feeds, so each line is a paragraph.
+// line height of 1.2, so each line is 12 pt. The texts are built from line feeds, so each line is a paragraph. Test
+// Font has neither U+2026 nor a full stop, and its A is 0.6 em.
 public sealed class ParagraphFeaturesTests
 {
     private static readonly FontRegistry Fonts = new FontRegistry()
-        .Register("Noto Sans", File.ReadAllBytes(TestFonts.NotoSansPath("Regular")));
+        .Register("Noto Sans", File.ReadAllBytes(TestFonts.NotoSansPath("Regular")))
+        .Register("Test Font", new TestFontBuilder().Build());
 
     private static readonly TextStyle Base = new TextStyle().FontSize(10).LineHeight(1.2);
 
@@ -120,6 +122,22 @@ public sealed class ParagraphFeaturesTests
         Assert.Equal(["dd\u2026"], DrawnLines(text, new Size(495, 100), page));
     }
 
+    // Pass 1 measures the rest from cc at an infinite width after two lines, with one left; pass 2 reaches cc after one
+    // line, with two left, and fills again rather than use that fill (P3.14's final review).
+    [Fact]
+    public void AFillIsntReusedUnderAnotherLimit()
+    {
+        var text = Text("aaaa bbbb\ncc\ndd\nee", new ParagraphFormat(MaxLines: 3), orphans: 1, widows: 1);
+        var page = Page();
+        var endless = new Size(double.PositiveInfinity, 100);
+
+        Assert.Equal(["aaaa", "bbbb"], DrawnLines(text, new Size(30, 24), page));
+        _ = text.Measure(endless, page);
+        text.Reset();
+        Assert.Equal(["aaaa bbbb"], DrawnLines(text, new Size(495, 12), page));
+        Assert.Equal(["cc", "dd\u2026"], DrawnLines(text, endless, page));
+    }
+
     // At 100 pt, W fits 150 pt alone, but not with the ellipsis after it.
     [Fact]
     public void ACharacterAndTheEllipsisWiderThanTheSpaceThrow()
@@ -141,6 +159,39 @@ public sealed class ParagraphFeaturesTests
         var error = Assert.Throws<LayoutException>(() => text.Measure(new Size(50, 500), Page()));
 
         Assert.Matches(@"^Page 1 > Text: a character is [\d.]+ pt wide and the space is 50 pt\.$", error.Message);
+    }
+
+    // A blank line, then text: the limit's line holds no character, only the ellipsis, wider than 20 pt at 100 pt.
+    [Fact]
+    public void AnEllipsisAloneWiderThanTheSpaceSaysSo()
+    {
+        var text = new TextElement([new TextRun(TextRunKind.Text, "\nab", new TextStyle())], new TextStyle().FontSize(100), new TextStyle(), TextAlignment.Left, Fonts, format: new ParagraphFormat(MaxLines: 1));
+
+        var error = Assert.Throws<LayoutException>(() => text.Measure(new Size(20, 500), Page()));
+
+        Assert.Matches(@"^Page 1 > Text: the ellipsis is [\d.]+ pt wide and the space is 20 pt\.$", error.Message);
+    }
+
+    // A blank first line holds nothing, so only its indent is wider than the space.
+    [Fact]
+    public void AnIndentAloneWiderThanTheSpaceSaysSo()
+    {
+        var text = Text("\nab", new ParagraphFormat(Indent: 50));
+
+        var error = Assert.Throws<LayoutException>(() => text.Measure(new Size(40, 100), Page()));
+
+        Assert.Equal("Page 1 > Text: the first-line indent is 50 pt and the space is 40 pt.", error.Message);
+    }
+
+    // At 100 pt, A is 60 pt, and Test Font has no ellipsis for the message to name.
+    [Fact]
+    public void ACharacterWithoutAnEllipsisThrowsAlone()
+    {
+        var text = new TextElement([new TextRun(TextRunKind.Text, "A\nB", new TextStyle())], new TextStyle().FontFamily("Test Font").FontSize(100), new TextStyle(), TextAlignment.Left, Fonts, format: new ParagraphFormat(MaxLines: 1));
+
+        var error = Assert.Throws<LayoutException>(() => text.Measure(new Size(40, 500), Page()));
+
+        Assert.Equal("Page 1 > Text: a character is 60 pt wide and the space is 40 pt.", error.Message);
     }
 
     private static string Lines(string name, int count) => string.Join("\n", Enumerable.Range(1, count).Select(i => name + i));

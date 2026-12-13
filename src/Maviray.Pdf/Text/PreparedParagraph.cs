@@ -481,17 +481,17 @@ internal sealed class PreparedParagraph
     /// plan, ruling 5). The ellipsis is its last drawn cluster's span's, or its first cluster's on a line with none. The
     /// line keeps, from its end back, the most clusters whose text, without its trailing spaces, fits with the ellipsis,
     /// never ending inside a ligature, and at least its first cluster with the ligature that starts there. A line with no
-    /// drawn cluster keeps them all. Its height is the line's as filled.
+    /// drawn cluster keeps them all. Its height is the line's as filled. Without an ellipsis to draw, the line just ends
+    /// after the clusters it keeps (P3.14's final review).
     /// </summary>
     private TextLine BuildEllipsisLine(int start, int end, double available, double top, double indent)
     {
         var lastDrawn = _lastDrawnBefore[end];
         var span = SpanOfCluster(lastDrawn >= start ? lastDrawn : start);
         var ellipsis = Ellipsis.Find(Source.Spans[span].Style, span);
-        var room = ellipsis?.Width ?? 0;
         if (lastDrawn < start)
         {
-            return BuildLine(start, end, end, room, available, top, false, indent, ellipsis);
+            return BuildLine(start, end, end, ellipsis.Width, available, top, false, indent, ellipsis);
         }
 
         var least = start + 1;
@@ -508,26 +508,51 @@ internal sealed class PreparedParagraph
                 continue;
             }
 
-            var width = KeptWidth(start, kept) + room;
+            var width = KeptWidth(start, kept, ellipsis);
             if (width <= limit)
             {
                 return BuildLine(start, end, kept, width, available, top, false, indent, ellipsis);
             }
         }
 
-        return BuildLine(start, end, least, KeptWidth(start, least) + room, available, top, false, indent, ellipsis);
+        return BuildLine(start, end, least, KeptWidth(start, least, ellipsis), available, top, false, indent, ellipsis);
     }
 
     /// <summary>
-    /// The width of clusters <c>[start, kept)</c> before an ellipsis: without the trailing spaces, its last drawn cluster
-    /// keeping its letter spacing and giving back its kerning, as before a drawn hyphen (KL-02).
+    /// The width of clusters <c>[start, kept)</c> and the ellipsis after them: without the trailing spaces, their last
+    /// drawn cluster keeping its letter spacing and giving back its kerning, as before a drawn hyphen (KL-02). Before an
+    /// ellipsis that draws nothing, they are as wide as a line of them.
     /// </summary>
-    private double KeptWidth(int start, int kept)
+    private double KeptWidth(int start, int kept, Ellipsis ellipsis)
     {
+        if (!ellipsis.Draws)
+        {
+            return PlainWidth(start, kept);
+        }
+
         var contentEnd = Math.Max(start, _contentEnd[kept]);
         var lastDrawn = _lastDrawnBefore[contentEnd];
         var width = _prefixWidth[contentEnd] - _prefixWidth[start];
-        return lastDrawn >= start && ClusterKerning(lastDrawn) != 0 ? width - ClusterKerning(lastDrawn) : width;
+        return (lastDrawn >= start && ClusterKerning(lastDrawn) != 0 ? width - ClusterKerning(lastDrawn) : width) + ellipsis.Width;
+    }
+
+    /// <summary>
+    /// What line <paramref name="line"/> of a fill holds, for a message about a line too wide for its space: whether it
+    /// keeps text, a cluster other than a line break or a space, and whether it draws a glyph after that text, a hyphen
+    /// or an ellipsis (PA-02; P3.14's final review).
+    /// </summary>
+    internal (bool Text, bool After) Holds(TextLine line)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        var start = ClusterAt(line.Start);
+        var contentEnd = Math.Max(start, _contentEnd[ClusterAt(line.Start + line.Length)]);
+        var drawn = 0;
+        foreach (var run in line.Runs)
+        {
+            drawn += run.Glyphs.Count;
+        }
+
+        return (contentEnd > start, drawn > _glyphStarts[_clusterFirst[contentEnd]] - _glyphStarts[_clusterFirst[start]]);
     }
 
     /// <summary>
@@ -585,15 +610,17 @@ internal sealed class PreparedParagraph
     /// <paramref name="height"/> (SP-02). A justified line's <paramref name="stretch"/> is shared equally by its
     /// stretchable spaces between its first and last word, after their glyphs (TX-02; P2.19 plan, rulings 3, 4). An
     /// <paramref name="ellipsis"/> is drawn where a hyphen would be, after the last drawn cluster, which keeps its letter
-    /// spacing and gives back its kerning, and is decorated as its span (PA-02; P3.14 plan, ruling 5).
+    /// spacing and gives back its kerning, and is decorated as its span (PA-02; P3.14 plan, ruling 5). An ellipsis that
+    /// draws nothing ends the line after its last drawn cluster, with no hyphen (P3.14's final review).
     /// </summary>
     private (List<GlyphRun> Runs, List<TextDecoration> Decorations, List<LinkArea>? Links, List<TextBackground>? Backgrounds) Place(
         int start, int end, double offset, double baseline, double height, bool cut, double stretch, Ellipsis? ellipsis)
     {
         var contentEnd = Math.Max(start, _contentEnd[end]);
+        var drawsEllipsis = ellipsis is { Draws: true };
         var hyphen = !cut && ellipsis is null && EndsAtHyphen(start, end) ? _spanHyphens[SpanOfCluster(end - 1)] : null;
-        var lastDrawn = hyphen is null && ellipsis is null ? _lastDrawnBefore[contentEnd] : -1;
-        var beforeHyphen = hyphen is not null ? _lastDrawnBefore[end] : ellipsis is not null ? _lastDrawnBefore[contentEnd] : -1;
+        var lastDrawn = hyphen is null && !drawsEllipsis ? _lastDrawnBefore[contentEnd] : -1;
+        var beforeHyphen = hyphen is not null ? _lastDrawnBefore[end] : drawsEllipsis ? _lastDrawnBefore[contentEnd] : -1;
         var (firstWord, lastWord, share) = Shares(start, contentEnd, stretch);
 
         var runs = new List<GlyphRun>();
@@ -658,7 +685,7 @@ internal sealed class PreparedParagraph
             AddGlyph(span, _spanHyphenFonts[span], new PositionedGlyph(drawn.GlyphId, drawn.CodePoint, x, 0));
             Decorate(span, x, x + drawn.Advance, true);
         }
-        else if (ellipsis is { Glyphs.Count: > 0 })
+        else if (ellipsis is { Draws: true })
         {
             var from = x;
             var dots = ellipsis.Glyphs;
