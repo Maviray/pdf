@@ -49,9 +49,10 @@ internal sealed record ResolvedTextStyle(
     Color? StrikethroughColor = null,
     Color? Background = null)
 {
-    /// <summary>The built-in default: Noto Sans, 12 pt, weight 400, upright, black, no decoration, no letter spacing,
-    /// the font's normal line height, kerned and with standard ligatures (RG-01), in the document's language, and
-    /// hyphenated where it has patterns (HY-01).</summary>
+    /// <summary>The built-in default: Noto Sans, 12 pt, weight 400, upright, black, on the baseline (SP-01), with no
+    /// background (SP-02) and no decoration, a decoration that a style sets being solid and in the text's colour
+    /// (SP-03), no letter spacing, the font's normal line height, kerned and with standard ligatures (RG-01), in the
+    /// document's language, and hyphenated where it has patterns (HY-01).</summary>
     public static ResolvedTextStyle BuiltIn { get; } = new("Noto Sans", 12, 400, false, Color.Black, false, false, 0, null, [], true, true, null, true);
 
     /// <summary>Whether every value is the same, the fallbacks compared name by name rather than as one list object.</summary>
