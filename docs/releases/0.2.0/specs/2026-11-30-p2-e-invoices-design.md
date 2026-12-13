@@ -1,6 +1,6 @@
 # P2 E-invoices: design
 
-**Status:** approved, 2026-12-01. Release 0.2.0. The first spec for phase P2 of the [design document](../../../design/Maviray.Pdf-Design-Document.md) (draft v0.7). It builds on the [P1 layout spec](../../0.1.0/specs/2026-11-23-p1-layout-design.md).
+**Status:** approved, 2026-12-01; E-12 added 2026-12-13, in [#168](https://github.com/Maviray/pdf/issues/168). Release 0.2.0. The first spec for phase P2 of the [design document](../../../design/Maviray.Pdf-Design-Document.md) (draft v0.7). It builds on the [P1 layout spec](../../0.1.0/specs/2026-11-23-p1-layout-design.md).
 
 ## Intent
 
@@ -258,6 +258,8 @@ The test project gets two helpers, in the manner of P0 D-11:
 
 On the prototype, veraPDF takes 1.3 seconds a file and Mustang 4.
 
+*2026-12-13: [E-12](#e-12-where-ci-takes-the-jars-from) replaces where CI takes the jars from, above. The pins and the checks stay.*
+
 ### E-10 E-invoice gate
 
 A second gate test writes the driving invoice as an e-invoice: the document of L-17 with `EInvoice` added, and XML of the EN 16931 profile that a test helper makes from the same data. The helper is test code, not a product. The invoice's data gains what the XML needs, such as country codes and unit codes, and its ten pages stay as they are.
@@ -278,6 +280,17 @@ A second gate test writes the driving invoice as an e-invoice: the document of L
 ### E-11 Documentation and delivery
 
 As F-16, T-16 and L-18. The repository's `README.md` gains the e-invoice in its example and its roadmap when 0.2.0 is released. This spec, the release's index and the design document's amendments (draft v0.7) ship in one docs pull request.
+
+### E-12 Where CI takes the jars from
+
+Added 2026-12-13, in [#168](https://github.com/Maviray/pdf/issues/168), after Maven Central refused CI's downloads twice in a day. It replaces E-09's source of the jars in CI, which was Maven Central on every run.
+
+- **The jars are kept in the Actions cache,** under a key made from their pins. The pins move to a list next to the install action, `jars.txt`, still once for every workflow. A run takes the jars from the cache of its own pull request or branch, then of the branch a pull request goes into, then of main. Only a run that finds them in none downloads them from Maven Central, and it saves them for the runs after it.
+- **develop's cache is kept filled.** The workflow `cache-java-validators.yml` runs the install on each push to develop, so that a pull request's first run finds the jars there. Reading the cache on each push keeps it from expiring, which a cache does after 7 days unread. The publishing run on main fills main's cache the same way.
+- **The checks stay.** A jar from the cache is checked against its SHA-256, like a downloaded one. A cached jar that fails the check is downloaded again, with a warning that names the cache entry to delete. A pull request's runs, a fork's included, write only to that pull request's cache.
+- **The cache can't fail a run.** When the cache service fails, the restore and the save only warn, and the run downloads the jars.
+- **curl retries six times,** which waits about a minute in all, where three retries waited 7 seconds.
+- **Why:** on 2026-12-13, Maven Central answered HTTP 429, too many requests, to the first try and the three retries of two CI-record runs, #166's and #167's. Both failed before any test ran. Each was its pull request's second run, after a first that had downloaded the same jars.
 
 ## Work items
 
