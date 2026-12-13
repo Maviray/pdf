@@ -119,6 +119,25 @@ public sealed class TextBuilder
     }
 
     /// <summary>
+    /// The most lines the text draws, over all its paragraphs and pages. When text is left over, its last line ends in
+    /// an ellipsis, U+2026, or three full stops in a font without it: whole characters are dropped from that line's end
+    /// until the ellipsis fits, and the line isn't justified. Widows and orphans count the lines kept.
+    /// </summary>
+    /// <param name="lines">At least 1.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="lines"/> is less than 1.</exception>
+    public TextBuilder MaxLines(int lines)
+    {
+        if (lines < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(lines), lines, "A text keeps at least one line.");
+        }
+
+        _node.ThrowIfBuilt();
+        _node.MaxLines = lines;
+        return this;
+    }
+
+    /// <summary>
     /// The fewest lines the text leaves at the foot of a page when it splits there: 2 unless set. A text that would
     /// leave fewer moves to the next page whole, unless the page can place nothing else.
     /// </summary>

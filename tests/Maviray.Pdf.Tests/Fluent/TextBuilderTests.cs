@@ -287,6 +287,52 @@ public sealed class TextBuilderTests
         return call.X + call.Layout!.Lines[call.LineIndex].Runs[0].Glyphs[0].X;
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void MaxLinesRefusesFewerThanOne(int lines) =>
+        new ContainerSlot().Text(text =>
+        {
+            var error = Assert.Throws<ArgumentOutOfRangeException>(() => text.MaxLines(lines));
+            Assert.Equal("lines", error.ParamName);
+            Assert.StartsWith("A text keeps at least one line.", error.Message, StringComparison.Ordinal);
+        });
+
+    [Fact]
+    public void MaxLinesReturnsTheBuilder() =>
+        new ContainerSlot().Text(text => Assert.Same(text, text.MaxLines(3)));
+
+    [Fact]
+    public void MaxLinesAfterBuildingThrows()
+    {
+        var root = new ContainerSlot();
+        TextBuilder? builder = null;
+        root.Text(text => builder = text);
+        Build(root);
+
+        Assert.Throws<InvalidOperationException>(() => builder!.MaxLines(3));
+    }
+
+    // Review Focus 2 and LK-03: the dropped span is never drawn, so no section is looked up for it.
+    [Fact]
+    public void ADroppedPageNumberOfIsntLookedUp()
+    {
+        Assert.NotEmpty(PageNumberOfMissing(text => text.MaxLines(1)).ToBytes());
+        Assert.Throws<LayoutException>(() => PageNumberOfMissing(_ => { }).ToBytes());
+    }
+
+    /// <summary>A document of one text, <c>A</c>, line feed, <c>B </c>, and the page of a section no one has.</summary>
+    private static Document PageNumberOfMissing(Action<TextBuilder> format) => Document.Create(document =>
+    {
+        document.Settings(settings => settings.Fonts(Fonts));
+        document.Page(page => page.Content().Text(text =>
+        {
+            format(text);
+            text.Span("A\nB ");
+            text.PageNumberOf("missing");
+        }));
+    });
+
     /// <summary>How far below the first line of <c>a</c>, line feed, <c>b</c> its second line is drawn.</summary>
     private static double Gap(Action<TextBuilder> format)
     {

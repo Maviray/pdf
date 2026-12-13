@@ -313,6 +313,21 @@ public sealed class KerningTests
     }
 
     // a then W, prepared by hand as preparation would, in a span that kerns in font.
+    // PA-02, Review Focus 5: a kerns with W by -1 pt, and before the ellipsis it gives that back, so the full stops start
+    // at 5 pt and "a" and the ellipsis are 20 pt, which fits.
+    [Fact]
+    public void TheLastClusterBeforeAnEllipsisGivesBackItsKerning()
+    {
+        var paragraph = PreparedParagraph.Prepare(new Paragraph([new TextSpan("aWa bb", LayoutTestFont.Style(font: Kerned, kerning: true))]));
+
+        var line = Assert.Single(paragraph.Fill(20, 0, 1).Lines);
+
+        var glyphs = Glyphs(line);
+        Assert.Equal([(int)'a', '.', '.', '.'], glyphs.Select(glyph => glyph.CodePoint));
+        Assert.Equal(5, glyphs[1].X, 9);
+        Assert.Equal(20, line.Width, 9);
+    }
+
     private static (TextSpan[] Spans, int[] CodePointSpans, int[] CodePointFonts, int[] GlyphStarts, PreparedGlyph[] Glyphs) TwoLetters(TrueTypeFont font) =>
         ([new TextSpan("aW", LayoutTestFont.Style(font: font, kerning: true))], [0, 0, 0], [0, 0, 0], [0, 1, 2], [new(Letter, 'a', 5), new(W, 'W', 9)]);
 

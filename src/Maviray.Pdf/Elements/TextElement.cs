@@ -13,8 +13,9 @@ namespace Maviray.Pdf.Elements;
 /// <item><b>Preparing.</b> Each span's style is resolved (L-08) and its font matched (L-09), and the paragraph is
 /// prepared once, or again whenever a page number or page count it shows changes, or, for a <c>PageNumberOf</c> span,
 /// the places it is shown from (TC-02).</item>
-/// <item><b>Filling.</b> What is left of the paragraph, from its cursor, at the available width, keeping the last
-/// finite fill and the fill at an infinite width, which a Row measures an Auto item at again and again.</item>
+/// <item><b>Filling.</b> What is left of the paragraph, from its cursor, at the available width, and no more lines than
+/// its line limit leaves after those it has drawn (PA-02), keeping the last finite fill and the fill at an infinite
+/// width, which a Row measures an Auto item at again and again.</item>
 /// <item><b>Measuring.</b> The lines from its cursor that fit the height: all of them is <see cref="Fit.Full"/>, some
 /// <see cref="Fit.Partial"/>, none <see cref="Fit.None"/>. Its width is the widest of them, its height down to the last
 /// one's foot. A line among them that is wider than the space holds one cluster that can never fit, and throws.</item>
@@ -52,6 +53,7 @@ internal sealed class TextElement : Element
     private int _cursorSpan;
     private int _cursorOffset;
     private bool _reported;
+    private int _drawn;
 
     /// <param name="runs">The spans, in order.</param>
     /// <param name="style">The element's own style, under each span's.</param>
@@ -176,6 +178,7 @@ internal sealed class TextElement : Element
             var last = layout.Lines[count - 1];
             ReportPageNumbersOf(layout.Lines[0].Start, last.Start + last.Length, page);
             MoveCursor(last.Start + last.Length);
+            _drawn += count;
         }
 
         return count > 0 || layout.Lines.Count == 0;
@@ -207,6 +210,7 @@ internal sealed class TextElement : Element
         _cursorSpan = 0;
         _cursorOffset = 0;
         _reported = false;
+        _drawn = 0;
     }
 
     /// <summary>
@@ -267,7 +271,7 @@ internal sealed class TextElement : Element
             var extent = Extent(lines[i]);
             if (!LayoutTolerance.Fits(extent, available.Width))
             {
-                throw LayoutErrors.Error(page, this, TooWide(lines[i], available.Width), available);
+                throw LayoutErrors.Error(page, this, TooWide(layout, i, available.Width), available);
             }
 
             width = Math.Max(width, extent);
@@ -284,11 +288,21 @@ internal sealed class TextElement : Element
     /// </summary>
     private double Extent(TextLine line) => line.Offset != 0 && Indents ? line.Offset + line.Width : line.Width;
 
-    /// <summary>Why a line wider than the space can't be placed: the one cluster it holds, after its indent if it has one.</summary>
-    private string TooWide(TextLine line, double space) =>
-        line.Offset != 0 && Indents
-            ? $"a character is {LayoutErrors.Length(line.Width)} wide after a first-line indent of {LayoutErrors.Length(line.Offset)}, and the space is {LayoutErrors.Length(space)}."
-            : $"a character is {LayoutErrors.Length(line.Width)} wide and the space is {LayoutErrors.Length(space)}.";
+    /// <summary>
+    /// Why line <paramref name="index"/>, wider than the space, can't be placed: the one cluster it holds, and the ellipsis
+    /// after it on the line a limit ends with, the layout's last, which ends before the text does (PA-02), after its indent
+    /// if it has one.
+    /// </summary>
+    private string TooWide(TextLayout layout, int index, double space)
+    {
+        var line = layout.Lines[index];
+        var what = index == layout.Lines.Count - 1 && line.Start + line.Length < layout.Source.Text.Length
+            ? $"a character and the ellipsis after it are {LayoutErrors.Length(line.Width)} wide"
+            : $"a character is {LayoutErrors.Length(line.Width)} wide";
+        return line.Offset != 0 && Indents
+            ? $"{what} after a first-line indent of {LayoutErrors.Length(line.Offset)}, and the space is {LayoutErrors.Length(space)}."
+            : $"{what} and the space is {LayoutErrors.Length(space)}.";
+    }
 
     /// <summary>
     /// The lines the element has from its cursor at <paramref name="available"/>'s width, prepared for the page, which a
@@ -358,10 +372,15 @@ internal sealed class TextElement : Element
         _cursorOffset = position - starts[span];
     }
 
+    /// <summary>
+    /// Fills from <paramref name="from"/>, keeping what is left of the line limit after the lines drawn before it (PA-02;
+    /// P3.14 plan, ruling 5). The count moves only with the cursor, and each cache holds one fill, which a pass replaces
+    /// when it fills from the text's start, so a fill cached for a cursor keeps its limit.
+    /// </summary>
     private TextLayout Fill(PreparedText prepared, double width, int from)
     {
         FillCount++;
-        return prepared.Paragraph.Fill(width, from);
+        return prepared.Paragraph.Fill(width, from, _format is { MaxLines: var most } ? most - _drawn : int.MaxValue);
     }
 
     private PreparedText Prepare(Size available, PageContext page)

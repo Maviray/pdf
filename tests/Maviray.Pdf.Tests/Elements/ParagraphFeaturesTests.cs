@@ -3,6 +3,7 @@ using Maviray.Pdf.Elements;
 using Maviray.Pdf.Layout;
 using Maviray.Pdf.Tests.Drawing;
 using Maviray.Pdf.Tests.Fonts;
+using Maviray.Pdf.Tests.Layout;
 using Maviray.Pdf.Text;
 
 namespace Maviray.Pdf.Tests.Elements;
@@ -90,6 +91,46 @@ public sealed class ParagraphFeaturesTests
         Assert.Matches(@"^Page 1 > Text: a character is [\d.]+ pt wide after a first-line indent of 50 pt, and the space is 40 pt\.$", error.Message);
     }
 
+    // A1 to A9 are cut to five lines, A5 ending in the ellipsis. Four fit page 1, and the widow rule, counting the five,
+    // carries two to page 2.
+    [Fact]
+    public void TheLimitCountsLinesOverPages()
+    {
+        var pages = Pages(Text(Lines("A", 9), new ParagraphFormat(MaxLines: 5)), 48);
+
+        Assert.Equal([["A1", "A2", "A3"], ["A4", "A5\u2026"]], Texts(pages));
+    }
+
+    [Fact]
+    public void ALimitedTextKeepsTheContract() =>
+        ElementContract.Check(() => Text(Lines("A", 9), new ParagraphFormat(MaxLines: 5)), new Size(495, 48), new Size(495, 36), new Size(495, 24));
+
+    // A pass that reaches page 2's cursor after three lines, where the pass before reached it after two, keeps only one
+    // more line: the fill the pass before made at page 2's width, with two left, isn't used again.
+    [Fact]
+    public void ALaterPassCountsItsOwnLines()
+    {
+        var text = Text("aaaa bbbb\ncc\ndd\nee\nff", new ParagraphFormat(MaxLines: 4), orphans: 1, widows: 1);
+        var page = Page();
+
+        Assert.Equal(["aaaa bbbb", "cc"], DrawnLines(text, new Size(495, 24), page));
+        Assert.Equal(["dd", "ee\u2026"], DrawnLines(text, new Size(495, 100), page));
+        text.Reset();
+        Assert.Equal(["aaaa", "bbbb", "cc"], DrawnLines(text, new Size(30, 36), page));
+        Assert.Equal(["dd\u2026"], DrawnLines(text, new Size(495, 100), page));
+    }
+
+    // At 100 pt, W fits 150 pt alone, but not with the ellipsis after it.
+    [Fact]
+    public void ACharacterAndTheEllipsisWiderThanTheSpaceThrow()
+    {
+        var text = new TextElement([new TextRun(TextRunKind.Text, "W W", new TextStyle())], new TextStyle().FontSize(100), new TextStyle(), TextAlignment.Left, Fonts, format: new ParagraphFormat(MaxLines: 1));
+
+        var error = Assert.Throws<LayoutException>(() => text.Measure(new Size(150, 500), Page()));
+
+        Assert.Matches(@"^Page 1 > Text: a character and the ellipsis after it are [\d.]+ pt wide and the space is 150 pt\.$", error.Message);
+    }
+
     private static string Lines(string name, int count) => string.Join("\n", Enumerable.Range(1, count).Select(i => name + i));
 
     private static TextElement Text(string text, ParagraphFormat? format, int orphans = 2, int widows = 2) =>
@@ -106,6 +147,17 @@ public sealed class ParagraphFeaturesTests
     private static PageContext Page() => new(1, 1, isRenderPass: true);
 
     private static double Offset(CanvasCall call) => call.Layout!.Lines[call.LineIndex].Offset;
+
+    /// <summary>The lines <paramref name="text"/> draws at <paramref name="space"/>, on a page of its own.</summary>
+    private static List<string> DrawnLines(TextElement text, Size space, PageContext page)
+    {
+        var canvas = new RecordingCanvas();
+        canvas.BeginPage(595, 842);
+        _ = text.Measure(space, page);
+        _ = text.Draw(space, canvas, page);
+        canvas.EndPage();
+        return [.. canvas.Pages[0].Calls.Where(call => call.Kind == "TextLine").Select(LineText)];
+    }
 
     private static List<List<string>> Texts(List<List<CanvasCall>> pages) => [.. pages.Select(page => page.Select(LineText).ToList())];
 

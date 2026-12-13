@@ -28,6 +28,9 @@ internal sealed class TextNode : Node
     /// <summary>How far in points each paragraph's first line starts to the right (PA-01).</summary>
     public double FirstLineIndent { get; set; }
 
+    /// <summary>The most lines the text draws, or null for no limit (PA-02).</summary>
+    public int? MaxLines { get; set; }
+
     public TextSpanBuilder Add(TextRunKind kind, string text)
     {
         ThrowIfBuilt();
@@ -56,7 +59,9 @@ internal sealed class TextNode : Node
 
         var runs = _spans.Select(span => new TextRun(span.Kind, span.Text, span.Style, span.Target)).ToList();
         // P3.14 plan, ruling 1: a text that sets nothing has no format, so it fills as before (RG-01).
-        var format = ParagraphSpacing == 0 && FirstLineIndent == 0 ? null : new ParagraphFormat(ParagraphSpacing, FirstLineIndent);
+        var format = ParagraphSpacing == 0 && FirstLineIndent == 0 && MaxLines is null
+            ? null
+            : new ParagraphFormat(ParagraphSpacing, FirstLineIndent, MaxLines ?? int.MaxValue);
         return new TextElement(runs, new TextStyle(), context.Inherited, Alignment, context.Fonts, Orphans, Widows, context.Hyphenation, context.Language, format);
     }
 }
