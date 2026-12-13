@@ -3,11 +3,13 @@ using Maviray.Pdf.Text;
 namespace Maviray.Pdf;
 
 /// <summary>
-/// How text looks: its font family, size, weight and style, colour, decorations, letter spacing, line height, kerning and
-/// ligatures. A style is immutable: each method returns a new one. A value that isn't set is inherited, from the span to
-/// the Text element, to the nearest container's default style, to the page's, and last to the built-in default: Noto
-/// Sans, 12 pt, weight 400, upright, black, no decoration, no letter spacing, the font's normal line height, kerned, and
-/// with standard ligatures.
+/// How text looks: its font family, size, weight and style, colour, superscript or subscript, background, underline and
+/// strikethrough with their styles and colours, letter spacing, line height, kerning, ligatures, language and
+/// hyphenation. A style is immutable: each method returns a new one. A value that isn't set is inherited, from the span
+/// to the Text element, to the nearest container's default style, to the page's, and last to the built-in default: Noto
+/// Sans, 12 pt, weight 400, upright, black, on the baseline, with no background and no decoration, no letter spacing,
+/// the font's normal line height, kerned, with standard ligatures, in the document's language, and hyphenated where it
+/// has patterns.
 /// </summary>
 public sealed class TextStyle
 {
@@ -178,8 +180,8 @@ public sealed class TextStyle
     /// <summary>
     /// An underline in a style, <see cref="TextLineStyle.Solid"/>, <see cref="TextLineStyle.Double"/>,
     /// <see cref="TextLineStyle.Dotted"/>, <see cref="TextLineStyle.Dashed"/> or <see cref="TextLineStyle.Wavy"/>, and a
-    /// colour. Without a colour, the line takes the text's, though an outer style gives the underline another. A double
-    /// or wavy line that reaches past the text's line makes it grow.
+    /// colour. Without a colour, the line takes the text's, even where an outer style gives the underline a colour of
+    /// its own. A double or wavy line that reaches past the text's line makes it grow.
     /// </summary>
     /// <param name="style">The line's style.</param>
     /// <param name="color">The line's colour, or null for the text's.</param>
@@ -197,8 +199,8 @@ public sealed class TextStyle
     /// <summary>
     /// A line through the text in a style, <see cref="TextLineStyle.Solid"/>, <see cref="TextLineStyle.Double"/>,
     /// <see cref="TextLineStyle.Dotted"/>, <see cref="TextLineStyle.Dashed"/> or <see cref="TextLineStyle.Wavy"/>, and a
-    /// colour. Without a colour, the line takes the text's, though an outer style gives the strikethrough another. A
-    /// double or wavy line that reaches past the text's line makes it grow.
+    /// colour. Without a colour, the line takes the text's, even where an outer style gives the strikethrough a
+    /// colour of its own. A double or wavy line that reaches past the text's line makes it grow.
     /// </summary>
     /// <param name="style">The line's style.</param>
     /// <param name="color">The line's colour, or null for the text's.</param>
