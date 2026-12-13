@@ -176,3 +176,33 @@ Issue [#153](https://github.com/Maviray/pdf/issues/153). Plan: [2026-12-12-issue
   | Run | Commit | Result |
   | --- | --- | --- |
   | [49032633734](https://github.com/Maviray/pdf/actions/runs/49032633734) | `7cdc2dc` | Build passed, its install taking 22 s from Ubuntu's archive: 3,189 of 3,189, 476 of 476 without ICU, and the allocation guard within its ceilings: invoice 1,258,896 bytes, report 142,438,144, table 334,257,112, catalogue 618,186,368. The table uses 95.6% of its ceiling |
+  | [49038723707](https://github.com/Maviray/pdf/actions/runs/49038723707) | `a01844b` | Build passed, on the CI record, its install taking 12 s from Ubuntu's archive: 3,189 of 3,189, 476 of 476 without ICU, and the allocation guard within its ceilings: invoice 1,258,896 bytes, report 142,555,632, table 334,517,904, catalogue 618,198,464. Merged on 2026-12-13 as `ac54f01`, whose tree is `a01844b`'s |
+
+## 2026-12-13, the minors
+
+- **The request:** after merging #165, the maintainer asked for two of the review's three minors, the allocations and the docs, to be fixed in a follow-up pull request. The gap that letter spacing leaves between adjacent backgrounds stays. The branch is `fix/153-review-minors`, cut from `develop` at `ac54f01`.
+- **The allocations** (`85c5cd4`): a sampling profiler counted the table scenario's allocations by type, on `917afdc` and on `ac54f01`. `TextStyle` grew by 6.1 MB a run and `SpanPaint[]` by 3.2 MB. `ResolvedTextStyle`, `SpanStyle`, `TextLine` and the arrays of background extents grew by 1 to 1.5 MB each.
+  - **A paint** keeps its text's colour, and the others only where a line's colour differs or the span has a background: 32 bytes a span, not 104.
+  - **A paragraph** makes its array of background extents only when a span has a background.
+  - **A style that sets nothing,** laid over another or with another laid over it, keeps that other style rather than copying it. Each copy carries the new values, about 40 bytes, and resolving a span made two copies, even where the span and its element set nothing.
+    - **`AStyleThatSetsNothingKeepsTheOther`** failed on the old `Over`, at its first `Assert.Same`, and passes on the new one.
+  - **The mutants:** a paint that keeps no colour but its text's fails 5 tests, one whose underline ignores its own colour fails 2, and a paragraph that never makes its array of background extents fails 10.
+  - **The guard** on Windows, all in one session:
+
+    | Scenario | `917afdc` | `ac54f01` | Fixed | Fixed against `917afdc` |
+    | --- | --- | --- | --- | --- |
+    | invoice | 1,224,416 | 1,258,928 | 1,225,432 | +0.08% |
+    | report | 141,964,904 | 142,482,208 | 142,033,352 | +0.05% |
+    | table | 322,758,784 | 334,269,856 | 322,360,632 | -0.12% |
+    | catalogue | 617,917,056 | 618,178,320 | 617,819,336 | -0.02% |
+
+    The table uses 92.2% of its ceiling, against 95.6% before.
+  - **A ruling:** the five new values stay on `TextStyle`, rather than moving to an object that only a style using them makes.
+    - **Why:** keeping the other style where one sets nothing saves more than that would, with less code, as every span and element without a style of its own skips the copies.
+    - **What it costs if wrong:** a document of many styled spans still pays the 40 bytes on each copy.
+- **The docs** (`ca0f096`):
+  - `TextStyle`'s summary names every value a style sets, and the built-in default's values for them.
+  - `ResolvedTextStyle.BuiltIn`'s summary names its script, background and line style.
+  - `Underline(style, color)` and `Strikethrough(style, color)` say that a line without a colour takes the text's even where an outer style gives it one.
+- **The suite:** 3,164 of 3,164 in Release, with every validator and none skipped.
+- **The records:** this section, #165's CI-record run in the table above, and the release index's row for #153.
