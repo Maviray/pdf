@@ -197,6 +197,28 @@ public sealed class ConformanceVeraPdfTests
         }),
         flavour);
 
+    // A justified text of three paragraphs, with spacing and a first-line indent, one holding a line separator, and a
+    // text cut to two lines, ending in an ellipsis (spec PA-01, PA-02).
+    [Theory]
+    [InlineData(PdfConformance.PdfA2b, "2b")]
+    [InlineData(PdfConformance.PdfA3b, "3b")]
+    public void ADocumentWithParagraphFeaturesPasses(PdfConformance conformance, string flavour) => Check(
+        Document.Create(document =>
+        {
+            document.Settings(settings => settings.Fonts(Fonts).Conformance(conformance));
+            document.Metadata(metadata => metadata.Title("Paragraph features").Language("de-DE"));
+            document.Page(page => page.Content().Column(column =>
+            {
+                column.Item().Text(text => text.Justify().ParagraphSpacing(6).FirstLineIndent(12).Span(
+                    "Der erste Absatz ist lang genug, um auf dieser Seite mehr als eine Zeile zu f\u00FCllen, und er endet hier.\n"
+                    + "Der zweite Absatz bricht eine Zeile\u2028mit einem Zeilentrenner und geht im selben Absatz weiter.\n"
+                    + "Der dritte Absatz schlie\u00DFt den Text ab, nach dem Abstand, den die beiden ersten haben."));
+                column.Item().Width(120).Text(text => text.MaxLines(2).Span(
+                    "Dieser Text ist zu lang f\u00FCr zwei Zeilen dieser Breite, also endet seine zweite Zeile mit Auslassungspunkten."));
+            }));
+        }),
+        flavour);
+
     // Grey and RGB JPEGs, the RGB one held as such and the other turned by Exif (spec IM-08).
     [Theory]
     [InlineData(PdfConformance.PdfA2b, "2b")]
