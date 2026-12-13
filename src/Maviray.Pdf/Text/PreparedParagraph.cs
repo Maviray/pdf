@@ -247,7 +247,8 @@ internal sealed class PreparedParagraph
     /// <summary>
     /// Lays out at most <paramref name="limit"/> lines of what is left of the paragraph from <paramref name="from"/>, as
     /// <see cref="Fill(double, int)"/> does (PA-02; P3.14 plan, ruling 5). When text is left after the last of them, that
-    /// line keeps what fits with an ellipsis, and ends in it.
+    /// line keeps what fits with an ellipsis, and ends in it. Line breaks and spaces alone aren't text left, so blank lines
+    /// after the limit are dropped without one (P3.14's final review).
     /// </summary>
     /// <param name="width">Positive and finite, or positive infinity.</param>
     /// <param name="from">Where a grapheme cluster starts, from 0 to the text's length.</param>
@@ -278,7 +279,7 @@ internal sealed class PreparedParagraph
             // The natural width counts the indent, so a fill at it gives the same lines.
             var lineIndent = startsParagraph ? indent : 0;
             var (end, lineWidth, cut) = FitLine(start, width - lineIndent + FitTolerance);
-            var line = lines.Count == limit - 1 && end < ClusterCount
+            var line = lines.Count == limit - 1 && TextLeftFrom(end)
                 ? BuildEllipsisLine(start, end, width, top, lineIndent)
                 : BuildLine(start, end, end, lineWidth, width, top, cut, lineIndent, null);
             lines.Add(line);
@@ -289,6 +290,16 @@ internal sealed class PreparedParagraph
 
         return new TextLayout(this, widest, top, lines);
     }
+
+    /// <summary>
+    /// Whether text is left from UTF-16 index <paramref name="index"/> on, so that a line a limit ends there ends in an
+    /// ellipsis (PA-02; P3.14's final review).
+    /// </summary>
+    /// <param name="index">Where a grapheme cluster starts, or the text's length.</param>
+    internal bool LeavesText(int index) => TextLeftFrom(ClusterAt(index));
+
+    // PA-02: text left is a cluster other than a line break or a space, so blank lines are dropped without an ellipsis.
+    private bool TextLeftFrom(int cluster) => cluster < _contentEnd[ClusterCount];
 
     /// <summary>Whether the code point ends its line and is never drawn (spec T-06).</summary>
     internal static bool IsBreakCharacter(int codePoint) =>

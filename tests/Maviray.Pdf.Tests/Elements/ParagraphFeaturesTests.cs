@@ -131,6 +131,18 @@ public sealed class ParagraphFeaturesTests
         Assert.Matches(@"^Page 1 > Text: a character and the ellipsis after it are [\d.]+ pt wide and the space is 150 pt\.$", error.Message);
     }
 
+    // At 100 pt, W is wider than 50 pt. Only blank lines follow it, which are dropped without an ellipsis, so the
+    // message names none.
+    [Fact]
+    public void ACharacterBeforeDroppedBlankLinesThrowsAlone()
+    {
+        var text = new TextElement([new TextRun(TextRunKind.Text, "W\n\n", new TextStyle())], new TextStyle().FontSize(100), new TextStyle(), TextAlignment.Left, Fonts, format: new ParagraphFormat(MaxLines: 1));
+
+        var error = Assert.Throws<LayoutException>(() => text.Measure(new Size(50, 500), Page()));
+
+        Assert.Matches(@"^Page 1 > Text: a character is [\d.]+ pt wide and the space is 50 pt\.$", error.Message);
+    }
+
     private static string Lines(string name, int count) => string.Join("\n", Enumerable.Range(1, count).Select(i => name + i));
 
     private static TextElement Text(string text, ParagraphFormat? format, int orphans = 2, int widows = 2) =>

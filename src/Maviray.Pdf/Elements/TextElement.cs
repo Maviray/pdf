@@ -296,7 +296,7 @@ internal sealed class TextElement : Element
     private string TooWide(TextLayout layout, int index, double space)
     {
         var line = layout.Lines[index];
-        var what = index == layout.Lines.Count - 1 && line.Start + line.Length < layout.Source.Text.Length
+        var what = index == layout.Lines.Count - 1 && layout.Source.LeavesText(line.Start + line.Length)
             ? $"a character and the ellipsis after it are {LayoutErrors.Length(line.Width)} wide"
             : $"a character is {LayoutErrors.Length(line.Width)} wide";
         return line.Offset != 0 && Indents

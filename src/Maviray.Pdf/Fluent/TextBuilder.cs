@@ -121,7 +121,8 @@ public sealed class TextBuilder
     /// <summary>
     /// The most lines the text draws, over all its paragraphs and pages. When text is left over, its last line ends in
     /// an ellipsis, U+2026, or three full stops in a font without it: whole characters are dropped from that line's end
-    /// until the ellipsis fits, and the line isn't justified. Widows and orphans count the lines kept.
+    /// until the ellipsis fits, and the line isn't justified. Blank lines left over are dropped without one. Widows and
+    /// orphans count the lines kept.
     /// </summary>
     /// <param name="lines">At least 1.</param>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="lines"/> is less than 1.</exception>

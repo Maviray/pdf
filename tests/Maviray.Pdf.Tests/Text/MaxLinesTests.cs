@@ -34,6 +34,33 @@ public sealed class MaxLinesTests
         }
     }
 
+    // Blank lines, and lines of spaces only, aren't text a reader misses, so dropping them adds no ellipsis (P3.14's
+    // final review): the kept line is the whole text's first line.
+    [Theory]
+    [InlineData("ab\n\n")]
+    [InlineData("ab\r\n\r\n")]
+    [InlineData("ab\n\n\n")]
+    [InlineData("ab\n \n")]
+    [InlineData("ab\n\t\n")]
+    [InlineData("ab\u2028\n")]
+    public void DroppedBlankLinesGetNoEllipsis(string text)
+    {
+        var whole = Prepare(text).Fill(100).Lines[0];
+        var line = Assert.Single(Fill(100, 1, text).Lines);
+
+        Assert.Equal("ab", Text(line));
+        Assert.Equal((whole.Start, whole.Length, whole.Width), (line.Start, line.Length, line.Width));
+    }
+
+    // Text after the blank lines is still dropped text.
+    [Fact]
+    public void TextAfterBlankLinesGetsTheEllipsis()
+    {
+        var line = Assert.Single(Fill(100, 1, "ab\n \ncd").Lines);
+
+        Assert.Equal("ab...", Text(line));
+    }
+
     // The line is "abcd ", and "abcd" and the ellipsis are 35 pt: "abc" and the ellipsis fit 30.
     [Fact]
     public void ClustersAreDroppedUntilTheEllipsisFits()
