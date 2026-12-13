@@ -236,7 +236,9 @@ internal sealed class PreparedParagraph
     /// this width (T-14, amended in P1.11). A paragraph split across pages fills its rest at each page part's width.
     /// The first line's top is 0. A fill from inside a ligature starts at its first letter, so it is drawn whole (KL-02;
     /// P3.4 plan, ruling 5). The paragraph's spacing goes above each line that starts a paragraph but the fill's first, so
-    /// it falls only between two of the fill's lines (PA-01; P3.14 plan, ruling 3).
+    /// it falls only between two of the fill's lines, and in left-aligned and justified text such a line is indented: it
+    /// starts at the indent and is that much shorter (PA-01; P3.14 plan, rulings 3 and 4). A fill from the cursor starts
+    /// a paragraph only where the cluster before it ends one.
     /// </summary>
     /// <param name="width">Positive and finite, or positive infinity.</param>
     /// <param name="from">Where a grapheme cluster starts, from 0 to the text's length.</param>
@@ -247,22 +249,27 @@ internal sealed class PreparedParagraph
             throw new ArgumentOutOfRangeException(nameof(width), width, "The width must be positive, or positive infinity.");
         }
 
-        var spacing = Source.Format?.Spacing ?? 0;
+        var format = Source.Format;
+        var spacing = format?.Spacing ?? 0;
+        var indent = format is { Indent: > 0 } && Source.Alignment is TextAlignment.Left or TextAlignment.Justify ? format.Indent : 0;
         var lines = new List<TextLine>();
         var top = 0.0;
         var widest = 0.0;
         for (var start = ClusterAt(from); start < ClusterCount;)
         {
-            if (spacing > 0 && lines.Count > 0 && StartsParagraph(start))
+            var startsParagraph = (spacing > 0 || indent > 0) && StartsParagraph(start);
+            if (spacing > 0 && lines.Count > 0 && startsParagraph)
             {
                 top += spacing;
             }
 
-            var (end, lineWidth, cut) = FitLine(start, width + FitTolerance);
-            var line = BuildLine(start, end, lineWidth, width, top, cut);
+            // The natural width counts the indent, so a fill at it gives the same lines.
+            var lineIndent = startsParagraph ? indent : 0;
+            var (end, lineWidth, cut) = FitLine(start, width - lineIndent + FitTolerance);
+            var line = BuildLine(start, end, lineWidth, width, top, cut, lineIndent);
             lines.Add(line);
             top += line.Height;
-            widest = Math.Max(widest, lineWidth);
+            widest = Math.Max(widest, lineWidth + lineIndent);
             start = end;
         }
 
@@ -444,7 +451,7 @@ internal sealed class PreparedParagraph
             : throw new ArgumentOutOfRangeException(nameof(index), index, "A fill starts where a grapheme cluster of the text starts.");
     }
 
-    private TextLine BuildLine(int start, int end, double width, double available, double top, bool cut)
+    private TextLine BuildLine(int start, int end, double width, double available, double top, bool cut, double indent)
     {
         var firstCodePoint = _clusterFirst[start];
         var endCodePoint = _clusterFirst[end];
@@ -465,18 +472,21 @@ internal sealed class PreparedParagraph
             }
         }
 
-        // T-10: the line's offset, then its glyphs in order, hanging spaces and the break character left out.
-        var offset = width > available || double.IsInfinity(available) ? 0
+        // T-10: the line's offset, then its glyphs in order, hanging spaces and the break character left out. An indented
+        // line starts at its indent, even where it overflows (PA-01; P3.14 plan, ruling 4).
+        var offset = indent > 0 ? indent
+            : width > available || double.IsInfinity(available) ? 0
             : Source.Alignment switch
             {
                 TextAlignment.Center => (available - width) / 2,
                 TextAlignment.Right => available - width,
                 _ => 0,
             };
-        // TX-02: a line that ends at an allowed break, and isn't a cut, is spread to the width when it is narrower.
+        // TX-02: a line that ends at an allowed break, and isn't a cut, is spread to the width when it is narrower; an
+        // indented line, to what the indent leaves.
         var stretch = Source.Alignment == TextAlignment.Justify && !cut && _breakBefore[end] == LineBreakKind.Allowed
-            && !double.IsInfinity(available) && width < available
-            ? available - width
+            && !double.IsInfinity(available) && width < available - indent
+            ? available - indent - width
             : 0;
         var (runs, decorations, links, backgrounds) = Place(start, end, offset, above, above + below, cut, stretch);
         return new TextLine(lineStart, lineEnd - lineStart, width, offset, top, above + below, above, runs, decorations, links, stretch, backgrounds);

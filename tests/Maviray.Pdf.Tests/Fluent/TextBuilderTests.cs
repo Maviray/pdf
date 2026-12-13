@@ -248,18 +248,63 @@ public sealed class TextBuilderTests
         Assert.Throws<InvalidOperationException>(() => builder!.ParagraphSpacing(6));
     }
 
+    // PA-01: 1 cm is 72 / 2.54 pt.
+    [Fact]
+    public void FirstLineIndentTakesAUnit() =>
+        Assert.Equal(72 / 2.54, FirstGlyph(text => text.FirstLineIndent(1, Unit.Centimetre)) - FirstGlyph(_ => { }), 1e-9);
+
+    [Theory]
+    [InlineData(-1.0)]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    public void FirstLineIndentRefusesANegativeOrEndlessLength(double indent) =>
+        new ContainerSlot().Text(text =>
+        {
+            var error = Assert.Throws<ArgumentOutOfRangeException>(() => text.FirstLineIndent(indent));
+            Assert.Equal("indent", error.ParamName);
+            Assert.StartsWith("A length must be zero or more, and finite.", error.Message, StringComparison.Ordinal);
+        });
+
+    [Fact]
+    public void FirstLineIndentReturnsTheBuilder() =>
+        new ContainerSlot().Text(text => Assert.Same(text, text.FirstLineIndent(12)));
+
+    [Fact]
+    public void FirstLineIndentAfterBuildingThrows()
+    {
+        var root = new ContainerSlot();
+        TextBuilder? builder = null;
+        root.Text(text => builder = text);
+        Build(root);
+
+        Assert.Throws<InvalidOperationException>(() => builder!.FirstLineIndent(12));
+    }
+
+    /// <summary>Where the first glyph of <c>a</c> is drawn, from the page's left edge.</summary>
+    private static double FirstGlyph(Action<TextBuilder> format)
+    {
+        var call = DrawText(format, "a")[0];
+        return call.X + call.Layout!.Lines[call.LineIndex].Runs[0].Glyphs[0].X;
+    }
+
     /// <summary>How far below the first line of <c>a</c>, line feed, <c>b</c> its second line is drawn.</summary>
     private static double Gap(Action<TextBuilder> format)
     {
+        var calls = DrawText(format, "a\nb");
+        return calls[1].Y - calls[0].Y;
+    }
+
+    /// <summary>The lines a text of <paramref name="text"/>, set by <paramref name="format"/>, draws.</summary>
+    private static List<CanvasCall> DrawText(Action<TextBuilder> format, string text)
+    {
         var root = new ContainerSlot();
-        root.Text(text =>
+        root.Text(builder =>
         {
-            format(text);
-            text.Span("a\nb");
+            format(builder);
+            builder.Span(text);
         });
 
-        var calls = ElementCanvas.Draw(Build(root), Space).Calls;
-        return calls[1].Y - calls[0].Y;
+        return ElementCanvas.Draw(Build(root), Space).Calls;
     }
 
     private static Element Build(ContainerSlot root) => root.Build(new BuildContext(new TextStyle(), Fonts));

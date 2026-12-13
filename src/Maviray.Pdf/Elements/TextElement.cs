@@ -89,6 +89,9 @@ internal sealed class TextElement : Element
 
     public override bool ShowsPageCount => _showsPageCount;
 
+    // PA-01: a first-line indent moves left-aligned and justified text only.
+    private bool Indents => _alignment is TextAlignment.Left or TextAlignment.Justify;
+
     /// <summary>
     /// Whether widow and orphan control can keep lines together, so a page that can place nothing else relaxes it, as it
     /// relaxes a <c>KeepTogether</c> (TX-03; P2.19 plan, ruling 5). With both counts at 1, it splits as before.
@@ -112,7 +115,7 @@ internal sealed class TextElement : Element
             // No line fits at all, or widow and orphan control keeps the lines that do fit together with the rest.
             var first = layout.Lines[0];
             return Count(layout, available, page).Count == 0
-                ? Measurement.None(this, available, new Size(first.Width, first.Height))
+                ? Measurement.None(this, available, new Size(Extent(first), first.Height))
                 : Measurement.None(this, available);
         }
 
@@ -235,7 +238,7 @@ internal sealed class TextElement : Element
         var width = 0.0;
         for (var i = 0; i < kept; i++)
         {
-            width = Math.Max(width, layout.Lines[i].Width);
+            width = Math.Max(width, Extent(layout.Lines[i]));
         }
 
         var last = layout.Lines[kept - 1];
@@ -261,22 +264,31 @@ internal sealed class TextElement : Element
                 break;
             }
 
-            if (!LayoutTolerance.Fits(lines[i].Width, available.Width))
+            var extent = Extent(lines[i]);
+            if (!LayoutTolerance.Fits(extent, available.Width))
             {
-                throw LayoutErrors.Error(
-                    page,
-                    this,
-                    $"a character is {LayoutErrors.Length(lines[i].Width)} wide and the space is {LayoutErrors.Length(available.Width)}.",
-                    available);
+                throw LayoutErrors.Error(page, this, TooWide(lines[i], available.Width), available);
             }
 
-            width = Math.Max(width, lines[i].Width);
+            width = Math.Max(width, extent);
             height = bottom;
             count++;
         }
 
         return (count, new Size(width, height));
     }
+
+    /// <summary>
+    /// How far a line reaches from the text's left edge: its offset and width in left-aligned and justified text, where
+    /// only a first-line indent moves a line, and its width in any other (PA-01; P3.14 plan, ruling 4).
+    /// </summary>
+    private double Extent(TextLine line) => line.Offset != 0 && Indents ? line.Offset + line.Width : line.Width;
+
+    /// <summary>Why a line wider than the space can't be placed: the one cluster it holds, after its indent if it has one.</summary>
+    private string TooWide(TextLine line, double space) =>
+        line.Offset != 0 && Indents
+            ? $"a character is {LayoutErrors.Length(line.Width)} wide after a first-line indent of {LayoutErrors.Length(line.Offset)}, and the space is {LayoutErrors.Length(space)}."
+            : $"a character is {LayoutErrors.Length(line.Width)} wide and the space is {LayoutErrors.Length(space)}.";
 
     /// <summary>
     /// The lines the element has from its cursor at <paramref name="available"/>'s width, prepared for the page, which a

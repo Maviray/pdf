@@ -18,6 +18,8 @@ public sealed class ParagraphFeaturesTests
 
     private static readonly ParagraphFormat Spaced = new(Spacing: 6);
 
+    private static readonly ParagraphFormat Indented = new(Indent: 20);
+
     // A1 to A3 end 48 pt down, at the content's foot, so the 6 pt after A3 takes no room there, and A4 starts page 2 at
     // its top. Without spacing, four lines would fit.
     [Fact]
@@ -48,6 +50,46 @@ public sealed class ParagraphFeaturesTests
         Assert.Equal((Fit.Partial, 48.0), (measurement.Fit, measurement.Size.Height));
     }
 
+    // Some 120 words fill about six lines of 495 pt, so the paragraph goes on at page 2's top.
+    [Fact]
+    public void AParagraphContinuedOnANewPageIsntIndented()
+    {
+        var words = string.Join(" ", Enumerable.Range(1, 120).Select(i => "w" + i));
+        var pages = Pages(Text(words, Indented, orphans: 1, widows: 1), 36);
+
+        Assert.True(pages.Count > 1);
+        Assert.Equal((20.0, 0.0), (Offset(pages[0][0]), Offset(pages[1][0])));
+    }
+
+    [Fact]
+    public void AParagraphStartingAPageIsIndented()
+    {
+        var pages = Pages(Text(Lines("A", 5), Indented, orphans: 1, widows: 1), 36);
+
+        Assert.Equal([["A1", "A2", "A3"], ["A4", "A5"]], Texts(pages));
+        Assert.Equal(20, Offset(pages[1][0]));
+    }
+
+    [Fact]
+    public void TheMeasuredWidthCountsTheIndent()
+    {
+        var space = new Size(double.PositiveInfinity, 100);
+        var plain = Text("Absatz", null).Measure(space, Page());
+        var indented = Text("Absatz", Indented).Measure(space, Page());
+
+        Assert.Equal(plain.Size.Width + 20, indented.Size.Width);
+    }
+
+    [Fact]
+    public void AnIndentWiderThanTheSpaceThrows()
+    {
+        var text = Text("ab", new ParagraphFormat(Indent: 50));
+
+        var error = Assert.Throws<LayoutException>(() => text.Measure(new Size(40, 100), Page()));
+
+        Assert.Matches(@"^Page 1 > Text: a character is [\d.]+ pt wide after a first-line indent of 50 pt, and the space is 40 pt\.$", error.Message);
+    }
+
     private static string Lines(string name, int count) => string.Join("\n", Enumerable.Range(1, count).Select(i => name + i));
 
     private static TextElement Text(string text, ParagraphFormat? format, int orphans = 2, int widows = 2) =>
@@ -60,6 +102,10 @@ public sealed class ParagraphFeaturesTests
         LayoutEngine.Generate([new PageSet(595, contentHeight + 100, new Margins(50, 50, 50, 50), null, null, content, null)], canvas);
         return [.. canvas.Pages.Select(page => page.Calls.Where(call => call.Kind == "TextLine").ToList())];
     }
+
+    private static PageContext Page() => new(1, 1, isRenderPass: true);
+
+    private static double Offset(CanvasCall call) => call.Layout!.Lines[call.LineIndex].Offset;
 
     private static List<List<string>> Texts(List<List<CanvasCall>> pages) => [.. pages.Select(page => page.Select(LineText).ToList())];
 

@@ -94,6 +94,31 @@ public sealed class TextBuilder
     }
 
     /// <summary>
+    /// How far the first line of each paragraph of the text starts to the right, and so how much shorter it is: 0 unless
+    /// set. A justified first line is justified in what is left. Only left-aligned and justified text is indented;
+    /// centred and right-aligned text ignores it. A line that continues a paragraph on a new page isn't indented.
+    /// </summary>
+    /// <param name="indent">The indent in points, zero or more and finite.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="indent"/> is negative or not finite.</exception>
+    public TextBuilder FirstLineIndent(double indent) => FirstLineIndent(indent, Unit.Point);
+
+    /// <summary>
+    /// How far the first line of each paragraph of the text starts to the right, and so how much shorter it is: 0 unless
+    /// set. A justified first line is justified in what is left. Only left-aligned and justified text is indented;
+    /// centred and right-aligned text ignores it. A line that continues a paragraph on a new page isn't indented.
+    /// </summary>
+    /// <param name="indent">The indent, zero or more and finite.</param>
+    /// <param name="unit">The indent's unit.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="indent"/> is negative or not finite, or <paramref name="unit"/> isn't defined.</exception>
+    public TextBuilder FirstLineIndent(double indent, Unit unit)
+    {
+        var points = Units.ToPoints(indent, unit, nameof(indent));
+        _node.ThrowIfBuilt();
+        _node.FirstLineIndent = points;
+        return this;
+    }
+
+    /// <summary>
     /// The fewest lines the text leaves at the foot of a page when it splits there: 2 unless set. A text that would
     /// leave fewer moves to the next page whole, unless the page can place nothing else.
     /// </summary>

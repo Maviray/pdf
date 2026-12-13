@@ -289,6 +289,8 @@ sealed class Maviray.Pdf.TextBuilder
   Maviray.Pdf.TextBuilder AlignCenter()
   Maviray.Pdf.TextBuilder AlignLeft()
   Maviray.Pdf.TextBuilder AlignRight()
+  Maviray.Pdf.TextBuilder FirstLineIndent(double indent)
+  Maviray.Pdf.TextBuilder FirstLineIndent(double indent, Maviray.Pdf.Unit unit)
   Maviray.Pdf.TextBuilder Justify()
   Maviray.Pdf.TextBuilder Orphans(int lines)
   Maviray.Pdf.TextBuilder ParagraphSpacing(double spacing)
