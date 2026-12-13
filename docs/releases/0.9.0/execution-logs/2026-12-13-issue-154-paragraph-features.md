@@ -104,3 +104,33 @@ Issue [#154](https://github.com/Maviray/pdf/issues/154). Plan: [2026-12-13-issue
     - the release index's rows for #154, and for #153 with #166's merge;
     - #166's CI-record run, in the P3.13 log's table: [49095875734](https://github.com/Maviray/pdf/actions/runs/49095875734), on `5ee2394`, passed on its second attempt, after Maven Central refused the first with HTTP 429. #166 merged on 2026-12-13 as `8d1d418`.
   - **The suite:** 3,236 of 3,236 in Release, with every validator and none skipped.
+- **The review:** one fresh reviewer, on Opus, read the whole branch, `8d1d418..3f44d32`, in three passes.
+  - **What it verified,** in a worktree of its own:
+    - **RG-01:** in a text that sets nothing, every changed expression gives the same double as before. The fit adds an indent of 0, and the stretch takes one away; `Top + Height` is the old running sum, in the same order; and `Extent` is `Width` at an offset of 0.
+    - **Review Focus 1 to 5 hold.** For the first, a Row's Auto item with an indent of 12, spacing of 4 and `MaxLines(2)`, over three paragraphs, gave the same two lines in each alignment, the second ending in the ellipsis.
+    - **The rulings** are sound.
+    - **Its runs:** the seven changed test classes, 107 of 107, and a probe class of nine cases.
+  - **Critical and Important:** none, as the reviewer graded them. One of its minors is graded Important here, by its effect, and fixed by tests that failed first, in `9b30740`:
+    - **Blank lines after the limit took an ellipsis.** With `MaxLines(1)`, `"ab\n\n"` drew `ab…`, though nothing a reader misses was dropped. A text ending in CR LF CR LF does that, and the ellipsis on the page says text was cut.
+      - **The fix:** a limited line ends in an ellipsis only when a cluster other than a line break or a space is left after it. Blank lines, and lines of spaces or tabs, are dropped without one. The message for a character too wide asks the same question, so it names no ellipsis on such a line.
+      - **The proof:** `MaxLinesTests.DroppedBlankLinesGetNoEllipsis` failed for all six of its texts: two LFs, two CR LFs, three LFs, a line holding a space, a line holding a tab, and U+2028 then LF. `ParagraphFeaturesTests.ACharacterBeforeDroppedBlankLinesThrowsAlone` failed on a message that named an ellipsis. Both pass now. `TextAfterBlankLinesGetsTheEllipsis` checks that text after blank lines still takes one.
+      - **A ruling:** "text left" means a cluster other than a break or a space, not the drawn cluster the reviewer suggested. A space has a glyph, so a mutant with the reviewer's check fails the space and tab texts, 2 of `MaxLinesTests`' 24.
+  - **Rulings on what the reviewer set aside:**
+    - **A narrow cell throws with `MaxLines(1)`** where it renders without a limit: `Fixed(18)` holding "Wonderful" at 12 pt. PA-02 keeps at least one cluster, and that cluster and the ellipsis are 20.65 pt wide. The message names the ellipsis.
+    - **The ellipsis takes the style, decorations and link of the line's last span as filled,** even when all of that span is dropped. PA-02 says "the line's last span", and ruling 5 "as filled": the ellipsis stands for that span's dropped text.
+    - **The table's allocations grew 0.31%,** to 92.5% of its ceiling, as recorded above.
+    - **`Extent` takes only an indent to move a left-aligned or justified line.** That holds until inline elements, which P3.15 adds.
+    - **Six of RG-01's PDFs differ** because a theory's cases share a file name, as before this branch.
+    - **Right-to-left text:** the engine has none, and the spec doesn't ask for it.
+  - **Minors, for the maintainer:**
+    - **Diagnostics name characters that are never drawn.** A limited text reports its whole text's missing glyphs on its first draw, so `"Kept line\nDropped 中"` with `MaxLines(1)` reports U+4E2D, which no line draws. A fallback font that only the ellipsis uses isn't reported. Where PDF/A refuses missing glyphs, only drawn lines are checked, as before.
+    - **A font with neither U+2026 nor a full stop gives no ellipsis,** and the cut line is then built as any line. It can be justified or end in a hyphen, and its width keeps the last cluster's letter spacing, which `Place` takes off. An empty ellipsis would keep the cut line's rules. Found by reading; it takes an icon, symbol or barcode font.
+    - **The fill cache's key leaves out the limit.** No container reaches a stale fill today, as each measures at infinity before it draws, or resets. Adding the limit to the key would make that structural.
+    - **Nits:**
+      - in `KerningTests`, the new test sits between `TwoLetters`' comment and `TwoLetters`;
+      - `TextBuilder`'s widow message and `TextNode`'s doc still say "the paragraph";
+      - `TooWide` says "a character and the ellipsis after it" for an ellipsis line that keeps no drawn cluster, and "a character is 0 pt wide" for an empty paragraph whose indent is wider than the space;
+      - `Ellipsis.Glyphs` has no summary;
+      - the kerning test reaches only the fallback that keeps one cluster, not the loop;
+      - `TextNode` keeps three values where one `ParagraphFormat?` would do.
+- **After the fix:** 3,244 of 3,244 in Release, with every validator and none skipped. The ten gate files and the navigation sampler keep their hashes. The fix reaches only a limited text, and the message for a too-wide line, which in a text without a limit asks what it asked before.
