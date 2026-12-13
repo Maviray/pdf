@@ -1,0 +1,6 @@
+# The validators that are Java programs, pinned by their SHA-256 (spec E-09). The cache key is made from the lines
+# that aren't comments, so a changed pin downloads its new jar once and caches it (spec E-12). CONTRIBUTING.md gives
+# the same pins, for running the checks locally.
+# <file name>  <SHA-256>  <path under https://repo1.maven.org/maven2/>
+verapdf.jar  687d4d8bcfec48c9f7e931cf78ed061f1eeccfba55d4cdc000ba9b4d8aa46ce6  org/verapdf/apps/greenfield-apps/1.28.2/greenfield-apps-1.28.2.jar
+mustang.jar  42d7868cb68264874a7b8cab4c3587b03b23ccc7cd72373da917f66758bb9736  org/mustangproject/Mustang-CLI/2.26.0/Mustang-CLI-2.26.0.jar
