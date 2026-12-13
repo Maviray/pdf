@@ -206,3 +206,8 @@ Issue [#153](https://github.com/Maviray/pdf/issues/153). Plan: [2026-12-12-issue
   - `Underline(style, color)` and `Strikethrough(style, color)` say that a line without a colour takes the text's even where an outer style gives it one.
 - **The suite:** 3,164 of 3,164 in Release, with every validator and none skipped.
 - **The records:** this section, #165's CI-record run in the table above, and the release index's row for #153.
+- **CI** on pull request [#166](https://github.com/Maviray/pdf/pull/166). Fuzz runs only where a parser, its harness or its corpus changes, so Build is the one workflow:
+
+  | Run | Commit | Result |
+  | --- | --- | --- |
+  | [49085079055](https://github.com/Maviray/pdf/actions/runs/49085079055) | `b5a7403` | Build passed, its install taking 19 s from Ubuntu's archive: 3,190 of 3,190, 476 of 476 without ICU, and the allocation guard within its ceilings: invoice 1,225,400 bytes, report 141,962,472, table 322,360,840, catalogue 617,850,632. The table uses 92.2% of its ceiling |
