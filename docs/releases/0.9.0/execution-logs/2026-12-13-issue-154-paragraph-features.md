@@ -179,3 +179,8 @@ Issue [#154](https://github.com/Maviray/pdf/issues/154). Plan: [2026-12-13-issue
 
     - The invoice drops 576 bytes and the table about 190,000; `TextNode` now holds one value where it held three. The table now uses 92.4% of its ceiling.
     - The report and the catalogue move between runs of the same build by more than they changed.
+- **CI** on pull request [#167](https://github.com/Maviray/pdf/pull/167). Fuzz runs only where a parser, its harness or its corpus changes, so Build is the one workflow:
+
+  | Run | Commit | Result |
+  | --- | --- | --- |
+  | [49135871658](https://github.com/Maviray/pdf/actions/runs/49135871658) | `d7c892f` | Build passed, its install taking 12 s from Ubuntu's archive: 3,283 of 3,283, 527 of 527 without ICU, and the allocation guard within its ceilings: invoice 1,227,704 bytes, report 142,135,136, table 323,186,544, catalogue 617,842,312. The table uses 92.4% of its ceiling |
