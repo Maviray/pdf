@@ -134,3 +134,48 @@ Issue [#154](https://github.com/Maviray/pdf/issues/154). Plan: [2026-12-13-issue
       - the kerning test reaches only the fallback that keeps one cluster, not the loop;
       - `TextNode` keeps three values where one `ParagraphFormat?` would do.
 - **After the fix:** 3,244 of 3,244 in Release, with every validator and none skipped. The ten gate files and the navigation sampler keep their hashes. The fix reaches only a limited text, and the message for a too-wide line, which in a text without a limit asks what it asked before.
+- **The minors:** the maintainer asked for all of them in this PR ("all minors in this pr"). They are fixed in `71b29ee`, and each fix's tests failed first, 13 tests in all.
+  - **What a limited text reports.** A text with a line limit reports what its drawn lines hold, page by page as they draw:
+    - their missing glyphs;
+    - the substituted fallback faces they draw with, the ellipsis's among them;
+    - the layout tables those fonts can't read, for text that kerns or ligates.
+
+    A span's first face is still reported at the first draw, and a text without a limit reports as before.
+    - **The proof:** `MaxLinesDiagnosticsTests`' five tests. Before the fix:
+      - a missing glyph in dropped text was reported;
+      - one on page 2 was reported on page 1;
+      - a fallback that draws only the ellipsis wasn't named;
+      - a fallback that draws only dropped text was named;
+      - a font that draws only dropped text named its unreadable GPOS.
+
+      With a second line kept, each test checks that the report still comes.
+  - **A font with neither U+2026 nor a full stop** now gets an ellipsis with no glyph, so the cut line just ends. It isn't justified and draws no hyphen, and its last cluster drops its letter spacing, as any line's last cluster does.
+    - **The proof:** `MaxLinesTests`' three `WithoutAnEllipsis` tests. Before the fix, the cut line was spread by 5 pt, drew a hyphen, and was 12 pt wide where 11 pt were drawn.
+    - **A ruling:** PA-02 names only U+2026 and full stops. A font with neither cuts the line with no mark, and `MaxLines`' doc says so. The cost if wrong: such a line shows nothing where it was cut.
+  - **The fill caches** now hold fills of a single limit and are dropped when it changes. A text without a limit never drops them.
+    - **The proof:** `ParagraphFeaturesTests.AFillIsntReusedUnderAnotherLimit`. Before the fix, a pass that reached `cc` after one line reused the fill an earlier pass made there after two lines, and drew `cc…` alone where `cc` and `dd…` fit. The test drives the element by hand, since no container does this.
+  - **The nits:**
+    - `TextBuilder`'s message for fewer than one orphan or widow now begins "A text keeps", and `TextNode`'s doc says "the text". `TextBuilderTests.OrphansAndWidowsBelowOneThrow` failed first.
+    - The message for a too-wide line names what the line holds:
+      - "the ellipsis is … wide" on a line that keeps no character;
+      - "the first-line indent is …" on a line that holds nothing;
+      - no ellipsis where the font has none.
+
+      `AnEllipsisAloneWiderThanTheSpaceSaysSo`, `AnIndentAloneWiderThanTheSpaceSaysSo` and `ACharacterWithoutAnEllipsisThrowsAlone` failed first. `PreparedParagraph.Holds` tells the message whether the line keeps text and whether it draws a glyph after it.
+    - `Ellipsis.Glyphs` has a summary.
+    - The kerning test is now a theory, placed above `TwoLetters`' comment. Its second case, "aaWa bb" at 25 pt, keeps "aa" through the search. That case passed at once, as added coverage does. Mutant m15, the search's width without the kerning give-back, fails it and leaves the first case green.
+    - `TextNode` keeps one `ParagraphFormat`, which every text that sets nothing shares. A text that sets each value to its default still has no format (ruling 1).
+- **After the minors:**
+  - **The suite:** 3,257 of 3,257 in Release, with every validator and none skipped. The ten gate files and the navigation sampler keep their hashes.
+  - **RG-01:** all 369 PDFs match the run on `48b8b7a`'s code. 250 match byte for byte, and 119 differ only in their dates, IDs and XMP UUIDs.
+  - **The guard,** on Windows, two runs of each in one session:
+
+    | Scenario | `48b8b7a` | After the minors |
+    | --- | --- | --- |
+    | invoice | 1,228,312 and 1,228,312 | 1,227,736 and 1,227,736 |
+    | report | 142,148,216 and 142,002,928 | 142,109,864 and 142,134,568 |
+    | table | 323,392,312 and 323,367,880 | 323,189,112 and 323,189,312 |
+    | catalogue | 617,827,152 and 617,817,912 | 617,821,304 and 617,827,656 |
+
+    - The invoice drops 576 bytes and the table about 190,000; `TextNode` now holds one value where it held three. The table now uses 92.4% of its ceiling.
+    - The report and the catalogue move between runs of the same build by more than they changed.
