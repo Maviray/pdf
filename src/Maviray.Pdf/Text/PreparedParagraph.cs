@@ -937,7 +937,6 @@ internal sealed class PreparedParagraph
         arrays.SpanBelow = new double[spans.Count];
         arrays.SpanUnderlines = new (double, double)[spans.Count];
         arrays.SpanStrikethroughs = new (double, double)[spans.Count];
-        arrays.SpanBackgrounds = new (double, double)[spans.Count];
         for (var s = 0; s < spans.Count; s++)
         {
             var style = spans[s].Style;
@@ -955,7 +954,17 @@ internal sealed class PreparedParagraph
             var scale = style.Size / font.UnitsPerEm;
 
             // SP-02: a background reaches the span's ascent and descent at its size, on the line's baseline (ruling 3).
-            arrays.SpanBackgrounds[s] = (metrics.Ascent * scale, -metrics.Descent * scale);
+            // The array is made at the first span with one, so a paragraph without any has none (#153's review).
+            if (style.Background)
+            {
+                if (arrays.SpanBackgrounds.Length == 0)
+                {
+                    arrays.SpanBackgrounds = new (double, double)[spans.Count];
+                }
+
+                arrays.SpanBackgrounds[s] = (metrics.Ascent * scale, -metrics.Descent * scale);
+            }
+
             var underline = font.UnderlineThickness == 0
                 ? (-0.1 * style.Size, 0.05 * style.Size)
                 : (font.UnderlinePosition * scale, font.UnderlineThickness * scale);

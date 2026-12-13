@@ -45,6 +45,19 @@ public sealed class TextStyleTests
         Assert.Equal((11.0, Color.FromHex("#1F4E79")), (resolved.Size, resolved.Color));
     }
 
+    // A style that sets nothing changes neither a style it's laid over nor one laid over it, so that style is kept
+    // rather than copied, and a span or element without a style of its own makes none (#153's review).
+    [Fact]
+    public void AStyleThatSetsNothingKeepsTheOther()
+    {
+        var page = new TextStyle().FontSize(10);
+        var empty = new TextStyle();
+
+        Assert.Same(page, empty.Over(page));
+        Assert.Same(page, page.Over(empty));
+        Assert.NotSame(page, new TextStyle().FontSize(11).Over(page));
+    }
+
     [Fact]
     public void ASpanCanUndoAnInheritedDecorationAndStyle()
     {

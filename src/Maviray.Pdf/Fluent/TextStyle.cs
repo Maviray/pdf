@@ -13,9 +13,14 @@ public sealed class TextStyle
 {
     private const double MaxSize = 1000;
 
+    // True only for a style the public constructor made, which sets no value. Every other is made by a method that sets
+    // one, or by Over.
+    private readonly bool _setsNothing;
+
     /// <summary>Creates a style that sets nothing, so it inherits every value.</summary>
     public TextStyle()
     {
+        _setsNothing = true;
     }
 
     private TextStyle(TextStyle source)
@@ -298,10 +303,24 @@ public sealed class TextStyle
             ? style
             : throw new ArgumentOutOfRangeException(name, style, "A line style must be Solid, Double, Dotted, Dashed or Wavy.");
 
-    /// <summary>This style, with every value it doesn't set taken from <paramref name="parent"/>.</summary>
+    /// <summary>
+    /// This style, with every value it doesn't set taken from <paramref name="parent"/>. Where either sets nothing,
+    /// it's the other, kept rather than copied, so a span or element without a style of its own makes none (#153's
+    /// review).
+    /// </summary>
     internal TextStyle Over(TextStyle parent)
     {
         ArgumentNullException.ThrowIfNull(parent);
+        if (_setsNothing)
+        {
+            return parent;
+        }
+
+        if (parent._setsNothing)
+        {
+            return this;
+        }
+
         return new(this)
         {
             Family = Family ?? parent.Family,
