@@ -9,7 +9,10 @@ internal sealed class TextLayout(PreparedParagraph source, double width, double 
     /// <summary>The widest line's width. Filling again at this width gives the same lines, when no line overflowed.</summary>
     public double Width { get; } = width;
 
-    /// <summary>The lines' heights, summed.</summary>
+    /// <summary>
+    /// The last line's top plus its height: the lines' heights, summed, and the paragraph spacing between them (PA-01;
+    /// P3.14 plan, ruling 3). 0 with no line.
+    /// </summary>
     public double Height { get; } = height;
 
     public IReadOnlyList<TextLine> Lines { get; } = lines;

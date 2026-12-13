@@ -16,8 +16,8 @@ namespace Maviray.Pdf.Elements;
 /// <item><b>Filling.</b> What is left of the paragraph, from its cursor, at the available width, keeping the last
 /// finite fill and the fill at an infinite width, which a Row measures an Auto item at again and again.</item>
 /// <item><b>Measuring.</b> The lines from its cursor that fit the height: all of them is <see cref="Fit.Full"/>, some
-/// <see cref="Fit.Partial"/>, none <see cref="Fit.None"/>. Its width is the widest of them, its height their sum. A line
-/// among them that is wider than the space holds one cluster that can never fit, and throws.</item>
+/// <see cref="Fit.Partial"/>, none <see cref="Fit.None"/>. Its width is the widest of them, its height down to the last
+/// one's foot. A line among them that is wider than the space holds one cluster that can never fit, and throws.</item>
 /// <item><b>Drawing.</b> Those lines, each at its own top less the first one's, and the cursor moves past them. Its
 /// first draw in the render pass reports its missing glyphs and substituted faces (L-14). In PDF/A, a missing glyph in
 /// the lines it would draw throws instead (E-04).</item>
@@ -41,6 +41,7 @@ internal sealed class TextElement : Element
     private readonly int _widows;
     private readonly HyphenationRegistry? _hyphenation;
     private readonly string? _language;
+    private readonly ParagraphFormat? _format;
 
     private PreparedText? _prepared;
     private TextLayout? _finite;
@@ -61,7 +62,8 @@ internal sealed class TextElement : Element
     /// <param name="widows">The fewest lines it carries to the head of the next page, at least 1 (TX-03).</param>
     /// <param name="hyphenation">The registry its spans' hyphenation patterns come from, or null for none (HY-01).</param>
     /// <param name="language">The document's language, which a span without one of its own is in, or null (HY-01).</param>
-    public TextElement(IReadOnlyList<TextRun> runs, TextStyle style, TextStyle inherited, TextAlignment alignment, FontRegistry fonts, int orphans = 2, int widows = 2, HyphenationRegistry? hyphenation = null, string? language = null)
+    /// <param name="format">How its paragraphs are set, or null when it sets nothing (PA-01, PA-02).</param>
+    public TextElement(IReadOnlyList<TextRun> runs, TextStyle style, TextStyle inherited, TextAlignment alignment, FontRegistry fonts, int orphans = 2, int widows = 2, HyphenationRegistry? hyphenation = null, string? language = null, ParagraphFormat? format = null)
         : base("Text")
     {
         ArgumentNullException.ThrowIfNull(runs);
@@ -74,6 +76,7 @@ internal sealed class TextElement : Element
         _widows = widows;
         _hyphenation = hyphenation;
         _language = language;
+        _format = format;
         _runs = [.. runs];
         _style = style;
         _inherited = inherited;
@@ -230,17 +233,20 @@ internal sealed class TextElement : Element
         }
 
         var width = 0.0;
-        var height = 0.0;
         for (var i = 0; i < kept; i++)
         {
             width = Math.Max(width, layout.Lines[i].Width);
-            height += layout.Lines[i].Height;
         }
 
-        return (kept, new Size(width, height));
+        var last = layout.Lines[kept - 1];
+        return (kept, new Size(width, last.Top + last.Height));
     }
 
-    /// <summary>The lines of the fill from the cursor that fit the height, and their size. A line among them wider than the space throws.</summary>
+    /// <summary>
+    /// The lines of the fill from the cursor that fit the height, and their size. A line fits by its top plus its height,
+    /// so the paragraph spacing above a line that doesn't fit takes no room (PA-01; P3.14 plan, ruling 3). A line among
+    /// them wider than the space throws.
+    /// </summary>
     private (int Count, Size Size) Count(TextLayout layout, Size available, PageContext page)
     {
         var lines = layout.Lines;
@@ -249,7 +255,8 @@ internal sealed class TextElement : Element
         var count = 0;
         for (var i = 0; i < lines.Count; i++)
         {
-            if (!LayoutTolerance.Fits(height + lines[i].Height, available.Height))
+            var bottom = lines[i].Top + lines[i].Height;
+            if (!LayoutTolerance.Fits(bottom, available.Height))
             {
                 break;
             }
@@ -264,7 +271,7 @@ internal sealed class TextElement : Element
             }
 
             width = Math.Max(width, lines[i].Width);
-            height += lines[i].Height;
+            height = bottom;
             count++;
         }
 
@@ -403,7 +410,7 @@ internal sealed class TextElement : Element
             paints[i] = new SpanPaint(color, style.UnderlineColor?.ToRgb() ?? color, style.StrikethroughColor?.ToRgb() ?? color, style.Background?.ToRgb());
         }
 
-        _prepared = new PreparedText(PreparedParagraph.Prepare(new Paragraph(spans, _alignment)), paints, substitutions, number, total, known);
+        _prepared = new PreparedText(PreparedParagraph.Prepare(new Paragraph(spans, _alignment, _format)), paints, substitutions, number, total, known);
         _finite = null;
         _infinite = null;
         return _prepared;

@@ -5,8 +5,9 @@ using Maviray.Pdf.Text;
 namespace Maviray.Pdf;
 
 /// <summary>
-/// Builds a paragraph of spans: text, the page number, the page count and a section's page, how its lines are aligned,
-/// and how many of them it keeps on each side of a page break.
+/// Builds a text of spans: text, the page number, the page count and a section's page, how its lines are aligned, how
+/// its paragraphs are set, and how many of its lines it keeps on each side of a page break. A line feed, or any other
+/// forced line break but U+2028, ends a paragraph of the text; U+2028 breaks a line inside one.
 /// </summary>
 public sealed class TextBuilder
 {
@@ -15,7 +16,7 @@ public sealed class TextBuilder
     internal TextBuilder(TextNode node) => _node = node;
 
     /// <summary>A span of text.</summary>
-    /// <param name="text">The text; a line feed starts a new line.</param>
+    /// <param name="text">The text; a line feed ends a paragraph, and U+2028 starts a new line in the same one.</param>
     /// <exception cref="ArgumentNullException"><paramref name="text"/> is null.</exception>
     public TextSpanBuilder Span(string text)
     {
@@ -62,16 +63,41 @@ public sealed class TextBuilder
     public TextBuilder AlignRight() => Align(TextAlignment.Right);
 
     /// <summary>
-    /// Lines reach both edges: the spaces between the words of each line share what the line lacks of the width. The
-    /// last line, a line that ends at a line feed, and a line with no space between words start at the left edge.
+    /// Lines reach both edges: the spaces between the words of each line share what the line lacks of the width. Each
+    /// paragraph's last line, a line that ends at U+2028, and a line with no space between words start at the left edge.
     /// </summary>
     public TextBuilder Justify() => Align(TextAlignment.Justify);
 
     /// <summary>
-    /// The fewest lines the paragraph leaves at the foot of a page when it splits there: 2 unless set. A paragraph that
-    /// would leave fewer moves to the next page whole, unless the page can place nothing else.
+    /// The space below each paragraph of the text but the last: 0 unless set. A paragraph ends at a line feed, or at any
+    /// other forced line break but U+2028, which breaks a line inside its paragraph. Where a page breaks after a
+    /// paragraph, the space isn't carried to the next page.
     /// </summary>
-    /// <param name="lines">At least 1; 1 lets the paragraph leave a single line.</param>
+    /// <param name="spacing">The spacing in points, zero or more and finite.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="spacing"/> is negative or not finite.</exception>
+    public TextBuilder ParagraphSpacing(double spacing) => ParagraphSpacing(spacing, Unit.Point);
+
+    /// <summary>
+    /// The space below each paragraph of the text but the last: 0 unless set. A paragraph ends at a line feed, or at any
+    /// other forced line break but U+2028, which breaks a line inside its paragraph. Where a page breaks after a
+    /// paragraph, the space isn't carried to the next page.
+    /// </summary>
+    /// <param name="spacing">The spacing, zero or more and finite.</param>
+    /// <param name="unit">The spacing's unit.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="spacing"/> is negative or not finite, or <paramref name="unit"/> isn't defined.</exception>
+    public TextBuilder ParagraphSpacing(double spacing, Unit unit)
+    {
+        var points = Units.ToPoints(spacing, unit, nameof(spacing));
+        _node.ThrowIfBuilt();
+        _node.ParagraphSpacing = points;
+        return this;
+    }
+
+    /// <summary>
+    /// The fewest lines the text leaves at the foot of a page when it splits there: 2 unless set. A text that would
+    /// leave fewer moves to the next page whole, unless the page can place nothing else.
+    /// </summary>
+    /// <param name="lines">At least 1; 1 lets the text leave a single line.</param>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="lines"/> is less than 1.</exception>
     public TextBuilder Orphans(int lines)
     {
@@ -80,7 +106,7 @@ public sealed class TextBuilder
     }
 
     /// <summary>
-    /// The fewest lines the paragraph carries to the head of the next page when it splits: 2 unless set. When fewer would
+    /// The fewest lines the text carries to the head of the next page when it splits: 2 unless set. When fewer would
     /// go on, more lines move with them, unless the page can place nothing else.
     /// </summary>
     /// <param name="lines">At least 1; 1 lets a single line go on alone.</param>

@@ -216,6 +216,52 @@ public sealed class TextBuilderTests
             }
         });
 
+    // PA-01: 1 cm is 72 / 2.54 pt, added between the two paragraphs' lines.
+    [Fact]
+    public void ParagraphSpacingTakesAUnit() =>
+        Assert.Equal(72 / 2.54, Gap(text => text.ParagraphSpacing(1, Unit.Centimetre)) - Gap(_ => { }), 1e-9);
+
+    [Theory]
+    [InlineData(-1.0)]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    public void ParagraphSpacingRefusesANegativeOrEndlessLength(double spacing) =>
+        new ContainerSlot().Text(text =>
+        {
+            var error = Assert.Throws<ArgumentOutOfRangeException>(() => text.ParagraphSpacing(spacing));
+            Assert.Equal("spacing", error.ParamName);
+            Assert.StartsWith("A length must be zero or more, and finite.", error.Message, StringComparison.Ordinal);
+        });
+
+    [Fact]
+    public void ParagraphSpacingReturnsTheBuilder() =>
+        new ContainerSlot().Text(text => Assert.Same(text, text.ParagraphSpacing(6)));
+
+    [Fact]
+    public void ParagraphSpacingAfterBuildingThrows()
+    {
+        var root = new ContainerSlot();
+        TextBuilder? builder = null;
+        root.Text(text => builder = text);
+        Build(root);
+
+        Assert.Throws<InvalidOperationException>(() => builder!.ParagraphSpacing(6));
+    }
+
+    /// <summary>How far below the first line of <c>a</c>, line feed, <c>b</c> its second line is drawn.</summary>
+    private static double Gap(Action<TextBuilder> format)
+    {
+        var root = new ContainerSlot();
+        root.Text(text =>
+        {
+            format(text);
+            text.Span("a\nb");
+        });
+
+        var calls = ElementCanvas.Draw(Build(root), Space).Calls;
+        return calls[1].Y - calls[0].Y;
+    }
+
     private static Element Build(ContainerSlot root) => root.Build(new BuildContext(new TextStyle(), Fonts));
 
     private static string LineText(CanvasCall call)

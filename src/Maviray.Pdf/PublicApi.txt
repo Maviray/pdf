@@ -291,6 +291,8 @@ sealed class Maviray.Pdf.TextBuilder
   Maviray.Pdf.TextBuilder AlignRight()
   Maviray.Pdf.TextBuilder Justify()
   Maviray.Pdf.TextBuilder Orphans(int lines)
+  Maviray.Pdf.TextBuilder ParagraphSpacing(double spacing)
+  Maviray.Pdf.TextBuilder ParagraphSpacing(double spacing, Maviray.Pdf.Unit unit)
   Maviray.Pdf.TextBuilder Widows(int lines)
   Maviray.Pdf.TextSpanBuilder PageCount()
   Maviray.Pdf.TextSpanBuilder PageNumber()

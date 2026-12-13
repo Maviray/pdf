@@ -22,6 +22,9 @@ internal sealed class TextNode : Node
     /// <summary>The fewest lines carried to the head of the next page (TX-03).</summary>
     public int Widows { get; set; } = 2;
 
+    /// <summary>The space in points below each paragraph but the last (PA-01).</summary>
+    public double ParagraphSpacing { get; set; }
+
     public TextSpanBuilder Add(TextRunKind kind, string text)
     {
         ThrowIfBuilt();
@@ -49,6 +52,8 @@ internal sealed class TextNode : Node
         }
 
         var runs = _spans.Select(span => new TextRun(span.Kind, span.Text, span.Style, span.Target)).ToList();
-        return new TextElement(runs, new TextStyle(), context.Inherited, Alignment, context.Fonts, Orphans, Widows, context.Hyphenation, context.Language);
+        // P3.14 plan, ruling 1: a text that sets nothing has no format, so it fills as before (RG-01).
+        var format = ParagraphSpacing == 0 ? null : new ParagraphFormat(ParagraphSpacing);
+        return new TextElement(runs, new TextStyle(), context.Inherited, Alignment, context.Fonts, Orphans, Widows, context.Hyphenation, context.Language, format);
     }
 }

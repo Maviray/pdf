@@ -18,6 +18,7 @@ internal sealed class PreparedParagraph
     private const int SoftHyphen = 0x00AD;
     private const int Hyphen = 0x2010;
     private const int HyphenMinus = 0x002D;
+    private const int LineSeparator = 0x2028;
 
     /// <summary>The tolerance that absorbs floating-point noise in widths computed by the layout (T-09).</summary>
     private const double FitTolerance = 1e-6;
@@ -234,7 +235,8 @@ internal sealed class PreparedParagraph
     /// earlier fill, at <paramref name="width"/> points: the lines a fill of the whole would give from there, wrapped at
     /// this width (T-14, amended in P1.11). A paragraph split across pages fills its rest at each page part's width.
     /// The first line's top is 0. A fill from inside a ligature starts at its first letter, so it is drawn whole (KL-02;
-    /// P3.4 plan, ruling 5).
+    /// P3.4 plan, ruling 5). The paragraph's spacing goes above each line that starts a paragraph but the fill's first, so
+    /// it falls only between two of the fill's lines (PA-01; P3.14 plan, ruling 3).
     /// </summary>
     /// <param name="width">Positive and finite, or positive infinity.</param>
     /// <param name="from">Where a grapheme cluster starts, from 0 to the text's length.</param>
@@ -245,11 +247,17 @@ internal sealed class PreparedParagraph
             throw new ArgumentOutOfRangeException(nameof(width), width, "The width must be positive, or positive infinity.");
         }
 
+        var spacing = Source.Format?.Spacing ?? 0;
         var lines = new List<TextLine>();
         var top = 0.0;
         var widest = 0.0;
         for (var start = ClusterAt(from); start < ClusterCount;)
         {
+            if (spacing > 0 && lines.Count > 0 && StartsParagraph(start))
+            {
+                top += spacing;
+            }
+
             var (end, lineWidth, cut) = FitLine(start, width + FitTolerance);
             var line = BuildLine(start, end, lineWidth, width, top, cut);
             lines.Add(line);
@@ -263,7 +271,15 @@ internal sealed class PreparedParagraph
 
     /// <summary>Whether the code point ends its line and is never drawn (spec T-06).</summary>
     internal static bool IsBreakCharacter(int codePoint) =>
-        codePoint is 0x000A or 0x000B or 0x000C or 0x000D or 0x0085 or 0x2028 or 0x2029;
+        codePoint is 0x000A or 0x000B or 0x000C or 0x000D or 0x0085 or LineSeparator or 0x2029;
+
+    /// <summary>
+    /// Whether a line that starts at cluster <paramref name="cluster"/> starts a paragraph (PA-01; P3.14 plan, ruling 2):
+    /// at the text's start, or after a break cluster, which ends its line, but U+2028, which keeps its paragraph.
+    /// </summary>
+    private bool StartsParagraph(int cluster) =>
+        cluster == 0
+        || (_clusterKinds[cluster - 1] == ClusterKind.Break && Text[_codePointStarts[_clusterFirst[cluster - 1]]] != LineSeparator);
 
     /// <summary>
     /// The clusters <c>[start, end)</c> of the next line, its width, and whether it is a cut. The line ends after the
