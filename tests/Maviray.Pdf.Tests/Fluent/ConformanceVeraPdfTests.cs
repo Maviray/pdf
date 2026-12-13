@@ -171,6 +171,32 @@ public sealed class ConformanceVeraPdfTests
         }),
         flavour);
 
+    // Superscripts, subscripts, a background, and every line style as an underline and as a strikethrough, each in a
+    // colour other than the text's (spec SP-01 to SP-03).
+    [Theory]
+    [InlineData(PdfConformance.PdfA2b, "2b")]
+    [InlineData(PdfConformance.PdfA3b, "3b")]
+    public void ADocumentWithSpanFeaturesPasses(PdfConformance conformance, string flavour) => Check(
+        Document.Create(document =>
+        {
+            document.Settings(settings => settings.Fonts(Fonts).Conformance(conformance));
+            document.Metadata(metadata => metadata.Title("Span features").Language("de-DE"));
+            document.Page(page => page.Content().Text(text =>
+            {
+                text.Span("H");
+                text.Span("2").Subscript();
+                text.Span("O und m");
+                text.Span("2").Superscript();
+                text.Span(" mit Hinterlegung").BackgroundColor(Color.FromHex("#FFF2CC"));
+                foreach (var style in Enum.GetValues<TextLineStyle>())
+                {
+                    text.Span($" {style}").Underline(style, Color.FromHex("#C00000"));
+                    text.Span($" {style}").Strikethrough(style, Color.FromHex("#1F4E79"));
+                }
+            }));
+        }),
+        flavour);
+
     // Grey and RGB JPEGs, the RGB one held as such and the other turned by Exif (spec IM-08).
     [Theory]
     [InlineData(PdfConformance.PdfA2b, "2b")]

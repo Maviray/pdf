@@ -1,4 +1,6 @@
 using Maviray.Pdf.Elements;
+using Maviray.Pdf.Fluent.Nodes;
+using Maviray.Pdf.Text;
 
 namespace Maviray.Pdf.Tests.Fluent;
 
@@ -107,6 +109,85 @@ public sealed class TextStyleTests
         Assert.NotEqual(ResolvedTextStyle.BuiltIn, ResolvedTextStyle.Resolve(new TextStyle().Language("en"), new TextStyle(), new TextStyle()));
 
         static (string?, bool) Values(ResolvedTextStyle style) => (style.Language, style.Hyphenate);
+    }
+
+    // A script is one value (spec SP-01; P3.13 plan, ruling 8): the nearer one wins, and either one's false returns the
+    // text to the baseline.
+    [Fact]
+    public void AScriptIsOneValueInheritedAndUndone()
+    {
+        var inherited = new TextStyle().Superscript();
+
+        Assert.Equal(ScriptPosition.Superscript, Script(new TextStyle(), inherited));
+        Assert.Equal(ScriptPosition.Subscript, Script(new TextStyle().Subscript(), inherited));
+        Assert.Equal(ScriptPosition.None, Script(new TextStyle().Superscript(false), inherited));
+        Assert.Equal(ScriptPosition.None, Script(new TextStyle().Subscript(false), inherited));
+        Assert.Equal(ScriptPosition.Subscript, Script(new TextStyle().Superscript().Subscript(), new TextStyle()));
+        Assert.Equal(ScriptPosition.None, ResolvedTextStyle.BuiltIn.Script);
+        Assert.NotEqual(ResolvedTextStyle.BuiltIn, ResolvedTextStyle.Resolve(new TextStyle().Superscript(), new TextStyle(), new TextStyle()));
+
+        static ScriptPosition Script(TextStyle span, TextStyle inherited) => ResolvedTextStyle.Resolve(span, new TextStyle(), inherited).Script;
+    }
+
+    // A line's style and colour are set together and inherit together, and turning the line off and on keeps them
+    // (spec SP-03; P3.13 plan, ruling 8). A style set without a colour takes the text's.
+    [Fact]
+    public void ALineStyleAndColourInheritTogether()
+    {
+        var red = Color.FromHex("#CC0000");
+        var underlined = new TextStyle().Underline(TextLineStyle.Wavy, red);
+        var struck = new TextStyle().Strikethrough(TextLineStyle.Wavy, red);
+
+        Assert.Equal((true, TextLineStyle.Wavy, (Color?)red), Underline(new TextStyle(), new TextStyle(), underlined));
+        Assert.Equal((false, TextLineStyle.Wavy, (Color?)red), Underline(new TextStyle().Underline(false), new TextStyle(), underlined));
+        Assert.Equal((true, TextLineStyle.Wavy, (Color?)red), Underline(new TextStyle().Underline(), new TextStyle().Underline(false), underlined));
+        Assert.Equal((true, TextLineStyle.Dotted, (Color?)null), Underline(new TextStyle().Underline(TextLineStyle.Dotted), new TextStyle(), underlined));
+
+        Assert.Equal((true, TextLineStyle.Wavy, (Color?)red), Strikethrough(new TextStyle(), new TextStyle(), struck));
+        Assert.Equal((false, TextLineStyle.Wavy, (Color?)red), Strikethrough(new TextStyle().Strikethrough(false), new TextStyle(), struck));
+        Assert.Equal((true, TextLineStyle.Wavy, (Color?)red), Strikethrough(new TextStyle().Strikethrough(), new TextStyle().Strikethrough(false), struck));
+        Assert.Equal((true, TextLineStyle.Dotted, (Color?)null), Strikethrough(new TextStyle().Strikethrough(TextLineStyle.Dotted), new TextStyle(), struck));
+
+        static (bool, TextLineStyle, Color?) Underline(TextStyle span, TextStyle element, TextStyle inherited)
+        {
+            var style = ResolvedTextStyle.Resolve(span, element, inherited);
+            return (style.Underline, style.UnderlineStyle, style.UnderlineColor);
+        }
+
+        static (bool, TextLineStyle, Color?) Strikethrough(TextStyle span, TextStyle element, TextStyle inherited)
+        {
+            var style = ResolvedTextStyle.Resolve(span, element, inherited);
+            return (style.Strikethrough, style.StrikethroughStyle, style.StrikethroughColor);
+        }
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(5)]
+    public void RefusesAnUnknownLineStyle(int value)
+    {
+        var style = (TextLineStyle)value;
+        var span = new ContainerSlot().Text("x");
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => new TextStyle().Underline(style));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new TextStyle().Strikethrough(style));
+        Assert.Throws<ArgumentOutOfRangeException>(() => span.Underline(style));
+        Assert.Throws<ArgumentOutOfRangeException>(() => span.Strikethrough(style));
+    }
+
+    // A background is set or not, and a null one removes an inherited one (spec SP-02; P3.13 plan, ruling 8).
+    [Fact]
+    public void ABackgroundIsInheritedAndRemoved()
+    {
+        var yellow = Color.FromHex("#FFFF00");
+        var blue = Color.FromHex("#0000FF");
+        var inherited = new TextStyle().BackgroundColor(yellow);
+
+        Assert.Equal((Color?)yellow, ResolvedTextStyle.Resolve(new TextStyle(), new TextStyle(), inherited).Background);
+        Assert.Null(ResolvedTextStyle.Resolve(new TextStyle().BackgroundColor(null), new TextStyle(), inherited).Background);
+        Assert.Equal((Color?)blue, ResolvedTextStyle.Resolve(new TextStyle().BackgroundColor(blue), new TextStyle().BackgroundColor(null), inherited).Background);
+        Assert.Null(ResolvedTextStyle.Resolve(new TextStyle(), new TextStyle().BackgroundColor(null), inherited).Background);
+        Assert.Null(ResolvedTextStyle.BuiltIn.Background);
     }
 
     [Fact]

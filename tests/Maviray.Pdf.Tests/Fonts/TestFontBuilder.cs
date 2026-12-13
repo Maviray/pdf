@@ -40,6 +40,10 @@ internal sealed class TestFontBuilder
     private short _underlineThickness = 50;
     private short _strikeoutSize;
     private short _strikeoutPosition;
+    private short _subscriptSize;
+    private short _subscriptOffset;
+    private short _superscriptSize;
+    private short _superscriptOffset;
     private string? _postScriptName = "TestFont-Regular";
     private string? _family = "Test Font";
     private string? _subfamily = "Regular";
@@ -186,6 +190,11 @@ internal sealed class TestFontBuilder
     /// <summary>OS/2 yStrikeoutSize and yStrikeoutPosition; 0 and 0 by default.</summary>
     public TestFontBuilder Strikeout(short size, short position) =>
         Set(() => (_strikeoutSize, _strikeoutPosition) = (size, position));
+
+    /// <summary>OS/2 ySubscriptYSize, ySubscriptYOffset, ySuperscriptYSize and ySuperscriptYOffset; 0 by default.</summary>
+    public TestFontBuilder Scripts(short subscriptSize, short subscriptOffset, short superscriptSize, short superscriptOffset) =>
+        Set(() => (_subscriptSize, _subscriptOffset, _superscriptSize, _superscriptOffset) =
+            (subscriptSize, subscriptOffset, superscriptSize, superscriptOffset));
 
     /// <summary>The <c>post</c> header values: the angle is 16.16 fixed point.</summary>
     public TestFontBuilder Post(int italicAngleFixed, uint isFixedPitch) =>
@@ -392,6 +401,10 @@ internal sealed class TestFontBuilder
         BinaryPrimitives.WriteUInt16BigEndian(span[4..], _weightClass);
         BinaryPrimitives.WriteUInt16BigEndian(span[6..], 5); // usWidthClass: medium
         BinaryPrimitives.WriteUInt16BigEndian(span[8..], _fsType);
+        BinaryPrimitives.WriteInt16BigEndian(span[12..], _subscriptSize); // ySubscriptYSize
+        BinaryPrimitives.WriteInt16BigEndian(span[16..], _subscriptOffset); // ySubscriptYOffset
+        BinaryPrimitives.WriteInt16BigEndian(span[20..], _superscriptSize); // ySuperscriptYSize
+        BinaryPrimitives.WriteInt16BigEndian(span[24..], _superscriptOffset); // ySuperscriptYOffset
         BinaryPrimitives.WriteInt16BigEndian(span[26..], _strikeoutSize); // yStrikeoutSize
         BinaryPrimitives.WriteInt16BigEndian(span[28..], _strikeoutPosition); // yStrikeoutPosition
         BinaryPrimitives.WriteUInt16BigEndian(span[62..], _fsSelection);

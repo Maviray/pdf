@@ -27,10 +27,10 @@ internal interface ICanvas
 
     /// <summary>
     /// Draws line <paramref name="lineIndex"/> of <paramref name="layout"/>, with the paragraph's left edge at
-    /// <paramref name="x"/> and the line's top at <paramref name="y"/>: each glyph run on the line's baseline, and each
-    /// decoration as a filled rectangle, in its span's colour from <paramref name="spanColors"/>.
+    /// <paramref name="x"/> and the line's top at <paramref name="y"/>: each glyph run on the line's baseline, in its
+    /// span's text colour from <paramref name="paints"/>, and each decoration in its style, in its line's colour.
     /// </summary>
-    void DrawTextLine(TextLayout layout, int lineIndex, double x, double y, IReadOnlyList<RgbColor> spanColors);
+    void DrawTextLine(TextLayout layout, int lineIndex, double x, double y, IReadOnlyList<SpanPaint> paints);
 
     /// <summary>
     /// Draws <paramref name="image"/> in the box whose top-left corner is at (<paramref name="x"/>, <paramref name="y"/>),
