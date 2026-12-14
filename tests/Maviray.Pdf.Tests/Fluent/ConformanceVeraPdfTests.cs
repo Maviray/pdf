@@ -219,6 +219,29 @@ public sealed class ConformanceVeraPdfTests
         }),
         flavour);
 
+    // A justified text over several lines, with an image at its first line's start, a framed text in its middle and an
+    // image hung from its line's top (spec IE-01).
+    [Theory]
+    [InlineData(PdfConformance.PdfA2b, "2b")]
+    [InlineData(PdfConformance.PdfA3b, "3b")]
+    public void ADocumentWithInlineElementsPasses(PdfConformance conformance, string flavour) => Check(
+        Document.Create(document =>
+        {
+            document.Settings(settings => settings.Fonts(Fonts).Conformance(conformance));
+            document.Metadata(metadata => metadata.Title("Inline elements").Language("en-GB"));
+            document.Page(page => page.Content().Width(200).Text(text =>
+            {
+                text.Justify();
+                text.Inline().Width(12).Height(12).Image(TestImages.Bytes("rgb.jpg"), ImageFit.Stretch);
+                text.Span(" This text starts with an image and goes on over several lines, so that it is justified, with ");
+                text.Inline(InlineAlignment.Middle).Border(1, Color.Black).Text("a framed note");
+                text.Span(" in the text's middle and an image hung from its line's top ");
+                text.Inline(InlineAlignment.Top).Width(24).Height(16).Image(TestImages.Bytes("rgb.jpg"), ImageFit.Stretch);
+                text.Span(" before the text ends on its last line.");
+            }));
+        }),
+        flavour);
+
     // Grey and RGB JPEGs, the RGB one held as such and the other turned by Exif (spec IM-08).
     [Theory]
     [InlineData(PdfConformance.PdfA2b, "2b")]
