@@ -110,6 +110,31 @@ public sealed class InlineBoxTests
         Assert.DoesNotContain(line.Runs, run => run.Glyphs.Count == 0);
     }
 
+    // As above, with the box 50 high: in each alignment the line is as high as what it keeps, "ab" and the ellipsis, not
+    // as the box it drops (P3.15's final review, minor 1).
+    [Theory]
+    [InlineData(InlineAlignment.Baseline)]
+    [InlineData(InlineAlignment.Middle)]
+    [InlineData(InlineAlignment.Top)]
+    public void ABoxALimitDropsLeavesItsLinesHeight(InlineAlignment alignment)
+    {
+        var line = Assert.Single(Prepare(Text("ab"), Box(20, 50, alignment: alignment), Text("cd ef\ngh")).Fill(40, 0, 1).Lines);
+
+        Assert.Equal("ab...", Glyphs(line));
+        Assert.Equal((10.0, 8.0), (line.Height, line.Baseline));
+    }
+
+    // The line keeps "a", a Top box 6 high and "b", and drops a Top box 50 high: only the box it keeps hangs from its top.
+    [Fact]
+    public void OnlyTheTopBoxesALineKeepsHang()
+    {
+        var top = InlineAlignment.Top;
+        var line = Assert.Single(Prepare(Text("a"), Box(5, 6, alignment: top), Text("b"), Box(20, 50, alignment: top), Text("cd ef\ngh")).Fill(40, 0, 1).Lines);
+
+        Assert.Equal("ab...", Glyphs(line));
+        Assert.Equal((10.0, 8.0), (line.Height, line.Baseline));
+    }
+
     // The line is "ab" and the box, its last drawn cluster, so the ellipsis is the box's span's.
     [Fact]
     public void AnEllipsisAfterABoxIsInItsSpan()
@@ -125,8 +150,8 @@ public sealed class InlineBoxTests
 
     private static TextSpan Text(string text, SpanStyle? style = null) => new(text, style ?? LayoutTestFont.Style());
 
-    private static InlineSpan Box(double width, double height = 5, SpanStyle? style = null) =>
-        new(style ?? LayoutTestFont.Style(), 0, InlineAlignment.Baseline, width, height);
+    private static InlineSpan Box(double width, double height = 5, SpanStyle? style = null, InlineAlignment alignment = InlineAlignment.Baseline) =>
+        new(style ?? LayoutTestFont.Style(), 0, alignment, width, height);
 
     private static PreparedParagraph Prepare(params TextSpan[] spans) => PreparedParagraph.Prepare(new Paragraph(spans));
 

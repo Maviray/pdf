@@ -499,8 +499,9 @@ internal sealed class PreparedParagraph
     /// plan, ruling 5). The ellipsis is its last drawn cluster's span's, or its first cluster's on a line with none. The
     /// line keeps, from its end back, the most clusters whose text, without its trailing spaces, fits with the ellipsis,
     /// never ending inside a ligature, and at least its first cluster with the ligature that starts there. A line with no
-    /// drawn cluster keeps them all. Its height is the line's as filled. Without an ellipsis to draw, the line just ends
-    /// after the clusters it keeps (P3.14's final review).
+    /// drawn cluster keeps them all. Its height is the line's as filled, but for the elements' boxes it drops (IE-01;
+    /// P3.15's final review, minor 1). Without an ellipsis to draw, the line just ends after the clusters it keeps (P3.14's
+    /// final review).
     /// </summary>
     private TextLine BuildEllipsisLine(int start, int end, double available, double top, double indent)
     {
@@ -575,14 +576,16 @@ internal sealed class PreparedParagraph
 
     /// <summary>
     /// A line of clusters <c>[start, end)</c> as filled, keeping <c>[start, kept)</c>: its range, its glyphs and, with an
-    /// <paramref name="ellipsis"/>, the ellipsis after them. Its height comes from all of them.
+    /// <paramref name="ellipsis"/>, the ellipsis after them. Its height comes from all of them, but for the boxes after
+    /// <c>kept</c> (IE-01; P3.15's final review, minor 1).
     /// </summary>
     private TextLine BuildLine(int start, int end, int kept, double width, double available, double top, bool cut, double indent, Ellipsis? ellipsis)
     {
         var firstCodePoint = _clusterFirst[start];
         var endCodePoint = _clusterFirst[end];
+        var keptCodePoint = _clusterFirst[kept];
         var lineStart = _codePointStarts[firstCodePoint];
-        var lineEnd = _codePointStarts[_clusterFirst[kept]];
+        var lineEnd = _codePointStarts[keptCodePoint];
 
         // T-08: every span with a code point on the line counts, hanging spaces and the break character included.
         // Every line has one, and either extent may be negative when the leading is.
@@ -594,6 +597,12 @@ internal sealed class PreparedParagraph
         {
             if (spanStarts[s] < spanStarts[s + 1])
             {
+                // IE-01: a box the line drops for its ellipsis leaves its height alone (P3.15's final review, minor 1).
+                if (spanStarts[s] >= lineEnd && Source.Spans[s] is InlineSpan)
+                {
+                    continue;
+                }
+
                 // IE-01: a box at the line's top has no extent until the line's others are known (P3.15 plan, ruling 4).
                 if (double.IsNegativeInfinity(_spanAbove[s]))
                 {
@@ -608,7 +617,7 @@ internal sealed class PreparedParagraph
 
         if (hangs)
         {
-            (above, below) = HangBoxes(firstCodePoint, endCodePoint, above, below);
+            (above, below) = HangBoxes(firstCodePoint, keptCodePoint, above, below);
         }
 
         // T-10: the line's offset, then its glyphs in order, hanging spaces and the break character left out. An indented
