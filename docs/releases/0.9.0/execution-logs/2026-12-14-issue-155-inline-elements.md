@@ -149,3 +149,24 @@ Issue [#155](https://github.com/Maviray/pdf/issues/155). Plan: [2026-12-14-issue
   | --- | --- | --- |
   | [49270429016](https://github.com/Maviray/pdf/actions/runs/49270429016) | `c4e637b` | Build passed: 3,343 of 3,343, 551 of 551 without ICU, and the allocation guard within its ceilings: invoice 1,225,816 bytes, report 141,896,888, table 322,535,368, catalogue 617,822,424. The table uses 92.2% of its ceiling. It restored veraPDF and Mustang from `develop`'s cache, which the cache workflow filled on `77b081c`, and downloaded nothing: the first pull request to do so |
   | [49270429072](https://github.com/Maviray/pdf/actions/runs/49270429072) | `c4e637b` | Fuzz passed: `font`, `jpeg` and `png` each an hour, from 10:57 to 11:58 UTC, with no finding |
+- **The minors,** fixed in this pull request at the maintainer's request of 2026-12-14. For the second, the maintainer chose, of three fixes put to them, the one that shrinks an element to fit, which amends IE-01:
+  - **A box that a line limit drops no longer sets the cut line's height** (minor 1). `BuildLine` skips a box after the clusters the line keeps, and hangs only the `Top` boxes it keeps.
+    - **Red:** `InlineBoxTests.ABoxALimitDropsLeavesItsLinesHeight`, a theory over the three alignments of `ab`, a box 20 by 50 and `cd ef`, a line feed and `gh`, filled at 40 pt to one line. The line `ab...` was 52 pt high on `Baseline`, 50 on `Middle` and 50 on `Top`, where its text is 10. It passes now.
+    - `OnlyTheTopBoxesALineKeepsHang`, a line that keeps a `Top` box 6 high and drops one 50 high, pins the second change.
+    - **Mutants,** each red: the skip turned off, failing the `Baseline` and `Middle` cases, and the hanging over the whole line as filled, failing the second test. A dropped `Top` box sets nothing on its own, since the skip keeps it from asking for a hang.
+  - **An element is shrunk to fit** (minor 2). It is measured at an unbounded width for its own, then at that width, or at the narrowest line's where that is less: a paragraph's first, after its first-line indent, when the indent leaves it room. One that can't fit the narrowest line in full is measured at the text's width. IE-01, `TextBuilder.Inline`'s doc and `TextElement`'s are amended.
+    - **Red:**
+      - `AnImageTakesItsOwnSize`: an image of 48 by 32 pt filled the 200 pt text, 133 pt high, and orphan control kept the text from a space 100 high;
+      - `AnImageAtAnIndentedParagraphsStartShrinksToItsLine` threw `Inline 1 is 200 pt wide after a first-line indent of 20 pt, and the space is 200 pt.`;
+      - `AnAutoItemsImageKeepsItsLine`: at the width its natural measure gave, the text was 76.7 pt high, on three lines, against 34.1 on one;
+      - `AnElementIsMeasuredUnboundedThenAtItsOwnWidth`, which replaces `AnElementIsMeasuredAtTheTextsWidth`, saw two measures at 200.
+    - `AnImageWiderThanTheTextShrinksToIt` and `AFixedElementTooWideForTheFirstLineTakesTheNext` passed before the change and pin what it keeps: an image of 400 pt is 200 wide, and a block of a fixed 190 pt, after `ab ` in a text indented 20, takes the second line.
+    - **Mutants,** each red: the fallback to the text's width removed, failing the fixed block and `AnElementOverflowingAnIndentThrows`, and the indent left out of the narrowest line, failing the indented image.
+  - **The docs** (minor 3): `Element`'s contract names the spaces a text measures its elements in, and `InlineAlignment.Middle` says that a text with no spans takes its own style's x-height.
+  - **Rulings:**
+    - **An element that can't fit the narrowest line in full is measured at the text's width.** Measured at the narrowest line alone, a block of a fixed 190 pt in a text 200 wide and indented 20 would throw wherever it stood, though every line but a paragraph's first holds it. Cost if wrong: such a block at an indented paragraph's start still throws, as before, naming the indent.
+    - **An indent that leaves the first line no room changes nothing in the measuring,** since the text throws for the indent anyway. Cost: none.
+    - **A dropped glyph span still counts toward the cut line's height,** by P3.14's rule; only boxes don't. Cost if wrong: as before, a dropped span of a larger size makes the cut line taller than what it shows.
+    - **An element is measured twice in each layout, three times on the fallback,** where it was once. Cost: time, for texts with elements only.
+    - **IE-01 is amended in place, with a dated note,** as HY-03 was, since 0.9.0 hasn't shipped.
+  - **The suite:** 3,326 of 3,326 in Release, with every validator and none skipped. The gate files and the sampler keep their hashes, and the 369 PDFs both runs write compare with `77b081c`'s as before; the nine new ones are the branch's tests'. The allocation guard is CI's to check: a text without elements runs no new code but one comparison per span on a line.
