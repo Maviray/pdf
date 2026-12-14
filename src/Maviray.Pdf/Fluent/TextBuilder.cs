@@ -56,13 +56,16 @@ public sealed class TextBuilder
 
     /// <summary>
     /// An element set in the text where this is called, between the spans before and after it, as a word: an image, a
-    /// framed box, or any other content of the container it returns. It is measured at the text's width with no limit
-    /// on its height, and must fit in full. A line may break before and after it, as Unicode's line breaking allows
-    /// around an object, but never inside it, and the spaces around it are the text's own. It isn't hyphenated,
-    /// letter-spaced, underlined, struck through or given a background; justification stretches the spaces around it.
-    /// Its box's extent above and below the baseline counts toward its line's height, and it is drawn on the page its
-    /// line is drawn on, with that page's context. Nothing of the text copies out for it; text it draws copies out as
-    /// its own. Its path is the text's, then <c>Inline n</c>, counted from 1 in the text.
+    /// framed box, or any other content of the container it returns. It is as wide as it measures with no limit, or as
+    /// the text's narrowest line where that is narrower, a paragraph's first after its indent: an image without a size
+    /// is its own size, shrunk to fit. One that can't be that narrow, such as one of a fixed width, is measured at the
+    /// text's width, and takes a line it fits. Its height has no limit, and it must fit in full. A line may break
+    /// before and after it, as Unicode's line breaking allows around an object, but never inside it, and the spaces
+    /// around it are the text's own. It isn't hyphenated, letter-spaced, underlined, struck through or given a
+    /// background; justification stretches the spaces around it. Its box's extent above and below the baseline counts
+    /// toward its line's height, and it is drawn on the page its line is drawn on, with that page's context. Nothing of
+    /// the text copies out for it; text it draws copies out as its own. Its path is the text's, then <c>Inline n</c>,
+    /// counted from 1 in the text.
     /// </summary>
     /// <param name="alignment">Where it stands in its line: on the baseline, the default, centred half an x-height above
     /// it, or from the line's top.</param>

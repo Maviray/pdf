@@ -1,7 +1,9 @@
 using Maviray.Pdf.Elements;
+using Maviray.Pdf.Imaging;
 using Maviray.Pdf.Layout;
 using Maviray.Pdf.Tests.Drawing;
 using Maviray.Pdf.Tests.Fonts;
+using Maviray.Pdf.Tests.Imaging;
 using Maviray.Pdf.Tests.Layout;
 using Maviray.Pdf.Text;
 using Maviray.Pdf.Writer;
@@ -18,6 +20,8 @@ public sealed class InlineElementTests
     private static readonly TextStyle Base = new TextStyle().FontSize(10).LineHeight(1.2);
 
     private static readonly RgbColor Red = new(1, 0, 0);
+
+    private static readonly Size Unbounded = new(double.PositiveInfinity, double.PositiveInfinity);
 
     [Fact]
     public void AnElementDrawsAtItsBox()
@@ -45,15 +49,60 @@ public sealed class InlineElementTests
         Assert.Equal(new[] { "0:0-1", "block", $"0:2-{int.MaxValue}", $"1:0-{int.MaxValue}" }, drawn);
     }
 
+    // An element is measured at an infinite width for its own, then at that width, which the line has room for.
     [Fact]
-    public void AnElementIsMeasuredAtTheTextsWidth()
+    public void AnElementIsMeasuredUnboundedThenAtItsOwnWidth()
     {
         var probe = new MeasureProbe("Probe", 10, 10);
 
         _ = ElementCanvas.Draw(Text("ab", Inline(probe), "cd"), new Size(200, 100));
 
         Assert.NotEmpty(probe.Spaces);
-        Assert.All(probe.Spaces, space => Assert.Equal(new Size(200, double.PositiveInfinity), space));
+        Assert.All(probe.Spaces.Chunk(2), pair => Assert.Equal(new[] { Unbounded, new Size(10, double.PositiveInfinity) }, pair));
+    }
+
+    // An image without a size is its own, 48 by 32 pt, as in a Row's Auto item, not the text's width (the final review,
+    // minor 2).
+    [Fact]
+    public void AnImageTakesItsOwnSize()
+    {
+        var (_, calls) = ElementCanvas.Draw(Text("ab ", Inline(Image(48, 32)), " cd"), new Size(200, 100));
+
+        _ = Line(calls);
+        var image = calls.Single(c => c.Kind == "Image");
+        Assert.Equal((48.0, 32.0), (image.Width, image.Height));
+    }
+
+    // Its own width, 400 pt, is wider than the text: it is measured at the text's 200, and its height follows.
+    [Fact]
+    public void AnImageWiderThanTheTextShrinksToIt()
+    {
+        var (_, calls) = ElementCanvas.Draw(Text(Inline(Image(400, 100))), new Size(200, 100));
+
+        var image = calls.Single(c => c.Kind == "Image");
+        Assert.Equal((200.0, 50.0), (image.Width, image.Height));
+    }
+
+    // The first line is 180 pt after its indent, the text's narrowest: the image is measured at that, where at the text's
+    // width it was too wide for the line and threw (the final review, minor 2).
+    [Fact]
+    public void AnImageAtAnIndentedParagraphsStartShrinksToItsLine()
+    {
+        var (_, calls) = ElementCanvas.Draw(Text(new ParagraphFormat(Indent: 20), 2, 2, Inline(Image(400, 100)), " ab"), new Size(200, 100));
+
+        var image = calls.Single(c => c.Kind == "Image");
+        Assert.Equal((180.0, 45.0), (image.Width, image.Height));
+    }
+
+    // A block of a fixed 190 pt can't fit the first line's 180 in full, so it is measured at the text's width, and takes
+    // the second line, which has no indent.
+    [Fact]
+    public void AFixedElementTooWideForTheFirstLineTakesTheNext()
+    {
+        var (_, calls) = ElementCanvas.Draw(Text(new ParagraphFormat(Indent: 20), 2, 2, "ab ", Inline(Block(190, 10))), new Size(200, 100));
+
+        var drawn = calls.Where(c => c.Kind is "TextLine" or "Rectangle").Select(c => c.Kind == "Rectangle" ? $"block {c.Width}" : $"line {c.LineIndex}");
+        Assert.Equal(new[] { "line 0", "block 190", "line 1" }, drawn);
     }
 
     [Fact]
@@ -198,6 +247,20 @@ public sealed class InlineElementTests
         Assert.Single(text.LayoutAt(new Size(natural.Size.Width, 100), Page(1)).Lines);
     }
 
+    // The same for an image without a size: at the width the Row gave, it keeps its own size, so it keeps its line, where
+    // it filled that width and took a line of its own (the final review, minor 2).
+    [Fact]
+    public void AnAutoItemsImageKeepsItsLine()
+    {
+        var text = Text("ab ", Inline(Image(48, 32)), " cd");
+        var natural = text.Measure(new Size(double.PositiveInfinity, 100), Page(1));
+
+        var measured = text.Measure(new Size(natural.Size.Width, 100), Page(1));
+
+        Assert.Equal((Fit.Full, natural.Size), (measured.Fit, measured.Size));
+        Assert.Single(text.LayoutAt(new Size(natural.Size.Width, 100), Page(1)).Lines);
+    }
+
     // Review Focus 2: a header is drawn and reset on every page, and draws its elements each time. The inline text's
     // cursor is at its end once drawn, so only its reset draws it again.
     [Fact]
@@ -228,6 +291,10 @@ public sealed class InlineElementTests
     private const string MustFit = "an inline element must fit in full, because it is set in a line whole.";
 
     private static FixedBlock Block(double width, double height) => new("Block", width, height, Red);
+
+    /// <summary>An image without a size, <paramref name="width"/> by <paramref name="height"/> pixels at 72 dpi, so as many points.</summary>
+    private static ImageElement Image(int width, int height) =>
+        new(RasterImage.Read(new TestJpegBuilder().Jfif(1, 72, 72).Tables().Frame(width, height).Scan(1).End().Build()), ImageFit.Width);
 
     private static TextInline Inline(Element element, InlineAlignment alignment = InlineAlignment.Baseline) => new(element, alignment);
 

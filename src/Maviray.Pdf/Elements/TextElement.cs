@@ -30,10 +30,10 @@ namespace Maviray.Pdf.Elements;
 /// changes length when the paragraph is prepared again.
 /// <para>
 /// An element set in its lines (IE-01) is a span of one U+FFFC as wide as its box, adopted as <c>Inline n</c>. Each layout
-/// measures the elements from the cursor on, at the width it fills at and an unbounded height, and prepares the
-/// paragraph again when a box's size changes; an element before the cursor keeps the size it was drawn at. A line that
-/// holds one is drawn in reading order, its text before the element, the element, then its text after it (P3.15 plan,
-/// rulings 2 to 5, and its final review).
+/// measures the elements from the cursor on, shrunk to fit the width it fills at, with an unbounded height, and prepares
+/// the paragraph again when a box's size changes; an element before the cursor keeps the size it was drawn at. A line
+/// that holds one is drawn in reading order, its text before the element, the element, then its text after it (P3.15
+/// plan, rulings 2 to 5, and its final review).
 /// </para>
 /// </summary>
 internal sealed class TextElement : Element
@@ -609,14 +609,15 @@ internal sealed class TextElement : Element
     }
 
     /// <summary>
-    /// Measures each inline element from the cursor on at <paramref name="width"/> and an unbounded height, with the
-    /// page's context, into <paramref name="sizes"/> (IE-01; P3.15 plan, ruling 2). One that doesn't fit in full, such as
-    /// one wider than the text, throws, naming its measurement's source. An element before the cursor was drawn, and
-    /// keeps the size it was drawn at.
+    /// Measures each inline element from the cursor on, with the page's context, into <paramref name="sizes"/>, shrunk to
+    /// fit (IE-01; P3.15 plan, ruling 2, and its final review, minor 2): see <see cref="MeasureInline"/>. One that doesn't
+    /// fit in full, such as one wider than the text, throws, naming its measurement's source. An element before the cursor
+    /// was drawn, and keeps the size it was drawn at.
     /// </summary>
     private void MeasureInlines(double width, PageContext page, Span<Size> sizes)
     {
-        var space = new Size(width, double.PositiveInfinity);
+        // The narrowest line is a paragraph's first, after its indent, unless the indent leaves it no room.
+        var indent = Indents && _format is { Indent: > 0 } format && format.Indent < width ? format.Indent : 0;
         for (int r = 0, n = 0; r < _runs.Length; r++)
         {
             if (_runs[r].Kind != TextRunKind.Inline)
@@ -630,7 +631,7 @@ internal sealed class TextElement : Element
                 continue;
             }
 
-            var measurement = _inlines![n].Element.Measure(space, page);
+            var measurement = MeasureInline(_inlines![n].Element, width, width - indent, page);
             if (measurement.Fit != Fit.Full)
             {
                 throw LayoutErrors.Error(
@@ -642,6 +643,23 @@ internal sealed class TextElement : Element
 
             sizes[n++] = measurement.Size;
         }
+    }
+
+    /// <summary>
+    /// An inline element's measurement, shrunk to fit, with an unbounded height (IE-01; P3.15's final review, minor 2):
+    /// at its own width, measured at an unbounded width, or at the <paramref name="narrowest"/> line's width when that is
+    /// less, so an image without a size is its own size, as in a Row's <c>Auto</c> item, and fits every line. One that
+    /// can't fit the narrowest line in full, such as a block of a fixed width, is measured at the text's
+    /// <paramref name="width"/> instead, and takes a line it fits.
+    /// </summary>
+    private static Measurement MeasureInline(Element element, double width, double narrowest, PageContext page)
+    {
+        var own = element.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity), page);
+        var ownWidth = own.Fit == Fit.Full ? own.Size.Width : double.PositiveInfinity;
+        var measurement = element.Measure(new Size(Math.Min(ownWidth, narrowest), double.PositiveInfinity), page);
+        return measurement.Fit == Fit.Full || narrowest >= width
+            ? measurement
+            : element.Measure(new Size(Math.Min(ownWidth, width), double.PositiveInfinity), page);
     }
 
     /// <summary>Whether the boxes of <paramref name="paragraph"/>'s elements have <paramref name="sizes"/>, in order.</summary>
