@@ -47,8 +47,9 @@ internal static class Poppler
     /// <list type="bullet">
     /// <item>trailing whitespace and form feeds (page ends) are removed before returning;</item>
     /// <item>pdftotext writes every whitespace character, such as U+00A0 and U+202F, as U+0020;</item>
-    /// <item>in physical-layout mode each line is indented by its x position. The default mode instead joins a line
-    /// that ends with a hyphen, U+002D or U+00AD, to the next, and drops the hyphen.</item>
+    /// <item>in physical-layout mode each line is indented by its x position. The default mode of poppler 26.09 instead
+    /// joins a line that ends with a hyphen, U+002D or U+00AD, to the next, and drops the hyphen; that of 24.02, CI's,
+    /// keeps a line that ends in U+00AD, with it (P3.16 log). <see cref="ExtractRawText"/> keeps it in both.</item>
     /// </list>
     /// </summary>
     public static string ExtractText(string path, bool physicalLayout = false)

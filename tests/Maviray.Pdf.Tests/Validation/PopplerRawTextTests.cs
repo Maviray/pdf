@@ -2,10 +2,10 @@ using Maviray.Pdf.Tests.Text.Hyphenation;
 
 namespace Maviray.Pdf.Tests.Validation;
 
-// pdftotext's raw mode (P3.16 plan, ruling 4) keeps a line's hyphen, where its default mode joins the line to the next and
-// drops the hyphen, so its first line holds all three words. The document is
-// HyphenationDocumentTests.TheMetadataLanguageHyphenates's: the test patterns as en, in Noto Sans at 30 pt, on a page
-// 260 pt wide inside its margins, so the first line ends at hy and U+00AD.
+// pdftotext's raw mode (P3.16 plan, ruling 4) keeps a line's hyphen in poppler 24.02, CI's, and in 26.09, whose default
+// mode joins the line to the next and drops the hyphen. The document is
+// HyphenationDocumentTests.TheMetadataLanguageHyphenates's: the test patterns as en, in Noto Sans at 30 pt, on a page 260 pt
+// wide inside its margins, so the first line ends at hy and U+00AD.
 public sealed class PopplerRawTextTests
 {
     private const string Words = "hyphenation hyphenation hyphenation";
@@ -29,7 +29,6 @@ public sealed class PopplerRawTextTests
         }).ToBytes());
 
         Assert.Equal("hyphenation hy" + (char)0x00AD, FirstLine(Poppler.ExtractRawText(path, 1)));
-        Assert.Equal(Words, FirstLine(Poppler.ExtractText(path)));
     }
 
     private static string FirstLine(string text) => text.Split('\n')[0].TrimEnd('\r');
