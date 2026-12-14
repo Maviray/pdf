@@ -138,6 +138,31 @@ public sealed class PdfCanvasTests
         Assert.Equal(2, Regex.Count(file, "/\\S+ 5 Tf\n1 0 0 1 \\S+ " + Regex.Escape(y) + " Tm\n"));
     }
 
+    // A line that holds a box is drawn in parts, its element between them: each part draws its own runs, and the part
+    // that ends the line draws its decorations (P3.15, the final review, Important 1).
+    [Fact]
+    public void APartOfALineDrawsItsRunsAndTheLastPartTheDecorations()
+    {
+        var underlined = new SpanStyle(LayoutTestFont.Font, 10, underline: true);
+        var box = new InlineSpan(new SpanStyle(LayoutTestFont.Font, 10), 0, InlineAlignment.Baseline, 10, 5);
+        var layout = Layout(new TextSpan("ab", underlined), box, new TextSpan("cd", underlined));
+        var line = layout.Lines[0];
+        Assert.Equal(3, line.Runs.Count);
+        Assert.Equal(2, line.Decorations.Count);
+        string Start(int run) => $"1 0 0 1 {Number(72 + line.Runs[run].X)} ";
+
+        var first = Draw(canvas => canvas.DrawTextLine(layout, 0, 72, 100, [new(Blue), new(Blue), new(Blue)], 0, 1));
+        var last = Draw(canvas => canvas.DrawTextLine(layout, 0, 72, 100, [new(Blue), new(Blue), new(Blue)], 2, int.MaxValue));
+
+        Assert.Contains(Start(0), first, StringComparison.Ordinal);
+        Assert.DoesNotContain(Start(2), first, StringComparison.Ordinal);
+        Assert.DoesNotContain(" re\nf\n", first, StringComparison.Ordinal);
+        Assert.Contains(Start(2), last, StringComparison.Ordinal);
+        Assert.DoesNotContain(Start(0), last, StringComparison.Ordinal);
+        Assert.Contains(Rectangle(line.Decorations[0], 0), last, StringComparison.Ordinal);
+        Assert.Contains(Rectangle(line.Decorations[1], 0), last, StringComparison.Ordinal);
+    }
+
     // A line in a colour of its own is drawn in it (spec SP-03; P3.13 plan, ruling 7).
     [Fact]
     public void ALineInItsOwnColour()

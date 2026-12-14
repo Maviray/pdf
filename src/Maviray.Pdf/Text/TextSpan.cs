@@ -1,7 +1,7 @@
 namespace Maviray.Pdf.Text;
 
-/// <summary>A run of text in one style (spec T-14).</summary>
-internal sealed class TextSpan
+/// <summary>A run of text in one style (spec T-14), or an element set in the line, an <see cref="InlineSpan"/> (IE-01).</summary>
+internal class TextSpan
 {
     public TextSpan(string text, SpanStyle style)
     {

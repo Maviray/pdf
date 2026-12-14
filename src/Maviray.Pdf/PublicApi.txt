@@ -170,6 +170,10 @@ enum Maviray.Pdf.ImageFit : int
   Contain = 1
   Stretch = 2
   Width = 0
+enum Maviray.Pdf.InlineAlignment : int
+  Baseline = 0
+  Middle = 1
+  Top = 2
 sealed class Maviray.Pdf.LayersBuilder
   Maviray.Pdf.IContainer Layer()
   Maviray.Pdf.IContainer Main()
@@ -286,6 +290,7 @@ sealed class Maviray.Pdf.TableOfContentsBuilder
 sealed class Maviray.Pdf.TableSectionBuilder
   Maviray.Pdf.IContainer Cell(int columnSpan = 1, int rowSpan = 1)
 sealed class Maviray.Pdf.TextBuilder
+  Maviray.Pdf.IContainer Inline(Maviray.Pdf.InlineAlignment alignment = Maviray.Pdf.InlineAlignment.Baseline)
   Maviray.Pdf.TextBuilder AlignCenter()
   Maviray.Pdf.TextBuilder AlignLeft()
   Maviray.Pdf.TextBuilder AlignRight()

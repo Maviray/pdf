@@ -1,6 +1,6 @@
 # P3 Hyphenation, paragraphs and spans: design
 
-**Status:** approved, 2026-12-08, in [#150](https://github.com/Maviray/pdf/pull/150); HY-03 amended 2026-12-12, in [#152](https://github.com/Maviray/pdf/issues/152). Release 0.9.0. The third spec for phase P3 of the [design document](../../../design/Maviray.Pdf-Design-Document.md), which this spec amends to draft v0.16. It builds on:
+**Status:** approved, 2026-12-08, in [#150](https://github.com/Maviray/pdf/pull/150); HY-03 amended 2026-12-12, in [#152](https://github.com/Maviray/pdf/issues/152); IE-01 amended 2026-12-14, in [#155](https://github.com/Maviray/pdf/issues/155). Release 0.9.0. The third spec for phase P3 of the [design document](../../../design/Maviray.Pdf-Design-Document.md), which this spec amends to draft v0.16. It builds on:
 - the [P1 text spec](../../0.1.0/specs/2026-11-23-p1-text-design.md), for line breaking, soft hyphens and their copy-out (T-06 to T-11);
 - the [P1 layout spec](../../0.1.0/specs/2026-11-23-p1-layout-design.md), for the Text element and its splitting across pages (L-07);
 - the [P2 text, canvas and rendering spec](../../0.6.0/specs/2026-12-05-p2-text-canvas-rendering-design.md), for justification, widows and orphans, font fallback and the approved renders (TX-02 to TX-04, VR-01 to VR-04);
@@ -250,7 +250,7 @@ Every new style value inherits as today's do (L-08): page, container, span. Each
 ### IE-01 Inline elements
 
 - **`Inline(alignment)`** adds an element to the text where it is called, between the spans before and after it. It returns the element's container.
-- **Its box:** the element is measured with the text's width and an unbounded height. Its measured size is the box it takes in the line, and it must measure in full. One that doesn't, or is wider than the text, throws `LayoutException`, naming its path.
+- **Its box:** the element is measured with an unbounded height, shrunk to fit: at its own width, which it measures with an unbounded width, or at the width of the text's narrowest line where that is less. The narrowest line is a paragraph's first, after its first-line indent, when the indent leaves it room. One that doesn't fit the narrowest line in full is measured at the text's width. Its measured size is the box it takes in the line, and it must measure in full. One that doesn't, or is wider than the text, throws `LayoutException`, naming its path. *Amended 2026-12-14: it was measured at the text's width, so an element whose size follows the width, such as an image without a size, filled the line. In a Row's `Auto` item it then took a line of its own, and at an indented paragraph's start it threw (P3.15's final review, minor 2).*
 - **In the line it is a word:** a break is allowed before and after it, and nowhere inside it. Spaces around it are the text's own. It is never hyphenated, and the text's letter spacing doesn't apply to it.
 - **Alignment:**
   - `Baseline`: the box's bottom stands on the line's baseline;

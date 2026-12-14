@@ -30,6 +30,7 @@ public sealed class TrueTypeFontTests
         Assert.False(font.IsFixedPitch);
         Assert.Equal(0, font.ItalicAngle);
         Assert.Equal(700, font.CapHeight);
+        Assert.Equal(500, font.XHeight);
         Assert.Equal(-100, font.UnderlinePosition);
         Assert.Equal(50, font.UnderlineThickness);
         Assert.Equal([500, 250, 600, 650], Enumerable.Range(0, 4).Select(g => font.GetAdvanceWidth((ushort)g)));
@@ -275,6 +276,22 @@ public sealed class TrueTypeFontTests
         Assert.Null(font.TypographicMetrics);
         Assert.Null(font.WindowsMetrics);
         Assert.Null(font.CapHeight);
+        Assert.Null(font.XHeight);
+    }
+
+    // OS/2.sxHeight comes with version 2 (P3.15 plan, ruling 4).
+    [Fact]
+    public void TheXHeightIsReadFromVersion2On()
+    {
+        Assert.Equal(300, TrueTypeFont.Load(new TestFontBuilder().XHeight(300).Build()).XHeight);
+        Assert.Null(TrueTypeFont.Load(new TestFontBuilder().XHeight(300).Os2(1, 400, 0x40).Build()).XHeight);
+    }
+
+    // DejaVu Sans has an OS/2 table of version 1.
+    [Fact]
+    public void DejaVuSansHasNoXHeight()
+    {
+        Assert.Null(TestFonts.DejaVuSans("Regular").XHeight);
     }
 
     [Fact]
@@ -343,11 +360,11 @@ public sealed class TrueTypeFontTests
     }
 
     [Theory]
-    [InlineData("Regular", 3884, 400, false, 0.0, "NotoSans-Regular")]
-    [InlineData("Bold", 3884, 700, false, 0.0, "NotoSans-Bold")]
-    [InlineData("Italic", 3895, 400, true, -12.0, "NotoSans-Italic")]
-    [InlineData("BoldItalic", 3895, 700, true, -12.0, "NotoSans-BoldItalic")]
-    public void NotoSansStyles(string style, int glyphCount, int weight, bool italic, double angle, string postScriptName)
+    [InlineData("Regular", 3884, 400, false, 0.0, "NotoSans-Regular", 536)]
+    [InlineData("Bold", 3884, 700, false, 0.0, "NotoSans-Bold", 546)]
+    [InlineData("Italic", 3895, 400, true, -12.0, "NotoSans-Italic", 536)]
+    [InlineData("BoldItalic", 3895, 700, true, -12.0, "NotoSans-BoldItalic", 546)]
+    public void NotoSansStyles(string style, int glyphCount, int weight, bool italic, double angle, string postScriptName, int xHeight)
     {
         // These values were read from the files with a throwaway script while planning; FontToolsAgreementTests is the
         // independent check of the shared ones.
@@ -356,6 +373,7 @@ public sealed class TrueTypeFontTests
         Assert.Equal(1000, font.UnitsPerEm);
         Assert.Equal(new LineMetrics(1069, -293, 0), font.HorizontalHeaderMetrics);
         Assert.Equal(714, font.CapHeight);
+        Assert.Equal(xHeight, font.XHeight);
         Assert.Equal(0, font.FsType);
         Assert.Equal(FontEmbedding.Subset, font.Embedding);
         Assert.Equal(glyphCount, font.GlyphCount);

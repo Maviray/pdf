@@ -118,6 +118,12 @@ internal sealed class PreparedParagraph
 
         /// <summary>A soft hyphen, which draws a hyphen only where its line ends.</summary>
         SoftHyphen,
+
+        /// <summary>
+        /// An element's box (IE-01): a drawn word as wide as the box, with no glyph, letter spacing or kerning (P3.15
+        /// plan, ruling 1).
+        /// </summary>
+        Inline,
     }
 
     public Paragraph Source { get; }
@@ -151,7 +157,19 @@ internal sealed class PreparedParagraph
 
         var missing = new List<MissingGlyph>();
         var breaks = BreakOpportunities.Find(text);
-        var arrays = ResolveCodePoints(text, spans, spanStarts, GraphemeClusters.FindStarts(text), missing);
+        var clusterStarts = GraphemeClusters.FindStarts(text);
+        for (var s = 0; s < spans.Count; s++)
+        {
+            // IE-01: a mark after U+FFFC joins its cluster (GB9), so an element's box is made a cluster of its own, and
+            // the mark one after it (P3.15 plan, ruling 1).
+            if (spans[s] is InlineSpan)
+            {
+                clusterStarts[spanStarts[s]] = true;
+                clusterStarts[spanStarts[s + 1]] = true;
+            }
+        }
+
+        var arrays = ResolveCodePoints(text, spans, spanStarts, clusterStarts, missing);
 
         // KL-02: ligatures form first, and the result is kerned.
         if (GlyphLigatures.Form(spans, arrays.CodePointStarts, arrays.CodePointSpans, arrays.CodePointFonts, arrays.ClusterStarts, breaks, text, arrays.GlyphStarts, arrays.Glyphs) is { } ligated)
@@ -481,8 +499,9 @@ internal sealed class PreparedParagraph
     /// plan, ruling 5). The ellipsis is its last drawn cluster's span's, or its first cluster's on a line with none. The
     /// line keeps, from its end back, the most clusters whose text, without its trailing spaces, fits with the ellipsis,
     /// never ending inside a ligature, and at least its first cluster with the ligature that starts there. A line with no
-    /// drawn cluster keeps them all. Its height is the line's as filled. Without an ellipsis to draw, the line just ends
-    /// after the clusters it keeps (P3.14's final review).
+    /// drawn cluster keeps them all. Its height is the line's as filled, but for the elements' boxes it drops (IE-01;
+    /// P3.15's final review, minor 1). Without an ellipsis to draw, the line just ends after the clusters it keeps (P3.14's
+    /// final review).
     /// </summary>
     private TextLine BuildEllipsisLine(int start, int end, double available, double top, double indent)
     {
@@ -557,27 +576,48 @@ internal sealed class PreparedParagraph
 
     /// <summary>
     /// A line of clusters <c>[start, end)</c> as filled, keeping <c>[start, kept)</c>: its range, its glyphs and, with an
-    /// <paramref name="ellipsis"/>, the ellipsis after them. Its height comes from all of them.
+    /// <paramref name="ellipsis"/>, the ellipsis after them. Its height comes from all of them, but for the boxes after
+    /// <c>kept</c> (IE-01; P3.15's final review, minor 1).
     /// </summary>
     private TextLine BuildLine(int start, int end, int kept, double width, double available, double top, bool cut, double indent, Ellipsis? ellipsis)
     {
         var firstCodePoint = _clusterFirst[start];
         var endCodePoint = _clusterFirst[end];
+        var keptCodePoint = _clusterFirst[kept];
         var lineStart = _codePointStarts[firstCodePoint];
-        var lineEnd = _codePointStarts[_clusterFirst[kept]];
+        var lineEnd = _codePointStarts[keptCodePoint];
 
         // T-08: every span with a code point on the line counts, hanging spaces and the break character included.
         // Every line has one, and either extent may be negative when the leading is.
         var above = double.NegativeInfinity;
         var below = double.NegativeInfinity;
         var spanStarts = SpanStarts;
+        var hangs = false;
         for (var s = _codePointSpans[firstCodePoint]; s <= _codePointSpans[endCodePoint - 1]; s++)
         {
             if (spanStarts[s] < spanStarts[s + 1])
             {
+                // IE-01: a box the line drops for its ellipsis leaves its height alone (P3.15's final review, minor 1).
+                if (spanStarts[s] >= lineEnd && Source.Spans[s] is InlineSpan)
+                {
+                    continue;
+                }
+
+                // IE-01: a box at the line's top has no extent until the line's others are known (P3.15 plan, ruling 4).
+                if (double.IsNegativeInfinity(_spanAbove[s]))
+                {
+                    hangs = true;
+                    continue;
+                }
+
                 above = Math.Max(above, _spanAbove[s]);
                 below = Math.Max(below, _spanBelow[s]);
             }
+        }
+
+        if (hangs)
+        {
+            (above, below) = HangBoxes(firstCodePoint, keptCodePoint, above, below);
         }
 
         // T-10: the line's offset, then its glyphs in order, hanging spaces and the break character left out. An indented
@@ -598,6 +638,25 @@ internal sealed class PreparedParagraph
             : 0;
         var (runs, decorations, links, backgrounds) = Place(start, kept, offset, above, above + below, cut, stretch, ellipsis);
         return new TextLine(lineStart, lineEnd - lineStart, width, offset, top, above + below, above, runs, decorations, links, stretch, backgrounds);
+    }
+
+    /// <summary>
+    /// The extents of a line of code points <c>[first, end)</c> with boxes at its top (IE-01; P3.15 plan, ruling 4): each
+    /// hangs from the line's top, <paramref name="above"/> its baseline, and reaches below it by its height less that, so
+    /// the line is as deep as its deepest box. A line of such boxes alone has nothing above its baseline.
+    /// </summary>
+    private (double Above, double Below) HangBoxes(int first, int end, double above, double below)
+    {
+        above = double.IsNegativeInfinity(above) ? 0 : above;
+        for (var s = _codePointSpans[first]; s <= _codePointSpans[end - 1]; s++)
+        {
+            if (Source.Spans[s] is InlineSpan { Alignment: InlineAlignment.Top } box)
+            {
+                below = Math.Max(below, box.Height - above);
+            }
+        }
+
+        return (above, below);
     }
 
     /// <summary>
@@ -637,6 +696,24 @@ internal sealed class PreparedParagraph
         var x = offset;
         for (var k = start; k < contentEnd; k++)
         {
+            // IE-01: an element's box ends the run before it, and is a run of its own with no glyphs at its left edge. It
+            // takes no letter spacing, kerning, stretch or decoration (P3.15 plan, ruling 1).
+            if (_clusterKinds[k] == ClusterKind.Inline)
+            {
+                if (glyphs.Count > 0)
+                {
+                    runs.Add(new GlyphRun(runSpan, glyphs[0].X, glyphs.ToArray(), runFont));
+                    glyphs.Clear();
+                }
+
+                var span = SpanOfCluster(k);
+                runs.Add(new GlyphRun(span, x, []));
+                runSpan = -1;
+                Decorate(span, x, x, false);
+                x += ((InlineSpan)Source.Spans[span]).Width;
+                continue;
+            }
+
             var clusterStart = x;
             var clusterEnd = x;
             var shared = 0.0;
@@ -860,6 +937,18 @@ internal sealed class PreparedParagraph
                 end++;
             }
 
+            // IE-01: an element's U+FFFC draws no glyph, so it is never missing (P3.15 plan, ruling 1).
+            if (spans[partSpan] is InlineSpan)
+            {
+                for (var c = start; c < end; c++)
+                {
+                    glyphStarts[c] = glyphs.Count;
+                }
+
+                start = end;
+                continue;
+            }
+
             var style = spans[partSpan].Style;
             var first = glyphs.Count;
             var covered = false;
@@ -987,15 +1076,26 @@ internal sealed class PreparedParagraph
             }
 
             var firstCodePoint = char.ConvertToUtf32(text, arrays.CodePointStarts[first[k]]);
-            var drawn = arrays.GlyphStarts[first[k]] < arrays.GlyphStarts[first[k + 1]];
-            kinds[k] = IsBreakCharacter(firstCodePoint) ? ClusterKind.Break
+            var span = spans[arrays.CodePointSpans[first[k]]];
+
+            // IE-01: an element's box is drawn, as wide as the box, with no letter spacing or kerning (P3.15 plan, ruling 1).
+            var inline = span as InlineSpan;
+            if (inline is not null)
+            {
+                advance = inline.Width;
+            }
+
+            var drawn = inline is not null || arrays.GlyphStarts[first[k]] < arrays.GlyphStarts[first[k + 1]];
+            kinds[k] = inline is not null ? ClusterKind.Inline
+                : IsBreakCharacter(firstCodePoint) ? ClusterKind.Break
                 : allSpaces ? ClusterKind.HangingSpace
                 : firstCodePoint == SoftHyphen && !drawn ? ClusterKind.SoftHyphen
                 : ClusterKind.Other;
-            spacing[k] = drawn ? spans[arrays.CodePointSpans[first[k]]].Style.LetterSpacing : 0;
+            var glyphed = drawn && inline is null;
+            spacing[k] = glyphed ? span.Style.LetterSpacing : 0;
             if (kerned)
             {
-                kerning[k] = drawn ? arrays.KerningAfter[lastGlyph] : 0;
+                kerning[k] = glyphed ? arrays.KerningAfter[lastGlyph] : 0;
             }
 
             var clusterKerning = kerned ? kerning[k] : 0;
@@ -1090,6 +1190,20 @@ internal sealed class PreparedParagraph
         arrays.SpanStrikethroughs = new (double, double)[spans.Count];
         for (var s = 0; s < spans.Count; s++)
         {
+            // IE-01: an element's extent is its box's, by its alignment, and it draws no hyphen or decoration (P3.15 plan,
+            // ruling 4). A box at the line's top has none until the line's others are known: BuildLine hangs it then.
+            if (spans[s] is InlineSpan inline)
+            {
+                var (height, x) = (inline.Height, inline.XHeight);
+                (arrays.SpanAbove[s], arrays.SpanBelow[s]) = inline.Alignment switch
+                {
+                    InlineAlignment.Baseline => (height, 0),
+                    InlineAlignment.Middle => ((height / 2) + (x / 2), (height / 2) - (x / 2)),
+                    _ => (double.NegativeInfinity, double.NegativeInfinity),
+                };
+                continue;
+            }
+
             var style = spans[s].Style;
             var font = style.Font;
             var (hyphenFont, hyphen) = FindHyphen(style.Fonts);

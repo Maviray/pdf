@@ -10,7 +10,8 @@ namespace Maviray.Pdf.Layout;
 /// <item><see cref="Draw"/> draws exactly what <see cref="Measure"/> said fits at that size, and advances the
 /// element's state. After <see cref="Fit.Partial"/> it advances at least one unit: a line, an item or a child.</item>
 /// <item>Available sizes are finite, except that the width may be infinite when a Row measures an <c>Auto</c> item
-/// (L-06).</item>
+/// (L-06), and that a text measures an element set in its lines with an infinite height, at an infinite width, then at
+/// the width it shrinks to fit (IE-01).</item>
 /// </list>
 /// </summary>
 internal abstract class Element

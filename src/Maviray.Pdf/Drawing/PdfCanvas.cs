@@ -106,10 +106,14 @@ internal sealed class PdfCanvas : ICanvas
     /// by its character, or a ligature's by its letters (KL-02), and each font is embedded on first use.
     /// </remarks>
     /// <exception cref="ArgumentException"><paramref name="paints"/> doesn't hold a paint for every span.</exception>
-    public void DrawTextLine(TextLayout layout, int lineIndex, double x, double y, IReadOnlyList<SpanPaint> paints)
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="firstRun"/> is negative, or <paramref name="endRun"/> is
+    /// less than it.</exception>
+    public void DrawTextLine(TextLayout layout, int lineIndex, double x, double y, IReadOnlyList<SpanPaint> paints, int firstRun = 0, int endRun = int.MaxValue)
     {
         ArgumentNullException.ThrowIfNull(layout);
         ArgumentNullException.ThrowIfNull(paints);
+        ArgumentOutOfRangeException.ThrowIfNegative(firstRun);
+        ArgumentOutOfRangeException.ThrowIfLessThan(endRun, firstRun);
         var spans = layout.Source.Source.Spans;
         if (paints.Count != spans.Count)
         {
@@ -118,8 +122,10 @@ internal sealed class PdfCanvas : ICanvas
 
         var page = Page();
         var line = layout.Lines[lineIndex];
-        foreach (var run in line.Runs)
+        var end = Math.Min(endRun, line.Runs.Count);
+        for (var r = firstRun; r < end; r++)
         {
+            var run = line.Runs[r];
             if (run.Glyphs.Count == 0)
             {
                 continue;
@@ -144,6 +150,11 @@ internal sealed class PdfCanvas : ICanvas
                 .SetTextMatrix(1, 0, 0, 1, _x + x + run.X, page.Height - (_y + y + line.Baseline - style.Shift))
                 .ShowGlyphs(cids, extras)
                 .EndText();
+        }
+
+        if (endRun < line.Runs.Count)
+        {
+            return;
         }
 
         foreach (var decoration in line.Decorations)
