@@ -29,8 +29,14 @@ internal interface ICanvas
     /// Draws line <paramref name="lineIndex"/> of <paramref name="layout"/>, with the paragraph's left edge at
     /// <paramref name="x"/> and the line's top at <paramref name="y"/>: each glyph run on the line's baseline, in its
     /// span's text colour from <paramref name="paints"/>, and each decoration in its style, in its line's colour.
+    /// <para>
+    /// Only runs <paramref name="firstRun"/> up to <paramref name="endRun"/>, not included, are drawn, all of them by
+    /// default, and the decorations only when the range reaches the line's end. A line that holds an inline element is
+    /// drawn in parts, the element between them, so its content follows the reading order (IE-01; P3.15's final review,
+    /// Important 1).
+    /// </para>
     /// </summary>
-    void DrawTextLine(TextLayout layout, int lineIndex, double x, double y, IReadOnlyList<SpanPaint> paints);
+    void DrawTextLine(TextLayout layout, int lineIndex, double x, double y, IReadOnlyList<SpanPaint> paints, int firstRun = 0, int endRun = int.MaxValue);
 
     /// <summary>
     /// Draws <paramref name="image"/> in the box whose top-left corner is at (<paramref name="x"/>, <paramref name="y"/>),

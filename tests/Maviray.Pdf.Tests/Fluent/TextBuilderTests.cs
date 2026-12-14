@@ -327,7 +327,8 @@ public sealed class TextBuilderTests
 
         var calls = ElementCanvas.Draw(Build(root), Space).Calls;
 
-        var call = calls.Single(c => c.Kind == "TextLine");
+        // The line is drawn in two parts, the element between them.
+        var call = calls.First(c => c.Kind == "TextLine");
         var runs = call.Layout!.Lines[call.LineIndex].Runs;
         var box = runs.Single(run => run.Glyphs.Count == 0);
         var rectangle = calls.Single(c => c.Kind == "Rectangle");
@@ -347,7 +348,11 @@ public sealed class TextBuilderTests
             text.Span("cd");
         });
 
-        var call = Assert.Single(ElementCanvas.Draw(Build(root), Space).Calls);
+        // Nothing is drawn for the box: the line's two parts, before it and after it, are all.
+        var calls = ElementCanvas.Draw(Build(root), Space).Calls;
+        Assert.Equal(new[] { (0, 1), (2, int.MaxValue) }, calls.Select(c => (c.FirstRun, c.EndRun)));
+        Assert.All(calls, c => Assert.Equal("TextLine", c.Kind));
+        var call = calls[0];
 
         var runs = call.Layout!.Lines[call.LineIndex].Runs;
         Assert.Equal(3, runs.Count);

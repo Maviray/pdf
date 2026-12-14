@@ -31,8 +31,9 @@ namespace Maviray.Pdf.Elements;
 /// <para>
 /// An element set in its lines (IE-01) is a span of one U+FFFC as wide as its box, adopted as <c>Inline n</c>. Each layout
 /// measures the elements from the cursor on, at the width it fills at and an unbounded height, and prepares the
-/// paragraph again when a box's size changes; an element before the cursor keeps the size it was drawn at. Each line
-/// draws its elements after its text (P3.15 plan, rulings 2 to 5).
+/// paragraph again when a box's size changes; an element before the cursor keeps the size it was drawn at. A line that
+/// holds one is drawn in reading order, its text before the element, the element, then its text after it (P3.15 plan,
+/// rulings 2 to 5, and its final review).
 /// </para>
 /// </summary>
 internal sealed class TextElement : Element
@@ -205,7 +206,14 @@ internal sealed class TextElement : Element
         for (var i = 0; i < count; i++)
         {
             var line = layout.Lines[i];
-            canvas.DrawTextLine(layout, i, 0, line.Top, paints);
+            if (_inlines is null)
+            {
+                canvas.DrawTextLine(layout, i, 0, line.Top, paints);
+            }
+            else
+            {
+                DrawInReadingOrder(layout, i, canvas, page, paints);
+            }
 
             // LK-02: each linked span's area on the line, from its top to its bottom.
             foreach (var area in line.LinkAreas)
@@ -216,11 +224,6 @@ internal sealed class TextElement : Element
                 {
                     page.Navigation?.Linked(section.Name, this, page);
                 }
-            }
-
-            if (_inlines is not null)
-            {
-                DrawInlines(layout, line, canvas, page);
             }
         }
 
@@ -257,21 +260,35 @@ internal sealed class TextElement : Element
     }
 
     /// <summary>
-    /// Draws each element <paramref name="line"/> holds, at its box's top-left and size, with the page's context (IE-01;
-    /// P3.15 plan, ruling 5). A box is a run of an <see cref="InlineSpan"/> with no glyphs, at its left edge.
+    /// Draws line <paramref name="lineIndex"/> in reading order: the runs before each box, then the box's element at its
+    /// top-left and size, with the page's context, then the runs after it, so a reader that follows the content reads the
+    /// element in its place; the last part draws the line's decorations (IE-01; P3.15 plan, ruling 5, and its final
+    /// review, Important 1). A box is a run of an <see cref="InlineSpan"/> with no glyphs, at its left edge. A line
+    /// without one is drawn whole.
     /// </summary>
-    private void DrawInlines(TextLayout layout, TextLine line, ICanvas canvas, PageContext page)
+    private void DrawInReadingOrder(TextLayout layout, int lineIndex, ICanvas canvas, PageContext page, IReadOnlyList<SpanPaint> paints)
     {
+        var line = layout.Lines[lineIndex];
         var spans = layout.Source.Source.Spans;
-        foreach (var run in line.Runs)
+        var first = 0;
+        for (var r = 0; r < line.Runs.Count; r++)
         {
+            var run = line.Runs[r];
             if (run.Glyphs.Count == 0 && spans[run.SpanIndex] is InlineSpan box)
             {
+                if (r > first)
+                {
+                    canvas.DrawTextLine(layout, lineIndex, 0, line.Top, paints, first, r);
+                }
+
                 canvas.PushOffset(run.X, line.Top + box.TopIn(line));
                 _ = _inlines![box.Index].Element.Draw(new Size(box.Width, box.Height), canvas, page);
                 canvas.PopOffset();
+                first = r + 1;
             }
         }
+
+        canvas.DrawTextLine(layout, lineIndex, 0, line.Top, paints, first);
     }
 
     public override void Reset()

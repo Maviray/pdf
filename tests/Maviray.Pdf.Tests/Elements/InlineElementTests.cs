@@ -32,6 +32,19 @@ public sealed class InlineElementTests
         Assert.Equal(box.X + 20, line.Runs[^1].X, 6);
     }
 
+    // A line that holds a box draws its text in parts, the element between them, so a reader that follows the content
+    // reads the element in its place; a line without one is drawn whole (the final review, Important 1).
+    [Fact]
+    public void ALineDrawsItsTextAndElementsInReadingOrder()
+    {
+        var (_, calls) = ElementCanvas.Draw(Text("ab", Inline(Block(20, 20)), "cd\nef"), new Size(495, 100));
+
+        var drawn = calls.Where(c => c.Kind is "TextLine" or "Rectangle")
+            .Select(c => c.Kind == "Rectangle" ? "block" : $"{c.LineIndex}:{c.FirstRun}-{c.EndRun}")
+            .ToList();
+        Assert.Equal(new[] { "0:0-1", "block", $"0:2-{int.MaxValue}", $"1:0-{int.MaxValue}" }, drawn);
+    }
+
     [Fact]
     public void AnElementIsMeasuredAtTheTextsWidth()
     {
@@ -251,9 +264,12 @@ public sealed class InlineElementTests
 
     private static PageContext Page(int number) => new(number, number, isRenderPass: true);
 
+    // The one line of calls; a line that holds a box is drawn in parts, so its first part is taken.
     private static (CanvasCall Call, TextLine Line) Line(List<CanvasCall> calls)
     {
-        var call = calls.Single(c => c.Kind == "TextLine");
+        var lines = calls.Where(c => c.Kind == "TextLine").ToList();
+        Assert.All(lines, c => Assert.Equal(0, c.LineIndex));
+        var call = lines[0];
         return (call, call.Layout!.Lines[call.LineIndex]);
     }
 

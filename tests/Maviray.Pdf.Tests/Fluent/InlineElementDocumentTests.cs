@@ -79,20 +79,45 @@ public sealed class InlineElementDocumentTests
         }
     }
 
-    // The inline text is drawn after its line's runs, but at its place in the line, which is where both read it.
-    [Fact]
-    public void TextInAnElementCopiesOutAsItsOwn()
+    // The inline text is drawn between the runs before and after it, so both read it in its place, in each alignment:
+    // a Baseline note's baseline is 4.5 pt above the line's (the final review, Important 1).
+    [Theory]
+    [InlineData(InlineAlignment.Baseline)]
+    [InlineData(InlineAlignment.Middle)]
+    [InlineData(InlineAlignment.Top)]
+    public void TextInAnElementCopiesOutAsItsOwn(InlineAlignment alignment)
     {
-        var path = Save(Sample(text =>
-        {
-            text.Span("see ");
-            text.Inline(InlineAlignment.Middle).Border(1, Color.Black).Text("note");
-            text.Span(" here");
-        }));
+        var path = Save(
+            Sample(text =>
+            {
+                text.Span("see ");
+                text.Inline(alignment).Border(1, Color.Black).Text("note");
+                text.Span(" here");
+            }),
+            $"{nameof(TextInAnElementCopiesOutAsItsOwn)}-{alignment}");
 
         foreach (var copied in new[] { Poppler.ExtractText(path), Pdfium.Text(path, 1) })
         {
             Assert.Equal("see note here", Collapse(copied));
+        }
+    }
+
+    // A note in a wrapped text's second line copies out in its place there.
+    [Fact]
+    public void TextInAnElementCopiesOutInItsLine()
+    {
+        const string Before = "The first line is long enough to wrap, and then the second line holds a";
+        const string After = "in its middle, and the text goes on to its end.";
+        var path = Save(Sample(text =>
+        {
+            text.Span(Before + " ");
+            text.Inline().Border(1, Color.Black).Text("note");
+            text.Span(" " + After);
+        }));
+
+        foreach (var copied in new[] { Poppler.ExtractText(path), Pdfium.Text(path, 1) })
+        {
+            Assert.Equal($"{Before} note {After}", Collapse(copied));
         }
     }
 
