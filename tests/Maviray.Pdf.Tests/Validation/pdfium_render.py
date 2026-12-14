@@ -5,6 +5,7 @@ Usage:
     pdfium_render.py render <pdf> <page> <dpi> <out.ppm>
     pdfium_render.py text <pdf> <page>
     pdfium_render.py labels <pdf>
+    pdfium_render.py objects <pdf> <page>
 
 version prints pypdfium2's version and PDFium's, as they report them, on two lines.
 
@@ -16,6 +17,10 @@ Chrome's viewer copies (P2.23 plan, Task 6).
 
 labels prints each page's label as PDFium reads it from the file's page labels, one per line, in UTF-8: what Chrome's
 viewer shows in its page box (P3.9 plan, ruling 9). A page without a label prints an empty line.
+
+objects prints each image and path object of the page, counted from 1, in content order, one to a line: image or path,
+then its left, bottom, right and top in points from the page's bottom left, as pypdfium2's get_bounds() gives them (P3.16
+plan, ruling 4).
 
 Any failure is printed to stderr, and the script exits with 1.
 """
@@ -60,6 +65,21 @@ def labels(path):
         document.close()
 
 
+def objects(path, page):
+    document = pdfium.PdfDocument(path)
+    try:
+        number = int(page)
+        if not 1 <= number <= len(document):
+            raise ValueError(f'{path} has {len(document)} pages, so there is no page {number}')
+        kinds = {pdfium.raw.FPDF_PAGEOBJ_IMAGE: 'image', pdfium.raw.FPDF_PAGEOBJ_PATH: 'path'}
+        for item in document[number - 1].get_objects():
+            if item.type in kinds:
+                left, bottom, right, top = item.get_bounds()
+                print(f'{kinds[item.type]} {left!r} {bottom!r} {right!r} {top!r}')
+    finally:
+        document.close()
+
+
 def main(arguments):
     if arguments == ['version']:
         version()
@@ -72,6 +92,9 @@ def main(arguments):
         return 0
     if len(arguments) == 2 and arguments[0] == 'labels':
         labels(arguments[1])
+        return 0
+    if len(arguments) == 3 and arguments[0] == 'objects':
+        objects(arguments[1], arguments[2])
         return 0
     print(__doc__, file=sys.stderr)
     return 1

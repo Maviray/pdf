@@ -64,6 +64,23 @@ internal static class Poppler
     }
 
     /// <summary>
+    /// Extracts the text of page <paramref name="page"/> with <c>pdftotext -raw</c>, in content order, so a line that ends
+    /// with a hyphen, U+002D or U+00AD, keeps it and stays apart from the next. pdftotext writes every whitespace character
+    /// as U+0020, and a form feed after the page.
+    /// </summary>
+    public static string ExtractRawText(string path, int page)
+    {
+        var number = page.ToString(CultureInfo.InvariantCulture);
+        var result = ExternalTool.Run("pdftotext", "-raw", "-enc", "UTF-8", "-f", number, "-l", number, path, "-");
+        if (result.ExitCode != 0)
+        {
+            Assert.Fail($"pdftotext -raw exited with {result.ExitCode} for page {page} of {path}:\n{result.StandardError}");
+        }
+
+        return result.StandardOutput;
+    }
+
+    /// <summary>
     /// The words of one page, with their boxes, as <c>pdftotext -bbox</c> reports them. A box spans its line's height,
     /// so two lines set one under the other share an edge.
     /// </summary>

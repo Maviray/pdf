@@ -67,6 +67,31 @@ internal static class Pdfium
         return result.StandardOutput.Split('\n')[..^1];
     }
 
+    /// <summary>
+    /// The image and path objects of page <paramref name="page"/>, counted from 1, of the PDF at <paramref name="path"/>,
+    /// in content order, with their bounds as PDFium reads them. Objects inside a form XObject aren't listed apart. The
+    /// test fails if PDFium can't read the page.
+    /// </summary>
+    public static IReadOnlyList<PdfPageObject> Objects(string path, int page)
+    {
+        var result = ExternalTool.RunFile(Python(), "-I", Script, "objects", path, page.ToString(CultureInfo.InvariantCulture));
+        if (result.ExitCode != 0)
+        {
+            Assert.Fail($"PDFium couldn't read the objects of page {page} of {path} (exit code {result.ExitCode}):\n{result.StandardError}");
+        }
+
+        return result.StandardOutput
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(line => line.Split(' '))
+            .Select(columns => new PdfPageObject(
+                columns[0],
+                double.Parse(columns[1], CultureInfo.InvariantCulture),
+                double.Parse(columns[2], CultureInfo.InvariantCulture),
+                double.Parse(columns[3], CultureInfo.InvariantCulture),
+                double.Parse(columns[4], CultureInfo.InvariantCulture)))
+            .ToList();
+    }
+
     /// <summary>pypdfium2's version and PDFium's, as they report them, or empty when pypdfium2 isn't installed.</summary>
     public static (string Pypdfium2, string Pdfium) Versions()
     {
