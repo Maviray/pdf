@@ -18,6 +18,7 @@ internal sealed class PreparedParagraph
     private const int SoftHyphen = 0x00AD;
     private const int Hyphen = 0x2010;
     private const int HyphenMinus = 0x002D;
+    private const int LineSeparator = 0x2028;
 
     /// <summary>The tolerance that absorbs floating-point noise in widths computed by the layout (T-09).</summary>
     private const double FitTolerance = 1e-6;
@@ -234,36 +235,83 @@ internal sealed class PreparedParagraph
     /// earlier fill, at <paramref name="width"/> points: the lines a fill of the whole would give from there, wrapped at
     /// this width (T-14, amended in P1.11). A paragraph split across pages fills its rest at each page part's width.
     /// The first line's top is 0. A fill from inside a ligature starts at its first letter, so it is drawn whole (KL-02;
-    /// P3.4 plan, ruling 5).
+    /// P3.4 plan, ruling 5). The paragraph's spacing goes above each line that starts a paragraph but the fill's first, so
+    /// it falls only between two of the fill's lines, and in left-aligned and justified text such a line is indented: it
+    /// starts at the indent and is that much shorter (PA-01; P3.14 plan, rulings 3 and 4). A fill from the cursor starts
+    /// a paragraph only where the cluster before it ends one.
     /// </summary>
     /// <param name="width">Positive and finite, or positive infinity.</param>
     /// <param name="from">Where a grapheme cluster starts, from 0 to the text's length.</param>
-    public TextLayout Fill(double width, int from)
+    public TextLayout Fill(double width, int from) => Fill(width, from, int.MaxValue);
+
+    /// <summary>
+    /// Lays out at most <paramref name="limit"/> lines of what is left of the paragraph from <paramref name="from"/>, as
+    /// <see cref="Fill(double, int)"/> does (PA-02; P3.14 plan, ruling 5). When text is left after the last of them, that
+    /// line keeps what fits with an ellipsis, and ends in it. Line breaks and spaces alone aren't text left, so blank lines
+    /// after the limit are dropped without one (P3.14's final review).
+    /// </summary>
+    /// <param name="width">Positive and finite, or positive infinity.</param>
+    /// <param name="from">Where a grapheme cluster starts, from 0 to the text's length.</param>
+    /// <param name="limit">The most lines, 0 or more.</param>
+    public TextLayout Fill(double width, int from, int limit)
     {
         if (!(width > 0))
         {
             throw new ArgumentOutOfRangeException(nameof(width), width, "The width must be positive, or positive infinity.");
         }
 
+        ArgumentOutOfRangeException.ThrowIfNegative(limit);
+
+        var format = Source.Format;
+        var spacing = format?.Spacing ?? 0;
+        var indent = format is { Indent: > 0 } && Source.Alignment is TextAlignment.Left or TextAlignment.Justify ? format.Indent : 0;
         var lines = new List<TextLine>();
         var top = 0.0;
         var widest = 0.0;
-        for (var start = ClusterAt(from); start < ClusterCount;)
+        for (var start = ClusterAt(from); start < ClusterCount && lines.Count < limit;)
         {
-            var (end, lineWidth, cut) = FitLine(start, width + FitTolerance);
-            var line = BuildLine(start, end, lineWidth, width, top, cut);
+            var startsParagraph = (spacing > 0 || indent > 0) && StartsParagraph(start);
+            if (spacing > 0 && lines.Count > 0 && startsParagraph)
+            {
+                top += spacing;
+            }
+
+            // The natural width counts the indent, so a fill at it gives the same lines.
+            var lineIndent = startsParagraph ? indent : 0;
+            var (end, lineWidth, cut) = FitLine(start, width - lineIndent + FitTolerance);
+            var line = lines.Count == limit - 1 && TextLeftFrom(end)
+                ? BuildEllipsisLine(start, end, width, top, lineIndent)
+                : BuildLine(start, end, end, lineWidth, width, top, cut, lineIndent, null);
             lines.Add(line);
             top += line.Height;
-            widest = Math.Max(widest, lineWidth);
+            widest = Math.Max(widest, line.Width + lineIndent);
             start = end;
         }
 
         return new TextLayout(this, widest, top, lines);
     }
 
+    /// <summary>
+    /// Whether text is left from UTF-16 index <paramref name="index"/> on, so that a line a limit ends there ends in an
+    /// ellipsis (PA-02; P3.14's final review).
+    /// </summary>
+    /// <param name="index">Where a grapheme cluster starts, or the text's length.</param>
+    internal bool LeavesText(int index) => TextLeftFrom(ClusterAt(index));
+
+    // PA-02: text left is a cluster other than a line break or a space, so blank lines are dropped without an ellipsis.
+    private bool TextLeftFrom(int cluster) => cluster < _contentEnd[ClusterCount];
+
     /// <summary>Whether the code point ends its line and is never drawn (spec T-06).</summary>
     internal static bool IsBreakCharacter(int codePoint) =>
-        codePoint is 0x000A or 0x000B or 0x000C or 0x000D or 0x0085 or 0x2028 or 0x2029;
+        codePoint is 0x000A or 0x000B or 0x000C or 0x000D or 0x0085 or LineSeparator or 0x2029;
+
+    /// <summary>
+    /// Whether a line that starts at cluster <paramref name="cluster"/> starts a paragraph (PA-01; P3.14 plan, ruling 2):
+    /// at the text's start, or after a break cluster, which ends its line, but U+2028, which keeps its paragraph.
+    /// </summary>
+    private bool StartsParagraph(int cluster) =>
+        cluster == 0
+        || (_clusterKinds[cluster - 1] == ClusterKind.Break && Text[_codePointStarts[_clusterFirst[cluster - 1]]] != LineSeparator);
 
     /// <summary>
     /// The clusters <c>[start, end)</c> of the next line, its width, and whether it is a cut. The line ends after the
@@ -428,12 +476,95 @@ internal sealed class PreparedParagraph
             : throw new ArgumentOutOfRangeException(nameof(index), index, "A fill starts where a grapheme cluster of the text starts.");
     }
 
-    private TextLine BuildLine(int start, int end, double width, double available, double top, bool cut)
+    /// <summary>
+    /// The last line a limit keeps, of clusters <c>[start, end)</c> as filled, when text is left after it (PA-02; P3.14
+    /// plan, ruling 5). The ellipsis is its last drawn cluster's span's, or its first cluster's on a line with none. The
+    /// line keeps, from its end back, the most clusters whose text, without its trailing spaces, fits with the ellipsis,
+    /// never ending inside a ligature, and at least its first cluster with the ligature that starts there. A line with no
+    /// drawn cluster keeps them all. Its height is the line's as filled. Without an ellipsis to draw, the line just ends
+    /// after the clusters it keeps (P3.14's final review).
+    /// </summary>
+    private TextLine BuildEllipsisLine(int start, int end, double available, double top, double indent)
+    {
+        var lastDrawn = _lastDrawnBefore[end];
+        var span = SpanOfCluster(lastDrawn >= start ? lastDrawn : start);
+        var ellipsis = Ellipsis.Find(Source.Spans[span].Style, span);
+        if (lastDrawn < start)
+        {
+            return BuildLine(start, end, end, ellipsis.Width, available, top, false, indent, ellipsis);
+        }
+
+        var least = start + 1;
+        while (least < end && Continues(least))
+        {
+            least++;
+        }
+
+        var limit = available - indent + FitTolerance;
+        for (var kept = end; kept > least; kept--)
+        {
+            if (Continues(kept))
+            {
+                continue;
+            }
+
+            var width = KeptWidth(start, kept, ellipsis);
+            if (width <= limit)
+            {
+                return BuildLine(start, end, kept, width, available, top, false, indent, ellipsis);
+            }
+        }
+
+        return BuildLine(start, end, least, KeptWidth(start, least, ellipsis), available, top, false, indent, ellipsis);
+    }
+
+    /// <summary>
+    /// The width of clusters <c>[start, kept)</c> and the ellipsis after them: without the trailing spaces, their last
+    /// drawn cluster keeping its letter spacing and giving back its kerning, as before a drawn hyphen (KL-02). Before an
+    /// ellipsis that draws nothing, they are as wide as a line of them.
+    /// </summary>
+    private double KeptWidth(int start, int kept, Ellipsis ellipsis)
+    {
+        if (!ellipsis.Draws)
+        {
+            return PlainWidth(start, kept);
+        }
+
+        var contentEnd = Math.Max(start, _contentEnd[kept]);
+        var lastDrawn = _lastDrawnBefore[contentEnd];
+        var width = _prefixWidth[contentEnd] - _prefixWidth[start];
+        return (lastDrawn >= start && ClusterKerning(lastDrawn) != 0 ? width - ClusterKerning(lastDrawn) : width) + ellipsis.Width;
+    }
+
+    /// <summary>
+    /// What line <paramref name="line"/> of a fill holds, for a message about a line too wide for its space: whether it
+    /// keeps text, a cluster other than a line break or a space, and whether it draws a glyph after that text, a hyphen
+    /// or an ellipsis (PA-02; P3.14's final review).
+    /// </summary>
+    internal (bool Text, bool After) Holds(TextLine line)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        var start = ClusterAt(line.Start);
+        var contentEnd = Math.Max(start, _contentEnd[ClusterAt(line.Start + line.Length)]);
+        var drawn = 0;
+        foreach (var run in line.Runs)
+        {
+            drawn += run.Glyphs.Count;
+        }
+
+        return (contentEnd > start, drawn > _glyphStarts[_clusterFirst[contentEnd]] - _glyphStarts[_clusterFirst[start]]);
+    }
+
+    /// <summary>
+    /// A line of clusters <c>[start, end)</c> as filled, keeping <c>[start, kept)</c>: its range, its glyphs and, with an
+    /// <paramref name="ellipsis"/>, the ellipsis after them. Its height comes from all of them.
+    /// </summary>
+    private TextLine BuildLine(int start, int end, int kept, double width, double available, double top, bool cut, double indent, Ellipsis? ellipsis)
     {
         var firstCodePoint = _clusterFirst[start];
         var endCodePoint = _clusterFirst[end];
         var lineStart = _codePointStarts[firstCodePoint];
-        var lineEnd = _codePointStarts[endCodePoint];
+        var lineEnd = _codePointStarts[_clusterFirst[kept]];
 
         // T-08: every span with a code point on the line counts, hanging spaces and the break character included.
         // Every line has one, and either extent may be negative when the leading is.
@@ -449,20 +580,23 @@ internal sealed class PreparedParagraph
             }
         }
 
-        // T-10: the line's offset, then its glyphs in order, hanging spaces and the break character left out.
-        var offset = width > available || double.IsInfinity(available) ? 0
+        // T-10: the line's offset, then its glyphs in order, hanging spaces and the break character left out. An indented
+        // line starts at its indent, even where it overflows (PA-01; P3.14 plan, ruling 4).
+        var offset = indent > 0 ? indent
+            : width > available || double.IsInfinity(available) ? 0
             : Source.Alignment switch
             {
                 TextAlignment.Center => (available - width) / 2,
                 TextAlignment.Right => available - width,
                 _ => 0,
             };
-        // TX-02: a line that ends at an allowed break, and isn't a cut, is spread to the width when it is narrower.
-        var stretch = Source.Alignment == TextAlignment.Justify && !cut && _breakBefore[end] == LineBreakKind.Allowed
-            && !double.IsInfinity(available) && width < available
-            ? available - width
+        // TX-02: a line that ends at an allowed break, and isn't a cut, is spread to the width when it is narrower; an
+        // indented line, to what the indent leaves. A line that ends in an ellipsis isn't (PA-02).
+        var stretch = Source.Alignment == TextAlignment.Justify && !cut && ellipsis is null && _breakBefore[end] == LineBreakKind.Allowed
+            && !double.IsInfinity(available) && width < available - indent
+            ? available - indent - width
             : 0;
-        var (runs, decorations, links, backgrounds) = Place(start, end, offset, above, above + below, cut, stretch);
+        var (runs, decorations, links, backgrounds) = Place(start, kept, offset, above, above + below, cut, stretch, ellipsis);
         return new TextLine(lineStart, lineEnd - lineStart, width, offset, top, above + below, above, runs, decorations, links, stretch, backgrounds);
     }
 
@@ -474,15 +608,19 @@ internal sealed class PreparedParagraph
     /// start to the end of the last one's advance. A linked span's area is measured the same way (LK-02; P3.6 plan,
     /// ruling 7), and the list is made only for a line with one, as a span's background is, cut to the line's
     /// <paramref name="height"/> (SP-02). A justified line's <paramref name="stretch"/> is shared equally by its
-    /// stretchable spaces between its first and last word, after their glyphs (TX-02; P2.19 plan, rulings 3, 4).
+    /// stretchable spaces between its first and last word, after their glyphs (TX-02; P2.19 plan, rulings 3, 4). An
+    /// <paramref name="ellipsis"/> is drawn where a hyphen would be, after the last drawn cluster, which keeps its letter
+    /// spacing and gives back its kerning, and is decorated as its span (PA-02; P3.14 plan, ruling 5). An ellipsis that
+    /// draws nothing ends the line after its last drawn cluster, with no hyphen (P3.14's final review).
     /// </summary>
     private (List<GlyphRun> Runs, List<TextDecoration> Decorations, List<LinkArea>? Links, List<TextBackground>? Backgrounds) Place(
-        int start, int end, double offset, double baseline, double height, bool cut, double stretch)
+        int start, int end, double offset, double baseline, double height, bool cut, double stretch, Ellipsis? ellipsis)
     {
         var contentEnd = Math.Max(start, _contentEnd[end]);
-        var hyphen = !cut && EndsAtHyphen(start, end) ? _spanHyphens[SpanOfCluster(end - 1)] : null;
-        var lastDrawn = hyphen is null ? _lastDrawnBefore[contentEnd] : -1;
-        var beforeHyphen = hyphen is null ? -1 : _lastDrawnBefore[end];
+        var drawsEllipsis = ellipsis is { Draws: true };
+        var hyphen = !cut && ellipsis is null && EndsAtHyphen(start, end) ? _spanHyphens[SpanOfCluster(end - 1)] : null;
+        var lastDrawn = hyphen is null && !drawsEllipsis ? _lastDrawnBefore[contentEnd] : -1;
+        var beforeHyphen = hyphen is not null ? _lastDrawnBefore[end] : drawsEllipsis ? _lastDrawnBefore[contentEnd] : -1;
         var (firstWord, lastWord, share) = Shares(start, contentEnd, stretch);
 
         var runs = new List<GlyphRun>();
@@ -546,6 +684,19 @@ internal sealed class PreparedParagraph
             var span = SpanOfCluster(end - 1);
             AddGlyph(span, _spanHyphenFonts[span], new PositionedGlyph(drawn.GlyphId, drawn.CodePoint, x, 0));
             Decorate(span, x, x + drawn.Advance, true);
+        }
+        else if (ellipsis is { Draws: true })
+        {
+            var from = x;
+            var dots = ellipsis.Glyphs;
+            for (var i = 0; i < dots.Count; i++)
+            {
+                var extra = i < dots.Count - 1 ? ellipsis.Spacing : 0;
+                AddGlyph(ellipsis.Span, ellipsis.Font, new PositionedGlyph(dots[i].GlyphId, dots[i].CodePoint, x, extra));
+                x += dots[i].Advance + extra;
+            }
+
+            Decorate(ellipsis.Span, from, x, true);
         }
 
         if (glyphs.Count > 0)
@@ -1110,7 +1261,8 @@ internal sealed class PreparedParagraph
         return true;
     }
 
-    private static PreparedGlyph Glyph(TrueTypeFont font, double size, ushort glyph, int codePoint) =>
+    /// <summary>A glyph of <paramref name="font"/> at <paramref name="size"/>, copying out as <paramref name="codePoint"/>.</summary>
+    internal static PreparedGlyph Glyph(TrueTypeFont font, double size, ushort glyph, int codePoint) =>
         new(glyph, codePoint, font.GetAdvanceWidth(glyph) * size / font.UnitsPerEm);
 
     /// <summary>The arrays preparation builds, gathered while they are filled in.</summary>

@@ -11,16 +11,21 @@ namespace Maviray.Pdf.Fluent.Nodes;
 /// </summary>
 internal sealed class TextNode : Node
 {
+    private static readonly ParagraphFormat Unset = new();
+
     private readonly List<TextSpanBuilder> _spans = [];
     private bool _built;
 
     public TextAlignment Alignment { get; set; } = TextAlignment.Left;
 
-    /// <summary>The fewest lines left at the foot of a page when the paragraph splits there (TX-03).</summary>
+    /// <summary>The fewest lines left at the foot of a page when the text splits there (TX-03).</summary>
     public int Orphans { get; set; } = 2;
 
     /// <summary>The fewest lines carried to the head of the next page (TX-03).</summary>
     public int Widows { get; set; } = 2;
+
+    /// <summary>How its paragraphs are set (PA-01, PA-02): each value at its default until the builder sets it.</summary>
+    public ParagraphFormat Format { get; set; } = Unset;
 
     public TextSpanBuilder Add(TextRunKind kind, string text)
     {
@@ -49,6 +54,9 @@ internal sealed class TextNode : Node
         }
 
         var runs = _spans.Select(span => new TextRun(span.Kind, span.Text, span.Style, span.Target)).ToList();
-        return new TextElement(runs, new TextStyle(), context.Inherited, Alignment, context.Fonts, Orphans, Widows, context.Hyphenation, context.Language);
+        // P3.14 plan, ruling 1: a text that sets nothing, or sets each value to its default, has no format, so it fills as
+        // before (RG-01).
+        var format = Format == Unset ? null : Format;
+        return new TextElement(runs, new TextStyle(), context.Inherited, Alignment, context.Fonts, Orphans, Widows, context.Hyphenation, context.Language, format);
     }
 }

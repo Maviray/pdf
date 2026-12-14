@@ -2,7 +2,8 @@ namespace Maviray.Pdf.Text;
 
 /// <summary>
 /// One line of a filled paragraph (spec T-14). Its range runs to the next line's start, so it holds its hanging
-/// spaces and its break character. Positions are in points from the paragraph's left edge and top, y growing downward.
+/// spaces and its break character; a line that ends in an ellipsis ends after the clusters it keeps (PA-02). Positions
+/// are in points from the paragraph's left edge and top, y growing downward.
 /// </summary>
 internal sealed class TextLine(
     int start,

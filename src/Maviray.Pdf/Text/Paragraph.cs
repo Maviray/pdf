@@ -1,9 +1,12 @@
 namespace Maviray.Pdf.Text;
 
-/// <summary>A list of spans and an alignment (spec T-14). It keeps its own copy of the spans, so it is immutable.</summary>
+/// <summary>
+/// A list of spans, an alignment and how its paragraphs are set (spec T-14, PA-01). It keeps its own copy of the spans,
+/// so it is immutable.
+/// </summary>
 internal sealed class Paragraph
 {
-    public Paragraph(IEnumerable<TextSpan> spans, TextAlignment alignment = TextAlignment.Left)
+    public Paragraph(IEnumerable<TextSpan> spans, TextAlignment alignment = TextAlignment.Left, ParagraphFormat? format = null)
     {
         ArgumentNullException.ThrowIfNull(spans);
         if (!Enum.IsDefined(alignment))
@@ -22,9 +25,13 @@ internal sealed class Paragraph
 
         Spans = copy;
         Alignment = alignment;
+        Format = format;
     }
 
     public IReadOnlyList<TextSpan> Spans { get; }
 
     public TextAlignment Alignment { get; }
+
+    /// <summary>The spacing, indent and line limit of its paragraphs, or null when it sets none (P3.14 plan, ruling 1).</summary>
+    public ParagraphFormat? Format { get; }
 }

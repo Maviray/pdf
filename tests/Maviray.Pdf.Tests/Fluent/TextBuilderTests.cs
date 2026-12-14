@@ -212,9 +212,146 @@ public sealed class TextBuilderTests
             {
                 var error = Assert.Throws<ArgumentOutOfRangeException>(call);
                 Assert.Equal("lines", error.ParamName);
-                Assert.StartsWith("A paragraph keeps at least one line on each side of a page break.", error.Message, StringComparison.Ordinal);
+                Assert.StartsWith("A text keeps at least one line on each side of a page break.", error.Message, StringComparison.Ordinal);
             }
         });
+
+    // PA-01: 1 cm is 72 / 2.54 pt, added between the two paragraphs' lines.
+    [Fact]
+    public void ParagraphSpacingTakesAUnit() =>
+        Assert.Equal(72 / 2.54, Gap(text => text.ParagraphSpacing(1, Unit.Centimetre)) - Gap(_ => { }), 1e-9);
+
+    [Theory]
+    [InlineData(-1.0)]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    public void ParagraphSpacingRefusesANegativeOrEndlessLength(double spacing) =>
+        new ContainerSlot().Text(text =>
+        {
+            var error = Assert.Throws<ArgumentOutOfRangeException>(() => text.ParagraphSpacing(spacing));
+            Assert.Equal("spacing", error.ParamName);
+            Assert.StartsWith("A length must be zero or more, and finite.", error.Message, StringComparison.Ordinal);
+        });
+
+    [Fact]
+    public void ParagraphSpacingReturnsTheBuilder() =>
+        new ContainerSlot().Text(text => Assert.Same(text, text.ParagraphSpacing(6)));
+
+    [Fact]
+    public void ParagraphSpacingAfterBuildingThrows()
+    {
+        var root = new ContainerSlot();
+        TextBuilder? builder = null;
+        root.Text(text => builder = text);
+        Build(root);
+
+        Assert.Throws<InvalidOperationException>(() => builder!.ParagraphSpacing(6));
+    }
+
+    // PA-01: 1 cm is 72 / 2.54 pt.
+    [Fact]
+    public void FirstLineIndentTakesAUnit() =>
+        Assert.Equal(72 / 2.54, FirstGlyph(text => text.FirstLineIndent(1, Unit.Centimetre)) - FirstGlyph(_ => { }), 1e-9);
+
+    [Theory]
+    [InlineData(-1.0)]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    public void FirstLineIndentRefusesANegativeOrEndlessLength(double indent) =>
+        new ContainerSlot().Text(text =>
+        {
+            var error = Assert.Throws<ArgumentOutOfRangeException>(() => text.FirstLineIndent(indent));
+            Assert.Equal("indent", error.ParamName);
+            Assert.StartsWith("A length must be zero or more, and finite.", error.Message, StringComparison.Ordinal);
+        });
+
+    [Fact]
+    public void FirstLineIndentReturnsTheBuilder() =>
+        new ContainerSlot().Text(text => Assert.Same(text, text.FirstLineIndent(12)));
+
+    [Fact]
+    public void FirstLineIndentAfterBuildingThrows()
+    {
+        var root = new ContainerSlot();
+        TextBuilder? builder = null;
+        root.Text(text => builder = text);
+        Build(root);
+
+        Assert.Throws<InvalidOperationException>(() => builder!.FirstLineIndent(12));
+    }
+
+    /// <summary>Where the first glyph of <c>a</c> is drawn, from the page's left edge.</summary>
+    private static double FirstGlyph(Action<TextBuilder> format)
+    {
+        var call = DrawText(format, "a")[0];
+        return call.X + call.Layout!.Lines[call.LineIndex].Runs[0].Glyphs[0].X;
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void MaxLinesRefusesFewerThanOne(int lines) =>
+        new ContainerSlot().Text(text =>
+        {
+            var error = Assert.Throws<ArgumentOutOfRangeException>(() => text.MaxLines(lines));
+            Assert.Equal("lines", error.ParamName);
+            Assert.StartsWith("A text keeps at least one line.", error.Message, StringComparison.Ordinal);
+        });
+
+    [Fact]
+    public void MaxLinesReturnsTheBuilder() =>
+        new ContainerSlot().Text(text => Assert.Same(text, text.MaxLines(3)));
+
+    [Fact]
+    public void MaxLinesAfterBuildingThrows()
+    {
+        var root = new ContainerSlot();
+        TextBuilder? builder = null;
+        root.Text(text => builder = text);
+        Build(root);
+
+        Assert.Throws<InvalidOperationException>(() => builder!.MaxLines(3));
+    }
+
+    // Review Focus 2 and LK-03: the dropped span is never drawn, so no section is looked up for it.
+    [Fact]
+    public void ADroppedPageNumberOfIsntLookedUp()
+    {
+        Assert.NotEmpty(PageNumberOfMissing(text => text.MaxLines(1)).ToBytes());
+        Assert.Throws<LayoutException>(() => PageNumberOfMissing(_ => { }).ToBytes());
+    }
+
+    /// <summary>A document of one text, <c>A</c>, line feed, <c>B </c>, and the page of a section no one has.</summary>
+    private static Document PageNumberOfMissing(Action<TextBuilder> format) => Document.Create(document =>
+    {
+        document.Settings(settings => settings.Fonts(Fonts));
+        document.Page(page => page.Content().Text(text =>
+        {
+            format(text);
+            text.Span("A\nB ");
+            text.PageNumberOf("missing");
+        }));
+    });
+
+    /// <summary>How far below the first line of <c>a</c>, line feed, <c>b</c> its second line is drawn.</summary>
+    private static double Gap(Action<TextBuilder> format)
+    {
+        var calls = DrawText(format, "a\nb");
+        return calls[1].Y - calls[0].Y;
+    }
+
+    /// <summary>The lines a text of <paramref name="text"/>, set by <paramref name="format"/>, draws.</summary>
+    private static List<CanvasCall> DrawText(Action<TextBuilder> format, string text)
+    {
+        var root = new ContainerSlot();
+        root.Text(builder =>
+        {
+            format(builder);
+            builder.Span(text);
+        });
+
+        return ElementCanvas.Draw(Build(root), Space).Calls;
+    }
 
     private static Element Build(ContainerSlot root) => root.Build(new BuildContext(new TextStyle(), Fonts));
 

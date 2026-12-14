@@ -312,6 +312,25 @@ public sealed class KerningTests
         Assert.Equal(["a", "W\u0131a", "aaaaa", "aa"], layout.Lines.Select(line => layout.Source.Text.Substring(line.Start, line.Length)));
     }
 
+    // PA-02, Review Focus 5: a kerns with W by -1 pt, and before the ellipsis it gives that back. In "aWa bb" at 20 pt
+    // only the first a is kept, the least a line keeps, so the full stops start at 5 pt; in "aaWa bb" at 25 pt the search
+    // keeps "aa", which with the ellipsis is 25 pt, so they start at 10 pt (P3.14's final review).
+    [Theory]
+    [InlineData("aWa bb", 20, 1, 5)]
+    [InlineData("aaWa bb", 25, 2, 10)]
+    public void TheLastClusterBeforeAnEllipsisGivesBackItsKerning(string text, double width, int kept, double stops)
+    {
+        var paragraph = PreparedParagraph.Prepare(new Paragraph([new TextSpan(text, LayoutTestFont.Style(font: Kerned, kerning: true))]));
+
+        var line = Assert.Single(paragraph.Fill(width, 0, 1).Lines);
+
+        var glyphs = Glyphs(line);
+        int[] expected = [.. Enumerable.Repeat((int)'a', kept), '.', '.', '.'];
+        Assert.Equal(expected, glyphs.Select(glyph => glyph.CodePoint));
+        Assert.Equal(stops, glyphs[kept].X, 9);
+        Assert.Equal(width, line.Width, 9);
+    }
+
     // a then W, prepared by hand as preparation would, in a span that kerns in font.
     private static (TextSpan[] Spans, int[] CodePointSpans, int[] CodePointFonts, int[] GlyphStarts, PreparedGlyph[] Glyphs) TwoLetters(TrueTypeFont font) =>
         ([new TextSpan("aW", LayoutTestFont.Style(font: font, kerning: true))], [0, 0, 0], [0, 0, 0], [0, 1, 2], [new(Letter, 'a', 5), new(W, 'W', 9)]);
