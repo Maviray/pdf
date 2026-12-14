@@ -6,7 +6,7 @@ Release 0.10.0 is the fourth part of phase P3 of the [design document](../../des
 
 | Work item | Scope | Status |
 | --- | --- | --- |
-| P3 transformations and layouts spec | Design of 0.10.0 and its seven work items | In review, 2026-12-14. Design: [P3 Transformations and layouts](specs/2026-12-14-p3-transformations-layouts-design.md) |
+| P3 transformations and layouts spec | Design of 0.10.0 and its seven work items | In review, 2026-12-14, in [#174](https://github.com/Maviray/pdf/pull/174), whose CI run [49416042944](https://github.com/Maviray/pdf/actions/runs/49416042944) passed. Design: [P3 Transformations and layouts](specs/2026-12-14-p3-transformations-layouts-design.md) |
 
 ## Layout
 
