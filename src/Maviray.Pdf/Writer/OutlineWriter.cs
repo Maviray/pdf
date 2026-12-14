@@ -24,6 +24,10 @@ internal static class OutlineWriter
         var root = file.Reserve();
         var items = headings.Select(_ => file.Reserve()).ToArray();
         var parents = new int[headings.Count];
+
+        // Each item's place among its siblings, noted as it is added, so the links take time in proportion to the headings
+        // (spec MN-02).
+        var position = new int[headings.Count];
         var children = headings.Select(_ => new List<int>()).ToArray();
         var top = new List<int>();
         var open = new Stack<int>();
@@ -35,7 +39,9 @@ internal static class OutlineWriter
             }
 
             parents[i] = open.Count > 0 ? open.Peek() : -1;
-            (parents[i] < 0 ? top : children[parents[i]]).Add(i);
+            var siblings = parents[i] < 0 ? top : children[parents[i]];
+            position[i] = siblings.Count;
+            siblings.Add(i);
             open.Push(i);
         }
 
@@ -52,7 +58,7 @@ internal static class OutlineWriter
         for (var i = 0; i < headings.Count; i++)
         {
             var siblings = parents[i] < 0 ? top : children[parents[i]];
-            var at = siblings.IndexOf(i);
+            var at = position[i];
             var item = new PdfDictionary()
                 .Set(new PdfName("Title"), PdfString.FromText(headings[i].Title))
                 .Set(PdfName.Parent, parents[i] < 0 ? root : items[parents[i]]);
