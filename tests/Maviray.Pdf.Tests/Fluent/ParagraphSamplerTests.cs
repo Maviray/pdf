@@ -232,7 +232,7 @@ public sealed class ParagraphSamplerTests
                 // Whole, the word wouldn't have fit: the line's words, the next line's first in place of the hyphen.
                 var whole = NaturalWidth(lines[i]) - (Hyphen * FontSize) + Width(next);
                 Assert.True(
-                    whole > SpecimenWidth - Tolerance,
+                    whole > SpecimenWidth,
                     string.Create(CultureInfo.InvariantCulture, $"{word} would have fit whole on its line, at {whole} pt."));
 
                 // The author's soft hyphen decides where the patterns would allow a later point that fits (HY-01).
