@@ -315,6 +315,10 @@ public sealed class ParagraphSamplerTests
         var logo = Assert.Single(images, item => Math.Abs(item.Right - item.Left - LogoWidth) < 0.01);
         AssertNear(Up(Baseline(Word("top"))) + (LineTop * FontSize), logo.Top, "the logo's top");
 
+        // The framed box reaches further below its baseline than the text does, so it sets its line's depth, and the next
+        // line, the logo's, starts at the box's bottom (IE-01).
+        AssertNear(box.Bottom, logo.Top, "the top of the line after the framed box's");
+
         // The logo reaches below its line's own depth, (1.25 - 1.013) em, so the line deepens to hold it, and the next
         // line's top is the logo's bottom (IE-01).
         Assert.True(
