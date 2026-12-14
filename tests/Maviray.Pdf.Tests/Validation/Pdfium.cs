@@ -69,8 +69,8 @@ internal static class Pdfium
 
     /// <summary>
     /// The image and path objects of page <paramref name="page"/>, counted from 1, of the PDF at <paramref name="path"/>,
-    /// in content order, with their bounds as PDFium reads them. Objects inside a form XObject aren't listed apart. The
-    /// test fails if PDFium can't read the page.
+    /// in content order, with their bounds as PDFium reads them. Those inside a form XObject are listed too, after the
+    /// form, as pypdfium2 finds them. The test fails if PDFium can't read the page.
     /// </summary>
     public static IReadOnlyList<PdfPageObject> Objects(string path, int page)
     {

@@ -18,9 +18,9 @@ Chrome's viewer copies (P2.23 plan, Task 6).
 labels prints each page's label as PDFium reads it from the file's page labels, one per line, in UTF-8: what Chrome's
 viewer shows in its page box (P3.9 plan, ruling 9). A page without a label prints an empty line.
 
-objects prints each image and path object of the page, counted from 1, in content order, one to a line: image or path,
-then its left, bottom, right and top in points from the page's bottom left, as pypdfium2's get_bounds() gives them (P3.16
-plan, ruling 4).
+objects prints each image and path object of the page, counted from 1, in content order, those inside a form XObject
+too, one to a line: image or path, then its left, bottom, right and top in points from the page's bottom left, as
+pypdfium2's get_objects() and get_bounds() give them (P3.16 plan, ruling 4).
 
 Any failure is printed to stderr, and the script exits with 1.
 """
