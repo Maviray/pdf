@@ -26,6 +26,9 @@ public sealed class ParagraphSamplerTests
     private const double SpecimenWidth = 220;
     private const double Tolerance = 0.5;
 
+    // The logo, 3 to 1, is 20 pt high: taller than its line, 13.75, so the line deepens below its baseline to hold it.
+    private const double LogoWidth = 60;
+
     // Noto Sans, in ems: the descent, the hyphen's and the space's advances, a and n's together, and the x-height. A line
     // of 11 pt at a line height of 1.25 has its top 1.013 em above its baseline: the ascent, 1.069, less half of the
     // ascent and descent's excess over the line height, (1.362 - 1.25) / 2 (FontLineMetrics.Extent).
@@ -295,8 +298,15 @@ public sealed class ParagraphSamplerTests
         var box = Frame(Word(Box));
         AssertNear(Up(Baseline(Word("box"))) + (XHeight * FontSize / 2), (box.Bottom + box.Top) / 2, "the framed box's middle");
 
-        var logo = Assert.Single(images, item => Math.Abs(item.Right - item.Left - 40) < 0.01);
+        var logo = Assert.Single(images, item => Math.Abs(item.Right - item.Left - LogoWidth) < 0.01);
         AssertNear(Up(Baseline(Word("top"))) + (LineTop * FontSize), logo.Top, "the logo's top");
+
+        // The logo reaches below its line's own depth, (1.25 - 1.013) em, so the line deepens to hold it, and the next
+        // line's top is the logo's bottom (IE-01).
+        Assert.True(
+            logo.Bottom < Up(Baseline(Word("top"))) - ((1.25 - LineTop) * FontSize) - Tolerance,
+            string.Create(CultureInfo.InvariantCulture, $"The logo's bottom, at {logo.Bottom}, doesn't reach below its line."));
+        AssertNear(logo.Bottom, Up(Baseline(Word("grows"))) + (LineTop * FontSize), "the top of the line after the logo's");
 
         var numberWord = Word(Number);
         var number = Frame(numberWord);
@@ -431,7 +441,7 @@ public sealed class ParagraphSamplerTests
                     text.Span(BoxBefore);
                     text.Inline(InlineAlignment.Middle).Border(0.75, Red).Padding(2).Text(Box).FontSize(8);
                     text.Span(LogoBefore);
-                    text.Inline(InlineAlignment.Top).Width(40).Image(InvoiceLogo.Png());
+                    text.Inline(InlineAlignment.Top).Width(LogoWidth).Image(InvoiceLogo.Png());
                     text.Span(LogoAfter);
                 });
                 column.Item().DefaultTextStyle(style => style.Hyphenate(false)).Text(text =>
