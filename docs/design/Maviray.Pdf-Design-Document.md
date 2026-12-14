@@ -1,6 +1,6 @@
 # Maviray.Pdf — Fully Managed .NET PDF Generation Library
 
-**Design Document · Draft v0.16** · Dec 8, 2026 · Yan Doldonov
+**Design Document · Draft v0.17** · Dec 14, 2026 · Yan Doldonov
 
 ## Summary
 
@@ -15,7 +15,7 @@ Why fully managed:
 
 The trade-off is that we own the hard parts that Skia and HarfBuzz would otherwise provide: font subsetting, text shaping and line breaking. Scope control is therefore the main risk, and the roadmap is built around it.
 
-This is draft v0.16. Draft v0.2 recorded four decisions: the name Maviray.Pdf, a revenue-gated licence, a public source repository, and net10.0 as the only target framework. Draft v0.3 settled the questions that were still open:
+This is draft v0.17. Draft v0.2 recorded four decisions: the name Maviray.Pdf, a revenue-gated licence, a public source repository, and net10.0 as the only target framework. Draft v0.3 settled the questions that were still open:
 
 - the one document that defines v1;
 - API naming, the default unit and a default font;
@@ -47,6 +47,8 @@ Draft v0.14 records P3's performance targets, proposed from release 0.7.0's [ben
 Draft v0.15 takes in the [P3 links, bookmarks, contents and page numbering spec](../releases/0.8.0/specs/2026-12-07-p3-navigation-design.md). Release 0.8.0 marks named places with `Section`, and makes any container or span a link to one of them or to a web address. A heading, marked once with `Heading`, makes a nested bookmark and an entry in a ready-made contents page, with dot leaders and page numbers that the layout passes settle. A page set can restart the page numbers, in Roman numerals or letters, and the file's page labels agree. A document that uses none of it doesn't change.
 
 Draft v0.16 takes in the [P3 hyphenation, paragraphs and spans spec](../releases/0.9.0/specs/2026-12-08-p3-hyphenation-paragraphs-spans-design.md). Release 0.9.0 hyphenates text in German, English, Russian and Turkish, from patterns in a package of their own, and splits a word only when it doesn't fit. One text can have spaced and indented paragraphs, a limit on its lines that ends in an ellipsis, and elements set in its lines as words. A span can be superscript or subscript, have a background, and be underlined or struck through in five styles and its own colour. A document that uses none of it doesn't change.
+
+Draft v0.17 takes in the [P3 transformations and layouts spec](../releases/0.10.0/specs/2026-12-14-p3-transformations-layouts-design.md). Release 0.10.0 rotates content by any angle as it is drawn, and turns, scales, flips, moves, shrinks it to fit, or holds it to an aspect ratio, with its links and bookmarks following. `CornerRadius` rounds borders and backgrounds and clips what they hold, and `Shadow` casts a blurred shadow through a greyscale mask. A page set gains a background and a foreground over the whole page, and pages as tall as their content. Content flows through columns, which fill in turn, and items wrap from line to line. A document that uses none of it doesn't change.
 
 It is the input for the functional specification and, later, the implementation plan. Open questions records every answer, and the questions deferred to the phase that needs them.
 
@@ -236,6 +238,7 @@ Document.Create(doc =>
 - **Components.** `IComponent.Compose(IContainer)` packages reusable blocks such as an address box or a totals table. `IPageComponent.Compose(IContainer, PageInfo)` is composed again for every page it stands on, from what `PageInfo` gives: the page's number and the page count, within the page's numbering, whether it is the first or last page of its set, and the tallies that `Tally(key, amount)` adds up per page.
 - **Navigation.** `Section(name)` marks a named place, and `Link(name)` and `Hyperlink(url)` make a container or a span a link to it or to a web address. `Heading(title, level)` makes a bookmark and an entry for `TableOfContents()`. `PageNumberOf(name)` shows a section's page number, and `PageNumbers(format, start)` restarts a page set's numbering (P3 navigation spec, NV-01).
 - **Typography.** `Language(tag)` names a span's language, and the patterns registered for it hyphenate the span unless `Hyphenate(false)` says otherwise. `ParagraphSpacing`, `FirstLineIndent`, `MaxLines` and `Inline(alignment)` shape one text, and `Superscript`, `Subscript`, `BackgroundColor` and the styled `Underline` and `Strikethrough` shape a span (P3 hyphenation spec, NA-01).
+- **Layout.** `Rotate`, `Translate` and the flips change how an element is drawn, and `TurnLeft`, `TurnRight`, `Scale`, `ShrinkToFit` and `AspectRatio` also how it is laid out. `CornerRadius` and `Shadow` decorate a box. A page's `Background()` and `Foreground()` cover the whole page, and `AutoHeight()` makes each page as tall as its content. `Columns(count, gap)` flows content through columns, and `Wrap` places items as words (P3 transformations and layouts spec, NA-01).
 - **Units.** Points (1/72 inch) are the default in the public API and the only unit inside the library. Every size parameter also has an overload that takes a `Unit`: millimetres, centimetres or inches.
 - **Colours.** A `Color` struct for RGB with hex parsing; CMYK is added in P4.
 - **Settings.** Document-level options: PDF version, conformance level, compression level, deterministic mode, layout diagnostics.
@@ -298,7 +301,7 @@ flowchart LR
 
 A page that ends with a partial fit loops back for the next page. Content that cannot fit even on an empty page, or a draw that consumes nothing, stops the pass with a `LayoutException`.
 
-**Page structure.** The page element measures the header and footer first. Both must fit fully on every page, and both are reset after each page so they repeat. The content slot gets the height that remains. The footer is drawn against the bottom margin.
+**Page structure.** The page element measures the header and footer first. Both must fit fully on every page, and both are reset after each page so they repeat. The content slot gets the height that remains. The footer is drawn against the bottom margin. From P3, a page's background and foreground layers cover the whole page, margins included, and are drawn under and over the rest. With `AutoHeight()`, the page size's height is a maximum, and each page is as tall as its margins, header, content and footer need (P3 transformations and layouts spec, PG-01 and PG-02).
 
 **Element catalog**
 
@@ -322,6 +325,12 @@ A page that ends with a partial fit loops back for the next page. Content that c
 | Section, Heading | A named place for links and page numbers; a heading's title and level for bookmarks and contents | Follows the child | P3 |
 | Link, Hyperlink | A clickable area over the child, to a section or a web address | Follows the child | P3 |
 | TableOfContents | The headings, with dot leaders and page numbers, each a link | Splits between entries | P3 |
+| Rotate, Translate, FlipHorizontal, FlipVertical | Draw the child turned, moved or mirrored, in its own place | Follows the child | P3 |
+| TurnLeft, TurnRight, ShrinkToFit | Lay the child out turned a quarter, or scaled down to fit whole | Never splits; moves to the next page | P3 |
+| Scale, AspectRatio | Lay the child out scaled, or in a box of a fixed ratio | Follows the child | P3 |
+| CornerRadius, Shadow | Round the borders and backgrounds inside, and clip the content; cast a blurred shadow that takes no space | Drawn on every page part | P3 |
+| Columns | Flows its child through columns, each filled in turn | Continues in the first column of the next page | P3 |
+| Wrap | Places items left to right, wrapping from line to line, as words | Splits between lines | P3 |
 
 **Key algorithms**
 
@@ -429,7 +438,7 @@ Images are passed through in their original encoding wherever PDF allows it. Dec
 
 **Image options.** Fit modes are `Width`, `Contain` and `Stretch` (P2 images spec, IM-03). An image without a resolution of its own is drawn at 96 pixels to the inch. A PNG whose decoded samples and soft mask take more than 256 MiB is refused. An optional target DPI for downsampling large photos needs a managed JPEG encoder, so it comes in P4 (FR-34).
 
-**Vector drawing (P2).** The canvas API covers lines, rectangles, rounded rectangles, ellipses and arcs (converted to Bezier curves), and arbitrary paths. It also supports fill and stroke, dashes, caps and joins, opacity through ExtGState, and clipping. Users get it through a `Canvas` element with a fixed size, which records shapes through `CanvasBuilder`, `PathBuilder` and `CanvasShape`, and clips them to its box. Opacity belongs to each fill and stroke; a page that uses it gets a transparency group in RGB (VG-01 to VG-04). Gradients (axial and radial shadings) come later.
+**Vector drawing (P2).** The canvas API covers lines, rectangles, rounded rectangles, ellipses and arcs (converted to Bezier curves), and arbitrary paths. It also supports fill and stroke, dashes, caps and joins, opacity through ExtGState, and clipping. Users get it through a `Canvas` element with a fixed size, which records shapes through `CanvasBuilder`, `PathBuilder` and `CanvasShape`, and clips them to its box. Opacity belongs to each fill and stroke; a page that uses it gets a transparency group in RGB (VG-01 to VG-04). Gradients (axial and radial shadings) come later. From P3, a `Shadow` with a blur is drawn through a greyscale mask image, blurred with integers only so its bytes are the same on every platform, and shadows with the same pixels share one mask (P3 transformations and layouts spec, DC-02).
 
 **SVG (P5).** A subset renderer is planned: paths, basic shapes, transforms, groups, fill and stroke. Text in SVG is out of scope at first.
 
