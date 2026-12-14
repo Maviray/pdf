@@ -238,6 +238,9 @@ public sealed class ParagraphSamplerTests
                 // The author's soft hyphen decides where the patterns would allow a later point that fits (HY-01).
                 if (before == "Rechnungs")
                 {
+                    Assert.True(
+                        reference.Points(word, culture).Contains(before.Length + 2),
+                        $"Rechnungsan isn't a point of {specimen.File}, so the soft hyphen decides nothing there.");
                     var later = NaturalWidth(lines[i]) + (An * FontSize);
                     Assert.True(
                         later <= SpecimenWidth,
