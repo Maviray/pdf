@@ -37,7 +37,7 @@ This checklist is never ticked. For each run, copy the report template at the en
    - The canvas sampler: `CanvasSamplerTests/TheCanvasSamplerPassesItsChecks.pdf`.
    - The shaping sampler: `ShapingSamplerTests/TheShapingSamplerPassesItsChecks.pdf`. Its first page's words, one to a line, `TheShapingSamplerPassesItsChecks.txt`, are beside it.
    - The navigation sampler: `NavigationSamplerTests/TheNavigationSamplerPassesItsChecks.pdf`.
-   - The paragraph sampler: `ParagraphSamplerTests/TheParagraphSamplerPassesItsChecks.pdf`. Its 25 hyphenated words, whole, one to a line, `TheParagraphSamplerPassesItsChecks.txt`, are beside it.
+   - The paragraph sampler: `ParagraphSamplerTests/TheParagraphSamplerPassesItsChecks.pdf`. Its 25 hyphenated words, each after the word before it and split at `|` where its line ends, one to a line, `TheParagraphSamplerPassesItsChecks.txt`, are beside it.
 4. Note each PDF's SHA-256 for the report: `Get-FileHash <path> -Algorithm SHA256` in PowerShell. The writer's output is deterministic, so a later commit that produces the same hash is covered by the same verdicts.
 
 The other files in the artifact belong to other tests. Some are broken on purpose, to prove that the validators catch errors, so don't use them for this check.
@@ -431,19 +431,26 @@ Four A5 pages in portrait, white, in Noto Sans at 11 pt, inside a margin of 36 p
    - **Overlapping links.** On page 1, click `These words link to the web`, inside the pale blue box. Record which link the viewer follows: the web address `https://example.com/inner`, or the box's link to the introduction. Either passes.
    - **What passes:** the bookmarks, the links and, where the viewer shows them, the page labels go where they should. Four things are recorded only: whether the bookmarks panel opened by itself, whether the page box shows labels, whether the named destination works, and which of the overlapping links the viewer follows.
 7. **The paragraph sampler only: hyphenated words, line styles and inline elements.**
-   - **Hyphenated words.** Select all the file's text, copy it, then run this in PowerShell, with the path of `TheParagraphSamplerPassesItsChecks.txt` in its first line:
+   - **Hyphenated words.** Select the text of pages 1 and 2, copy it, then run this in PowerShell, with the path of `TheParagraphSamplerPassesItsChecks.txt` in its first line:
 
      ```powershell
-     $words = Get-Content -Encoding UTF8 '<path>\TheParagraphSamplerPassesItsChecks.txt'
-     $copied = (Get-Clipboard) -join "`n"
-     $whole = @($words | Where-Object { $copied.IndexOf($_, [StringComparison]::Ordinal) -ge 0 })
-     "$($whole.Count) of $($words.Count) whole"; $words | Where-Object { $whole -notcontains $_ }
+     $pairs = @(Get-Content -Encoding UTF8 -LiteralPath '<path>\TheParagraphSamplerPassesItsChecks.txt')
+     $copied = ((Get-Clipboard) -join "`n") -replace '\xAD\n?', '' -replace '\s+', ' '
+     $missing = @($pairs | Where-Object { $copied.IndexOf($_.Replace('|', ''), [StringComparison]::Ordinal) -lt 0 })
+     if ($missing.Count -eq 0) { 'Exact' }
+     foreach ($pair in $missing) {
+         $first = $pair.Split('|')[0]
+         $at = $copied.IndexOf($first, [StringComparison]::Ordinal)
+         if ($at -lt 0) { "${pair}: not found"; continue }
+         $next = $copied.Substring($at + $first.Length, [Math]::Min(3, $copied.Length - $at - $first.Length))
+         "${pair}: " + (($next.ToCharArray() | ForEach-Object { 'U+{0:X4}' -f [int]$_ }) -join ' ')
+     }
      ```
 
-     It prints how many of the 25 hyphenated words copied out whole, then those that didn't. Viewers differ here: Chrome joins a word's halves, and another viewer may copy them apart, with or without the hyphen. The count is recorded only.
-   - **Line styles.** On page 4, each of `solid`, `double`, `dotted`, `dashed` and `wavy` is underlined, and then struck through, in red, in the style it names: one line, two lines, dots, dashes and a wave. Zoom in to 200% or more: smaller, a viewer may draw the double line's two lines as one, and the dots and dashes faintly, as PDFium's renders at 144 dpi do.
-   - **Inline elements.** On page 3, the coloured square stands on the baseline, the framed `sits` is centred on the line's lowercase letters, the logo's top is level with the top of its line, and the framed `1` starts its text's second line at the left edge.
-   - **What passes:** the line styles and the inline elements look as described. The count of whole words is recorded only.
+     Each line of the `.txt` is a hyphenated word after the word before it on its line, split where the line ends, such as `alle Be|stellungen`, and each occurs once in the two pages. The snippet removes each U+00AD, the soft hyphen, with a line break straight after it, and makes each run of spaces and line breaks one space. It prints `Exact` when all 25 copied out whole, and otherwise each that didn't, with the codes of the three characters the copy has where its first half ends: `U+002D U+0020 U+0073` after `alle Be` is a hyphen and a line break before `st`, and `U+FFFE` is PDFium's mark for a soft hyphen. Viewers differ here: PDFium, Chrome's engine, joins a word's halves, and another viewer may copy them apart, with or without the hyphen. What the snippet prints is recorded only.
+   - **Line styles.** On page 4, each of `solid`, `double`, `dotted`, `dashed` and `wavy` is underlined, and then struck through, in red, in the style it names: one line, two lines, dots, dashes and a wave. Zoom in to 200% or more: smaller, a viewer may draw the double line's two lines as one, and the dots and dashes faintly, as PDFium's renders at 144 dpi do. Above them, the pale yellow background runs from `A background` to the end of its line, and on from the start of the next line to `one.`.
+   - **Inline elements.** On page 3, the coloured square stands on the baseline, the framed `sits` is centred on the line's lowercase letters, the logo's top is level with the top of its line and the next line starts below the logo, and the framed `1` starts its text's second line at the left edge.
+   - **What passes:** the line styles and the inline elements look as described. What the snippet prints is recorded only.
 
 A viewer passes when all its checks pass. A viewer that can't be checked, such as Preview without a Mac, is recorded as "not checked", with the reason.
 
@@ -580,12 +587,12 @@ Checklist: [viewer-check.md](../checklists/viewer-check.md). Files from the `gen
 
 `ParagraphSamplerTests/TheParagraphSamplerPassesItsChecks.pdf`, SHA-256 `<hash>`.
 
-| Viewer | Version | Opens cleanly | Looks right | Hyphenated words copied whole (of 25) | Line styles and inline elements | No repair (Acrobat) | Verdict |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Adobe Acrobat Reader | | | | | | | |
-| Google Chrome | | | | | | n/a | |
-| Mozilla Firefox | | | | | | n/a | |
-| macOS Preview | | | | | | n/a | |
+| Viewer | Version | Opens cleanly | Looks right | Hyphenated words: `Exact`, or what the snippet printed | Line styles | Inline elements | No repair (Acrobat) | Verdict |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Adobe Acrobat Reader | | | | | | | | |
+| Google Chrome | | | | | | | n/a | |
+| Mozilla Firefox | | | | | | | n/a | |
+| macOS Preview | | | | | | | n/a | |
 
 **Gate:** pass or fail, for each file. A file passes when Acrobat Reader, Chrome and Firefox all pass it.
 

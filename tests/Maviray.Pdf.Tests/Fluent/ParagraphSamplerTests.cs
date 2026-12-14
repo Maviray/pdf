@@ -104,18 +104,25 @@ public sealed class ParagraphSamplerTests
     private static readonly Color Red = Color.FromHex("#C00000");
     private static readonly Color Yellow = Color.FromHex("#FFF2A8");
 
-    // The specimens in order, with the patterns file and its minimums, and the words their lines split, at |.
+    // The specimens in order, with the patterns file and its minimums, and the words their lines split, at |, each after the
+    // word before it on its line.
     private static readonly Specimen[] Specimens =
     [
         new("Deutsch", "de-DE", German, "hyph-de-1996.tex", 2, 2,
-            ["Be|stellungen", "Rechnungs|anschriften", "an|gegeben", "Zahlungsbedingun|gen", "gesetzli|cher", "Bestim|mungen"]),
-        new("English (UK)", "en-GB", British, "hyph-en-gb.tex", 2, 3, ["jus|tified", "or|ganisation", "no|ticeably"]),
+            [
+                "alle Be|stellungen", "andere Rechnungs|anschriften", "Bestellung an|gegeben", "Die Zahlungsbedingun|gen",
+                "in gesetzli|cher", "gesetzlichen Bestim|mungen",
+            ]),
+        new("English (UK)", "en-GB", British, "hyph-en-gb.tex", 2, 3, ["is jus|tified", "and or|ganisation", "differ no|ticeably"]),
         new("English (US)", "en-US", AmericanBefore + AmericanKept + AmericanAfter, "hyph-en-us.tex", 2, 3,
-            ["di|vide", "charac|terization", "pur|pose"]),
+            ["which di|vide", "organization, charac|terization", "on pur|pose"]),
         new("\u0420\u0443\u0441\u0441\u043A\u0438\u0439", "ru-RU", Russian, "hyph-ru.tex", 2, 2,
-            ["\u0440\u0430\u0441\u043F\u0440\u043E|\u0441\u0442\u0440\u0430\u043D\u044F\u044E\u0442\u0441\u044F", "\u043E\u0444\u043E\u0440\u043C\u043B\u0435\u043D|\u043D\u044B\u0435", "\u0442\u0435|\u043B\u0435\u0444\u043E\u043D\u0443", "\u0437\u0430|\u043A\u0430\u0437\u0447\u0438\u043A",
-             "\u043E\u0444\u043E\u0440\u043C\u043B\u0435|\u043D\u0438\u0438", "\u043D\u0430\u0440\u0443|\u0448\u0435\u043D\u0438\u0438", "\u043F\u0440\u043E|\u0446\u0435\u043D\u0442\u044B", "\u0440\u0430\u0437\u043C\u0435|\u0440\u0435"]),
-        new("T\u00FCrk\u00E7e", "tr-TR", Turkish, "hyph-tr.tex", 2, 2, ["te|lefon", "si|pari\u015Fi", "ko|\u015Fullar\u0131", "I\u015F\u0131k|land\u0131rma", "y\u0131l|d\u0131r"]),
+            [
+                "\u043F\u043E\u0441\u0442\u0430\u0432\u043A\u0438 \u0440\u0430\u0441\u043F\u0440\u043E|\u0441\u0442\u0440\u0430\u043D\u044F\u044E\u0442\u0441\u044F", "\u0437\u0430\u043A\u0430\u0437\u044B, \u043E\u0444\u043E\u0440\u043C\u043B\u0435\u043D|\u043D\u044B\u0435", "\u043F\u043E \u0442\u0435|\u043B\u0435\u0444\u043E\u043D\u0443", "\u044F\u0432\u043B\u044F\u0435\u0442\u0441\u044F \u0437\u0430|\u043A\u0430\u0437\u0447\u0438\u043A",
+                "\u043F\u0440\u0438 \u043E\u0444\u043E\u0440\u043C\u043B\u0435|\u043D\u0438\u0438", "\u041F\u0440\u0438 \u043D\u0430\u0440\u0443|\u0448\u0435\u043D\u0438\u0438", "\u043D\u0430\u0447\u0438\u0441\u043B\u044F\u044E\u0442\u0441\u044F \u043F\u0440\u043E|\u0446\u0435\u043D\u0442\u044B", "\u0437\u0430\u043A\u043E\u043D\u043E\u043C \u0440\u0430\u0437\u043C\u0435|\u0440\u0435",
+            ]),
+        new("T\u00FCrk\u00E7e", "tr-TR", Turkish, "hyph-tr.tex", 2, 2,
+            ["veya te|lefon", "olarak si|pari\u015Fi", "\u00D6deme ko|\u015Fullar\u0131", "\u00F6ng\u00F6r\u00FCr. I\u015F\u0131k|land\u0131rma", "iki y\u0131l|d\u0131r"]),
     ];
 
     private static readonly int SplitCount = Specimens.Sum(specimen => specimen.Splits.Length);
@@ -127,10 +134,17 @@ public sealed class ParagraphSamplerTests
         var bytes = Sampler(diagnostics).ToBytes();
         var path = GeneratedFiles.Save(bytes);
 
-        // The split words, whole, one to a line, for the viewer check's copy test.
-        GeneratedFiles.SaveAs(
-            Encoding.UTF8.GetBytes(string.Concat(Specimens.SelectMany(specimen => specimen.Splits).Select(split => split.Replace("|", "", StringComparison.Ordinal) + "\n"))),
-            ".txt");
+        // The split words, each after the word before it, split at |, one to a line, for the viewer check's copy test. Each
+        // occurs once in pages 1 and 2's text, so a copy holds it whole only where the viewer joined the split word's halves.
+        var lines = Specimens.SelectMany(specimen => specimen.Splits).ToList();
+        var source = string.Join(' ', SourceWords(1).Concat(SourceWords(2)));
+        foreach (var line in lines)
+        {
+            var whole = line.Replace("|", "", StringComparison.Ordinal);
+            Assert.True(Regex.Count(source, Regex.Escape(whole)) == 1, $"'{whole}' isn't once in pages 1 and 2's text.");
+        }
+
+        GeneratedFiles.SaveAs(Encoding.UTF8.GetBytes(string.Concat(lines.Select(line => line + "\n"))), ".txt");
 
         // 1. The file.
         Qpdf.Check(path);
@@ -200,7 +214,7 @@ public sealed class ParagraphSamplerTests
                 var next = lines[i + 1][0];
                 var after = new string([.. next.Text.TakeWhile(char.IsLetter)]);
                 var word = before + after;
-                splits.Add(before + "|" + after);
+                splits.Add(lines[i][^2].Text + " " + before + "|" + after);
 
                 var authored = specimen.Text
                     .Split(' ')
