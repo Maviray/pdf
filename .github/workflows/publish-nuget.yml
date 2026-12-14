@@ -1,4 +1,5 @@
-# Builds, tests and publishes the NuGet packages, Maviray.Pdf and Maviray.Pdf.Fonts.Default, to GitHub Packages.
+# Builds, tests and publishes the NuGet packages, Maviray.Pdf, Maviray.Pdf.Fonts.Default and Maviray.Pdf.Hyphenation, to
+# GitHub Packages.
 #
 # - Every push to main (an approved, merged pull request) publishes a release and tags it vX.Y.Z.
 # - A repository admin can run it by hand on any branch to publish a pre-release package of that branch.
@@ -29,7 +30,9 @@ env:
 jobs:
   publish:
     runs-on: ubuntu-26.04
-    timeout-minutes: 20
+    # The validator install may spend about 15 minutes retrying Ubuntu's snapshot archive, before the build, the tests
+    # and the publishing.
+    timeout-minutes: 35
     permissions:
       contents: write # push the release tag and create the GitHub release (main only)
       packages: write # push the package to GitHub Packages

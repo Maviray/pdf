@@ -1,6 +1,6 @@
 # Viewer check
 
-Status: 2026-12-08
+Status: 2026-12-14
 
 A check by hand that the gate files open cleanly and read correctly in the viewers CI can't run. It is repeated for each release (design document, Testing and validation).
 - **The hello-world file** is the P0 gate.
@@ -14,6 +14,7 @@ A check by hand that the gate files open cleanly and read correctly in the viewe
 - **The canvas sampler**, a test document with every shape, paint and clip of the vector canvas (GT-02), joins it too.
 - **The shaping sampler**, a test document with kerning and ligatures (P3 kerning, ligatures and benchmarks spec, RG-02), joins the 0.8.0 release check, which ships 0.7.0's work.
 - **The navigation sampler**, a test document with links, bookmarks, a contents page and page labels (P3 links, bookmarks, contents and page numbering spec, RG-02), joins the 0.8.0 release check.
+- **The paragraph sampler**, a test document with hyphenation in five sets of patterns, paragraphs, a line limit, inline elements and styled spans (P3 hyphenation, paragraphs and spans spec, RG-02), joins the 0.9.0 release check.
 - **Since 0.8.0, which ships 0.7.0's work, text is kerned and ligated by default** (0.7.0's RG-01), so every file but hello world, the fonts file and the image sampler sets its letters a little differently from 0.6.0's.
 - **Since 0.4.0, the invoice and e-invoice files carry a logo** with transparency (images spec IM-11), the image viewers differ most on.
 - **Since 0.5.0, they carry their subtotal from page to page** (composition spec CO-11): a `Zwischensumme` row at the end of every page but the last, and an `Übertrag` row at the start of every page but the first.
@@ -36,6 +37,7 @@ This checklist is never ticked. For each run, copy the report template at the en
    - The canvas sampler: `CanvasSamplerTests/TheCanvasSamplerPassesItsChecks.pdf`.
    - The shaping sampler: `ShapingSamplerTests/TheShapingSamplerPassesItsChecks.pdf`. Its first page's words, one to a line, `TheShapingSamplerPassesItsChecks.txt`, are beside it.
    - The navigation sampler: `NavigationSamplerTests/TheNavigationSamplerPassesItsChecks.pdf`.
+   - The paragraph sampler: `ParagraphSamplerTests/TheParagraphSamplerPassesItsChecks.pdf`. Its 25 hyphenated words, each after the word before it and split at `|` where its line ends, one to a line, `TheParagraphSamplerPassesItsChecks.txt`, are beside it.
 4. Note each PDF's SHA-256 for the report: `Get-FileHash <path> -Algorithm SHA256` in PowerShell. The writer's output is deterministic, so a later commit that produces the same hash is covered by the same verdicts.
 
 The other files in the artifact belong to other tests. Some are broken on purpose, to prove that the validators catch errors, so don't use them for this check.
@@ -295,6 +297,25 @@ Eleven A5 pages in portrait, white, in Noto Sans at 11 pt, inside a margin of 36
 - **Page B:** `Appendix: addresses`, with a link to the payment terms on page 3.
 - **What to look out for:** no link has a border or a box round it, and no character shows as an empty box or a question mark.
 
+## What the paragraph sampler should look like
+
+Four A5 pages in portrait, white, in Noto Sans at 11 pt, inside a margin of 36 pt, about 1.3 cm. Headings are bold.
+- **Pages 1 and 2:** `Paragraph sampler`, large and bold, and `Hyphenation`, then five specimens, two on page 1 and three on page 2. Each has its language's name in bold at the left, with its tag under it in small type, and a paragraph about 7.8 cm wide at the right. Each paragraph's lines reach both of its edges, but for its last, and many end in a hyphen:
+  - **`Deutsch`, `de-DE`:** `Be-`, `Rechnungs-`, `an-`, `Zahlungsbedingun-`, `gesetzli-` and `Bestim-`. `Rechnungs-` is where the text itself allows a break, though `Rechnungsan-` would have fit.
+  - **`English (UK)`, `en-GB`:** `jus-`, `or-` and `no-`.
+  - **`English (US)`, `en-US`:** `di-`, `charac-` and `pur-`. `internationalization` starts its line, whole, and the line before it, `conventions. The technical term`, is spaced out wide.
+  - **`Русский`, `ru-RU`:** eight, from `распро-` to `разме-`.
+  - **`Türkçe`, `tr-TR`:** `te-`, `si-`, `ko-`, `Işık-` and `yıl-`. The `I` of `Işıklandırma` has no dot, and the `İ` of `İstanbul` has one.
+- **Page 3:**
+  - **`Paragraphs`:** three paragraphs, each with its first line indented by about 6 mm and a little space above it. The second holds three lines of its own, `Maviray Example Ltd`, `221 Sample Street, London` and `The lines after it are not indented, …`, which are neither indented nor spaced apart.
+  - **`A line limit`:** three lines, the last ending in `nor the one…`, short of the right edge.
+  - **`Inline elements`:** a small square of red, green, blue and yellow standing on the baseline after `baseline`; `sits`, small, in a thin red frame centred on the line's lowercase letters; and the invoices' logo, a teal circle and grey bars, hanging from the top of its line, which grows below it. Under them, a text whose second line starts at the left edge with a `1` in a thin red frame.
+- **Page 4, `Spans`:**
+  - `H₂SO₄`, with its `2` and `4` small and lowered, `10 m³`, with its `3` small and raised, and a raised `1` after `sentence.`;
+  - a pale yellow background behind `A background follows this span …`, from the end of one line onto the start of the next;
+  - `Underlines:`, then `solid`, `double`, `dotted`, `dashed` and `wavy`, each underlined in red in the style it names, and `Strikethroughs:`, then the same words, each struck through in red.
+- **What to look out for:** no character shows as an empty box or a question mark, and no letter is clipped.
+
 ## Viewers
 
 | Viewer | Engine | Make sure that |
@@ -308,14 +329,14 @@ Eleven A5 pages in portrait, white, in Noto Sans at 11 pt, inside a margin of 36
 
 1. **Opens cleanly.** The file opens with no error, warning or "repaired" message. Acrobat's PDF/A bar on the e-invoice file is neither.
 2. **Looks right.**
-   - The page matches its description above. For the hello-world file, that's the four elements, their sizes, positions and colours, and nothing else. For the fonts file, it's the 24 lines in their styles, with every character and accent drawn. For the text file, it's the six paragraphs, their alignment and their decorations. For the invoice, it's the ten pages, with the header, its logo and the footer on each and the totals on the last. For the e-invoice, it's the same ten pages. For the image sampler, it's the five pages: each image at its size and place, upright, in its colours, the CMYK ones not inverted, and white where a PNG is transparent. For the composition sampler, it's the four pages: the header's, the footer's and the content's lines on each as listed, the blue-grey area under the text, and `SAMPLE` over it at the same place on every page. For the typography sampler, it's the seven pages: page 1's lines flush at both edges but for those that end short, its spaces, page 2's symbols on their baselines, and each case's lines on the pages listed. For the canvas sampler, it's the two pages: each row's drawings as listed, the caps, joins and overlaps as described, and the framed drawing at the top of page 2. For the shaping sampler, it's the two pages: the unkerned lines a little wider than their kerned twins, the ligatures joined where listed and apart where not, and the justified paragraph flush at both edges. For the navigation sampler, it's the eleven pages as listed, the contents' entries with their dots and numbers, and no border round any link.
+   - The page matches its description above. For the hello-world file, that's the four elements, their sizes, positions and colours, and nothing else. For the fonts file, it's the 24 lines in their styles, with every character and accent drawn. For the text file, it's the six paragraphs, their alignment and their decorations. For the invoice, it's the ten pages, with the header, its logo and the footer on each and the totals on the last. For the e-invoice, it's the same ten pages. For the image sampler, it's the five pages: each image at its size and place, upright, in its colours, the CMYK ones not inverted, and white where a PNG is transparent. For the composition sampler, it's the four pages: the header's, the footer's and the content's lines on each as listed, the blue-grey area under the text, and `SAMPLE` over it at the same place on every page. For the typography sampler, it's the seven pages: page 1's lines flush at both edges but for those that end short, its spaces, page 2's symbols on their baselines, and each case's lines on the pages listed. For the canvas sampler, it's the two pages: each row's drawings as listed, the caps, joins and overlaps as described, and the framed drawing at the top of page 2. For the shaping sampler, it's the two pages: the unkerned lines a little wider than their kerned twins, the ligatures joined where listed and apart where not, and the justified paragraph flush at both edges. For the navigation sampler, it's the eleven pages as listed, the contents' entries with their dots and numbers, and no border round any link. For the paragraph sampler, it's the four pages: the specimens' lines flush at both edges but for each paragraph's last, the hyphens where listed, page 3's indents and address lines, the inline elements where described, and each line style in red.
    - Check the page size in the viewer's document properties:
      - Acrobat: *File › Properties › Page Size*;
      - Chrome: *⋮ › Document properties*;
      - Firefox: *» › Document Properties*.
 
-     The size is A4, 210 × 297 mm (8.27 × 11.69 in), portrait. The image sampler's 595 × 842 pt may show as 209.9 × 297 mm. The composition sampler isn't A4: its 420 × 600 pt show as 148.2 × 211.7 mm (5.83 × 8.33 in), portrait. The typography, canvas, shaping and navigation samplers are A5: 148 × 210 mm (5.83 × 8.27 in), 419.5 × 595.3 pt, portrait.
-3. **Text copies out exactly.** The image sampler has no text, the composition and canvas samplers are checked by their look, and the navigation sampler by its look and check 6, so this check applies to none of them. For the typography and shaping samplers, it applies to page 1 only.
+     The size is A4, 210 × 297 mm (8.27 × 11.69 in), portrait. The image sampler's 595 × 842 pt may show as 209.9 × 297 mm. The composition sampler isn't A4: its 420 × 600 pt show as 148.2 × 211.7 mm (5.83 × 8.33 in), portrait. The typography, canvas, shaping, navigation and paragraph samplers are A5: 148 × 210 mm (5.83 × 8.27 in), 419.5 × 595.3 pt, portrait.
+3. **Text copies out exactly.** The image sampler has no text, the composition and canvas samplers are checked by their look, the navigation sampler by its look and check 6, and the paragraph sampler by its look and check 7, so this check applies to none of them. For the typography and shaping samplers, it applies to page 1 only.
    - Select all the text on the page, copy it, then run the file's snippet below in PowerShell. Both compare character by character (ordinal), so a lookalike or a decomposed accent, such as `o` followed by U+0308 instead of `ö`, counts as a difference. PowerShell's own `-ceq` and `Compare-Object` treat those as equal.
    - For the hello-world file, the snippet holds the two lines:
 
@@ -409,6 +430,27 @@ Eleven A5 pages in portrait, white, in Noto Sans at 11 pt, inside a margin of 36
      The viewer should open at `Payment terms`. A viewer that opens the first page instead is recorded, and doesn't fail the file.
    - **Overlapping links.** On page 1, click `These words link to the web`, inside the pale blue box. Record which link the viewer follows: the web address `https://example.com/inner`, or the box's link to the introduction. Either passes.
    - **What passes:** the bookmarks, the links and, where the viewer shows them, the page labels go where they should. Four things are recorded only: whether the bookmarks panel opened by itself, whether the page box shows labels, whether the named destination works, and which of the overlapping links the viewer follows.
+7. **The paragraph sampler only: hyphenated words, line styles and inline elements.**
+   - **Hyphenated words.** Select the text of pages 1 and 2, copy it, then run this in PowerShell, with the path of `TheParagraphSamplerPassesItsChecks.txt` in its first line:
+
+     ```powershell
+     $pairs = @(Get-Content -Encoding UTF8 -LiteralPath '<path>\TheParagraphSamplerPassesItsChecks.txt')
+     $copied = ((Get-Clipboard) -join "`n") -replace '\xAD\n?', '' -replace '\s+', ' '
+     $missing = @($pairs | Where-Object { $copied.IndexOf($_.Replace('|', ''), [StringComparison]::Ordinal) -lt 0 })
+     if ($missing.Count -eq 0) { 'Exact' }
+     foreach ($pair in $missing) {
+         $first = $pair.Split('|')[0]
+         $at = $copied.IndexOf($first, [StringComparison]::Ordinal)
+         if ($at -lt 0) { "${pair}: not found"; continue }
+         $next = $copied.Substring($at + $first.Length, [Math]::Min(3, $copied.Length - $at - $first.Length))
+         "${pair}: " + (($next.ToCharArray() | ForEach-Object { 'U+{0:X4}' -f [int]$_ }) -join ' ')
+     }
+     ```
+
+     Each line of the `.txt` is a hyphenated word after the word before it on its line, split where the line ends, such as `alle Be|stellungen`, and each occurs once in the two pages. The snippet removes each U+00AD, the soft hyphen, with a line break straight after it, and makes each run of spaces and line breaks one space. It prints `Exact` when all 25 copied out whole, and otherwise each that didn't, with the codes of the three characters the copy has where its first half ends: `U+002D U+0020 U+0073` after `alle Be` is a hyphen and a line break before `st`, and `U+FFFE` is PDFium's mark for a soft hyphen. Viewers differ here: PDFium, Chrome's engine, joins a word's halves, and another viewer may copy them apart, with or without the hyphen. What the snippet prints is recorded only.
+   - **Line styles.** On page 4, each of `solid`, `double`, `dotted`, `dashed` and `wavy` is underlined, and then struck through, in red, in the style it names: one line, two lines, dots, dashes and a wave. Zoom in to 200% or more: smaller, a viewer may draw the double line's two lines as one, and the dots and dashes faintly, as PDFium's renders at 144 dpi do. Above them, the pale yellow background runs from `A background` to the end of its line, and on from the start of the next line to `one.`.
+   - **Inline elements.** On page 3, the coloured square stands on the baseline, the framed `sits` is centred on the line's lowercase letters, the logo's top is level with the top of its line and the next line starts below the logo, and the framed `1` starts its text's second line at the left edge.
+   - **What passes:** the line styles and the inline elements look as described. What the snippet prints is recorded only.
 
 A viewer passes when all its checks pass. A viewer that can't be checked, such as Preview without a Mac, is recorded as "not checked", with the reason.
 
@@ -540,6 +582,17 @@ Checklist: [viewer-check.md](../checklists/viewer-check.md). Files from the `gen
 | Google Chrome | | | | | | | | | n/a | |
 | Mozilla Firefox | | | | | | | | | n/a | |
 | macOS Preview | | | | | | | | | n/a | |
+
+## Paragraph sampler
+
+`ParagraphSamplerTests/TheParagraphSamplerPassesItsChecks.pdf`, SHA-256 `<hash>`.
+
+| Viewer | Version | Opens cleanly | Looks right | Hyphenated words: `Exact`, or what the snippet printed | Line styles | Inline elements | No repair (Acrobat) | Verdict |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Adobe Acrobat Reader | | | | | | | | |
+| Google Chrome | | | | | | | n/a | |
+| Mozilla Firefox | | | | | | | n/a | |
+| macOS Preview | | | | | | | n/a | |
 
 **Gate:** pass or fail, for each file. A file passes when Acrobat Reader, Chrome and Firefox all pass it.
 

@@ -125,7 +125,7 @@ public sealed class Document
         var metadata = builder.MetadataBuilder;
         var images = new PlacedImages();
         var sections = new SectionNames();
-        var sets = builder.Pages.Select(page => page.Build(settings.Registry, images, sections)).ToList();
+        var sets = builder.Pages.Select(page => page.Build(settings.Registry, images, sections, settings.Hyphenations, metadata.LanguageTag)).ToList();
         var info = new PdfDocumentInfo(
             metadata.TitleText,
             metadata.AuthorText,

@@ -15,6 +15,6 @@ internal sealed class TableOfContentsNode(int levels, double indent, double spac
             needs.Places = true;
         }
 
-        return new TableOfContentsElement(levels, indent, spacing, styles, context.Inherited, context.Fonts);
+        return new TableOfContentsElement(levels, indent, spacing, styles, context.Inherited, context.Fonts, context.Hyphenation, context.Language);
     }
 }

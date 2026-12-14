@@ -58,3 +58,95 @@ not be used in advertising or otherwise to promote the sale, use or other
 dealings in these Data Files or Software without prior written
 authorization of the copyright holder.
 ```
+
+## German hyphenation patterns
+
+- **Files:** `hyph-de-1996.tex`, in [`src/Maviray.Pdf.Hyphenation/Patterns/`](src/Maviray.Pdf.Hyphenation/Patterns/).
+- **Release:** hyph-utf8's release of 2026-02-21, commit [`f813b21e7f3e7f6db811cac5899423b3607ad053`](https://github.com/hyphenation/tex-hyphen/tree/f813b21e7f3e7f6db811cac5899423b3607ad053) of [hyph-utf8](https://github.com/hyphenation/tex-hyphen). The file's own version is 2024-02-28.
+- **Use:** compiled into `Maviray.Pdf.Hyphenation.dll` as an embedded resource, unchanged.
+- **Copyright:** Copyright (c) 2013-2024 Stephan Hennig, Werner Lemberg, Günter Milde, Sander van Geloven, Georg Pfeiffer, Gisbert W. Selke, Tobias Wendorf, Keno Wehr.
+- **Licence:** MIT, as the file's header gives it:
+
+```text
+Permission is hereby granted, free of charge, to any person
+obtaining a copy of this software and associated documentation
+files (the “Software”), to deal in the Software without
+restriction, including without limitation the rights to use,
+copy, modify, merge, publish, distribute, sublicense, and/or
+sell copies of the Software, and to permit persons to whom the
+Software is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
+OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT.  IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+OTHER DEALINGS IN THE SOFTWARE.
+```
+
+## British English hyphenation patterns
+
+- **Files:** `hyph-en-gb.tex`, in [`src/Maviray.Pdf.Hyphenation/Patterns/`](src/Maviray.Pdf.Hyphenation/Patterns/).
+- **Release:** hyph-utf8's release of 2026-02-21, commit [`f813b21e7f3e7f6db811cac5899423b3607ad053`](https://github.com/hyphenation/tex-hyphen/tree/f813b21e7f3e7f6db811cac5899423b3607ad053) of [hyph-utf8](https://github.com/hyphenation/tex-hyphen). The file gives no version of its own.
+- **Use:** compiled into `Maviray.Pdf.Hyphenation.dll` as an embedded resource, unchanged.
+- **Copyright:** Copyright (C) 1992, 1996, 2005, 2016 Dominik Wujastyk, Graham Toal.
+- **Licence:** MIT, as the file's header gives it:
+
+```text
+Permission is hereby granted, free of charge, to any person
+obtaining a copy of this software and associated documentation
+files (the “Software”), to deal in the Software without
+restriction, including without limitation the rights to use,
+copy, modify, merge, publish, distribute, sublicense, and/or
+sell copies of the Software, and to permit persons to whom the
+Software is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
+OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT.  IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+OTHER DEALINGS IN THE SOFTWARE.
+```
+
+## American English hyphenation patterns
+
+- **Files:** `hyph-en-us.tex`, in [`src/Maviray.Pdf.Hyphenation/Patterns/`](src/Maviray.Pdf.Hyphenation/Patterns/).
+- **Release:** hyph-utf8's release of 2026-02-21, commit [`f813b21e7f3e7f6db811cac5899423b3607ad053`](https://github.com/hyphenation/tex-hyphen/tree/f813b21e7f3e7f6db811cac5899423b3607ad053) of [hyph-utf8](https://github.com/hyphenation/tex-hyphen). The file's own version is 2005-05-30.
+- **Use:** compiled into `Maviray.Pdf.Hyphenation.dll` as an embedded resource, unchanged.
+- **Copyright:** Copyright (C) 1990, 2004, 2005 Gerard D.C. Kuiken.
+- **Licence:** the file's own notice:
+
+```text
+Copying and distribution of this file, with or without modification,
+are permitted in any medium without royalty provided the copyright
+notice and this notice are preserved.
+```
+
+## Russian hyphenation patterns
+
+- **Files:** `hyph-ru.tex`, in [`src/Maviray.Pdf.Hyphenation/Patterns/`](src/Maviray.Pdf.Hyphenation/Patterns/).
+- **Release:** hyph-utf8's release of 2026-02-21, commit [`f813b21e7f3e7f6db811cac5899423b3607ad053`](https://github.com/hyphenation/tex-hyphen/tree/f813b21e7f3e7f6db811cac5899423b3607ad053) of [hyph-utf8](https://github.com/hyphenation/tex-hyphen). The file's own version is 2003/03/10.
+- **Use:** compiled into `Maviray.Pdf.Hyphenation.dll` as an embedded resource, unchanged.
+- **Copyright:** Copyright (C) 1999-2003 Alexander I. Lebedev.
+- **Licence:** the LaTeX Project Public License (LPPL), version 1.2 or later, at <https://latex-project.org/lppl/>.
+
+## Turkish hyphenation patterns
+
+- **Files:** `hyph-tr.tex`, in [`src/Maviray.Pdf.Hyphenation/Patterns/`](src/Maviray.Pdf.Hyphenation/Patterns/).
+- **Release:** hyph-utf8's release of 2026-02-21, commit [`f813b21e7f3e7f6db811cac5899423b3607ad053`](https://github.com/hyphenation/tex-hyphen/tree/f813b21e7f3e7f6db811cac5899423b3607ad053) of [hyph-utf8](https://github.com/hyphenation/tex-hyphen). The file gives no version of its own. It is generated by hyph-utf8's script, and asks to be changed only through that script; it ships unchanged.
+- **Use:** compiled into `Maviray.Pdf.Hyphenation.dll` as an embedded resource, unchanged.
+- **Copyright:** Copyright (C) 1987 Pierre A. MacKay, 2008, 2011 TUG.
+- **Licence:** the LaTeX Project Public License (LPPL), version 1.0 or later, at <https://latex-project.org/lppl/lppl-1-0.html>.

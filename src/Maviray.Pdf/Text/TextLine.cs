@@ -2,7 +2,8 @@ namespace Maviray.Pdf.Text;
 
 /// <summary>
 /// One line of a filled paragraph (spec T-14). Its range runs to the next line's start, so it holds its hanging
-/// spaces and its break character. Positions are in points from the paragraph's left edge and top, y growing downward.
+/// spaces and its break character; a line that ends in an ellipsis ends after the clusters it keeps (PA-02). Positions
+/// are in points from the paragraph's left edge and top, y growing downward.
 /// </summary>
 internal sealed class TextLine(
     int start,
@@ -15,7 +16,8 @@ internal sealed class TextLine(
     IReadOnlyList<GlyphRun> runs,
     IReadOnlyList<TextDecoration> decorations,
     IReadOnlyList<LinkArea>? linkAreas = null,
-    double stretch = 0)
+    double stretch = 0,
+    IReadOnlyList<TextBackground>? backgrounds = null)
 {
     /// <summary>The UTF-16 start of the line's range in the prepared text.</summary>
     public int Start { get; } = start;
@@ -50,4 +52,7 @@ internal sealed class TextLine(
 
     /// <summary>The areas of the line's linked spans (LK-02), and one shared empty list on a line with none.</summary>
     public IReadOnlyList<LinkArea> LinkAreas { get; } = linkAreas ?? [];
+
+    /// <summary>The backgrounds of the line's spans (SP-02), and one shared empty list on a line with none.</summary>
+    public IReadOnlyList<TextBackground> Backgrounds { get; } = backgrounds ?? [];
 }

@@ -31,6 +31,21 @@ public sealed class CharacterModelTests
         Assert.Equal(expected, Model.IsDefaultIgnorable(codePoint));
     }
 
+    // The simple lowercase mappings, field 13 of UnicodeData.txt, read by the P3.11 review's fix with a throwaway script.
+    [Fact]
+    public void Lowercases()
+    {
+        Assert.Equal(1460, Model.LowercasedCodePoints.Count);
+        Assert.Equal(0x1E921, Model.LowercasedCodePoints[^1]);
+        Assert.Equal(0x0061, Model.SimpleLowercase(0x0041));
+        Assert.Equal(0x0069, Model.SimpleLowercase(0x0130));
+        Assert.Equal(0x0131, Model.SimpleLowercase(0x0131));
+        Assert.Equal(0x00DF, Model.SimpleLowercase(0x1E9E));
+        Assert.Equal(0x03C9, Model.SimpleLowercase(0x2126));
+        Assert.Equal(0x10428, Model.SimpleLowercase(0x10400));
+        Assert.Equal(0x0030, Model.SimpleLowercase(0x0030));
+    }
+
     [Fact]
     public void Controls()
     {

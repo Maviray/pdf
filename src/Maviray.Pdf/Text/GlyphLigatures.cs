@@ -281,7 +281,7 @@ internal static class GlyphLigatures
             {
                 if (_itemSize[i] >= 2)
                 {
-                    Record(font, style.Size, _ids[i], _itemFirst[i], _itemSize[i]);
+                    Record(font, style.GlyphSize, _ids[i], _itemFirst[i], _itemSize[i]);
                 }
             }
         }

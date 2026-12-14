@@ -4,6 +4,7 @@
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/Maviray.Pdf.Fonts.Default/Maviray.Pdf.Fonts.Default.csproj" />
+    <Project Path="src/Maviray.Pdf.Hyphenation/Maviray.Pdf.Hyphenation.csproj" />
     <Project Path="src/Maviray.Pdf/Maviray.Pdf.csproj" />
   </Folder>
   <Folder Name="/tests/">

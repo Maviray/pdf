@@ -47,8 +47,9 @@ internal static class Poppler
     /// <list type="bullet">
     /// <item>trailing whitespace and form feeds (page ends) are removed before returning;</item>
     /// <item>pdftotext writes every whitespace character, such as U+00A0 and U+202F, as U+0020;</item>
-    /// <item>in physical-layout mode each line is indented by its x position. The default mode instead joins a line
-    /// that ends with a hyphen, U+002D or U+00AD, to the next, and drops the hyphen.</item>
+    /// <item>in physical-layout mode each line is indented by its x position. The default mode of poppler 26.09 instead
+    /// joins a line that ends with a hyphen, U+002D or U+00AD, to the next, and drops the hyphen; that of 24.02, CI's,
+    /// keeps a line that ends in U+00AD, with it (P3.16 log). <see cref="ExtractRawText"/> keeps it in both.</item>
     /// </list>
     /// </summary>
     public static string ExtractText(string path, bool physicalLayout = false)
@@ -61,6 +62,23 @@ internal static class Poppler
         }
 
         return result.StandardOutput.TrimEnd(' ', '\t', '\r', '\n', '\f');
+    }
+
+    /// <summary>
+    /// Extracts the text of page <paramref name="page"/> with <c>pdftotext -raw</c>, in content order, so a line that ends
+    /// with a hyphen, U+002D or U+00AD, keeps it and stays apart from the next. pdftotext writes every whitespace character
+    /// as U+0020, and a form feed after the page.
+    /// </summary>
+    public static string ExtractRawText(string path, int page)
+    {
+        var number = page.ToString(CultureInfo.InvariantCulture);
+        var result = ExternalTool.Run("pdftotext", "-raw", "-enc", "UTF-8", "-f", number, "-l", number, path, "-");
+        if (result.ExitCode != 0)
+        {
+            Assert.Fail($"pdftotext -raw exited with {result.ExitCode} for page {page} of {path}:\n{result.StandardError}");
+        }
+
+        return result.StandardOutput;
     }
 
     /// <summary>

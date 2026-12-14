@@ -69,8 +69,8 @@ internal sealed class RecordingCanvas : ICanvas
     public void FillRectangle(double x, double y, double width, double height, RgbColor color) =>
         Page().Calls.Add(new CanvasCall("Rectangle", _x + x, _y + y, width, height, color));
 
-    public void DrawTextLine(TextLayout layout, int lineIndex, double x, double y, IReadOnlyList<RgbColor> spanColors) =>
-        Page().Calls.Add(new CanvasCall("TextLine", _x + x, _y + y, Layout: layout, LineIndex: lineIndex, SpanColors: spanColors));
+    public void DrawTextLine(TextLayout layout, int lineIndex, double x, double y, IReadOnlyList<SpanPaint> paints, int firstRun = 0, int endRun = int.MaxValue) =>
+        Page().Calls.Add(new CanvasCall("TextLine", _x + x, _y + y, Layout: layout, LineIndex: lineIndex, Paints: paints, FirstRun: firstRun, EndRun: endRun));
 
     public void DrawImage(RasterImage image, double x, double y, double width, double height) =>
         Page().Calls.Add(new CanvasCall("Image", _x + x, _y + y, width, height, Image: image));

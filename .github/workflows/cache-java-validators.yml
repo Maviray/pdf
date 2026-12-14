@@ -1,0 +1,33 @@
+# Keeps veraPDF and Mustang in develop's Actions cache, so that a pull request into develop finds them there on its
+# first run instead of downloading them from Maven Central (spec E-12). A pull request's runs can't write to develop's
+# cache; a run on develop can. Each push to develop reads the cache, which keeps it from expiring after 7 days unread,
+# and downloads the jars only when the pins have moved or the cache is gone.
+# A pull request that changes this workflow or the install runs it too, so that the change is tried before it lands.
+name: Cache veraPDF and Mustang
+
+on:
+  push:
+    branches: [develop]
+  pull_request:
+    branches: [develop, main]
+    paths:
+      - .github/actions/install-java-validators/**
+      - .github/workflows/cache-java-validators.yml
+
+permissions:
+  contents: read
+
+jobs:
+  cache:
+    name: Cache veraPDF and Mustang
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Check out the install action
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install veraPDF and Mustang
+        uses: ./.github/actions/install-java-validators

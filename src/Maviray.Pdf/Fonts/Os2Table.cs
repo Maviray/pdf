@@ -6,11 +6,16 @@ internal sealed record Os2Table(
     ushort WeightClass,
     ushort FsType,
     ushort FsSelection,
+    short SubscriptSize,
+    short SubscriptOffset,
+    short SuperscriptSize,
+    short SuperscriptOffset,
     short StrikeoutSize,
     short StrikeoutPosition,
     LineMetrics Typographic,
     LineMetrics Windows,
-    int? CapHeight)
+    int? CapHeight,
+    int? XHeight)
 {
     public static Os2Table Parse(ReadOnlySpan<byte> table)
     {
@@ -33,10 +38,15 @@ internal sealed record Os2Table(
             reader.UInt16(4),
             reader.UInt16(8),
             reader.UInt16(62),
+            reader.Int16(12),
+            reader.Int16(16),
+            reader.Int16(20),
+            reader.Int16(24),
             reader.Int16(26),
             reader.Int16(28),
             new LineMetrics(reader.Int16(68), reader.Int16(70), reader.Int16(72)),
             new LineMetrics(reader.UInt16(74), -reader.UInt16(76), 0),
-            version >= 2 ? reader.Int16(88) : null);
+            version >= 2 ? reader.Int16(88) : null,
+            version >= 2 ? reader.Int16(86) : null);
     }
 }

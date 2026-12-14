@@ -50,7 +50,7 @@ internal sealed class PlaceCanvas : ICanvas
     {
     }
 
-    public void DrawTextLine(TextLayout layout, int lineIndex, double x, double y, IReadOnlyList<RgbColor> spanColors)
+    public void DrawTextLine(TextLayout layout, int lineIndex, double x, double y, IReadOnlyList<SpanPaint> paints, int firstRun = 0, int endRun = int.MaxValue)
     {
     }
 

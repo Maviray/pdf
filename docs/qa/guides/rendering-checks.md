@@ -1,8 +1,8 @@
 # Rendering checks
 
-Status: 2026-12-08
+Status: 2026-12-14
 
-Every page of every gate document is rendered in CI by poppler and by PDFium, and compared with a render approved before. A change in how a page looks then fails the pull request that makes it, unless that pull request approves the new render. This guide describes how the check runs, how to read a failure, and how to approve a render or a new setup. The decisions behind it are VR-01 to VR-04 in the [P2 text, canvas and rendering spec](../../releases/0.6.0/specs/2026-12-05-p2-text-canvas-rendering-design.md).
+Every page of every gate document is rendered in CI by poppler and by PDFium, and compared with a render approved before. A change in how a page looks then fails the pull request that makes it, unless that pull request approves the new render. This guide describes how the check runs, how to read a failure, and how to approve a render or a new setup. The decisions behind it are VR-01 to VR-05 in the [P2 text, canvas and rendering spec](../../releases/0.6.0/specs/2026-12-05-p2-text-canvas-rendering-design.md).
 
 ## What is compared
 
@@ -19,6 +19,7 @@ Every page of every gate document is rendered in CI by poppler and by PDFium, an
 | `canvas-sampler` | `CanvasSamplerTests.TheCanvasSamplerPassesItsChecks` | poppler and PDFium |
 | `shaping-sampler` | `ShapingSamplerTests.TheShapingSamplerPassesItsChecks` | poppler and PDFium |
 | `navigation-sampler` | `NavigationSamplerTests.TheNavigationSamplerPassesItsChecks` | poppler and PDFium |
+| `paragraph-sampler` | `ParagraphSamplerTests.TheParagraphSamplerPassesItsChecks` | poppler and PDFium |
 
 - **The resolution:** every page is rendered at 144 dpi, two pixels to the point.
   - At 72 dpi both renderers snap a thin fill's edges to whole pixels, and poppler snaps a line's baseline, so a change of half a point could draw no change at all.
@@ -42,7 +43,7 @@ Every page of every gate document is rendered in CI by poppler and by PDFium, an
 
 Only when the run's setup is the manifest's. The manifest records five values:
 - `platform`: .NET's runtime identifier, such as `linux-x64`;
-- `ubuntuSnapshot`: the date of Ubuntu's snapshot archive that CI installs its Ubuntu packages from, which the install action passes to the tests in `MAVIRAY_PDF_UBUNTU_SNAPSHOT`;
+- `ubuntuSnapshot`: the date of Ubuntu's snapshot archive whose versions CI's Ubuntu packages are pinned to, which the install action passes to the tests in `MAVIRAY_PDF_UBUNTU_SNAPSHOT`. The packages come from Ubuntu's archive, and from the snapshot archive only when a pinned version has left Ubuntu's archive (VR-05);
 - `poppler`: the version `pdftoppm -v` prints;
 - `pdfium` and `pypdfium2`: the versions pypdfium2 reports.
 
@@ -83,7 +84,7 @@ A render is approved in the pull request that changes the look, with the reason 
 ## A new setup
 
 A new Ubuntu snapshot date, a new pypdfium2 or a new runner comes in a pull request of its own, which changes nothing else (VR-03). So a renderer's change is never mistaken for the library's.
-1. **Change the pin** in `install-pdf-validators`: the `SNAPSHOT` date, or `PYPDFIUM2` with its wheel's `PYPDFIUM2_SHA256` from PyPI.
+1. **Change the pin** in `install-pdf-validators`: the `SNAPSHOT` date, with the versions in `packages.txt` that the snapshot archive holds at that date, as the file's header says how to list; or `PYPDFIUM2`, with its wheel's `PYPDFIUM2_SHA256` from PyPI.
 2. **Push.** Every gate test fails with the values that differ, and compares nothing.
 3. **Write those values** into `setup.json`, and push. Each page whose render changed now fails and leaves its render.
 4. **Approve** those renders as above, and push.
@@ -92,6 +93,6 @@ The first approval, in [P2.22](../../releases/0.6.0/execution-logs/2026-12-06-is
 
 ## Limits
 
-- **The runner's image** brings libraries that poppler draws with, such as FreeType and cairo. They aren't from the snapshot, and change when GitHub updates the image. The install step prints their versions, so a render that changes with no change in the setup can be traced. If that happens often, the fallback in the spec's Risks is a container image pinned by its digest.
+- **The runner's image** brings libraries that poppler draws with, such as FreeType and cairo. They aren't pinned, and change when GitHub updates the image. The install step prints their versions, so a render that changes with no change in the setup can be traced. If that happens often, the fallback in the spec's Risks is a container image pinned by its digest.
 - **PDFium** brings its own FreeType inside pypdfium2's binary, so the image doesn't change it.
 - **Hello world** is compared in PDFium only (VR-01).

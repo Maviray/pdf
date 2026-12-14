@@ -16,6 +16,13 @@ internal static class LayoutErrors
         return new($"Page {page.PageNumber} > {source.Path}", reason, space.Width, space.Height);
     }
 
+    /// <summary>
+    /// ", and it needs" and the size <paramref name="measurement"/> needs, for a message that ends with its space, or nothing
+    /// when it names none.
+    /// </summary>
+    public static string Needs(Measurement measurement) =>
+        measurement.Needed is { } needed ? ", and it needs " + Size(needed) : "";
+
     /// <summary>A length in points with at most two decimals, such as <c>31.2 pt</c>.</summary>
     public static string Length(double points) => Number(points) + " pt";
 

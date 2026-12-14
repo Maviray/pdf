@@ -62,12 +62,12 @@ internal sealed class BoundsCanvas : ICanvas
         _inner.FillRectangle(x, y, width, height, color);
     }
 
-    public void DrawTextLine(TextLayout layout, int lineIndex, double x, double y, IReadOnlyList<RgbColor> spanColors)
+    public void DrawTextLine(TextLayout layout, int lineIndex, double x, double y, IReadOnlyList<SpanPaint> paints, int firstRun = 0, int endRun = int.MaxValue)
     {
         ArgumentNullException.ThrowIfNull(layout);
         var line = layout.Lines[lineIndex];
         Add(x + line.Offset, y, line.Width + line.Stretch, line.Height);
-        _inner.DrawTextLine(layout, lineIndex, x, y, spanColors);
+        _inner.DrawTextLine(layout, lineIndex, x, y, paints, firstRun, endRun);
     }
 
     public void DrawImage(RasterImage image, double x, double y, double width, double height)

@@ -54,7 +54,7 @@ internal static class GlyphKerning
                 // The run's font units are summed in the result, whole numbers a double holds exactly, then scaled.
                 kerning ??= new double[glyphs.Length];
                 Kern(typeface, glyphs, first, last, kerning);
-                var scale = style.Size / typeface.UnitsPerEm;
+                var scale = style.GlyphSize / typeface.UnitsPerEm;
                 for (var g = first; g < last; g++)
                 {
                     if (kerning[g] != 0)

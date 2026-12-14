@@ -14,4 +14,7 @@ internal enum TextRunKind
 
     /// <summary>The page of the section named by the run's text (spec TC-02).</summary>
     PageNumberOf,
+
+    /// <summary>The text's next inline element, in order (spec IE-01).</summary>
+    Inline,
 }

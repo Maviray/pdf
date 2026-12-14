@@ -171,6 +171,77 @@ public sealed class ConformanceVeraPdfTests
         }),
         flavour);
 
+    // Superscripts, subscripts, a background, and every line style as an underline and as a strikethrough, each in a
+    // colour other than the text's (spec SP-01 to SP-03).
+    [Theory]
+    [InlineData(PdfConformance.PdfA2b, "2b")]
+    [InlineData(PdfConformance.PdfA3b, "3b")]
+    public void ADocumentWithSpanFeaturesPasses(PdfConformance conformance, string flavour) => Check(
+        Document.Create(document =>
+        {
+            document.Settings(settings => settings.Fonts(Fonts).Conformance(conformance));
+            document.Metadata(metadata => metadata.Title("Span features").Language("de-DE"));
+            document.Page(page => page.Content().Text(text =>
+            {
+                text.Span("H");
+                text.Span("2").Subscript();
+                text.Span("O und m");
+                text.Span("2").Superscript();
+                text.Span(" mit Hinterlegung").BackgroundColor(Color.FromHex("#FFF2CC"));
+                foreach (var style in Enum.GetValues<TextLineStyle>())
+                {
+                    text.Span($" {style}").Underline(style, Color.FromHex("#C00000"));
+                    text.Span($" {style}").Strikethrough(style, Color.FromHex("#1F4E79"));
+                }
+            }));
+        }),
+        flavour);
+
+    // A justified text of three paragraphs, with spacing and a first-line indent, one holding a line separator, and a
+    // text cut to two lines, ending in an ellipsis (spec PA-01, PA-02).
+    [Theory]
+    [InlineData(PdfConformance.PdfA2b, "2b")]
+    [InlineData(PdfConformance.PdfA3b, "3b")]
+    public void ADocumentWithParagraphFeaturesPasses(PdfConformance conformance, string flavour) => Check(
+        Document.Create(document =>
+        {
+            document.Settings(settings => settings.Fonts(Fonts).Conformance(conformance));
+            document.Metadata(metadata => metadata.Title("Paragraph features").Language("de-DE"));
+            document.Page(page => page.Content().Column(column =>
+            {
+                column.Item().Text(text => text.Justify().ParagraphSpacing(6).FirstLineIndent(12).Span(
+                    "Der erste Absatz ist lang genug, um auf dieser Seite mehr als eine Zeile zu f\u00FCllen, und er endet hier.\n"
+                    + "Der zweite Absatz bricht eine Zeile\u2028mit einem Zeilentrenner und geht im selben Absatz weiter.\n"
+                    + "Der dritte Absatz schlie\u00DFt den Text ab, nach dem Abstand, den die beiden ersten haben."));
+                column.Item().Width(120).Text(text => text.MaxLines(2).Span(
+                    "Dieser Text ist zu lang f\u00FCr zwei Zeilen dieser Breite, also endet seine zweite Zeile mit Auslassungspunkten."));
+            }));
+        }),
+        flavour);
+
+    // A justified text over several lines, with an image at its first line's start, a framed text in its middle and an
+    // image hung from its line's top (spec IE-01).
+    [Theory]
+    [InlineData(PdfConformance.PdfA2b, "2b")]
+    [InlineData(PdfConformance.PdfA3b, "3b")]
+    public void ADocumentWithInlineElementsPasses(PdfConformance conformance, string flavour) => Check(
+        Document.Create(document =>
+        {
+            document.Settings(settings => settings.Fonts(Fonts).Conformance(conformance));
+            document.Metadata(metadata => metadata.Title("Inline elements").Language("en-GB"));
+            document.Page(page => page.Content().Width(200).Text(text =>
+            {
+                text.Justify();
+                text.Inline().Width(12).Height(12).Image(TestImages.Bytes("rgb.jpg"), ImageFit.Stretch);
+                text.Span(" This text starts with an image and goes on over several lines, so that it is justified, with ");
+                text.Inline(InlineAlignment.Middle).Border(1, Color.Black).Text("a framed note");
+                text.Span(" in the text's middle and an image hung from its line's top ");
+                text.Inline(InlineAlignment.Top).Width(24).Height(16).Image(TestImages.Bytes("rgb.jpg"), ImageFit.Stretch);
+                text.Span(" before the text ends on its last line.");
+            }));
+        }),
+        flavour);
+
     // Grey and RGB JPEGs, the RGB one held as such and the other turned by Exif (spec IM-08).
     [Theory]
     [InlineData(PdfConformance.PdfA2b, "2b")]
