@@ -5,9 +5,10 @@ using Maviray.Pdf.Text;
 namespace Maviray.Pdf;
 
 /// <summary>
-/// Builds a text of spans: text, the page number, the page count and a section's page, how its lines are aligned, how
-/// its paragraphs are set, and how many of its lines it keeps on each side of a page break. A line feed, or any other
-/// forced line break but U+2028, ends a paragraph of the text; U+2028 breaks a line inside one.
+/// Builds a text of spans: text, the page number, the page count and a section's page, and elements set in its lines;
+/// how its lines are aligned, how its paragraphs are set, and how many of its lines it keeps on each side of a page
+/// break. A line feed, or any other forced line break but U+2028, ends a paragraph of the text; U+2028 breaks a line
+/// inside one.
 /// </summary>
 public sealed class TextBuilder
 {
@@ -51,6 +52,31 @@ public sealed class TextBuilder
     {
         SectionName.Check(name, nameof(name));
         return _node.Add(TextRunKind.PageNumberOf, name);
+    }
+
+    /// <summary>
+    /// An element set in the text where this is called, between the spans before and after it, as a word: an image, a
+    /// framed box, or any other content of the container it returns. It is measured at the text's width with no limit
+    /// on its height, and must fit in full. A line may break before and after it, as Unicode's line breaking allows
+    /// around an object, but never inside it, and the spaces around it are the text's own. It isn't hyphenated,
+    /// letter-spaced, underlined, struck through or given a background; justification stretches the spaces around it.
+    /// Its box's extent above and below the baseline counts toward its line's height, and it is drawn on the page its
+    /// line is drawn on, with that page's context. Nothing of the text copies out for it; text it draws copies out as
+    /// its own. Its path is the text's, then <c>Inline n</c>, counted from 1 in the text.
+    /// </summary>
+    /// <param name="alignment">Where it stands in its line: on the baseline, the default, centred half an x-height above
+    /// it, or from the line's top.</param>
+    /// <returns>The element's container. Left empty, the element is a box of 0 by 0.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="alignment"/> isn't defined.</exception>
+    /// <exception cref="InvalidOperationException">The text was already laid out.</exception>
+    public IContainer Inline(InlineAlignment alignment = InlineAlignment.Baseline)
+    {
+        if (!Enum.IsDefined(alignment))
+        {
+            throw new ArgumentOutOfRangeException(nameof(alignment), alignment, "An inline alignment must be Baseline, Middle or Top.");
+        }
+
+        return _node.AddInline(alignment);
     }
 
     /// <summary>Lines start at the left edge, the default.</summary>

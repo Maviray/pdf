@@ -313,6 +313,89 @@ public sealed class TextBuilderTests
         Assert.Throws<InvalidOperationException>(() => builder!.MaxLines(3));
     }
 
+    // IE-01: the element is set between the spans, as wide as its box.
+    [Fact]
+    public void InlineSetsAnElementBetweenTheSpans()
+    {
+        var root = new ContainerSlot();
+        root.Text(text =>
+        {
+            text.Span("ab");
+            text.Inline().Width(20).Height(10).Background(Color.FromHex("#CC0000"));
+            text.Span("cd");
+        });
+
+        var calls = ElementCanvas.Draw(Build(root), Space).Calls;
+
+        var call = calls.Single(c => c.Kind == "TextLine");
+        var runs = call.Layout!.Lines[call.LineIndex].Runs;
+        var box = runs.Single(run => run.Glyphs.Count == 0);
+        var rectangle = calls.Single(c => c.Kind == "Rectangle");
+        Assert.Equal(call.X + box.X, rectangle.X, 6);
+        Assert.Equal((20.0, 10.0), (rectangle.Width, rectangle.Height));
+        Assert.Equal(box.X + 20, runs[^1].X, 6);
+    }
+
+    [Fact]
+    public void AnEmptyInlineIsAnEmptyBox()
+    {
+        var root = new ContainerSlot();
+        root.Text(text =>
+        {
+            text.Span("ab");
+            text.Inline();
+            text.Span("cd");
+        });
+
+        var call = Assert.Single(ElementCanvas.Draw(Build(root), Space).Calls);
+
+        var runs = call.Layout!.Lines[call.LineIndex].Runs;
+        Assert.Equal(3, runs.Count);
+        Assert.Empty(runs[1].Glyphs);
+        Assert.Equal(runs[1].X, runs[2].X);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(3)]
+    public void InlineRefusesAnUndefinedAlignment(int alignment) =>
+        new ContainerSlot().Text(text =>
+        {
+            var error = Assert.Throws<ArgumentOutOfRangeException>(() => text.Inline((InlineAlignment)alignment));
+            Assert.Equal("alignment", error.ParamName);
+            Assert.StartsWith("An inline alignment must be Baseline, Middle or Top.", error.Message, StringComparison.Ordinal);
+        });
+
+    [Fact]
+    public void InlineAfterBuildingThrows()
+    {
+        var root = new ContainerSlot();
+        TextBuilder? builder = null;
+        root.Text(text => builder = text);
+        Build(root);
+
+        Assert.Throws<InvalidOperationException>(() => builder!.Inline());
+    }
+
+    // L-05: an inline element's path runs through its text's.
+    [Fact]
+    public void AnInlineElementsErrorNamesItsPath()
+    {
+        var document = Document.Create(document =>
+        {
+            document.Settings(settings => settings.Fonts(Fonts));
+            document.Page(page => page.Content().Text(text =>
+            {
+                text.Span("a");
+                text.Inline().Text("b").FontFamily("Missing");
+            }));
+        });
+
+        var error = Assert.Throws<LayoutException>(() => document.ToBytes());
+
+        Assert.Equal("Page 1 > Content > Text > Inline 1 > Text", error.ElementPath);
+    }
+
     // Review Focus 2 and LK-03: the dropped span is never drawn, so no section is looked up for it.
     [Fact]
     public void ADroppedPageNumberOfIsntLookedUp()

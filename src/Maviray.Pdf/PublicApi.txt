@@ -290,6 +290,7 @@ sealed class Maviray.Pdf.TableOfContentsBuilder
 sealed class Maviray.Pdf.TableSectionBuilder
   Maviray.Pdf.IContainer Cell(int columnSpan = 1, int rowSpan = 1)
 sealed class Maviray.Pdf.TextBuilder
+  Maviray.Pdf.IContainer Inline(Maviray.Pdf.InlineAlignment alignment = Maviray.Pdf.InlineAlignment.Baseline)
   Maviray.Pdf.TextBuilder AlignCenter()
   Maviray.Pdf.TextBuilder AlignLeft()
   Maviray.Pdf.TextBuilder AlignRight()

@@ -301,7 +301,7 @@ internal static class LayoutEngine
 
         if (content.Fit == Fit.None)
         {
-            throw Error(page, content, content.Reason ?? "it can never fit. The space is " + LayoutErrors.Size(content.Space) + Needs(content) + ".");
+            throw Error(page, content, content.Reason ?? "it can never fit. The space is " + LayoutErrors.Size(content.Space) + LayoutErrors.Needs(content) + ".");
         }
 
         // The header goes first, so a page's content stream reads header, content, footer: tools that read it in order,
@@ -334,7 +334,7 @@ internal static class LayoutEngine
             throw Error(
                 page,
                 measurement,
-                $"the {kind} must fit in full, because it repeats on every page. The space is {LayoutErrors.Size(measurement.Space)}{Needs(measurement)}.");
+                $"the {kind} must fit in full, because it repeats on every page. The space is {LayoutErrors.Size(measurement.Space)}{LayoutErrors.Needs(measurement)}.");
         }
 
         return measurement.Size.Height;
@@ -353,9 +353,6 @@ internal static class LayoutEngine
         canvas.PopOffset();
         slot.Reset();
     }
-
-    private static string Needs(Measurement measurement) =>
-        measurement.Needed is { } needed ? ", and it needs " + LayoutErrors.Size(needed) : "";
 
     /// <summary>An error that names the measurement's source, with <c>Page n</c> first, and the space the source had.</summary>
     private static LayoutException Error(PageContext page, Measurement measurement, string reason) =>
