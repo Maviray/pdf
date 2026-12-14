@@ -699,8 +699,9 @@ public static class ContainerExtensions
     /// Adds <paramref name="amount"/> to <paramref name="key"/>'s tally on the page where the content is drawn in full: on
     /// the page of its last part, if it splits (spec CO-06). A page component or a page condition reads a page's tally, and
     /// the tally of the pages before it, from <see cref="PageInfo"/>, as a running subtotal does. Keys compare ordinally,
-    /// and amounts add up exactly. A condition around the tally, or right inside it, hides its amount with its content; a
-    /// condition deeper inside, under another container, hides only the content. A tally adds no name to element paths.
+    /// and amounts add up exactly. A condition around the tally, or inside it through containers that hold one child, such
+    /// as a padding, a border or a link, hides its amount with its content. A condition inside a container of several
+    /// children, such as a Column, hides only the content. A tally adds no name to element paths.
     /// </summary>
     /// <param name="container">The container to fill.</param>
     /// <param name="key">The tally's key: not empty or blank.</param>

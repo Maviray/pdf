@@ -43,6 +43,8 @@ internal sealed class Border : Element
 
     public override bool ShowsPageCount => _child.ShowsPageCount;
 
+    internal override Element? OnlyChild => _child;
+
     public override Measurement Measure(Size available, PageContext page)
     {
         if (available.Width - _left - _right < -LayoutTolerance.Points || available.Height - _top - _bottom < -LayoutTolerance.Points)

@@ -49,6 +49,13 @@ internal abstract class Element
     /// </summary>
     public virtual bool KeepsTogether => false;
 
+    /// <summary>
+    /// The child of an element that holds one, such as a <c>Padding</c>: a heading, a section, a tally or a link looks
+    /// through it for a <c>ShowWhen</c> that hides its content (spec MN-01). Null for an element that holds none or
+    /// several, which ends that search.
+    /// </summary>
+    internal virtual Element? OnlyChild => null;
+
     /// <summary>How much of what is left of the element fits in <paramref name="available"/>.</summary>
     public abstract Measurement Measure(Size available, PageContext page);
 

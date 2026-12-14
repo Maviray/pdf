@@ -25,6 +25,8 @@ internal sealed class Align : Element
 
     public override bool ShowsPageCount => _child.ShowsPageCount;
 
+    internal override Element? OnlyChild => _child;
+
     public override Measurement Measure(Size available, PageContext page) => _child.Measure(available, page);
 
     public override bool Draw(Size available, ICanvas canvas, PageContext page)
