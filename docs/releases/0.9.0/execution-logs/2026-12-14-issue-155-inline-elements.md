@@ -116,3 +116,30 @@ Issue [#155](https://github.com/Maviray/pdf/issues/155). Plan: [2026-12-14-issue
     - the release index's rows for #155, for #154 with #167's merge, and for #168 with #169's merge, the runs on its CI record and the first run of the cache workflow on `develop`;
     - #167's CI-record run, in the P3.14 log's table: [49136273011](https://github.com/Maviray/pdf/actions/runs/49136273011), on `ae151f9`, passed on its second attempt, after Maven Central refused the first with HTTP 429. #167 merged on 2026-12-14 as `3c16a18`.
   - **The suite:** 3,312 of 3,312 in Release, with every validator and none skipped.
+- **The review:** one fresh reviewer, on Opus, read the whole branch, `77b081c..3c89a48`, in two passes.
+  - **What it verified,** in a worktree of its own:
+    - the Release suite, 3,312 of 3,312, and the ten gate files and the navigation sampler by their hashes;
+    - kerning and ligatures can't cross a box: a kerning run needs one span, and a cluster without glyphs ends a ligature chain;
+    - a text without elements holds nothing new but the two null references;
+    - inline page numbers and page counts in a header read right on all 12 pages of a document, and a text in a table that splits over three pages draws all 40 of its inline images;
+    - Review Focus 1 to 5 hold, apart from what minor 2 below says of the first.
+  - **Critical:** none.
+  - **Important, fixed by tests that failed first, in `95360f3`:**
+    - **Text in an element copied out of order in PDFium,** the engine of Chrome's and Edge's viewers, in the default alignment. Each line drew its elements after all its text, and a `Baseline` framed text stands 4.5 pt above the line's baseline, so PDFium read it as a line of its own after the line's text: `see here note`, not `see note here`. pdftotext read it in its place.
+      - **Task 4's ruling hid it:** the copy-out test's note was made `Middle`-aligned, where PDFium keeps it on the line. The plan named no alignment, so it meant the default, and a failure there was a finding for Task 3.
+      - **The fix:** a line that holds a box is drawn in reading order: the runs before each box, then its element, then the runs after it. `ICanvas.DrawTextLine` takes a range of runs, all of them by default, and draws the line's decorations only with the part that ends the line. A line without a box is drawn whole, as before, so RG-01 is untouched.
+      - **The proof:**
+        - `TextInAnElementCopiesOutAsItsOwn` is a theory over all three alignments, each case saved under its own name. Its `Baseline` case failed in PDFium, `see here note`, and passes now.
+        - `TextInAnElementCopiesOutInItsLine`, a note in a wrapped text's second line, failed, copying `holds a in its middle, note and`, and passes now.
+        - `InlineElementTests.ALineDrawsItsTextAndElementsInReadingOrder` failed, as the line was drawn whole, and passes now.
+        - `PdfCanvasTests.APartOfALineDrawsItsRunsAndTheLastPartTheDecorations` failed to build without the range, and passes now.
+        - Two mutants turned them red: the decorations drawn with every part, and a part drawn from the line's first run.
+        - Two `TextBuilderTests` that took a line to be one call now say it is drawn in two parts.
+      - **The suite:** 3,317 of 3,317 in Release, with every validator and none skipped. The gate files and the sampler keep their hashes, and the 369 PDFs both runs write compare with `77b081c`'s as before; the nine new ones are the new tests'.
+  - **Two rulings:**
+    - **A line that holds a box adds its link areas after its parts and elements are drawn,** where before they came between its text and its elements. An inline element's own links now come before its line's in the page's annotation order.
+    - **The behaviours the reviewer set aside stand,** each by IE-01 or the plan's rulings: an inline text's baseline is the box's bottom; it takes none of the outer span's style; a width-dependent element prepares the text again at each width a Row measures; an ellipsis after a box takes the box's plain style; no face substitution is reported for an inline span; a text of elements alone needs its family registered; sections, headings and contents entries inside an element draw through its offset like any child.
+  - **Minors, for the maintainer:**
+    - **A box that a line limit drops still sets the cut line's height.** On the test font, `ab`, a `Top` box 20 by 50, then `cd ef`, a line feed and `gh`, with `MaxLines(1)` at width 40, draw `ab...` on a line 50 pt high, against 10 without the box. A dropped glyph span does the same, by P3.14's rule, but a box can be as tall as it likes.
+    - **An element whose size follows the width,** such as an image without one, fills the text's width, as IE-01 says. In a Row's Auto item, `ab `, an unsized image and ` cd` give one line at the natural measure, and three lines at the width it gave, the image 81.5 by 54.3 on its own; after a first-line indent at a paragraph's start it throws. `Inline`'s doc could say to give images a size.
+    - **Docs:** `Element`'s class doc still says the spaces it is measured in are finite but for a Row's Auto width, and `InlineAlignment.Middle`'s doesn't say that a text with no spans takes its own style's x-height.
