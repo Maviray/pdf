@@ -143,3 +143,9 @@ Issue [#155](https://github.com/Maviray/pdf/issues/155). Plan: [2026-12-14-issue
     - **A box that a line limit drops still sets the cut line's height.** On the test font, `ab`, a `Top` box 20 by 50, then `cd ef`, a line feed and `gh`, with `MaxLines(1)` at width 40, draw `ab...` on a line 50 pt high, against 10 without the box. A dropped glyph span does the same, by P3.14's rule, but a box can be as tall as it likes.
     - **An element whose size follows the width,** such as an image without one, fills the text's width, as IE-01 says. In a Row's Auto item, `ab `, an unsized image and ` cd` give one line at the natural measure, and three lines at the width it gave, the image 81.5 by 54.3 on its own; after a first-line indent at a paragraph's start it throws. `Inline`'s doc could say to give images a size.
     - **Docs:** `Element`'s class doc still says the spaces it is measured in are finite but for a Row's Auto width, and `InlineAlignment.Middle`'s doesn't say that a text with no spans takes its own style's x-height.
+- **CI** on pull request [#170](https://github.com/Maviray/pdf/pull/170). The branch reads the x-height from `OS/2`, in `src/Maviray.Pdf/Fonts`, so Fuzz runs with Build:
+
+  | Run | Commit | Result |
+  | --- | --- | --- |
+  | [49270429016](https://github.com/Maviray/pdf/actions/runs/49270429016) | `c4e637b` | Build passed: 3,343 of 3,343, 551 of 551 without ICU, and the allocation guard within its ceilings: invoice 1,225,816 bytes, report 141,896,888, table 322,535,368, catalogue 617,822,424. The table uses 92.2% of its ceiling. It restored veraPDF and Mustang from `develop`'s cache, which the cache workflow filled on `77b081c`, and downloaded nothing: the first pull request to do so |
+  | [49270429072](https://github.com/Maviray/pdf/actions/runs/49270429072) | `c4e637b` | Fuzz passed: `font`, `jpeg` and `png` each an hour, from 10:57 to 11:58 UTC, with no finding |
