@@ -162,6 +162,9 @@ public sealed class HeadingDocumentTests
     [InlineData("Payment\nterms")]
     [InlineData("Payment\r\nterms")]
     [InlineData("Payment\u2028terms")]
+    [InlineData("Payment\rterms")]
+    [InlineData("Payment\u0085terms")]
+    [InlineData("Payment\u2029terms")]
     public void LineBreaksInATitleAreSpaces(string title)
     {
         var path = Save(content => content.Heading(title).Height(10));
