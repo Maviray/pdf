@@ -26,10 +26,15 @@ public sealed class LiangReferenceTests
     public void ExceptionsComeFirst(string word, string hyphenated) =>
         Assert.Equal(hyphenated, Hyphenated(LiangReference.Read("hyph-en-us.tex", 2, 3), word, "en-US"));
 
-    // Turkish lowercases I to the dotless i, U+0131, the letter the patterns hold.
-    [Fact]
-    public void TurkishCasingFindsTheDotlessI() =>
-        Assert.Equal("I\u015F\u0131k-lan-d\u0131r-ma", Hyphenated(LiangReference.Read("hyph-tr.tex", 2, 2), "I\u015F\u0131kland\u0131rma", "tr-TR"));
+    // A Turkish word that starts with I. hyph-tr.tex gives the dotless i, U+0131, and the dotted i the same patterns, so
+    // the casing can't move a point: the word splits the same lowercased with a dotless i, as Turkish lowercases I, or
+    // with a dotted one, as English does. The library's Turkish casing is pinned by HyphenationCaseTests, and its
+    // lowercasing of exceptions by LiangPatternsTests.
+    [Theory]
+    [InlineData("tr-TR")]
+    [InlineData("en-US")]
+    public void ATurkishWordThatStartsWithIHyphenatesUnderEitherCasing(string culture) =>
+        Assert.Equal("I\u015F\u0131k-lan-d\u0131r-ma", Hyphenated(LiangReference.Read("hyph-tr.tex", 2, 2), "I\u015F\u0131kland\u0131rma", culture));
 
     // No point stands closer to an end than the minimums: hyph-en-us.tex's patterns allow or-ga-ni-za-tion, and with
     // minimums of 3 and 5 the first and the last point go.
