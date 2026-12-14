@@ -28,6 +28,7 @@ internal sealed class TestFontBuilder
     private byte[]? _cmap;
     private ushort _fsType;
     private ushort _os2Version = 4;
+    private short _xHeight = 500;
     private ushort _weightClass = 400;
     private ushort _fsSelection = 0x40;
     private ushort _macStyle;
@@ -176,6 +177,9 @@ internal sealed class TestFontBuilder
 
     public TestFontBuilder Os2(ushort version, ushort weightClass, ushort fsSelection) =>
         Set(() => (_os2Version, _weightClass, _fsSelection) = (version, weightClass, fsSelection));
+
+    /// <summary>OS/2 sxHeight, written from version 2; 500 by default.</summary>
+    public TestFontBuilder XHeight(short value) => Set(() => _xHeight = value);
 
     public TestFontBuilder MacStyle(ushort value) => Set(() => _macStyle = value);
 
@@ -417,7 +421,7 @@ internal sealed class TestFontBuilder
         BinaryPrimitives.WriteUInt16BigEndian(span[76..], 250); // usWinDescent
         if (_os2Version >= 2)
         {
-            BinaryPrimitives.WriteInt16BigEndian(span[86..], 500); // sxHeight
+            BinaryPrimitives.WriteInt16BigEndian(span[86..], _xHeight); // sxHeight
             BinaryPrimitives.WriteInt16BigEndian(span[88..], 700); // sCapHeight
         }
 

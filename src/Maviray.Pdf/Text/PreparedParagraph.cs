@@ -589,13 +589,26 @@ internal sealed class PreparedParagraph
         var above = double.NegativeInfinity;
         var below = double.NegativeInfinity;
         var spanStarts = SpanStarts;
+        var hangs = false;
         for (var s = _codePointSpans[firstCodePoint]; s <= _codePointSpans[endCodePoint - 1]; s++)
         {
             if (spanStarts[s] < spanStarts[s + 1])
             {
+                // IE-01: a box at the line's top has no extent until the line's others are known (P3.15 plan, ruling 4).
+                if (double.IsNegativeInfinity(_spanAbove[s]))
+                {
+                    hangs = true;
+                    continue;
+                }
+
                 above = Math.Max(above, _spanAbove[s]);
                 below = Math.Max(below, _spanBelow[s]);
             }
+        }
+
+        if (hangs)
+        {
+            (above, below) = HangBoxes(firstCodePoint, endCodePoint, above, below);
         }
 
         // T-10: the line's offset, then its glyphs in order, hanging spaces and the break character left out. An indented
@@ -616,6 +629,25 @@ internal sealed class PreparedParagraph
             : 0;
         var (runs, decorations, links, backgrounds) = Place(start, kept, offset, above, above + below, cut, stretch, ellipsis);
         return new TextLine(lineStart, lineEnd - lineStart, width, offset, top, above + below, above, runs, decorations, links, stretch, backgrounds);
+    }
+
+    /// <summary>
+    /// The extents of a line of code points <c>[first, end)</c> with boxes at its top (IE-01; P3.15 plan, ruling 4): each
+    /// hangs from the line's top, <paramref name="above"/> its baseline, and reaches below it by its height less that, so
+    /// the line is as deep as its deepest box. A line of such boxes alone has nothing above its baseline.
+    /// </summary>
+    private (double Above, double Below) HangBoxes(int first, int end, double above, double below)
+    {
+        above = double.IsNegativeInfinity(above) ? 0 : above;
+        for (var s = _codePointSpans[first]; s <= _codePointSpans[end - 1]; s++)
+        {
+            if (Source.Spans[s] is InlineSpan { Alignment: InlineAlignment.Top } box)
+            {
+                below = Math.Max(below, box.Height - above);
+            }
+        }
+
+        return (above, below);
     }
 
     /// <summary>
@@ -1149,10 +1181,17 @@ internal sealed class PreparedParagraph
         arrays.SpanStrikethroughs = new (double, double)[spans.Count];
         for (var s = 0; s < spans.Count; s++)
         {
-            // IE-01: an element's extent is its box's, which draws no hyphen or decoration (P3.15 plan, ruling 4).
+            // IE-01: an element's extent is its box's, by its alignment, and it draws no hyphen or decoration (P3.15 plan,
+            // ruling 4). A box at the line's top has none until the line's others are known: BuildLine hangs it then.
             if (spans[s] is InlineSpan inline)
             {
-                (arrays.SpanAbove[s], arrays.SpanBelow[s]) = (inline.Height, 0);
+                var (height, x) = (inline.Height, inline.XHeight);
+                (arrays.SpanAbove[s], arrays.SpanBelow[s]) = inline.Alignment switch
+                {
+                    InlineAlignment.Baseline => (height, 0),
+                    InlineAlignment.Middle => ((height / 2) + (x / 2), (height / 2) - (x / 2)),
+                    _ => (double.NegativeInfinity, double.NegativeInfinity),
+                };
                 continue;
             }
 

@@ -36,6 +36,10 @@ internal sealed class InlineSpan : TextSpan
         Alignment = alignment;
         Width = width;
         Height = height;
+
+        // Ruling 4: the font's OS/2.sxHeight at the span's size, not its glyph size, or half an em, as CSS's ex unit.
+        var font = style.Font;
+        XHeight = font.XHeight is > 0 ? font.XHeight.Value * style.Size / font.UnitsPerEm : style.Size / 2;
     }
 
     /// <summary>The element's index among the text's inline elements, from 0.</summary>
@@ -48,4 +52,23 @@ internal sealed class InlineSpan : TextSpan
 
     /// <summary>The box's height, in points: the element's measured height.</summary>
     public double Height { get; }
+
+    /// <summary>
+    /// The span's x-height in points, which a <see cref="InlineAlignment.Middle"/> box is centred half of above the
+    /// baseline: its font's <c>OS/2.sxHeight</c> at its <see cref="SpanStyle.Size"/>, or half an em when the font has
+    /// none, or one of 0 or less (P3.15 plan, ruling 4).
+    /// </summary>
+    public double XHeight { get; }
+
+    /// <summary>How far the box's top is below the top of <paramref name="line"/>, a line it is on (ruling 4).</summary>
+    public double TopIn(TextLine line)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        return Alignment switch
+        {
+            InlineAlignment.Baseline => line.Baseline - Height,
+            InlineAlignment.Middle => line.Baseline - (XHeight / 2) - (Height / 2),
+            _ => 0,
+        };
+    }
 }

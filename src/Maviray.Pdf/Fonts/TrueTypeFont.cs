@@ -76,6 +76,7 @@ internal sealed class TrueTypeFont
         WeightClass = os2?.WeightClass ?? ((MacStyle & 0x0001) != 0 ? 700 : 400);
         IsItalic = ((os2?.FsSelection ?? 0) & 0x0001) != 0 || (MacStyle & 0x0002) != 0;
         CapHeight = os2?.CapHeight;
+        XHeight = os2?.XHeight;
         StrikeoutSize = os2?.StrikeoutSize;
         StrikeoutPosition = os2?.StrikeoutPosition;
         SubscriptSize = os2?.SubscriptSize;
@@ -127,6 +128,9 @@ internal sealed class TrueTypeFont
 
     /// <summary><c>OS/2.sCapHeight</c>, from version 2, or null.</summary>
     public int? CapHeight { get; }
+
+    /// <summary><c>OS/2.sxHeight</c>, from version 2, or null (P3.15 plan, ruling 4).</summary>
+    public int? XHeight { get; }
 
     /// <summary><c>OS/2.yStrikeoutSize</c>, the strikethrough's thickness, or null without <c>OS/2</c>.</summary>
     public int? StrikeoutSize { get; }

@@ -14,7 +14,8 @@ internal sealed record Os2Table(
     short StrikeoutPosition,
     LineMetrics Typographic,
     LineMetrics Windows,
-    int? CapHeight)
+    int? CapHeight,
+    int? XHeight)
 {
     public static Os2Table Parse(ReadOnlySpan<byte> table)
     {
@@ -45,6 +46,7 @@ internal sealed record Os2Table(
             reader.Int16(28),
             new LineMetrics(reader.Int16(68), reader.Int16(70), reader.Int16(72)),
             new LineMetrics(reader.UInt16(74), -reader.UInt16(76), 0),
-            version >= 2 ? reader.Int16(88) : null);
+            version >= 2 ? reader.Int16(88) : null,
+            version >= 2 ? reader.Int16(86) : null);
     }
 }
