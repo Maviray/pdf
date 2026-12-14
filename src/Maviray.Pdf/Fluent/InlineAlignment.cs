@@ -8,7 +8,7 @@ public enum InlineAlignment
 
     /// <summary>
     /// The element's middle is above the line's baseline by half the x-height of the span before it, or of the text's
-    /// first span when none is before it.
+    /// first span when none is before it, or of the text's own style when it has no spans.
     /// </summary>
     Middle = 1,
 
