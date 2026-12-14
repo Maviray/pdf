@@ -1,29 +1,59 @@
 # Installs the validators that are Java programs: veraPDF checks every PDF/A file the tests write, and Mustang every
-# e-invoice (spec E-09). Both come from Maven Central, are pinned by their checksums, run on the Java 21 of the runner's
-# image, and are part of no package. The pins are here once, for every workflow.
+# e-invoice (spec E-09). Both come from Maven Central, are pinned by their checksums in jars.txt, run on the Java 21 of
+# the runner's image, and are part of no package. The pins are there once, for every workflow.
+#
+# The jars are kept in the Actions cache, under a key made from the pins, because Maven Central refuses requests past
+# its limits with HTTP 429 (spec E-12). A run reads the cache of its own pull request or branch, then of the branch a
+# pull request goes into, then of main. Only a run that finds the jars in none downloads them, and it saves them for the
+# runs after it. A jar from the cache is checked like a downloaded one. The cache can't fail a run: when the cache
+# service fails, the restore and the save only warn, and the run downloads the jars.
 name: Install veraPDF and Mustang
-description: Downloads veraPDF and Mustang, checks them, and tells the tests where they are.
+description: Takes veraPDF and Mustang from the cache or Maven Central, checks them, and tells the tests where they are.
 
 runs:
   using: composite
   steps:
-    - name: Download and check
+    - name: Make the cache key from the pins
+      id: key
+      shell: bash
+      run: echo "key=java-validators-$(grep -v '^#' "$GITHUB_ACTION_PATH/jars.txt" | sha256sum | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+
+    - name: Restore veraPDF and Mustang from the cache
+      id: cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}/java-validators
+        key: ${{ steps.key.outputs.key }}
+
+    # curl's six retries wait 1, 2, 4, 8, 16 and 32 seconds: about a minute for Maven Central to take requests again.
+    - name: Download what the cache didn't have, and check both
       shell: bash
       env:
-        VERAPDF: org/verapdf/apps/greenfield-apps/1.28.2/greenfield-apps-1.28.2.jar
-        VERAPDF_SHA256: 687d4d8bcfec48c9f7e931cf78ed061f1eeccfba55d4cdc000ba9b4d8aa46ce6
-        MUSTANG: org/mustangproject/Mustang-CLI/2.26.0/Mustang-CLI-2.26.0.jar
-        MUSTANG_SHA256: 42d7868cb68264874a7b8cab4c3587b03b23ccc7cd72373da917f66758bb9736
+        KEY: ${{ steps.key.outputs.key }}
       run: |
-        download() {
-          curl -fsSL --retry 3 -o "$3" "https://repo1.maven.org/maven2/$1"
-          echo "$2  $3" | sha256sum --check
-        }
-        download "$VERAPDF" "$VERAPDF_SHA256" "$RUNNER_TEMP/verapdf.jar"
-        download "$MUSTANG" "$MUSTANG_SHA256" "$RUNNER_TEMP/mustang.jar"
-        "$JAVA_HOME_21_X64/bin/java" -cp "$RUNNER_TEMP/verapdf.jar" org.verapdf.apps.GreenfieldCliWrapper --version
+        dir="$RUNNER_TEMP/java-validators"
+        mkdir -p "$dir"
+        while read -r file sha256 path; do
+          case "$file" in "" | "#"*) continue ;; esac
+          if [ -f "$dir/$file" ] && ! echo "$sha256  $dir/$file" | sha256sum --check --status; then
+            echo "::warning::The cached $file doesn't match its checksum, so it is downloaded again. Delete the cache entry: gh cache delete $KEY"
+            rm "$dir/$file"
+          fi
+          if [ ! -f "$dir/$file" ]; then
+            curl -fsSL --retry 6 -o "$dir/$file" "https://repo1.maven.org/maven2/$path"
+          fi
+          echo "$sha256  $dir/$file" | sha256sum --check
+        done < "$GITHUB_ACTION_PATH/jars.txt"
+        "$JAVA_HOME_21_X64/bin/java" -cp "$dir/verapdf.jar" org.verapdf.apps.GreenfieldCliWrapper --version
         {
-          echo "MAVIRAY_PDF_VERAPDF=$RUNNER_TEMP/verapdf.jar"
-          echo "MAVIRAY_PDF_MUSTANG=$RUNNER_TEMP/mustang.jar"
+          echo "MAVIRAY_PDF_VERAPDF=$dir/verapdf.jar"
+          echo "MAVIRAY_PDF_MUSTANG=$dir/mustang.jar"
           echo "JAVA_HOME=$JAVA_HOME_21_X64"
         } >> "$GITHUB_ENV"
+
+    - name: Save veraPDF and Mustang to the cache
+      if: steps.cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}/java-validators
+        key: ${{ steps.key.outputs.key }}
