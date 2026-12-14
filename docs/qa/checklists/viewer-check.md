@@ -441,7 +441,7 @@ Four A5 pages in portrait, white, in Noto Sans at 11 pt, inside a margin of 36 p
      ```
 
      It prints how many of the 25 hyphenated words copied out whole, then those that didn't. Viewers differ here: Chrome joins a word's halves, and another viewer may copy them apart, with or without the hyphen. The count is recorded only.
-   - **Line styles.** On page 4, each of `solid`, `double`, `dotted`, `dashed` and `wavy` is underlined, and then struck through, in red, in the style it names: one line, two lines, dots, dashes and a wave.
+   - **Line styles.** On page 4, each of `solid`, `double`, `dotted`, `dashed` and `wavy` is underlined, and then struck through, in red, in the style it names: one line, two lines, dots, dashes and a wave. Zoom in to 200% or more: smaller, a viewer may draw the double line's two lines as one, and the dots and dashes faintly, as PDFium's renders at 144 dpi do.
    - **Inline elements.** On page 3, the coloured square stands on the baseline, the framed `sits` is centred on the line's lowercase letters, the logo's top is level with the top of its line, and the framed `1` starts its text's second line at the left edge.
    - **What passes:** the line styles and the inline elements look as described. The count of whole words is recorded only.
 
