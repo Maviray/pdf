@@ -18,6 +18,9 @@ internal static class LayoutEngine
     private const int MaxLayoutPasses = 3;
     private const int MaxPageInfoPasses = 4;
 
+    // PDF's smallest page side, in points: no page that AutoHeight makes is lower (PG-02).
+    private const double MinPageSide = 3;
+
     /// <summary>Generates <paramref name="sets"/> on <paramref name="canvas"/>, as the overload that opens it does.</summary>
     /// <exception cref="LayoutException">Content can't be laid out, or the passes don't settle.</exception>
     public static int Generate(IReadOnlyList<PageSet> sets, ICanvas canvas, DiagnosticSink? diagnostics = null)
@@ -295,8 +298,14 @@ internal static class LayoutEngine
             throw Error(page, content, content.Reason ?? "it can never fit. The space is " + LayoutErrors.Size(content.Space) + LayoutErrors.Needs(content) + ".");
         }
 
+        // PG-02: with AutoHeight, a page is as tall as what it holds, at least PDF's smallest side and at most the set's
+        // height. A set lower than the smallest side keeps its height (P3.20 plan, ruling 3).
+        var height = set.AutoHeight
+            ? Math.Min(set.Height, Math.Max(MinPageSide, margins.Top + headerHeight + content.Size.Height + footerHeight + margins.Bottom))
+            : set.Height;
+
         // The page layers cover the whole page, margins included, and fit in full on it (PG-01).
-        var pageSize = new Size(set.Width, set.Height);
+        var pageSize = new Size(set.Width, height);
         _ = MeasureRepeating(set.BackgroundLayer, pageSize, page, "background layer");
         _ = MeasureRepeating(set.ForegroundLayer, pageSize, page, "foreground layer");
 
@@ -317,8 +326,10 @@ internal static class LayoutEngine
         // The header goes first, so a page's content stream reads header, content, footer: tools that read it in order,
         // such as screen readers on untagged files, meet them in that order.
         DrawRepeating(set.Header, canvas, page, margins.Left, margins.Top, new Size(inner.Width, headerHeight));
+        // With AutoHeight, the content is drawn in the height it measured (PG-02), which gives the same fit and size as
+        // the space it was measured in, by L-03's contract. So what stretches to its space ends with the content.
         canvas.PushOffset(margins.Left, margins.Top + headerHeight);
-        var advanced = set.Content.Draw(space, canvas, contentPage);
+        var advanced = set.Content.Draw(set.AutoHeight ? new Size(space.Width, content.Size.Height) : space, canvas, contentPage);
         canvas.PopOffset();
         if (content.Fit == Fit.Partial && !advanced)
         {

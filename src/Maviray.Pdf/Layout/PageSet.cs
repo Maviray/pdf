@@ -25,7 +25,9 @@ internal sealed class PageSet
     /// <param name="backgroundLayer">The layer over the page's colour and under everything else, across the whole page
     /// (spec PG-01), or null.</param>
     /// <param name="foregroundLayer">The layer over everything else, across the whole page (spec PG-01), or null.</param>
-    public PageSet(double width, double height, Margins margins, RgbColor? background, Element? header, Element content, Element? footer, bool usesPageInfo = false, bool listsPlaces = false, NumberingRestart? restart = null, Element? backgroundLayer = null, Element? foregroundLayer = null)
+    /// <param name="autoHeight">Whether each page is as tall as what it holds, with <paramref name="height"/> as its
+    /// maximum (spec PG-02).</param>
+    public PageSet(double width, double height, Margins margins, RgbColor? background, Element? header, Element content, Element? footer, bool usesPageInfo = false, bool listsPlaces = false, NumberingRestart? restart = null, Element? backgroundLayer = null, Element? foregroundLayer = null, bool autoHeight = false)
     {
         ArgumentNullException.ThrowIfNull(content);
         Width = Positive(width, nameof(width));
@@ -44,6 +46,7 @@ internal sealed class PageSet
         UsesPageInfo = usesPageInfo;
         ListsPlaces = listsPlaces;
         Restart = restart;
+        AutoHeight = autoHeight;
     }
 
     public double Width { get; }
@@ -74,6 +77,9 @@ internal sealed class PageSet
 
     /// <summary>Where the set restarts the page numbers (PN-01), or null for a set that continues them.</summary>
     public NumberingRestart? Restart { get; }
+
+    /// <summary>Whether each page is as tall as what it holds, with <see cref="Height"/> as its maximum (PG-02).</summary>
+    public bool AutoHeight { get; }
 
     /// <summary>Whether any of its slots shows the page count.</summary>
     public bool ShowsPageCount =>
