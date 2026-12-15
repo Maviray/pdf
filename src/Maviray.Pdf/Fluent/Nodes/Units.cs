@@ -17,6 +17,24 @@ internal static class Units
     }
 
     /// <summary>
+    /// <paramref name="value"/> in points: a length, zero or more, finite, and in points a number a PDF can hold, so every
+    /// sum a rounded box or a shadow makes stays finite (P3.19 plan, ruling 10).
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The unit isn't defined, or the length is negative, isn't finite, or is
+    /// larger in points than 3.4028235E+38.</exception>
+    public static double LengthToPoints(double value, Unit unit, string paramName)
+    {
+        CheckUnit(unit);
+        var points = double.IsFinite(value) ? InPoints(value, unit) : value;
+        if (!double.IsFinite(points) || points < 0 || points > float.MaxValue)
+        {
+            throw new ArgumentOutOfRangeException(paramName, value, "A length must be zero or more, and at most 3.4028235E+38 points.");
+        }
+
+        return points;
+    }
+
+    /// <summary>
     /// <paramref name="value"/> in points: an offset, of either sign, finite, and in points a number a PDF can hold (P3.18
     /// plan, ruling 10; P3.18 review, minor 2).
     /// </summary>

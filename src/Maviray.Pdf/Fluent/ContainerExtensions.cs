@@ -374,6 +374,34 @@ public static class ContainerExtensions
         Wrap(container, new BorderNode(0, 0, 0, Units.ToPoints(width, unit, nameof(width)), color, stretch)).Slot;
 
     /// <summary>
+    /// Rounds the corners of the borders and backgrounds directly inside by <paramref name="radius"/> points, and of a
+    /// shadow directly around (spec DC-01). The content inside them is clipped to the rounded box, and without a border or
+    /// background, to its own box, rounded. A radius larger than the box is made smaller in proportion. A radius of 0
+    /// changes nothing.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="radius">The radius in points: zero or more, and at most 3.4028235E+38.</param>
+    /// <returns>The container of the content.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="radius"/> is negative, not finite, or larger than
+    /// 3.4028235E+38.</exception>
+    public static IContainer CornerRadius(this IContainer container, double radius) => CornerRadius(container, radius, Unit.Point);
+
+    /// <summary>
+    /// Rounds the corners of the borders and backgrounds directly inside by <paramref name="radius"/>, and of a shadow
+    /// directly around (spec DC-01). The content inside them is clipped to the rounded box, and without a border or
+    /// background, to its own box, rounded. A radius larger than the box is made smaller in proportion. A radius of 0
+    /// changes nothing.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="radius">The radius: zero or more, and in points at most 3.4028235E+38.</param>
+    /// <param name="unit">Its unit.</param>
+    /// <returns>The container of the content.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="radius"/> is negative, not finite, or larger in points
+    /// than 3.4028235E+38, or <paramref name="unit"/> isn't defined.</exception>
+    public static IContainer CornerRadius(this IContainer container, double radius, Unit unit) =>
+        Wrap(container, new CornerRadiusNode(Units.LengthToPoints(radius, unit, nameof(radius)))).Slot;
+
+    /// <summary>
     /// An image, read now: each save draws it as it was read here. A JPEG's compressed data goes into the PDF as it is,
     /// without the file's metadata, such as a photo's location, and turned as its Exif orientation says. A PNG's goes in
     /// as it is where PDF can read it, and is decoded where it can't, keeping its transparency. A file drawn many times

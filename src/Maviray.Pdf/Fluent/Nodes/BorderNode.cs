@@ -8,5 +8,16 @@ internal sealed class BorderNode(double left, double top, double right, double b
 {
     public ContainerSlot Slot { get; } = new();
 
-    public override Element Build(BuildContext context) => new Border(left, top, right, bottom, color.ToRgb(), Slot.Build(context), stretch);
+    public double Left => left;
+
+    public double Top => top;
+
+    public double Right => right;
+
+    public double Bottom => bottom;
+
+    public override Element Build(BuildContext context) => Build(Slot.Build(context), null);
+
+    /// <summary>The border around <paramref name="child"/>, rounded in a <c>CornerRadius</c> chain (P3.19 plan, ruling 7).</summary>
+    public Element Build(Element child, Rounding? rounding) => new Border(left, top, right, bottom, color.ToRgb(), child, stretch, rounding);
 }

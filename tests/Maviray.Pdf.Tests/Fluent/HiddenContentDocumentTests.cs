@@ -15,7 +15,7 @@ public sealed class HiddenContentDocumentTests
     [
         "Padding", "AlignCenter", "Width", "MinHeight", "Border", "Background", "DefaultTextStyle", "KeepTogether",
         "RequireSpace", "Hyperlink", "Section", "Heading", "Tally", "ShowWhen", "Rotate", "Translate", "FlipHorizontal",
-        "TurnLeft", "Scale", "ShrinkToFit", "AspectRatio",
+        "TurnLeft", "Scale", "ShrinkToFit", "AspectRatio", "CornerRadius",
     ];
 
     [Theory]
@@ -240,6 +240,7 @@ public sealed class HiddenContentDocumentTests
         "AspectRatio" => container.AspectRatio(10),
         "Translate" => container.Translate(1, 1),
         "FlipHorizontal" => container.FlipHorizontal(),
+        "CornerRadius" => container.CornerRadius(4),
         _ => throw new ArgumentOutOfRangeException(nameof(wrapper), wrapper, "No such wrapper."),
     };
 
