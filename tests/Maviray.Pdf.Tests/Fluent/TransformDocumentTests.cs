@@ -308,6 +308,83 @@ public sealed class TransformDocumentTests
         Assert.Equal("x", Refused(root => root.Scale(double.PositiveInfinity, 1)));
     }
 
+    // At 4, the 500 pt wide box is 125 pt tall, so the next item starts at y 175, 625 pt up an 800 pt page.
+    [Fact]
+    public void AnAspectBoxTakesTheColumnsWidth()
+    {
+        var path = Save(column =>
+        {
+            column.Item().AspectRatio(4);
+            Square(column.Item());
+        });
+
+        var fill = Assert.Single(Pdfium.Objects(path, 1), item => item.Kind == "path");
+        Assert.Equal(625, fill.Top, 0.5);
+    }
+
+    // An auto item is measured in an unbounded width, so the box takes its 50 pt height and is 100 pt wide.
+    [Fact]
+    public void AnAspectBoxInARowsAutoItemTakesItsHeight()
+    {
+        var path = SavePage(content => content.Row(row =>
+        {
+            row.Auto().Height(50).AspectRatio(2);
+            Square(row.Auto());
+        }));
+
+        var fill = Assert.Single(Pdfium.Objects(path, 1), item => item.Kind == "path");
+        Assert.Equal(150, fill.Left, 0.5);
+    }
+
+    // 100 pt are left under the first item, and the box needs 250.
+    [Fact]
+    public void AnAspectBoxMovesToTheNextPage()
+    {
+        var path = Save(column =>
+        {
+            column.Item().Height(600);
+            column.Item().AspectRatio(2).Background(Red);
+        });
+
+        Assert.Equal("2", Poppler.Info(path)["Pages"]);
+        Assert.DoesNotContain(Pdfium.Objects(path, 1), item => item.Kind == "path");
+        var fill = Assert.Single(Pdfium.Objects(path, 2), item => item.Kind == "path");
+        Assert.Equal(500, fill.Right - fill.Left, 0.5);
+        Assert.Equal(250, fill.Top - fill.Bottom, 0.5);
+    }
+
+    [Fact]
+    public void AnAspectBoxTooTallForAnyPageThrows()
+    {
+        var error = Assert.Throws<LayoutException>(() => SavePage(content => content.AspectRatio(0.5)));
+
+        Assert.Equal(
+            "Page 1 > Content > AspectRatio: it can never fit. The space is 500 \u00D7 700 pt, and it needs 500 \u00D7 1000 pt.",
+            error.Message);
+    }
+
+    // TR-06's error, in a line: an inline element is measured first in an unbounded space (IE-01).
+    [Fact]
+    public void AnAspectBoxInATextLineNeedsAWidth()
+    {
+        var error = Assert.Throws<LayoutException>(() => SavePage(content => content.Text(text => text.Inline().AspectRatio(2))));
+        var path = SavePage(content => content.Text(text => text.Inline().Width(20).AspectRatio(2)), name: nameof(AnAspectBoxInATextLineNeedsAWidth) + "-Width");
+
+        Assert.Equal(
+            "Page 1 > Content > Text > Inline 1 > AspectRatio: an aspect ratio needs a bounded width or a bounded height.",
+            error.Message);
+        Assert.True(File.Exists(path));
+    }
+
+    [Fact]
+    public void TheRatioIsChecked()
+    {
+        Assert.Equal("ratio", Refused(root => root.AspectRatio(0)));
+        Assert.Equal("ratio", Refused(root => root.AspectRatio(-1)));
+        Assert.Equal("ratio", Refused(root => root.AspectRatio(double.NaN)));
+        Assert.Equal("ratio", Refused(root => root.AspectRatio(double.PositiveInfinity)));
+    }
+
     [Fact]
     public void TheArgumentsAreChecked()
     {
@@ -328,6 +405,8 @@ public sealed class TransformDocumentTests
     private static void Fill(IContainer container) => container.Background(Red).Height(40);
 
     private static void Narrow(IContainer container) => container.Width(20).Background(Red).Height(40);
+
+    private static void Square(IContainer container) => container.Width(10).Background(Red).Height(10);
 
     private static void AssertMatrix(double[] expected, double[] actual) =>
         Assert.Equal(expected, actual, (e, a) => Math.Abs(e - a) <= 0.001);

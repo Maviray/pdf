@@ -819,6 +819,25 @@ public static class ContainerExtensions
     /// <returns>The container of the content.</returns>
     public static IContainer ShrinkToFit(this IContainer container) => Wrap(container, new ShrinkToFitNode()).Slot;
 
+    /// <summary>
+    /// Gives the content a box <paramref name="ratio"/> times as wide as it is tall (spec TR-06): the width of the space,
+    /// or in an unbounded width, such as a Row's auto item, the height. A box taller than the space moves to the next
+    /// page.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="ratio">The width over the height: positive and finite.</param>
+    /// <returns>The container of the content.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="ratio"/> isn't positive and finite.</exception>
+    public static IContainer AspectRatio(this IContainer container, double ratio)
+    {
+        if (!(double.IsFinite(ratio) && ratio > 0))
+        {
+            throw new ArgumentOutOfRangeException(nameof(ratio), ratio, "The ratio must be positive and finite.");
+        }
+
+        return Wrap(container, new AspectRatioNode(ratio)).Slot;
+    }
+
     /// <summary>Mirrors the content left to right in the space it is drawn in (spec TR-04). Its layout is the content's.</summary>
     /// <param name="container">The container to fill.</param>
     /// <returns>The container of the content.</returns>

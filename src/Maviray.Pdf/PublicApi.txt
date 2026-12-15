@@ -48,6 +48,7 @@ static class Maviray.Pdf.ContainerExtensions
   static Maviray.Pdf.IContainer AlignMiddle(this Maviray.Pdf.IContainer container)
   static Maviray.Pdf.IContainer AlignRight(this Maviray.Pdf.IContainer container)
   static Maviray.Pdf.IContainer AlignTop(this Maviray.Pdf.IContainer container)
+  static Maviray.Pdf.IContainer AspectRatio(this Maviray.Pdf.IContainer container, double ratio)
   static Maviray.Pdf.IContainer Background(this Maviray.Pdf.IContainer container, Maviray.Pdf.Color color, bool stretch = true)
   static Maviray.Pdf.IContainer Border(this Maviray.Pdf.IContainer container, double width, Maviray.Pdf.Color color, bool stretch = true)
   static Maviray.Pdf.IContainer Border(this Maviray.Pdf.IContainer container, double width, Maviray.Pdf.Unit unit, Maviray.Pdf.Color color, bool stretch = true)
