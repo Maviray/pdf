@@ -124,3 +124,8 @@ Issue [#177](https://github.com/Maviray/pdf/issues/177). Plan: [2026-12-15-issue
   - **`BoundsCanvas.FillPath` allocates nothing** (minor 6): it indexes the path's commands and counts each point in place, with no array for each command.
   - **Red:** `ABlurOrSpreadPastTheLargestPageIsRefused`, `GraphicsStatesNestedDeeperThanPdfAAllowsThrow` for PDF/A-2b and 3b, and `APathsBoxIsCountedWithoutAllocating`, at 808 bytes, failed. `ASaveDeeperThanTheNestingLimitThrows` didn't build. `GraphicsStatesNestedAsDeepAsPdfAAllowsPass`, run at 29 first, failed veraPDF on rule 6.1.13-8. `AShadowAtItsLimitsSaves` and `WithNoChainALargeRadiusIsMadeSmallerForItsBox` passed at once, as pins; the second is checked by its mutant above.
   - **Green:** the seven classes changed, 163 of 163, with `PublicApiTests` unchanged. The suite: 3,610 of 3,610 in Release. The twelve gate files keep their hashes.
+- **CI** on pull request [#185](https://github.com/Maviray/pdf/pull/185), for the fixed minors. Fuzz runs only where a parser, its harness or its corpus changes, so Build is the one workflow:
+
+  | Run | Commit | Result |
+  | --- | --- | --- |
+  | [49657149078](https://github.com/Maviray/pdf/actions/runs/49657149078) | `88eee5d` | Build passed, restoring veraPDF and Mustang from the cache: 3,636 of 3,636, 555 of 555 without ICU, and the allocation guard within its ceilings: invoice 1,226,152 bytes, report 141,818,360, table 322,269,816, catalogue 617,832,104. The twelve gate files in its `generated-pdfs` artifact keep 0.9.0's hashes, and the cards document keeps its pinned hash |
