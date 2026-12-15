@@ -45,3 +45,23 @@ Issue [#178](https://github.com/Maviray/pdf/issues/178). Plan: [2026-12-16-issue
     | The footer stands at the set's height | 2: `APageIsAsTallAsWhatItHolds` and `ContentPastTheMaximumGoesOnToAShorterPage` |
   - **The suite:** 3,646 of 3,646 in Release. The twelve gate files keep their hashes.
 - **Task 4, the records:** this log; the plan; #185's last CI run, in the P3.19 log; and the 0.10.0 index's rows for #177 and #178.
+- **The review:** one fresh reviewer, on Opus, read the whole branch, `57cdb71..ac2b194`.
+  - **What it verified,** in a worktree of its own:
+    - the suite, 3,657 of 3,657 in Release with 11 scratch tests of its own, and the twelve gate files' hashes;
+    - **the drawn height,** by laying eleven content trees out with and without `AutoHeight`, over about 120 maximums from 140 to 900 pt, with and without a footer: about 26,600 pages in all. Every page broke in the same place and drew the same calls at the same places, each footer moved by exactly the height the page lost, no page was above its maximum or below 3 pt, and nothing was lost or drawn twice. The trees held `KeepTogether`, `RequireSpace`, page breaks, sections, headings, links, padding, borders, backgrounds and rows; a paragraph; widows and orphans; a table with a repeated header and footer; `ShowWhen`; a `KeepTogether` too tall for a page, which the engine relaxes; `Layers`; and `ShrinkToFit`;
+    - a mutant that draws the content at its measured height without `AutoHeight` too: 6 tests fail, the composition sampler among them.
+  - **Critical:** none. **Important:** none.
+  - **Rulings on what the reviewer set aside:**
+    - **A layer must fit each `AutoHeight` page's own height,** so a short page throws. The spec's own receipt, with a rotated "COPY" of 48 pt in the foreground and two copies split by a `PageBreak`, throws `LayoutException` with one or two lines a copy, and works with three. PG-01 and PG-02 say so ("measured at the page's own size", "fit in full"), so the code stands, and the question goes to the maintainer.
+    - **The other layers of a root `Layers` element** in `AutoHeight` content must fit the content's measured height. A `Column` draws every item at its measured size already, so this is how `Layers` behaves in any column.
+    - **A root `AlignBottom` or `AlignMiddle` sits at the top** under `AutoHeight`, as PG-02 draws the content in the height it measured.
+    - **P3.21's `Columns`** keeps its measured result for the page and the size, and under `AutoHeight` the content is drawn in another size than it was measured in. P3.21's plan handles it.
+    - **The header and footer are measured at the maximum,** as PG-02 says ("as today").
+    - **The layer slot "Background"** shares its name with the `Background` element's step in a path, as the plan's ruling 1 has it. The error says "background layer".
+    - **Errors in the header, footer and content now throw before `BeginPage`.** `BeginPage` writes nothing, and the reviewer found no visible change.
+  - **Minors, for the maintainer:**
+    1. `AutoHeight()`'s docs don't say that the content is drawn in its measured height, so a root `AlignBottom`, a stretching `Background` or `Border`, or a `Layers` element ends with the content, or that the layers must fit each page's height. "At least 3 points" isn't true for a set lower than 3 pt.
+    2. A layer's error on an `AutoHeight` page doesn't say why its space is small: the page grew only to its content.
+    3. Stale summaries: `Slot`'s names only the header, content and footer, `PageSet`'s says "pages of one size", and `LayoutEngine`'s names a header or footer that doesn't fit, not the layers.
+    4. Untested, though sound by construction: a `Section`'s destination and a link's `/Rect` on a short page; a root `Background()` or `Border()` under `AutoHeight` in a document; and a document whose layer is too tall for a short page.
+    5. No regression test keeps the reviewer's differential property: the same calls with and without `AutoHeight`, with only the heights and footers moving.
