@@ -114,6 +114,9 @@ internal sealed class BoundsCanvas : ICanvas
 
     public void PopClip() => _inner.PopClip();
 
+    /// <remarks>Passes on, and leaves the bounds alone: a shadow takes no space (spec DC-02).</remarks>
+    public void DrawShadow(ShadowShape shape, RgbColor color, double opacity) => _inner.DrawShadow(shape, color, opacity);
+
     public void DrawTextLine(TextLayout layout, int lineIndex, double x, double y, IReadOnlyList<SpanPaint> paints, int firstRun = 0, int endRun = int.MaxValue)
     {
         ArgumentNullException.ThrowIfNull(layout);

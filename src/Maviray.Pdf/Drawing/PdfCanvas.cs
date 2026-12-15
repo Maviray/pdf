@@ -192,6 +192,35 @@ internal sealed class PdfCanvas : ICanvas
         page.Content.RestoreState();
     }
 
+    /// <remarks>
+    /// In a <c>q</c> and <c>Q</c>, at the opacity (P3.19 plan, ruling 12). A blur of 0 fills the shape's path, written
+    /// absolute. A blur above 0 maps the unit square onto the mask's box, the shape's less its margin on the left and top,
+    /// and draws the image of the colour through the mask.
+    /// </remarks>
+    public void DrawShadow(ShadowShape shape, RgbColor color, double opacity)
+    {
+        var page = Page();
+        var content = page.Content;
+        content.SaveState().SetOpacity(opacity, 1);
+        if (shape.Blur == 0)
+        {
+            content.SetFillColor(color);
+            WriteAbsolute(page, RoundedBox.Path(shape.X, shape.Y, shape.Width, shape.Height, CornerRadii.Uniform(shape.Radius)));
+            content.Fill();
+        }
+        else
+        {
+            var mask = new ShadowMask(shape.Width, shape.Height, shape.Radius, shape.Blur);
+            var width = mask.PixelWidth / mask.Density;
+            var height = mask.PixelHeight / mask.Density;
+            var left = _x + shape.X - mask.Margin;
+            var top = _y + shape.Y - mask.Margin;
+            content.Transform(width, 0, 0, height, left, page.Height - top - height).DrawShadow(mask, color);
+        }
+
+        content.RestoreState();
+    }
+
     // A path in points from the offset, y downward, written in PDF space, where y is the page height minus the canvas's.
     private void WriteAbsolute(PdfPageWriter page, VectorPath path)
     {

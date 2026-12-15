@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using Maviray.Pdf.Drawing;
 using Maviray.Pdf.Elements;
 using Maviray.Pdf.Fluent.Nodes;
@@ -400,6 +401,59 @@ public static class ContainerExtensions
     /// than 3.4028235E+38, or <paramref name="unit"/> isn't defined.</exception>
     public static IContainer CornerRadius(this IContainer container, double radius, Unit unit) =>
         Wrap(container, new CornerRadiusNode(Units.LengthToPoints(radius, unit, nameof(radius)))).Slot;
+
+    /// <summary>
+    /// Casts a shadow of <paramref name="color"/> under the content: its box, rounded as a <c>CornerRadius</c> directly
+    /// inside rounds it, moved right by <paramref name="offsetX"/> and down by <paramref name="offsetY"/>, and grown by
+    /// <paramref name="spread"/> on every side (spec DC-02). <paramref name="blur"/> is CSS's: the edge is blurred with a
+    /// standard deviation of half of it, and 0 gives a sharp edge. The shadow takes no space, and may reach past the box.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="color">The shadow's colour.</param>
+    /// <param name="blur">The blur in points: zero or more, and at most 3.4028235E+38.</param>
+    /// <param name="offsetX">How far right the shadow is moved, in points. A negative offset moves it left.</param>
+    /// <param name="offsetY">How far down the shadow is moved, in points. A negative offset moves it up.</param>
+    /// <param name="spread">How far the shadow grows on every side, in points. A negative spread shrinks it.</param>
+    /// <param name="opacity">The shadow's opacity, from 0 to 1.</param>
+    /// <returns>The container of the content.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="blur"/> is negative, not finite, or larger than
+    /// 3.4028235E+38; an offset or the spread isn't finite, or is larger than 3.4028235E+38 either way; or
+    /// <paramref name="opacity"/> isn't from 0 to 1.</exception>
+    [OverloadResolutionPriority(1)]
+    public static IContainer Shadow(this IContainer container, Color color, double blur, double offsetX = 0, double offsetY = 0, double spread = 0, double opacity = 1) =>
+        Shadow(container, color, blur, Unit.Point, offsetX, offsetY, spread, opacity);
+
+    /// <summary>
+    /// Casts a shadow of <paramref name="color"/> under the content: its box, rounded as a <c>CornerRadius</c> directly
+    /// inside rounds it, moved right by <paramref name="offsetX"/> and down by <paramref name="offsetY"/>, and grown by
+    /// <paramref name="spread"/> on every side (spec DC-02). <paramref name="blur"/> is CSS's: the edge is blurred with a
+    /// standard deviation of half of it, and 0 gives a sharp edge. The shadow takes no space, and may reach past the box.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="color">The shadow's colour.</param>
+    /// <param name="blur">The blur: zero or more, and in points at most 3.4028235E+38.</param>
+    /// <param name="unit">The unit of the blur, the offsets and the spread.</param>
+    /// <param name="offsetX">How far right the shadow is moved. A negative offset moves it left.</param>
+    /// <param name="offsetY">How far down the shadow is moved. A negative offset moves it up.</param>
+    /// <param name="spread">How far the shadow grows on every side. A negative spread shrinks it.</param>
+    /// <param name="opacity">The shadow's opacity, from 0 to 1.</param>
+    /// <returns>The container of the content.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="blur"/> is negative, not finite, or larger in points
+    /// than 3.4028235E+38; an offset or the spread isn't finite, or is larger in points than 3.4028235E+38 either way;
+    /// <paramref name="opacity"/> isn't from 0 to 1; or <paramref name="unit"/> isn't defined.</exception>
+    public static IContainer Shadow(this IContainer container, Color color, double blur, Unit unit, double offsetX = 0, double offsetY = 0, double spread = 0, double opacity = 1)
+    {
+        var points = Units.LengthToPoints(blur, unit, nameof(blur));
+        var right = Units.OffsetToPoints(offsetX, unit, nameof(offsetX));
+        var down = Units.OffsetToPoints(offsetY, unit, nameof(offsetY));
+        var grown = Units.OffsetToPoints(spread, unit, nameof(spread));
+        if (!(opacity >= 0 && opacity <= 1))
+        {
+            throw new ArgumentOutOfRangeException(nameof(opacity), opacity, "An opacity runs from 0 to 1.");
+        }
+
+        return Wrap(container, new ShadowNode(color, points, right, down, grown, opacity)).Slot;
+    }
 
     /// <summary>
     /// An image, read now: each save draws it as it was read here. A JPEG's compressed data goes into the PDF as it is,

@@ -84,6 +84,19 @@ public sealed class BoundsCanvasTests
         Assert.Equal(["Clip", "Rectangle", "EndClip"], recording.Pages[0].Calls.Select(call => call.Kind));
     }
 
+    // A shadow takes no space (DC-02), so a link around a shadowed card covers the card, not its blur.
+    [Fact]
+    public void AShadowPassesOnAndTakesNoSpace()
+    {
+        var (recording, bounds) = Open();
+
+        bounds.DrawShadow(new ShadowShape(-10, -10, 120, 60, 0, 6), Red, 1);
+        bounds.FillRectangle(0, 0, 100, 40, Red);
+
+        Assert.Equal((0d, 0d, 100d, 40d), bounds.Box);
+        Assert.Single(recording.Pages[0].Calls, call => call.Kind == "Shadow");
+    }
+
     private static (RecordingCanvas Recording, BoundsCanvas Bounds) Open()
     {
         var recording = new RecordingCanvas();

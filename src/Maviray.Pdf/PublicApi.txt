@@ -99,6 +99,8 @@ static class Maviray.Pdf.ContainerExtensions
   static Maviray.Pdf.IContainer Scale(this Maviray.Pdf.IContainer container, double factor)
   static Maviray.Pdf.IContainer Scale(this Maviray.Pdf.IContainer container, double x, double y)
   static Maviray.Pdf.IContainer Section(this Maviray.Pdf.IContainer container, string name)
+  static Maviray.Pdf.IContainer Shadow(this Maviray.Pdf.IContainer container, Maviray.Pdf.Color color, double blur, Maviray.Pdf.Unit unit, double offsetX = 0, double offsetY = 0, double spread = 0, double opacity = 1)
+  static Maviray.Pdf.IContainer Shadow(this Maviray.Pdf.IContainer container, Maviray.Pdf.Color color, double blur, double offsetX = 0, double offsetY = 0, double spread = 0, double opacity = 1)
   static Maviray.Pdf.IContainer ShowWhen(this Maviray.Pdf.IContainer container, System.Func<Maviray.Pdf.PageInfo, bool> condition)
   static Maviray.Pdf.IContainer ShrinkToFit(this Maviray.Pdf.IContainer container)
   static Maviray.Pdf.IContainer Tally(this Maviray.Pdf.IContainer container, string key, decimal amount)

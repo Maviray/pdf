@@ -51,6 +51,13 @@ internal interface ICanvas
     void PopClip();
 
     /// <summary>
+    /// Draws a shadow's <paramref name="shape"/>, in points from the current offset, in <paramref name="color"/> at
+    /// <paramref name="opacity"/>, from 0 to 1 (spec DC-02; P3.19 plan, ruling 3). A blur of 0 is a filled path, and a
+    /// blur above 0 an image drawn through its blurred mask. It takes no space, so it doesn't count in a link's area.
+    /// </summary>
+    void DrawShadow(ShadowShape shape, RgbColor color, double opacity);
+
+    /// <summary>
     /// Draws line <paramref name="lineIndex"/> of <paramref name="layout"/>, with the paragraph's left edge at
     /// <paramref name="x"/> and the line's top at <paramref name="y"/>: each glyph run on the line's baseline, in its
     /// span's text colour from <paramref name="paints"/>, and each decoration in its style, in its line's colour.

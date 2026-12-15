@@ -123,6 +123,33 @@ internal sealed class ContentStreamBuilder : IDisposable
         return Operator("Do"u8);
     }
 
+    /// <summary>
+    /// Writes <c>Do</c> for the image of a shadow of <paramref name="color"/> through <paramref name="mask"/>, which the
+    /// document writes at its first use (spec DC-02; P3.19 plan, ruling 12). It fills the unit square of the current
+    /// transformation, as an image does, and its page needs a transparency group, as for any soft mask.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">This builder has no image resources, or a path or text object is open.</exception>
+    public ContentStreamBuilder DrawShadow(Drawing.ShadowMask mask, RgbColor color)
+    {
+        ArgumentNullException.ThrowIfNull(mask);
+        ThrowIfPathOpenOrInText("DrawShadow (Do)");
+        if (_images is null)
+        {
+            throw new InvalidOperationException("This content stream has no image resources, so it can't draw a shadow.");
+        }
+
+        var used = _images.UseShadow(mask, color);
+        NeedsTransparencyGroup = true;
+        if (!_imagesUsed.Contains(used))
+        {
+            _imagesUsed.Add(used);
+        }
+
+        used.Name.WriteTo(_output);
+        _output.WriteByte((byte)' ');
+        return Operator("Do"u8);
+    }
+
     /// <summary>Writes <c>w</c>, unless <paramref name="width"/> is already the line width.</summary>
     /// <exception cref="ArgumentOutOfRangeException">The width is negative, or not a number a PDF can hold. Zero is
     /// allowed: it draws the thinnest line the device can.</exception>

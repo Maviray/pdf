@@ -100,6 +100,9 @@ internal sealed class RecordingCanvas : ICanvas
 
     public void PopClip() => Page().Calls.Add(new CanvasCall("EndClip", _x, _y));
 
+    public void DrawShadow(ShadowShape shape, RgbColor color, double opacity) =>
+        Page().Calls.Add(new CanvasCall("Shadow", _x, _y, Color: color, Shadow: shape, Opacity: opacity));
+
     public void DrawTextLine(TextLayout layout, int lineIndex, double x, double y, IReadOnlyList<SpanPaint> paints, int firstRun = 0, int endRun = int.MaxValue) =>
         Page().Calls.Add(new CanvasCall("TextLine", _x + x, _y + y, Layout: layout, LineIndex: lineIndex, Paints: paints, FirstRun: firstRun, EndRun: endRun));
 

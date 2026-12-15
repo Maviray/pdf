@@ -20,6 +20,7 @@ public sealed class PdfCanvasTests
     private static readonly RgbColor Red = new(1, 0, 0);
     private static readonly RgbColor Blue = new(0, 0, 1);
     private static readonly RgbColor Green = new(0, 1, 0);
+    private static readonly RgbColor Black = new(0, 0, 0);
 
     [Fact]
     public void ARectangleAtTheTopLeftLandsAtThePagesTopLeft()
@@ -646,6 +647,35 @@ public sealed class PdfCanvasTests
         var error = Assert.Throws<InvalidOperationException>(() => Draw(canvas => canvas.PopClip()));
 
         Assert.Equal("No clip is pushed.", error.Message);
+    }
+
+    // A blur of 0 is the shape, filled at its opacity (P3.19 plan, ruling 12).
+    [Fact]
+    public void ASharpShadowIsAFillAtItsOpacity()
+    {
+        var file = Draw(canvas =>
+        {
+            canvas.PushOffset(50, 50);
+            canvas.DrawShadow(new ShadowShape(5, 5, 100, 40, 0, 0), Black, 0.5);
+            canvas.PopOffset();
+        });
+
+        Assert.Contains("q\n/GS1 gs\n0 0 0 rg\n55 787 m\n155 787 l\n155 747 l\n55 747 l\n55 787 l\nh\nf\nQ\n", file, StringComparison.Ordinal);
+    }
+
+    // The mask's box is the shape's and 9 pt around it, 472 x 232 pixels at 4 a point, so 118 x 58 pt from (41, 43).
+    [Fact]
+    public void ABlurredShadowIsAMaskedImage()
+    {
+        var file = Draw(canvas =>
+        {
+            canvas.PushOffset(50, 50);
+            canvas.DrawShadow(new ShadowShape(0, 2, 100, 40, 0, 6), Black, 0.3);
+            canvas.PopOffset();
+        });
+
+        Assert.Contains("q\n/GS1 gs\n118 0 0 58 41 741 cm\n/Im1 Do\nQ\n", file, StringComparison.Ordinal);
+        Assert.Contains("/Group <</Type /Group /S /Transparency /CS /DeviceRGB>>", file, StringComparison.Ordinal);
     }
 
     /// <summary>Draws <paramref name="draw"/> at the offset (50, 50), through <paramref name="transform"/>.</summary>
