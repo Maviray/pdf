@@ -103,6 +103,20 @@ Issue [#176](https://github.com/Maviray/pdf/issues/176). Plan: [2026-12-15-issue
     - **`TurnLeft` and `TurnRight`'s docs could say** that in a full-width item the content gets the item's width as its height, so a background or border stretches to it (Task 3's ruling).
     - **This log had recorded no allocation-guard run.** The reviewer's run is above, and CI records its own.
     - A minor on a test comment's spec reference, TR-06 for TR-01, no longer applies: the fix rewrote the comment.
+- **The review's minors, fixed** at the maintainer's request ("fix in this pr"), the same day:
+  - **A turn passes on its content's reason** (minor 1). `QuarterTurn` passes on a child's failure that knows its reason as it is, so the path names the element that knows why. `TurnLeft().ShrinkToFit()` around content that never fits now says "Page 1 > Content > TurnLeft > ShrinkToFit: it doesn't fit in full even at the smallest scale, 1/1024.", and a turn in a turn keeps R1.
+  - **The arguments are bounded at the call** (minors 2 to 4), and the spec's argument rules are amended to say so. The factors of `Scale` and the `ratio` of `AspectRatio` are from 0.0001 to 10,000, and `Translate`'s offsets are at most 3.4028235E+38 points either way. `Scale(0.00009)`, `Scale(1e39)`, `AspectRatio(1e-300)`, `Translate(1e39, 0)` and `Translate(1e307, 0, Unit.Millimetre)` now throw at the call, naming their parameter. `Width` in millimetres, which the reviewer named as failing the same way today, is outside this item and unchanged.
+  - **`ATurnLeftIsAQuarterMatrix` pins all six numbers of both turns** (minor 5): the left turn's last against the word's length as poppler reads it, and the right turn's by hand, `0 -1 1 0 -200 800`.
+  - **`TurnLeft` and `TurnRight`'s docs** say that in a Column item a background or border inside the turn stretches to the column's width (minor 6).
+  - **The allocation guard** (minor 7) is recorded with each CI run below.
+  - **Red:** `AChildsReasonIsPassedOn`, `AShrinkThatNeverFitsInATurnSaysWhy`, `TheFactorsAreChecked`, `TheRatioIsChecked` and `TheArgumentsAreChecked` failed. The quarter matrix's new numbers passed at once, as a pin.
+  - **The mutants,** each restored and touched before the next:
+
+    | Mutant | What failed |
+    | --- | --- |
+    | `TurnLeft` moves by the box's width in place of its height | `ATurnLeftIsAQuarterMatrix` only |
+    | `TurnRight` moves by the box's height in place of its width | `ATurnLeftIsAQuarterMatrix` only |
+  - **Green:** `QuarterTurnTests` 6 of 6, `TransformDocumentTests` 29 of 29, and `PublicApiTests` 3 of 3, with the public API unchanged. The suite: 3,528 of 3,528 in Release. The twelve gate files keep their hashes.
 - **CI** on pull request [#183](https://github.com/Maviray/pdf/pull/183). Fuzz runs only where a parser, its harness or its corpus changes, so Build is the one workflow:
 
   | Run | Commit | Result |
