@@ -717,6 +717,146 @@ public static class ContainerExtensions
     }
 
     /// <summary>
+    /// Turns the content clockwise by <paramref name="degrees"/> about the centre of the space it is drawn in (spec TR-02).
+    /// Its layout is the content's, so it may draw over its neighbours. Links, sections and headings inside follow it.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="degrees">The angle, clockwise. A negative angle turns counter-clockwise.</param>
+    /// <returns>The container of the content.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="degrees"/> isn't finite.</exception>
+    public static IContainer Rotate(this IContainer container, double degrees)
+    {
+        if (!double.IsFinite(degrees))
+        {
+            throw new ArgumentOutOfRangeException(nameof(degrees), degrees, "The angle must be finite.");
+        }
+
+        return Wrap(container, new DrawnTransformNode(child => DrawnTransform.Rotate(degrees, child))).Slot;
+    }
+
+    /// <summary>
+    /// Moves the content right by <paramref name="x"/> and down by <paramref name="y"/> points when it is drawn (spec
+    /// TR-02). Its layout is the content's.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="x">The move to the right in points. A negative one moves left.</param>
+    /// <param name="y">The move down in points. A negative one moves up.</param>
+    /// <returns>The container of the content.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="x"/> or <paramref name="y"/> isn't finite, or is
+    /// larger than 3.4028235E+38, the largest number a PDF holds.</exception>
+    public static IContainer Translate(this IContainer container, double x, double y) => Translate(container, x, y, Unit.Point);
+
+    /// <summary>
+    /// Moves the content right by <paramref name="x"/> and down by <paramref name="y"/> when it is drawn (spec TR-02). Its
+    /// layout is the content's.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="x">The move to the right. A negative one moves left.</param>
+    /// <param name="y">The move down. A negative one moves up.</param>
+    /// <param name="unit">Their unit.</param>
+    /// <returns>The container of the content.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="x"/> or <paramref name="y"/> isn't finite, or is
+    /// larger in points than 3.4028235E+38, the largest number a PDF holds, or <paramref name="unit"/> isn't
+    /// defined.</exception>
+    public static IContainer Translate(this IContainer container, double x, double y, Unit unit)
+    {
+        var right = Units.OffsetToPoints(x, unit, nameof(x));
+        var down = Units.OffsetToPoints(y, unit, nameof(y));
+        return Wrap(container, new DrawnTransformNode(child => DrawnTransform.Translate(right, down, child))).Slot;
+    }
+
+    /// <summary>
+    /// Turns the content a quarter counter-clockwise, so its text reads upward (spec TR-03). It is laid out turned: the
+    /// content gets the height as its width, and the width as its height. So in a Column item, which is as wide as the
+    /// column, a background or border inside the turn stretches to the column's width. It doesn't split, so content that
+    /// doesn't fit in full moves to the next page.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <returns>The container of the content.</returns>
+    public static IContainer TurnLeft(this IContainer container) => Wrap(container, new QuarterTurnNode(left: true)).Slot;
+
+    /// <summary>
+    /// Turns the content a quarter clockwise, so its text reads downward (spec TR-03). It is laid out turned: the content
+    /// gets the height as its width, and the width as its height. So in a Column item, which is as wide as the column, a
+    /// background or border inside the turn stretches to the column's width. It doesn't split, so content that doesn't fit
+    /// in full moves to the next page.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <returns>The container of the content.</returns>
+    public static IContainer TurnRight(this IContainer container) => Wrap(container, new QuarterTurnNode(left: false)).Slot;
+
+    /// <summary>
+    /// Draws the content <paramref name="factor"/> times as large (spec TR-04). The content is laid out in the space
+    /// divided by the factor, and still splits across pages.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="factor">The factor, across and down: from 0.0001 to 10,000. Below 1 it shrinks the content.</param>
+    /// <returns>The container of the content.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="factor"/> isn't from 0.0001 to 10,000.</exception>
+    public static IContainer Scale(this IContainer container, double factor)
+    {
+        CheckFactor(factor, nameof(factor));
+        return Wrap(container, new ScaleNode(factor, factor)).Slot;
+    }
+
+    /// <summary>
+    /// Draws the content <paramref name="x"/> times as wide and <paramref name="y"/> times as tall (spec TR-04). The
+    /// content is laid out in the space divided by the factors, and still splits across pages.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="x">The factor across: from 0.0001 to 10,000.</param>
+    /// <param name="y">The factor down: from 0.0001 to 10,000.</param>
+    /// <returns>The container of the content.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="x"/> or <paramref name="y"/> isn't from 0.0001 to
+    /// 10,000.</exception>
+    public static IContainer Scale(this IContainer container, double x, double y)
+    {
+        CheckFactor(x, nameof(x));
+        CheckFactor(y, nameof(y));
+        return Wrap(container, new ScaleNode(x, y)).Slot;
+    }
+
+    /// <summary>
+    /// Draws the content at the largest scale, at most 1, at which it fits in full in the space it is given (spec TR-05).
+    /// Near a page's foot it is drawn small, so give it a box of a known size. Content that fits at no scale moves to the
+    /// next page.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <returns>The container of the content.</returns>
+    public static IContainer ShrinkToFit(this IContainer container) => Wrap(container, new ShrinkToFitNode()).Slot;
+
+    /// <summary>
+    /// Gives the content a box <paramref name="ratio"/> times as wide as it is tall (spec TR-06): the width of the space,
+    /// or in an unbounded width, such as a Row's auto item, the height. A box taller than the space moves to the next
+    /// page.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="ratio">The width over the height: from 0.0001 to 10,000.</param>
+    /// <returns>The container of the content.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="ratio"/> isn't from 0.0001 to 10,000.</exception>
+    public static IContainer AspectRatio(this IContainer container, double ratio)
+    {
+        if (!InBounds(ratio))
+        {
+            throw new ArgumentOutOfRangeException(nameof(ratio), ratio, "The ratio must be from 0.0001 to 10,000.");
+        }
+
+        return Wrap(container, new AspectRatioNode(ratio)).Slot;
+    }
+
+    /// <summary>Mirrors the content left to right in the space it is drawn in (spec TR-04). Its layout is the content's.</summary>
+    /// <param name="container">The container to fill.</param>
+    /// <returns>The container of the content.</returns>
+    public static IContainer FlipHorizontal(this IContainer container) =>
+        Wrap(container, new DrawnTransformNode(DrawnTransform.FlipHorizontal)).Slot;
+
+    /// <summary>Mirrors the content top to bottom in the space it is drawn in (spec TR-04). Its layout is the content's.</summary>
+    /// <param name="container">The container to fill.</param>
+    /// <returns>The container of the content.</returns>
+    public static IContainer FlipVertical(this IContainer container) =>
+        Wrap(container, new DrawnTransformNode(DrawnTransform.FlipVertical)).Slot;
+
+    /// <summary>
     /// Composes a reusable block here, at the call, as if its content had been written in its place (spec CO-02).
     /// </summary>
     /// <param name="container">The container to fill.</param>
@@ -764,6 +904,18 @@ public static class ContainerExtensions
             throw new ArgumentOutOfRangeException(nameof(fit), fit, "The fit is Width, Contain or Stretch.");
         }
     }
+
+    private static void CheckFactor(double factor, string paramName)
+    {
+        if (!InBounds(factor))
+        {
+            throw new ArgumentOutOfRangeException(paramName, factor, "A scale factor must be from 0.0001 to 10,000.");
+        }
+    }
+
+    // A factor or ratio from 0.0001, the least the content's four decimals write, to 10,000: past these, matrices and
+    // sizes have no use and no short form (P3.18 review, minors 2 to 4). NaN is in neither.
+    private static bool InBounds(double value) => value is >= 0.0001 and <= 10_000;
 
     private static ContainerSlot Pad(IContainer container, double left, double top, double right, double bottom) =>
         Wrap(container, new PaddingNode(left, top, right, bottom)).Slot;

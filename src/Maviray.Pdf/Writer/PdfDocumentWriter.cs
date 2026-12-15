@@ -164,7 +164,7 @@ internal sealed class PdfDocumentWriter : IDisposable
             var annotations = new PdfArray();
             foreach (var link in page.Links)
             {
-                annotations.Add(_file.Write(LinkAnnotation(link.Left, link.Bottom, link.Right, link.Top, link.Target)));
+                annotations.Add(_file.Write(LinkAnnotation(link.Left, link.Bottom, link.Right, link.Top, link.Target, link.QuadPoints)));
             }
 
             dictionary.Set(new PdfName("Annots"), annotations);
@@ -312,13 +312,19 @@ internal sealed class PdfDocumentWriter : IDisposable
 
     // A link annotation (spec LK-04; P3.6 plan, ruling 8): no border, the print flag PDF/A needs, and a URI action for a
     // web address, the section's name as a named destination, or a place as an explicit destination at its top, keeping
-    // the viewer's left edge and zoom.
-    private PdfDictionary LinkAnnotation(double left, double bottom, double right, double top, LinkTarget target)
+    // the viewer's left edge and zoom. A turned area's corners follow its /Rect as /QuadPoints (P3.18 plan, ruling 4).
+    private PdfDictionary LinkAnnotation(double left, double bottom, double right, double top, LinkTarget target, IReadOnlyList<double>? quadPoints)
     {
         var annotation = new PdfDictionary()
             .Set(PdfName.Type, new PdfName("Annot"))
             .Set(PdfName.Subtype, new PdfName("Link"))
-            .Set(new PdfName("Rect"), new PdfArray(new PdfReal(left), new PdfReal(bottom), new PdfReal(right), new PdfReal(top)))
+            .Set(new PdfName("Rect"), new PdfArray(new PdfReal(left), new PdfReal(bottom), new PdfReal(right), new PdfReal(top)));
+        if (quadPoints is not null)
+        {
+            annotation.Set(new PdfName("QuadPoints"), new PdfArray([.. quadPoints.Select(point => new PdfReal(point))]));
+        }
+
+        annotation
             .Set(new PdfName("Border"), new PdfArray(new PdfInteger(0), new PdfInteger(0), new PdfInteger(0)))
             .Set(new PdfName("F"), new PdfInteger(4));
         return target switch

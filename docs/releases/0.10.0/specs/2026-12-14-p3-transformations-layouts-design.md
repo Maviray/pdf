@@ -178,10 +178,13 @@ Document.Create(doc =>
 ```
 
 **Arguments** are checked at the call, and a wrong one throws `ArgumentOutOfRangeException`:
-- `degrees`, `x` and `y` of `Translate`, the offsets and `spread` must be finite;
-- the factors of `Scale` and the `ratio` must be positive and finite;
+- `degrees`, the offsets and `spread` must be finite;
+- `x` and `y` of `Translate` must be finite, and in points no larger than 3.4028235E+38, the largest number a PDF holds;
+- the factors of `Scale` and the `ratio` must be from 0.0001 to 10,000;
 - `radius`, `blur`, `gap` and the spacings must be zero or more, and finite;
 - `opacity` is 0 to 1, and `count` is 1 or more.
+
+*Amended on 2026-12-15, in P3.18's review: a factor below 0.0001 rounds to 0 in the content's four decimals, and the other bounds keep each matrix writable and each size short enough to print. Before, such values failed only when the file was written, or printed numbers of hundreds of digits.*
 
 `Background()` and `Foreground()` may be called once for each page set, as `Header()` may; a second call throws `InvalidOperationException`.
 
@@ -191,7 +194,7 @@ Document.Create(doc =>
 - **Areas follow** (goal 2). Every canvas keeps the areas it is given in page space, through every transform around them:
   - **a link inside a transform** clicks on its transformed area. That quadrilateral is written as the annotation's `/QuadPoints`, and its bounding box as `/Rect` (LK-04). An area that is still an upright rectangle is written as today, with no `/QuadPoints`;
   - **a link around a transformed element** covers the bounding box of what is drawn, transformed, as LK-02 makes a link's area from what its child draws;
-  - **a section's destination and a heading's bookmark** take the highest point of their element's top edge, after the transforms. Contents entries and `PageNumberOf` spans use the same page as before.
+  - **a section's destination and a heading's bookmark** take the highest point of their element's box, after the transforms, so they lead to the top of what is drawn, flipped or turned too. Contents entries and `PageNumberOf` spans use the same page as before. *Amended on 2026-12-15, in P3.18's review: the highest point of the top edge, as first written, sent them below content flipped top to bottom or turned past 90 degrees, against goal 2 and the anti-goals.*
 - **Inline elements** follow the text they stand in. An inline element that is turned takes its turned size in its line, and one rotated by `Rotate` keeps its upright box (IE-01). This settles the risk that 0.9.0's spec recorded.
 - **The clip of a page** still holds: what a transform moves past the page's edge isn't seen.
 

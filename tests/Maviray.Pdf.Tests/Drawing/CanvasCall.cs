@@ -8,8 +8,9 @@ namespace Maviray.Pdf.Tests.Drawing;
 /// <summary>
 /// One drawing call the recording canvas saw, at its absolute position on the page: a <c>Rectangle</c> with its size and
 /// colour, a <c>TextLine</c> with its layout, line, span paints and range of runs, an <c>Image</c> with its box as seen, or a
-/// <c>Destination</c> with its name, a <c>Link</c> with its area and target, or a <c>Heading</c> with its title as its
-/// name, its level and its section.
+/// <c>Destination</c> with its name and its top edge's width, a <c>Link</c> with its area, target and transform, a
+/// <c>Heading</c> with its title as its name, its level, its section, its top edge's width and its transform, or a
+/// <c>Transform</c> with its transform at the offset, and the <c>EndTransform</c> that pops it.
 /// </summary>
 internal sealed record CanvasCall(
     string Kind,
@@ -28,4 +29,5 @@ internal sealed record CanvasCall(
     int Level = 0,
     string? Section = null,
     int FirstRun = 0,
-    int EndRun = int.MaxValue);
+    int EndRun = int.MaxValue,
+    Transform? Transform = null);

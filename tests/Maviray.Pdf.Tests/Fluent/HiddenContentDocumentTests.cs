@@ -14,7 +14,8 @@ public sealed class HiddenContentDocumentTests
     public static TheoryData<string> Wrappers =>
     [
         "Padding", "AlignCenter", "Width", "MinHeight", "Border", "Background", "DefaultTextStyle", "KeepTogether",
-        "RequireSpace", "Hyperlink", "Section", "Heading", "Tally", "ShowWhen",
+        "RequireSpace", "Hyperlink", "Section", "Heading", "Tally", "ShowWhen", "Rotate", "Translate", "FlipHorizontal",
+        "TurnLeft", "Scale", "ShrinkToFit", "AspectRatio",
     ];
 
     [Theory]
@@ -232,6 +233,13 @@ public sealed class HiddenContentDocumentTests
         "Heading" => container.Heading("Inner", 2),
         "Tally" => container.Tally("m", 1m),
         "ShowWhen" => container.ShowWhen(_ => true),
+        "Rotate" => container.Rotate(10),
+        "TurnLeft" => container.TurnLeft(),
+        "Scale" => container.Scale(0.5),
+        "ShrinkToFit" => container.ShrinkToFit(),
+        "AspectRatio" => container.AspectRatio(10),
+        "Translate" => container.Translate(1, 1),
+        "FlipHorizontal" => container.FlipHorizontal(),
         _ => throw new ArgumentOutOfRangeException(nameof(wrapper), wrapper, "No such wrapper."),
     };
 

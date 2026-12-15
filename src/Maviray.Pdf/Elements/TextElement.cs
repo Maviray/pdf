@@ -219,7 +219,7 @@ internal sealed class TextElement : Element
             foreach (var area in line.LinkAreas)
             {
                 var target = _runs[area.SpanIndex].Link!;
-                canvas.AddLink(area.X, line.Top, area.Width, line.Height, target);
+                canvas.AddLink(area.X, line.Top, area.Width, line.Height, target, Transform.Identity);
                 if (target is SectionTarget section)
                 {
                     page.Navigation?.Linked(section.Name, this, page);

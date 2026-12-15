@@ -7,7 +7,9 @@ namespace Maviray.Pdf.Tests.Drawing;
 
 /// <summary>
 /// A canvas for tests (spec L-10): it records every call at its absolute position, so layout tests assert positions
-/// without a PDF. It keeps the PDF canvas's rules for pages and offsets, so a layout that breaks them fails here too.
+/// without a PDF. It keeps the PDF canvas's rules for pages, offsets and transforms, so a layout that breaks them fails
+/// here too. A transform is recorded as it is pushed, a <c>Transform</c> call at the offset, and an <c>EndTransform</c>
+/// call when it is popped; the calls between are recorded untransformed (P3.18 plan, ruling 6).
 /// </summary>
 internal sealed class RecordingCanvas : ICanvas
 {
@@ -15,6 +17,7 @@ internal sealed class RecordingCanvas : ICanvas
     public const int MaxPages = 1000;
 
     private readonly Stack<(double X, double Y)> _offsets = new();
+    private int _transforms;
     private RecordedPage? _page;
     private double _x;
     private double _y;
@@ -45,6 +48,11 @@ internal sealed class RecordingCanvas : ICanvas
             throw new InvalidOperationException($"{_offsets.Count} offsets are still pushed at the end of the page.");
         }
 
+        if (_transforms > 0)
+        {
+            throw new InvalidOperationException($"{_transforms} transforms are still pushed at the end of the page.");
+        }
+
         _page = null;
     }
 
@@ -66,6 +74,23 @@ internal sealed class RecordingCanvas : ICanvas
         (_x, _y) = _offsets.Pop();
     }
 
+    public void PushTransform(Transform transform)
+    {
+        Page().Calls.Add(new CanvasCall("Transform", _x, _y, Transform: transform));
+        _transforms++;
+    }
+
+    public void PopTransform()
+    {
+        if (_transforms == 0)
+        {
+            throw new InvalidOperationException("No transform is pushed.");
+        }
+
+        Page().Calls.Add(new CanvasCall("EndTransform", _x, _y));
+        _transforms--;
+    }
+
     public void FillRectangle(double x, double y, double width, double height, RgbColor color) =>
         Page().Calls.Add(new CanvasCall("Rectangle", _x + x, _y + y, width, height, color));
 
@@ -78,14 +103,14 @@ internal sealed class RecordingCanvas : ICanvas
     public void DrawVector(VectorDrawing drawing, double x, double y) =>
         Page().Calls.Add(new CanvasCall("Vector", _x + x, _y + y, drawing.Width * drawing.Scale, drawing.Height * drawing.Scale, Drawing: drawing));
 
-    public void AddDestination(string name, double y) =>
-        Page().Calls.Add(new CanvasCall("Destination", _x, _y + y, Name: name));
+    public void AddDestination(string name, double x, double y, double width, double height) =>
+        Page().Calls.Add(new CanvasCall("Destination", _x + x, _y + y, width, height, Name: name));
 
-    public void AddHeading(string title, int level, string? section, double y) =>
-        Page().Calls.Add(new CanvasCall("Heading", _x, _y + y, Name: title, Level: level, Section: section));
+    public void AddHeading(string title, int level, string? section, double x, double y, double width, double height, Transform transform) =>
+        Page().Calls.Add(new CanvasCall("Heading", _x + x, _y + y, width, height, Name: title, Level: level, Section: section, Transform: transform));
 
-    public void AddLink(double x, double y, double width, double height, LinkTarget target) =>
-        Page().Calls.Add(new CanvasCall("Link", _x + x, _y + y, width, height, Target: target));
+    public void AddLink(double x, double y, double width, double height, LinkTarget target, Transform transform) =>
+        Page().Calls.Add(new CanvasCall("Link", _x + x, _y + y, width, height, Target: target, Transform: transform));
 
     public void LabelPages(NumberFormat format, int start) =>
         Page().Calls.Add(new CanvasCall("Labels", 0, 0, Name: format.ToString(), Level: start));
