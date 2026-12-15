@@ -15,6 +15,7 @@ public sealed class HiddenContentDocumentTests
     [
         "Padding", "AlignCenter", "Width", "MinHeight", "Border", "Background", "DefaultTextStyle", "KeepTogether",
         "RequireSpace", "Hyperlink", "Section", "Heading", "Tally", "ShowWhen", "Rotate", "Translate", "FlipHorizontal",
+        "TurnLeft",
     ];
 
     [Theory]
@@ -233,6 +234,7 @@ public sealed class HiddenContentDocumentTests
         "Tally" => container.Tally("m", 1m),
         "ShowWhen" => container.ShowWhen(_ => true),
         "Rotate" => container.Rotate(10),
+        "TurnLeft" => container.TurnLeft(),
         "Translate" => container.Translate(1, 1),
         "FlipHorizontal" => container.FlipHorizontal(),
         _ => throw new ArgumentOutOfRangeException(nameof(wrapper), wrapper, "No such wrapper."),

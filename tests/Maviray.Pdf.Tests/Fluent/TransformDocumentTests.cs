@@ -142,6 +142,80 @@ public sealed class TransformDocumentTests
         AssertMatrix([-1, 0, 0, -1, 600, 900], matrices[1]);
     }
 
+    // A quarter turn left about the item's top left, (50, 50), maps canvas x to y in PDF space: 0 1 -1 0 with its e at
+    // the page height, 800. A turn right is its mirror image: 0 -1 1 0.
+    [Fact]
+    public void ATurnLeftIsAQuarterMatrix()
+    {
+        var left = Save(column => column.Item().TurnLeft().Text("Upward"));
+        var right = Save(column => column.Item().TurnRight().Text("Downward"), name: nameof(ATurnLeftIsAQuarterMatrix) + "-Right");
+
+        AssertMatrix([0, 1, -1, 0, 800], Assert.Single(Matrices(Content(left)))[..5]);
+        AssertMatrix([0, -1, 1, 0], Assert.Single(Matrices(Content(right)))[..4]);
+    }
+
+    // The 60 x 20 link, turned, is 20 wide and 60 tall, and still upright. The fill is held to 60 x 20 inside the link,
+    // as a background stretches to its space, and a turn draws its content in the item's box turned, 60 x 500.
+    [Fact]
+    public void ALinkInATurnIsStillARectangle()
+    {
+        var path = Save(column => column.Item().TurnLeft().Hyperlink(Address).Width(60).Height(20).Background(Red));
+
+        var link = Assert.Single(PdfNavigation.Links(path));
+        Assert.Null(link.QuadPoints);
+        Assert.Equal(20, link.Right - link.Left, 0.5);
+        Assert.Equal(60, link.Top - link.Bottom, 0.5);
+    }
+
+    // Turned, the 600 pt tall content needs 600 pt of width, and the page gives 500.
+    [Fact]
+    public void ContentTooLargeForAnyTurnThrows()
+    {
+        var error = Assert.Throws<LayoutException>(() => SavePage(content => content.TurnLeft().Height(600)));
+
+        Assert.Equal("Page 1 > Content > TurnLeft: it can never fit. The space is 500 \u00D7 700 pt.", error.Message);
+    }
+
+    [Fact]
+    public void ContentThatWouldSplitInATurnThrows()
+    {
+        var error = Assert.Throws<LayoutException>(() => SavePage(content => content.TurnLeft().Column(column =>
+        {
+            for (var i = 0; i < 100; i++)
+            {
+                column.Item().Height(10);
+            }
+        })));
+
+        Assert.Equal(
+            "Page 1 > Content > TurnLeft: a turned element is kept on one page, and its content doesn't fit in the space.",
+            error.Message);
+    }
+
+    // Review Focus 3: turned, the 30 x 10 inline element stands 10 wide in its line; rotated, it keeps its upright box, 30
+    // wide, so the word after it starts 20 pt further right.
+    [Fact]
+    public void ATurnedInlineElementTakesItsTurnedSize()
+    {
+        var path = Save(column =>
+        {
+            column.Item().Text(text =>
+            {
+                text.Inline().TurnLeft().Width(30).Height(10);
+                text.Span("after");
+            });
+            column.Item().Text(text =>
+            {
+                text.Inline().Rotate(90).Width(30).Height(10);
+                text.Span("after");
+            });
+        });
+
+        var words = Poppler.Words(path, 1).Where(word => word.Text == "after").ToList();
+        Assert.Equal(2, words.Count);
+        Assert.Equal(20, words[1].XMin - words[0].XMin, 0.5);
+    }
+
     [Fact]
     public void TheArgumentsAreChecked()
     {
@@ -187,14 +261,19 @@ public sealed class TransformDocumentTests
     private static string Save(Action<ColumnBuilder> compose, [System.Runtime.CompilerServices.CallerMemberName] string name = "") =>
         GeneratedFiles.Save(Sample(compose).ToBytes(), name: name);
 
-    private static Document Sample(Action<ColumnBuilder> compose) => Document.Create(document =>
+    private static string SavePage(Action<IContainer> content, [System.Runtime.CompilerServices.CallerMemberName] string name = "") =>
+        GeneratedFiles.Save(Page(content).ToBytes(), name: name);
+
+    private static Document Sample(Action<ColumnBuilder> compose) => Page(content => content.Column(compose));
+
+    private static Document Page(Action<IContainer> content) => Document.Create(document =>
     {
         document.Settings(settings => settings.Fonts(Fonts).Deterministic().Compression(CompressionLevel.NoCompression));
         document.Page(page =>
         {
             page.Size(600, 800).Margin(50);
             page.DefaultTextStyle(style => style.FontFamily("Noto Sans").FontSize(10));
-            page.Content().Column(compose);
+            content(page.Content());
         });
     });
 }

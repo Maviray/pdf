@@ -763,6 +763,22 @@ public static class ContainerExtensions
         return Wrap(container, new DrawnTransformNode(child => DrawnTransform.Translate(right, down, child))).Slot;
     }
 
+    /// <summary>
+    /// Turns the content a quarter counter-clockwise, so its text reads upward (spec TR-03). It is laid out turned: the
+    /// content gets the height as its width. It doesn't split, so content that doesn't fit in full moves to the next page.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <returns>The container of the content.</returns>
+    public static IContainer TurnLeft(this IContainer container) => Wrap(container, new QuarterTurnNode(left: true)).Slot;
+
+    /// <summary>
+    /// Turns the content a quarter clockwise, so its text reads downward (spec TR-03). It is laid out turned: the content
+    /// gets the height as its width. It doesn't split, so content that doesn't fit in full moves to the next page.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <returns>The container of the content.</returns>
+    public static IContainer TurnRight(this IContainer container) => Wrap(container, new QuarterTurnNode(left: false)).Slot;
+
     /// <summary>Mirrors the content left to right in the space it is drawn in (spec TR-04). Its layout is the content's.</summary>
     /// <param name="container">The container to fill.</param>
     /// <returns>The container of the content.</returns>
