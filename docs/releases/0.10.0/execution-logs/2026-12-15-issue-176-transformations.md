@@ -103,3 +103,8 @@ Issue [#176](https://github.com/Maviray/pdf/issues/176). Plan: [2026-12-15-issue
     - **`TurnLeft` and `TurnRight`'s docs could say** that in a full-width item the content gets the item's width as its height, so a background or border stretches to it (Task 3's ruling).
     - **This log had recorded no allocation-guard run.** The reviewer's run is above, and CI records its own.
     - A minor on a test comment's spec reference, TR-06 for TR-01, no longer applies: the fix rewrote the comment.
+- **CI** on pull request [#183](https://github.com/Maviray/pdf/pull/183). Fuzz runs only where a parser, its harness or its corpus changes, so Build is the one workflow:
+
+  | Run | Commit | Result |
+  | --- | --- | --- |
+  | [49506269254](https://github.com/Maviray/pdf/actions/runs/49506269254) | `c5ca091` | Build passed, restoring veraPDF and Mustang from the cache: 3,552 of 3,552, 555 of 555 without ICU, and the allocation guard within its ceilings: invoice 1,225,824 bytes, report 141,814,440, table 322,361,776, catalogue 617,830,656. The twelve gate files in its `generated-pdfs` artifact keep 0.9.0's hashes, so RG-01 holds on Linux too |
