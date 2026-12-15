@@ -101,3 +101,8 @@ Issue [#177](https://github.com/Maviray/pdf/issues/177). Plan: [2026-12-15-issue
     - **`CornerRadius(8).Shadow(...).Background(...)` clips its shadow away.** The spec gives that order; the XML docs could say to put `Shadow` outside `CornerRadius`.
     - **Task 5's mutant table says "only" of runs against one test class each,** not the suite: the `BoundsCanvas` mutant would also fail `AShadowPassesOnAndTakesNoSpace`.
     - **`BoundsCanvas.FillPath` allocates an array for each path command.**
+- **CI** on pull request [#184](https://github.com/Maviray/pdf/pull/184). Fuzz runs only where a parser, its harness or its corpus changes, so Build is the one workflow:
+
+  | Run | Commit | Result |
+  | --- | --- | --- |
+  | [49628899851](https://github.com/Maviray/pdf/actions/runs/49628899851) | `ae3d31c` | Build passed, restoring veraPDF and Mustang from the cache: 3,628 of 3,628, 555 of 555 without ICU, and the allocation guard within its ceilings: invoice 1,226,144 bytes, 320 more than on #183's runs, report 141,815,096, table 322,508,552, catalogue 617,835,696. The twelve gate files in its `generated-pdfs` artifact keep 0.9.0's hashes, so RG-01 holds on Linux too, and the cards document there has the pinned hash, so its bytes are the same on both platforms |
