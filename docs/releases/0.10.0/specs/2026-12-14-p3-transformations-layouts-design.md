@@ -248,7 +248,7 @@ Document.Create(doc =>
 ### DC-02 Shadows
 
 - **The shape** `Shadow(color, blur, offsetX, offsetY, spread, opacity)` draws under its child is:
-  - the box the child is drawn in on each page part, as a border's box is (L-06);
+  - the box the child is drawn in on each page part, as a border's box is (L-06). Under a `Border` or `Background` that doesn't stretch, directly inside the shadow or inside its `CornerRadius`, the box is only as tall as that element. *Amended on 2026-12-15, in P3.19's review: as first built, the shape filled a taller cell under a short card.*
   - rounded as a `CornerRadius` directly inside the shadow rounds it;
   - moved by the offsets, right and down;
   - grown by `spread` on every side, or shrunk where `spread` is negative, with its radius growing or shrinking alike, at least 0. A shape shrunk to nothing draws nothing.

@@ -37,6 +37,16 @@ public sealed class ShadowTests
     [Fact]
     public void ASharpShapeStaysSharpWhenSpread() => Assert.Equal(0, Shape(spread: 5, radius: 0)!.Value.Radius);
 
+    // Review: under a card that doesn't stretch, the shape is the child's height in a taller box, and its radius of 30
+    // is fitted to it.
+    [Fact]
+    public void AShadowThatDoesntStretchIsItsChildsHeight()
+    {
+        var (_, calls) = ElementCanvas.Draw(new Shadow(Black, 6, 0, 0, 0, 1, 30, Block(), stretch: false), new Size(100, 80));
+
+        Assert.Equal(new ShadowShape(0, 0, 100, 40, 20, 6), calls[0].Shadow);
+    }
+
     [Fact]
     public void AShapeShrunkToNothingIsntDrawn()
     {

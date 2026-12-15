@@ -71,6 +71,20 @@ public sealed class ShadowDocumentTests
         Assert.Contains("60 760 m\n", file, StringComparison.Ordinal);
     }
 
+    // Review: a card that doesn't stretch is its child's height, 40 of the item's 100, and its shadows follow it, through
+    // each other and a CornerRadius. A border of 2 makes the card 44 tall, so a radius of 30 is fitted to 22.
+    [Fact]
+    public void AShadowFollowsACardThatDoesntStretch()
+    {
+        var background = Latin1(Save(column => Wide(column).Shadow(Black, 0, 10, 10).Background(Red, stretch: false).Height(40), "Background"));
+        var border = Latin1(Save(
+            column => Wide(column).Shadow(Blue, 0, 10, 10).Shadow(Black, 0, 10, 10).CornerRadius(30).Border(2, Red, stretch: false).Height(40),
+            "Border"));
+
+        Assert.Contains("60 740 m\n260 740 l\n260 700 l\n60 700 l\n60 740 l\nh\nf\n", background, StringComparison.Ordinal);
+        Assert.Equal((2, 2), (Regex.Count(border, "\n82 740 m\n"), Regex.Count(border, "\n82 696 l\n")));
+    }
+
     // Ruling 11: a literal 0 converts to Unit too, and the overload of offsets takes it.
     [Fact]
     public void ALiteralZeroOffsetIsAnOffset()

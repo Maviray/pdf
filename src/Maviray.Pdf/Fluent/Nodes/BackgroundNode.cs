@@ -8,6 +8,8 @@ internal sealed class BackgroundNode(Color color, bool stretch) : Node
 {
     public ContainerSlot Slot { get; } = new();
 
+    public bool Stretch => stretch;
+
     public override Element Build(BuildContext context) => Build(Slot.Build(context), null);
 
     /// <summary>The background around <paramref name="child"/>, rounded in a <c>CornerRadius</c> chain (P3.19 plan, ruling 7).</summary>

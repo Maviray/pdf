@@ -16,6 +16,8 @@ internal sealed class BorderNode(double left, double top, double right, double b
 
     public double Bottom => bottom;
 
+    public bool Stretch => stretch;
+
     public override Element Build(BuildContext context) => Build(Slot.Build(context), null);
 
     /// <summary>The border around <paramref name="child"/>, rounded in a <c>CornerRadius</c> chain (P3.19 plan, ruling 7).</summary>

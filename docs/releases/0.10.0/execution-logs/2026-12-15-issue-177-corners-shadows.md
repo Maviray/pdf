@@ -72,3 +72,32 @@ Issue [#177](https://github.com/Maviray/pdf/issues/177). Plan: [2026-12-15-issue
     | `Border` fills its four bands when rounded | `ARoundedBorderFollowsItsChildsCorner`, `ABandOfNoWidthTapersAtTheCorner` and `RadiiLargerThanTheBoxMakeAPill` |
   - **The suite:** 3,600 of 3,600 in Release. The twelve gate files keep their hashes.
 - **Task 6, the records:** this log; the plan; #183's last CI run, in the P3.18 log; the 0.10.0 index's rows for #176 and #177; and NA-01's rule for `radius` and `blur`, amended in the spec.
+- **The review:** one fresh reviewer, on Opus, read the whole branch, `c1a0d32..2344ac4`.
+  - **What it verified,** in a worktree of its own:
+    - the suite, 3,600 of 3,600 in Release, and the twelve gate files' hashes;
+    - each of the plan's five Review Focus cases, by probes as well as the tests: a shadowed, bordered card split over two pages, rounded and clipped on each part; radii larger than the box; a shadow and a rounded clip in a rotation; a link around a shadowed card; a very large shadow within the pixel cap; and equal shadows sharing one mask;
+    - the public API's diff, exactly the four lines, and that `Shadow(c, 6, 0, 2)` takes the offsets;
+    - `ShadowMask`'s ranges and its W3C box sizes. A mask of 1036 × 1036 pixels takes about 16 ms, and 300 cards of 150 different heights took 2.4 s and made 2.1 MB.
+  - **Critical:** none.
+  - **Important, fixed:** **a shadow ignored a `Background` or `Border` that doesn't stretch,** so under a short card in a taller cell it filled the whole cell. In a Row beside an item 150 pt tall, a card about 24 pt tall cast a grey block 150 pt tall. DC-02 takes the shape from the box as a border's box is (L-06), and a border that doesn't stretch frames only its child, so the line was amended to say so.
+    - **Red:** `AShadowFollowsACardThatDoesntStretch` failed: the shadow under a card 40 pt tall, in an item 100 pt tall, ran down to 640, 100 pt below its top. `AShadowThatDoesntStretchIsItsChildsHeight` didn't build, as `Shadow` had no `stretch`.
+    - **What changed:** `ShadowNode` looks through the shadows and a `CornerRadius` directly inside it for a `Border` or `Background`, and passes on whether it stretches. Without stretching, `Shadow` takes its child's measured height, as `Background` does, and fits its radius to it. `BorderNode` and `BackgroundNode` expose `Stretch`.
+    - **Green:** `ShadowTests` 7 of 7, `ShadowDocumentTests` 11 of 11, and `CardsDocumentTests` 3 of 3, with the same hash. The suite: 3,602 of 3,602 in Release. The twelve gate files keep their hashes.
+  - **Rulings on what the reviewer set aside:**
+    - **A shadow with a spread around content hidden by `ShowWhen` draws a thin outline.** A border does the same, as CSS does, and MN-01 doesn't cover it.
+    - **`Shadow().Width(100)` in a Column casts a shadow the column's width.** The order decides the box, as for `Background` under L-06; `Width` goes outside the shadow.
+    - **A `CornerRadius` around a photo smaller than its box rounds the box,** as DC-01 says.
+    - **A shadow of about 1000 × 1000 pt drops to one pixel a point,** as the density halves (ruling 9). The four by four samples keep its edge smooth.
+    - **A shadow inside a `Scale` above 1 is coarser on the page,** but its blur grows with it, so the gradient stays smooth. The plan doesn't cover resolution under transforms.
+    - **Every different shadow size computes a whole mask,** not nine pieces. The spec accepts one image for each different shadow, and ruling 12 chose it.
+    - **`OverloadResolutionPriority` needs C# 13 or later.** The library targets .NET 10.
+    - **An outer `Border` that stretches around a `Background` that doesn't** gives the two boxes different heights. The ring covers the difference, and the reviewer's render showed no defect.
+    - **The cards' hash on Linux** is CI's to check: `build.yml` builds 0.0.0-dev, so the test runs there.
+    - **`PushClip` with an empty path** stays as Task 1 ruled. Nothing reaches it.
+  - **Minors, for the maintainer:**
+    - **Some blurs and spreads accepted at the call fail only in `ToBytes`:** `Shadow(Black, 3e38)` and `Shadow(Black, 6, spread: 2e38)` write a `cm` number past 3.4028235E+38. The mask's box is about W + 2·spread + 3·blur, so any blur above about 1.13E+38 fails, though the XML docs allow up to 3.4028235E+38.
+    - **No test fits a large radius in a `CornerRadius` with no chain:** with `FitTo` removed from `CornerRadius.Draw`, the suite still passed. A round avatar, `Width(64).Height(64).CornerRadius(1000).Image(...)`, is the case.
+    - **Clips nested more than 28 deep break PDF/A-2b's limit on `q`** (rule 6.1.13-8) with no error. Thirty nested `CornerRadius(6).Background(..).Padding(4)` passed the library and failed veraPDF. P3.18's transforms share it.
+    - **`CornerRadius(8).Shadow(...).Background(...)` clips its shadow away.** The spec gives that order; the XML docs could say to put `Shadow` outside `CornerRadius`.
+    - **Task 5's mutant table says "only" of runs against one test class each,** not the suite: the `BoundsCanvas` mutant would also fail `AShadowPassesOnAndTakesNoSpace`.
+    - **`BoundsCanvas.FillPath` allocates an array for each path command.**

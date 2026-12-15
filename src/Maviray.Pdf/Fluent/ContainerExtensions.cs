@@ -407,6 +407,8 @@ public static class ContainerExtensions
     /// inside rounds it, moved right by <paramref name="offsetX"/> and down by <paramref name="offsetY"/>, and grown by
     /// <paramref name="spread"/> on every side (spec DC-02). <paramref name="blur"/> is CSS's: the edge is blurred with a
     /// standard deviation of half of it, and 0 gives a sharp edge. The shadow takes no space, and may reach past the box.
+    /// When a <c>Border</c> or <c>Background</c> directly inside, or inside that <c>CornerRadius</c>, doesn't stretch, the
+    /// shadow is only as tall as it.
     /// </summary>
     /// <param name="container">The container to fill.</param>
     /// <param name="color">The shadow's colour.</param>
@@ -428,6 +430,8 @@ public static class ContainerExtensions
     /// inside rounds it, moved right by <paramref name="offsetX"/> and down by <paramref name="offsetY"/>, and grown by
     /// <paramref name="spread"/> on every side (spec DC-02). <paramref name="blur"/> is CSS's: the edge is blurred with a
     /// standard deviation of half of it, and 0 gives a sharp edge. The shadow takes no space, and may reach past the box.
+    /// When a <c>Border</c> or <c>Background</c> directly inside, or inside that <c>CornerRadius</c>, doesn't stretch, the
+    /// shadow is only as tall as it.
     /// </summary>
     /// <param name="container">The container to fill.</param>
     /// <param name="color">The shadow's colour.</param>
