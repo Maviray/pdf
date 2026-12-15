@@ -181,10 +181,13 @@ Document.Create(doc =>
 - `degrees`, the offsets and `spread` must be finite;
 - `x` and `y` of `Translate` must be finite, and in points no larger than 3.4028235E+38, the largest number a PDF holds;
 - the factors of `Scale` and the `ratio` must be from 0.0001 to 10,000;
-- `radius`, `blur`, `gap` and the spacings must be zero or more, and finite;
+- `radius` and `blur` must be zero or more, and in points no larger than 3.4028235E+38;
+- `gap` and the spacings must be zero or more, and finite;
 - `opacity` is 0 to 1, and `count` is 1 or more.
 
 *Amended on 2026-12-15, in P3.18's review: a factor below 0.0001 rounds to 0 in the content's four decimals, and the other bounds keep each matrix writable and each size short enough to print. Before, such values failed only when the file was written, or printed numbers of hundreds of digits.*
+
+*Amended on 2026-12-15, in P3.19's plan (ruling 10): the bound on `radius` and `blur` keeps each sum of a shadow's shape and its mask finite. Under "finite" alone, a radius of more than half the largest double became 0 when fitted to its box.*
 
 `Background()` and `Foreground()` may be called once for each page set, as `Header()` may; a second call throws `InvalidOperationException`.
 
