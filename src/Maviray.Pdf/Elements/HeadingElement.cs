@@ -58,7 +58,8 @@ internal sealed class HeadingElement : Element
         // The heading comes before the headings inside it, which the bounds hold (P3.7 review, Critical 1).
         var bounds = new BoundsCanvas(canvas);
         var advanced = _child.Draw(available, bounds, page);
-        canvas.AddHeading(_title, _level, _section, bounds.IsEmpty ? 0 : bounds.Box.Y);
+        var (x, y, width, _) = bounds.IsEmpty ? (0d, 0d, 0d, 0d) : bounds.Box;
+        canvas.AddHeading(_title, _level, _section, x, y, width, Transform.Identity);
         bounds.Flush();
         return advanced;
     }

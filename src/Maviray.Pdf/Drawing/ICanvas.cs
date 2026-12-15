@@ -12,7 +12,7 @@ internal interface ICanvas
     /// <summary>Starts a page of <paramref name="width"/> × <paramref name="height"/> points.</summary>
     void BeginPage(double width, double height);
 
-    /// <summary>Ends the page, which then goes to the output. No offset may be pushed.</summary>
+    /// <summary>Ends the page, which then goes to the output. No offset or transform may be pushed.</summary>
     void EndPage();
 
     /// <summary>Moves the origin by (<paramref name="x"/>, <paramref name="y"/>) until the matching <see cref="PopOffset"/>.
@@ -21,6 +21,16 @@ internal interface ICanvas
 
     /// <summary>Undoes the last <see cref="PushOffset"/>.</summary>
     void PopOffset();
+
+    /// <summary>
+    /// Draws what follows, until the matching <see cref="PopTransform"/>, through <paramref name="transform"/>, which is
+    /// in the canvas's current coordinates with its origin at the current offset (P3.18 plan, ruling 2). Transforms nest:
+    /// a later one applies first.
+    /// </summary>
+    void PushTransform(Transform transform);
+
+    /// <summary>Undoes the last <see cref="PushTransform"/>.</summary>
+    void PopTransform();
 
     /// <summary>Fills a rectangle whose top-left corner is at (<paramref name="x"/>, <paramref name="y"/>).</summary>
     void FillRectangle(double x, double y, double width, double height, RgbColor color);
@@ -51,23 +61,28 @@ internal interface ICanvas
     void DrawVector(VectorDrawing drawing, double x, double y);
 
     /// <summary>
-    /// Marks a named destination (spec LK-04) on the page, at height <paramref name="y"/>: where a link to
-    /// <paramref name="name"/> scrolls the page to.
+    /// Marks a named destination (spec LK-04) on the page: where a link to <paramref name="name"/> scrolls the page to,
+    /// the highest point of the section's top edge, from (<paramref name="x"/>, <paramref name="y"/>) and
+    /// <paramref name="width"/> long, as drawn (TR-01).
     /// </summary>
-    void AddDestination(string name, double y);
+    void AddDestination(string name, double x, double y, double width);
 
     /// <summary>
     /// Makes the area whose top-left corner is at (<paramref name="x"/>, <paramref name="y"/>),
-    /// <paramref name="width"/> × <paramref name="height"/>, a link to <paramref name="target"/> (spec LK-02). An area of
-    /// no width or no height is left out.
+    /// <paramref name="width"/> × <paramref name="height"/>, mapped by <paramref name="transform"/> about the current
+    /// offset, a link to <paramref name="target"/> (spec LK-02). An area of no width or no height is left out. Elements
+    /// pass <see cref="Transform.Identity"/>; a <see cref="BoundsCanvas"/> passes on the transforms its areas were added in
+    /// (P3.18 plan, ruling 2).
     /// </summary>
-    void AddLink(double x, double y, double width, double height, LinkTarget target);
+    void AddLink(double x, double y, double width, double height, LinkTarget target, Transform transform);
 
     /// <summary>
-    /// Marks a heading (spec BK-01) on the page, at height <paramref name="y"/>: a bookmark with <paramref name="title"/>
-    /// at <paramref name="level"/>, which points at the section named <paramref name="section"/> if there is one.
+    /// Marks a heading (spec BK-01) on the page: a bookmark with <paramref name="title"/> at <paramref name="level"/>,
+    /// which points at the section named <paramref name="section"/> if there is one, or else at the highest point of the
+    /// heading's top edge, from (<paramref name="x"/>, <paramref name="y"/>) and <paramref name="width"/> long, mapped by
+    /// <paramref name="transform"/> as <see cref="AddLink"/> maps an area (TR-01).
     /// </summary>
-    void AddHeading(string title, int level, string? section, double y);
+    void AddHeading(string title, int level, string? section, double x, double y, double width, Transform transform);
 
     /// <summary>
     /// Labels the open page, and the pages after it, from <paramref name="start"/>, in <paramref name="format"/> (spec

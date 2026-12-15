@@ -6,7 +6,7 @@ namespace Maviray.Pdf.Writer;
 internal sealed class PdfPageWriter
 {
     private List<(string Name, double Top)>? _destinations;
-    private List<(double Left, double Bottom, double Right, double Top, LinkTarget Target)>? _links;
+    private List<(double Left, double Bottom, double Right, double Top, LinkTarget Target, IReadOnlyList<double>? QuadPoints)>? _links;
     private List<(string Title, int Level, string? Section, double Top)>? _headings;
 
     internal PdfPageWriter(double width, double height, FontResources fonts, ImageResources images)
@@ -28,14 +28,21 @@ internal sealed class PdfPageWriter
     /// <summary>The named destinations on the page, in the order they were added (spec LK-04).</summary>
     public IReadOnlyList<(string Name, double Top)> Destinations => _destinations ?? [];
 
-    /// <summary>The link areas on the page, in PDF space, in the order they were added (spec LK-04).</summary>
-    public IReadOnlyList<(double Left, double Bottom, double Right, double Top, LinkTarget Target)> Links => _links ?? [];
+    /// <summary>
+    /// The link areas on the page, in PDF space, in the order they were added (spec LK-04): each one's bounding box, and
+    /// the corners of an area that isn't an upright rectangle, or null.
+    /// </summary>
+    public IReadOnlyList<(double Left, double Bottom, double Right, double Top, LinkTarget Target, IReadOnlyList<double>? QuadPoints)> Links =>
+        _links ?? [];
 
-    /// <summary>Adds a link area, in PDF space.</summary>
-    public void AddLink(double left, double bottom, double right, double top, LinkTarget target)
+    /// <summary>
+    /// Adds a link area, in PDF space: its bounding box, and for an area that isn't an upright rectangle, its four corners,
+    /// x and y each, as the annotation's <c>/QuadPoints</c> list them (P3.18 plan, ruling 4).
+    /// </summary>
+    public void AddLink(double left, double bottom, double right, double top, LinkTarget target, IReadOnlyList<double>? quadPoints = null)
     {
         ArgumentNullException.ThrowIfNull(target);
-        (_links ??= []).Add((left, bottom, right, top, target));
+        (_links ??= []).Add((left, bottom, right, top, target, quadPoints));
     }
 
     /// <summary>The headings on the page, in the order they were added (spec BK-02).</summary>

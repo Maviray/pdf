@@ -58,7 +58,7 @@ internal sealed class LinkElement : Element
         var bounds = new BoundsCanvas(canvas);
         var advanced = _child.Draw(available, bounds, page);
         var (x, y, width, height) = bounds.IsEmpty ? (0, 0, measurement.Size.Width, measurement.Size.Height) : bounds.Box;
-        canvas.AddLink(x, y, width, height, _target);
+        canvas.AddLink(x, y, width, height, _target, Transform.Identity);
         bounds.Flush();
         return advanced;
     }
