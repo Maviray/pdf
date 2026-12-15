@@ -1,0 +1,200 @@
+using System.Globalization;
+using System.IO.Compression;
+using System.Text;
+using System.Text.RegularExpressions;
+using Maviray.Pdf.Fluent.Nodes;
+using Maviray.Pdf.Tests.Validation;
+
+namespace Maviray.Pdf.Tests.Fluent;
+
+// Transformations in documents (spec TR-01 to TR-06, NA-01; P3.18 plan, rulings 7 and 14). The page is 600 x 800 with
+// 50 pt margins, and the box is a Column item of 100 x 40 at (50, 50). Matrices are read from the uncompressed content,
+// within 0.001, and areas and tops within 0.5 pt (RG-02).
+public sealed class TransformDocumentTests
+{
+    private const string Address = "https://example.com/";
+
+    private static readonly FontRegistry Fonts = new FontRegistry().RegisterNotoSans();
+    private static readonly Color Red = Color.FromHex("#CC0000");
+    private static readonly Regex Matrix = new(@"q\n(\S+) (\S+) (\S+) (\S+) (\S+) (\S+) cm\n", RegexOptions.CultureInvariant);
+
+    // The box turned 30 degrees about its centre, worked out by hand: its corners land at (46.6987, 737.6795),
+    // (133.3013, 687.6795), (153.3013, 722.3205) and (66.6987, 772.3205), and this is their bounding box.
+    private static readonly (double Left, double Bottom, double Right, double Top) TurnedBox = (46.6987, 687.6795, 153.3013, 772.3205);
+
+    [Fact]
+    public void ARotationIsOneMatrixAboutTheBoxsCentre()
+    {
+        var path = Save(column => Fill(Box(column).Rotate(30)));
+
+        AssertMatrix([0.866, -0.5, 0.5, 0.866, -351.6025, 147.8015], Assert.Single(Matrices(Content(path))));
+        var fill = Assert.Single(Pdfium.Objects(path, 1), item => item.Kind == "path");
+        AssertBox(TurnedBox, (fill.Left, fill.Bottom, fill.Right, fill.Top));
+    }
+
+    [Fact]
+    public void IdentitiesWriteNoMatrix()
+    {
+        var path = Save(column =>
+        {
+            Fill(Box(column).Rotate(0));
+            Fill(Box(column).Rotate(360));
+            Fill(Box(column).Translate(0, 0));
+        });
+
+        Assert.DoesNotContain(" cm\n", Content(path), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ALinkInARotationIsClickableWhereItIsDrawn()
+    {
+        var path = Save(column => Fill(Box(column).Rotate(30).Hyperlink(Address)));
+
+        var link = Assert.Single(PdfNavigation.Links(path));
+        AssertBox(TurnedBox, (link.Left, link.Bottom, link.Right, link.Top));
+        Assert.NotNull(link.QuadPoints);
+        double[] corners = [46.6987, 737.6795, 133.3013, 687.6795, 153.3013, 722.3205, 66.6987, 772.3205];
+        Assert.Equal(corners, link.QuadPoints, (expected, actual) => Math.Abs(expected - actual) <= 0.5);
+    }
+
+    // The link's bounds count the turned box, so its upright rectangle covers what is drawn.
+    [Fact]
+    public void ALinkAroundARotationCoversWhatIsDrawn()
+    {
+        var path = Save(column => Fill(Box(column).Hyperlink(Address).Rotate(30)));
+
+        var link = Assert.Single(PdfNavigation.Links(path));
+        AssertBox(TurnedBox, (link.Left, link.Bottom, link.Right, link.Top));
+        Assert.Null(link.QuadPoints);
+    }
+
+    [Fact]
+    public void AHeadingInARotationIsBookmarkedAtItsTurnedTop()
+    {
+        var path = Save(column => Fill(Box(column).Rotate(30).Heading("Turned")));
+
+        Assert.Equal(772.3205, Assert.Single(PdfNavigation.Outline(path)).Top, 0.5);
+    }
+
+    [Fact]
+    public void ASectionInARotationIsPlacedAtItsTurnedTop()
+    {
+        var path = Save(column => Fill(Box(column).Rotate(30).Section("turned")));
+
+        Assert.Equal(772.3205, Assert.Single(PdfNavigation.Destinations(path)).Top, 0.5);
+    }
+
+    // Each box holds a 20 pt wide fill at its left: mirrored left to right it stands at the box's right, mirrored top to
+    // bottom it stays, as it fills the box's height, and moved it shifts 10 right and 5 down.
+    [Fact]
+    public void TheFlipsAndTheMoveDrawWhereTheyShould()
+    {
+        var path = Save(column =>
+        {
+            Narrow(Box(column).FlipHorizontal());
+            Narrow(Box(column).FlipVertical());
+            Narrow(Box(column).Translate(10, 5));
+        });
+
+        var fills = Pdfium.Objects(path, 1).Where(item => item.Kind == "path").ToList();
+        Assert.Equal(3, fills.Count);
+        AssertBox((130, 710, 150, 750), (fills[0].Left, fills[0].Bottom, fills[0].Right, fills[0].Top));
+        AssertBox((50, 670, 70, 710), (fills[1].Left, fills[1].Bottom, fills[1].Right, fills[1].Top));
+        AssertBox((60, 625, 80, 665), (fills[2].Left, fills[2].Bottom, fills[2].Right, fills[2].Top));
+    }
+
+    // Review Focus 1: a linked span's area goes through TextElement, not a link element, and is turned with the text.
+    [Fact]
+    public void AHyperlinkSpanInRotatedTextIsClickableOnItsTurnedArea()
+    {
+        var path = Save(column => Box(column).Rotate(30).Text(text => text.Span("link").Hyperlink(Address)));
+
+        var link = Assert.Single(PdfNavigation.Links(path));
+        var points = link.QuadPoints;
+        Assert.NotNull(points);
+        Assert.Equal(8, points.Count);
+        var xs = points.Where((_, i) => i % 2 == 0).ToList();
+        var ys = points.Where((_, i) => i % 2 == 1).ToList();
+        AssertBox((xs.Min(), ys.Min(), xs.Max(), ys.Max()), (link.Left, link.Bottom, link.Right, link.Top));
+    }
+
+    // Review Focus 2: each page's part turns about its own box. After the 100 pt item, page 1 has 600 pt left, at y 150,
+    // for 30 of the 60 items, and page 2 draws the other 30, 600 pt at y 50. A half turn about (300, 450) and about
+    // (300, 350), on an 800 pt page, is -1 0 0 -1 600 700 and -1 0 0 -1 600 900 in PDF space.
+    [Fact]
+    public void ARotatedBlockThatSplitsTurnsEachPartAboutItsOwnBox()
+    {
+        var path = Save(column =>
+        {
+            column.Item().Height(100);
+            column.Item().Rotate(180).Column(inner =>
+            {
+                for (var i = 0; i < 60; i++)
+                {
+                    inner.Item().Height(20).Background(Red);
+                }
+            });
+        });
+
+        var matrices = Matrices(Content(path));
+        Assert.Equal(2, matrices.Count);
+        AssertMatrix([-1, 0, 0, -1, 600, 700], matrices[0]);
+        AssertMatrix([-1, 0, 0, -1, 600, 900], matrices[1]);
+    }
+
+    [Fact]
+    public void TheArgumentsAreChecked()
+    {
+        Assert.Equal("degrees", Refused(root => root.Rotate(double.NaN)));
+        Assert.Equal("degrees", Refused(root => root.Rotate(double.PositiveInfinity)));
+        Assert.Equal("x", Refused(root => root.Translate(double.NaN, 0)));
+        Assert.Equal("y", Refused(root => root.Translate(0, double.NegativeInfinity)));
+        Assert.Equal("unit", Refused(root => root.Translate(0, 1, (Unit)99)));
+
+        Assert.NotNull(new ContainerSlot().Translate(-5, 2, Unit.Millimetre));
+    }
+
+    private static string Refused(Action<IContainer> call) =>
+        Assert.Throws<ArgumentOutOfRangeException>(() => call(new ContainerSlot())).ParamName!;
+
+    private static IContainer Box(ColumnBuilder column) => column.Item().Width(100).Height(40);
+
+    private static void Fill(IContainer container) => container.Background(Red).Height(40);
+
+    private static void Narrow(IContainer container) => container.Width(20).Background(Red).Height(40);
+
+    private static void AssertMatrix(double[] expected, double[] actual) =>
+        Assert.Equal(expected, actual, (e, a) => Math.Abs(e - a) <= 0.001);
+
+    private static void AssertBox(
+        (double Left, double Bottom, double Right, double Top) expected,
+        (double Left, double Bottom, double Right, double Top) actual)
+    {
+        Assert.Equal(expected.Left, actual.Left, 0.5);
+        Assert.Equal(expected.Bottom, actual.Bottom, 0.5);
+        Assert.Equal(expected.Right, actual.Right, 0.5);
+        Assert.Equal(expected.Top, actual.Top, 0.5);
+    }
+
+    /// <summary>Each <c>q</c> and <c>cm</c> of the content, in order, as its six numbers.</summary>
+    private static List<double[]> Matrices(string content) =>
+        Matrix.Matches(content).Select(match => match.Groups.Values.Skip(1).Select(group => Number(group.Value)).ToArray()).ToList();
+
+    private static double Number(string text) => double.Parse(text, NumberStyles.Float, CultureInfo.InvariantCulture);
+
+    private static string Content(string path) => Encoding.Latin1.GetString(File.ReadAllBytes(path));
+
+    private static string Save(Action<ColumnBuilder> compose, [System.Runtime.CompilerServices.CallerMemberName] string name = "") =>
+        GeneratedFiles.Save(Sample(compose).ToBytes(), name: name);
+
+    private static Document Sample(Action<ColumnBuilder> compose) => Document.Create(document =>
+    {
+        document.Settings(settings => settings.Fonts(Fonts).Deterministic().Compression(CompressionLevel.NoCompression));
+        document.Page(page =>
+        {
+            page.Size(600, 800).Margin(50);
+            page.DefaultTextStyle(style => style.FontFamily("Noto Sans").FontSize(10));
+            page.Content().Column(compose);
+        });
+    });
+}

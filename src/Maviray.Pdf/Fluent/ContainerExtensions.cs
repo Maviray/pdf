@@ -717,6 +717,65 @@ public static class ContainerExtensions
     }
 
     /// <summary>
+    /// Turns the content clockwise by <paramref name="degrees"/> about the centre of the space it is drawn in (spec TR-02).
+    /// Its layout is the content's, so it may draw over its neighbours. Links, sections and headings inside follow it.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="degrees">The angle, clockwise. A negative angle turns counter-clockwise.</param>
+    /// <returns>The container of the content.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="degrees"/> isn't finite.</exception>
+    public static IContainer Rotate(this IContainer container, double degrees)
+    {
+        if (!double.IsFinite(degrees))
+        {
+            throw new ArgumentOutOfRangeException(nameof(degrees), degrees, "The angle must be finite.");
+        }
+
+        return Wrap(container, new DrawnTransformNode(child => DrawnTransform.Rotate(degrees, child))).Slot;
+    }
+
+    /// <summary>
+    /// Moves the content right by <paramref name="x"/> and down by <paramref name="y"/> points when it is drawn (spec
+    /// TR-02). Its layout is the content's.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="x">The move to the right in points. A negative one moves left.</param>
+    /// <param name="y">The move down in points. A negative one moves up.</param>
+    /// <returns>The container of the content.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="x"/> or <paramref name="y"/> isn't finite.</exception>
+    public static IContainer Translate(this IContainer container, double x, double y) => Translate(container, x, y, Unit.Point);
+
+    /// <summary>
+    /// Moves the content right by <paramref name="x"/> and down by <paramref name="y"/> when it is drawn (spec TR-02). Its
+    /// layout is the content's.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="x">The move to the right. A negative one moves left.</param>
+    /// <param name="y">The move down. A negative one moves up.</param>
+    /// <param name="unit">Their unit.</param>
+    /// <returns>The container of the content.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="x"/> or <paramref name="y"/> isn't finite, or
+    /// <paramref name="unit"/> isn't defined.</exception>
+    public static IContainer Translate(this IContainer container, double x, double y, Unit unit)
+    {
+        var right = Units.OffsetToPoints(x, unit, nameof(x));
+        var down = Units.OffsetToPoints(y, unit, nameof(y));
+        return Wrap(container, new DrawnTransformNode(child => DrawnTransform.Translate(right, down, child))).Slot;
+    }
+
+    /// <summary>Mirrors the content left to right in the space it is drawn in (spec TR-04). Its layout is the content's.</summary>
+    /// <param name="container">The container to fill.</param>
+    /// <returns>The container of the content.</returns>
+    public static IContainer FlipHorizontal(this IContainer container) =>
+        Wrap(container, new DrawnTransformNode(DrawnTransform.FlipHorizontal)).Slot;
+
+    /// <summary>Mirrors the content top to bottom in the space it is drawn in (spec TR-04). Its layout is the content's.</summary>
+    /// <param name="container">The container to fill.</param>
+    /// <returns>The container of the content.</returns>
+    public static IContainer FlipVertical(this IContainer container) =>
+        Wrap(container, new DrawnTransformNode(DrawnTransform.FlipVertical)).Slot;
+
+    /// <summary>
     /// Composes a reusable block here, at the call, as if its content had been written in its place (spec CO-02).
     /// </summary>
     /// <param name="container">The container to fill.</param>
