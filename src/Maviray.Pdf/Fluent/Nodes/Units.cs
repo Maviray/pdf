@@ -3,6 +3,9 @@ namespace Maviray.Pdf.Fluent.Nodes;
 /// <summary>Lengths in the API's units, turned into points and checked at the call (L-02).</summary>
 internal static class Units
 {
+    /// <summary>The largest blur and spread of a shadow, in points: the largest page side PDF/A allows.</summary>
+    private const double LargestShadowLength = 14_400;
+
     /// <summary><paramref name="value"/> in points: zero or more, and finite.</summary>
     /// <exception cref="ArgumentOutOfRangeException">The unit isn't defined, or the length is negative or not finite.</exception>
     public static double ToPoints(double value, Unit unit, string paramName)
@@ -47,6 +50,29 @@ internal static class Units
         if (!double.IsFinite(points) || Math.Abs(points) > float.MaxValue)
         {
             throw new ArgumentOutOfRangeException(paramName, value, "An offset must be finite, and at most 3.4028235E+38 points either way.");
+        }
+
+        return points;
+    }
+
+    /// <summary>
+    /// <paramref name="value"/> in points: a shadow's blur, zero or more, or with <paramref name="signed"/> its spread, of
+    /// either sign, and at most 14,400 points either way, the largest page side PDF/A allows. So every number of the
+    /// shadow's shape and mask is one a PDF holds, with offsets as large as <see cref="OffsetToPoints"/> allows (P3.19
+    /// review, minor 1).
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The unit isn't defined, or the value is negative without
+    /// <paramref name="signed"/>, isn't finite, or is larger in points than 14,400 either way.</exception>
+    public static double ShadowLengthToPoints(double value, Unit unit, string paramName, bool signed)
+    {
+        CheckUnit(unit);
+        var points = double.IsFinite(value) ? InPoints(value, unit) : value;
+        if (!(points >= (signed ? -LargestShadowLength : 0) && points <= LargestShadowLength))
+        {
+            throw new ArgumentOutOfRangeException(
+                paramName,
+                value,
+                signed ? "A spread must be at most 14,400 points either way." : "A blur must be zero or more, and at most 14,400 points.");
         }
 
         return points;

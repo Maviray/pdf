@@ -86,18 +86,20 @@ internal sealed class BoundsCanvas : ICanvas
     {
         ArgumentNullException.ThrowIfNull(path);
         var (left, top, right, bottom) = (double.PositiveInfinity, double.PositiveInfinity, double.NegativeInfinity, double.NegativeInfinity);
-        foreach (var command in path.Commands)
+        var commands = path.Commands;
+        for (var i = 0; i < commands.Count; i++)
         {
-            var points = command.Kind switch
+            var command = commands[i];
+            if (command.Kind == PathCommandKind.Close)
             {
-                PathCommandKind.CurveTo => 3,
-                PathCommandKind.Close => 0,
-                _ => 1,
-            };
-            (double X, double Y)[] all = [(command.X1, command.Y1), (command.X2, command.Y2), (command.X3, command.Y3)];
-            foreach (var (x, y) in all.AsSpan(0, points))
+                continue;
+            }
+
+            Include(command.X1, command.Y1);
+            if (command.Kind == PathCommandKind.CurveTo)
             {
-                (left, top, right, bottom) = (Math.Min(left, x), Math.Min(top, y), Math.Max(right, x), Math.Max(bottom, y));
+                Include(command.X2, command.Y2);
+                Include(command.X3, command.Y3);
             }
         }
 
@@ -107,6 +109,10 @@ internal sealed class BoundsCanvas : ICanvas
         }
 
         _inner.FillPath(path, color);
+
+        // Indexed, and with no array of points, so counting a path allocates nothing (P3.19 review, minor 6).
+        void Include(double x, double y) =>
+            (left, top, right, bottom) = (Math.Min(left, x), Math.Min(top, y), Math.Max(right, x), Math.Max(bottom, y));
     }
 
     /// <summary>Passes the clip on, and leaves the bounds alone, as a link's area isn't clipped either (spec DC-01).</summary>

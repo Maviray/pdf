@@ -11,6 +11,10 @@ namespace Maviray.Pdf.Writer;
 /// </summary>
 internal sealed class PdfDocumentWriter : IDisposable
 {
+    // How deep PDF/A lets graphics states nest, q in q: ISO 19005-2's limit, veraPDF's rule 6.1.13-8 (P3.19 review,
+    // minor 3).
+    private const int PdfANestingLimit = 28;
+
     private readonly PdfFileWriter _file;
     private readonly FontResources _fonts;
     private readonly ImageResources _images;
@@ -59,7 +63,7 @@ internal sealed class PdfDocumentWriter : IDisposable
             throw new InvalidOperationException("A page is already open. End it before beginning the next one.");
         }
 
-        _openPage = new PdfPageWriter(width, height, _fonts, _images);
+        _openPage = new PdfPageWriter(width, height, _fonts, _images, _options.Conformance == PdfConformance.None ? null : PdfANestingLimit);
         return _openPage;
     }
 

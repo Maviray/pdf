@@ -72,6 +72,8 @@ public sealed class SettingsBuilder
     /// before anything is written;</description></item>
     /// <item><description>a font that is damaged where the document uses it, with an
     /// <see cref="InvalidDataException"/>;</description></item>
+    /// <item><description>graphics states nested more than 28 deep on a page, by transforms, rounded corners and clips, with
+    /// an <see cref="InvalidOperationException"/> where the page draws them;</description></item>
     /// <item><description>more than 8,388,607 PDF objects, with an <see cref="InvalidOperationException"/>.</description></item>
     /// </list>
     /// </summary>

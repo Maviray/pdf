@@ -71,6 +71,7 @@ It also closes the review minors that 0.7.0 and 0.8.0 left open: four of #135's,
   - clean-room.
 - **PDF/A:**
   - a page's sides are 3 to 14,400 pt, which PDF/A-2 and 3 require, and which the library already checks for each page set;
+  - graphics states nest at most 28 deep, `q` in `q`, which PDF/A-2 and 3 require. Under PDF/A, a page that nests them deeper, by transforms, rounded corners or clips, throws `InvalidOperationException` where it draws them. *Added on 2026-12-15, in P3.19's review (minor 3): before, such a page was written, and failed veraPDF's rule 6.1.13-8.*
   - an image's `Interpolate` is false, so a shadow's mask needs pixels fine enough that their steps don't show;
   - transparency, soft masks included, is allowed, with the sRGB output intent the library writes and the transparency group in RGB that a page with opacity gets (VG-03).
 - **The same bytes on every platform:**
@@ -178,16 +179,19 @@ Document.Create(doc =>
 ```
 
 **Arguments** are checked at the call, and a wrong one throws `ArgumentOutOfRangeException`:
-- `degrees`, the offsets and `spread` must be finite;
+- `degrees` and the offsets must be finite;
 - `x` and `y` of `Translate` must be finite, and in points no larger than 3.4028235E+38, the largest number a PDF holds;
 - the factors of `Scale` and the `ratio` must be from 0.0001 to 10,000;
-- `radius` and `blur` must be zero or more, and in points no larger than 3.4028235E+38;
+- `radius` must be zero or more, and in points no larger than 3.4028235E+38;
+- `blur` must be zero or more, and `spread` of either sign, and in points no larger than 14,400 either way, the largest page side PDF/A allows;
 - `gap` and the spacings must be zero or more, and finite;
 - `opacity` is 0 to 1, and `count` is 1 or more.
 
 *Amended on 2026-12-15, in P3.18's review: a factor below 0.0001 rounds to 0 in the content's four decimals, and the other bounds keep each matrix writable and each size short enough to print. Before, such values failed only when the file was written, or printed numbers of hundreds of digits.*
 
 *Amended on 2026-12-15, in P3.19's plan (ruling 10): the bound on `radius` and `blur` keeps each sum of a shadow's shape and its mask finite. Under "finite" alone, a radius of more than half the largest double became 0 when fitted to its box.*
+
+*Amended on 2026-12-15, in P3.19's review (minor 1): under the bound of 3.4028235E+38, a blur above about 1.13E+38, or a spread near 2E+38, made the mask's box a number no PDF holds, and failed only when the file was written. At 14,400, every number of a shadow's shape and mask is one a PDF holds, with offsets as large as `Translate`'s.*
 
 `Background()` and `Foreground()` may be called once for each page set, as `Header()` may; a second call throws `InvalidOperationException`.
 

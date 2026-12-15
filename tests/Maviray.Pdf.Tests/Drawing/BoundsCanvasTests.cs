@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Reflection;
 using Maviray.Pdf.Drawing;
 using Maviray.Pdf.Writer;
 
@@ -96,6 +98,29 @@ public sealed class BoundsCanvasTests
         Assert.Equal((0d, 0d, 100d, 40d), bounds.Box);
         Assert.Single(recording.Pages[0].Calls, call => call.Kind == "Shadow");
     }
+
+    // P3.19 review, minor 6: a path's box is counted without allocating, as a link around a rounded card counts each of
+    // its paths. CI runs this in Release, which the package ships.
+    [Fact]
+    public void APathsBoxIsCountedWithoutAllocating()
+    {
+        SkipUnlessOptimized();
+        var bounds = new BoundsCanvas(NullCanvas.Instance);
+        var path = RoundedBox.Path(0, 0, 100, 40, CornerRadii.Uniform(8));
+        bounds.FillPath(path, Red);
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        bounds.FillPath(path, Red);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Equal((0d, 0d, 100d, 40d), bounds.Box);
+        Assert.Equal(0, allocated);
+    }
+
+    private static void SkipUnlessOptimized() =>
+        Assert.SkipWhen(
+            typeof(BoundsCanvas).Assembly.GetCustomAttribute<DebuggableAttribute>()?.IsJITOptimizerDisabled == true,
+            "Maviray.Pdf was built without optimization; run the tests with -c Release to measure allocations.");
 
     private static (RecordingCanvas Recording, BoundsCanvas Bounds) Open()
     {

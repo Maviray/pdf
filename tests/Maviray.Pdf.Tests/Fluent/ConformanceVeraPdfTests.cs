@@ -396,6 +396,20 @@ public sealed class ConformanceVeraPdfTests
         Assert.Equal(names.Order(StringComparer.Ordinal), Qpdf.AttachmentNames(path));
     }
 
+    // P3.19 review, minor 3: graphics states nested as deep as PDF/A allows, 28, one for each rounded card, pass.
+    // ConformanceTests checks that a 29th is refused.
+    [Fact]
+    public void GraphicsStatesNestedAsDeepAsPdfAAllowsPass() => CheckPage(page =>
+    {
+        var container = page.Content();
+        for (var i = 0; i < 28; i++)
+        {
+            container = container.CornerRadius(6).Background(Color.FromHex("#EEEEEE")).Padding(4);
+        }
+
+        container.Text("Tief");
+    });
+
     // Attached through the public API, checked as PDF/A-3b and by qpdf, and taken out again by qpdf and poppler.
     private static void CheckAttachments(CompressionLevel level, PdfAttachment[] attachments, [CallerMemberName] string name = "")
     {
