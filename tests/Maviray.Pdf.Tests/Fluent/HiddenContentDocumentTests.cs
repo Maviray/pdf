@@ -61,6 +61,24 @@ public sealed class HiddenContentDocumentTests
         Assert.Contains("n=2", Poppler.ExtractText(path), StringComparison.Ordinal);
     }
 
+    // A page component builds its content again on each page, so the search stops at it (plan ruling 3): a condition
+    // inside one hides only the content, and the tally around it still adds its amount, as Tally's summary says.
+    [Fact]
+    public void ATallyAroundAPageComponentWhoseContentIsHiddenStillAdds()
+    {
+        var path = Save(
+            content => content.Column(column =>
+            {
+                column.Item().Tally("n", 5m).Component(new HiddenText());
+                column.Item().Tally("n", 2m).Text("sichtbar");
+            }),
+            page => page.Footer().Component(new Printed("n")));
+
+        var text = Poppler.ExtractText(path);
+        Assert.Contains("n=7", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("versteckt", text, StringComparison.Ordinal);
+    }
+
     // A hidden link reports no target, so a link to a name no section has doesn't stop the document (LK-03).
     [Theory]
     [MemberData(nameof(Wrappers))]
@@ -238,5 +256,11 @@ public sealed class HiddenContentDocumentTests
     {
         public void Compose(IContainer container, PageInfo page) =>
             container.Text(string.Create(CultureInfo.InvariantCulture, $"{key}={page.Tally(key)}"));
+    }
+
+    // A text hidden on every page.
+    private sealed class HiddenText : IPageComponent
+    {
+        public void Compose(IContainer container, PageInfo page) => container.ShowWhen(_ => false).Text("versteckt");
     }
 }

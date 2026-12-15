@@ -52,7 +52,9 @@ internal abstract class Element
     /// <summary>
     /// The child of an element that holds one, such as a <c>Padding</c>: a heading, a section, a tally or a link looks
     /// through it for a <c>ShowWhen</c> that hides its content (spec MN-01). Null for an element that holds none or
-    /// several, which ends that search.
+    /// several, which ends that search, and for the two that hold one and end it too: a <c>Slot</c>, which sits only
+    /// under an element of several children, a contents entry or a page part, and a <c>PageComponent</c>, which builds
+    /// its child again on each page (P3.17 plan, ruling 3).
     /// </summary>
     internal virtual Element? OnlyChild => null;
 

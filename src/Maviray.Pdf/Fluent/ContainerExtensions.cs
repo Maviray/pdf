@@ -701,7 +701,8 @@ public static class ContainerExtensions
     /// the tally of the pages before it, from <see cref="PageInfo"/>, as a running subtotal does. Keys compare ordinally,
     /// and amounts add up exactly. A condition around the tally, or inside it through containers that hold one child, such
     /// as a padding, a border or a link, hides its amount with its content. A condition inside a container of several
-    /// children, such as a Column, hides only the content. A tally adds no name to element paths.
+    /// children, such as a Column, or inside a page component, which builds its content for each page, hides only the
+    /// content. A tally adds no name to element paths.
     /// </summary>
     /// <param name="container">The container to fill.</param>
     /// <param name="key">The tally's key: not empty or blank.</param>
