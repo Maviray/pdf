@@ -779,6 +779,46 @@ public static class ContainerExtensions
     /// <returns>The container of the content.</returns>
     public static IContainer TurnRight(this IContainer container) => Wrap(container, new QuarterTurnNode(left: false)).Slot;
 
+    /// <summary>
+    /// Draws the content <paramref name="factor"/> times as large (spec TR-04). The content is laid out in the space
+    /// divided by the factor, and still splits across pages.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="factor">The factor, across and down: positive and finite. Below 1 it shrinks the content.</param>
+    /// <returns>The container of the content.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="factor"/> isn't positive and finite.</exception>
+    public static IContainer Scale(this IContainer container, double factor)
+    {
+        CheckFactor(factor, nameof(factor));
+        return Wrap(container, new ScaleNode(factor, factor)).Slot;
+    }
+
+    /// <summary>
+    /// Draws the content <paramref name="x"/> times as wide and <paramref name="y"/> times as tall (spec TR-04). The
+    /// content is laid out in the space divided by the factors, and still splits across pages.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="x">The factor across: positive and finite.</param>
+    /// <param name="y">The factor down: positive and finite.</param>
+    /// <returns>The container of the content.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="x"/> or <paramref name="y"/> isn't positive and
+    /// finite.</exception>
+    public static IContainer Scale(this IContainer container, double x, double y)
+    {
+        CheckFactor(x, nameof(x));
+        CheckFactor(y, nameof(y));
+        return Wrap(container, new ScaleNode(x, y)).Slot;
+    }
+
+    /// <summary>
+    /// Draws the content at the largest scale, at most 1, at which it fits in full in the space it is given (spec TR-05).
+    /// Near a page's foot it is drawn small, so give it a box of a known size. Content that fits at no scale moves to the
+    /// next page.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <returns>The container of the content.</returns>
+    public static IContainer ShrinkToFit(this IContainer container) => Wrap(container, new ShrinkToFitNode()).Slot;
+
     /// <summary>Mirrors the content left to right in the space it is drawn in (spec TR-04). Its layout is the content's.</summary>
     /// <param name="container">The container to fill.</param>
     /// <returns>The container of the content.</returns>
@@ -837,6 +877,14 @@ public static class ContainerExtensions
         if (!Enum.IsDefined(fit))
         {
             throw new ArgumentOutOfRangeException(nameof(fit), fit, "The fit is Width, Contain or Stretch.");
+        }
+    }
+
+    private static void CheckFactor(double factor, string paramName)
+    {
+        if (!(double.IsFinite(factor) && factor > 0))
+        {
+            throw new ArgumentOutOfRangeException(paramName, factor, "A scale factor must be positive and finite.");
         }
     }
 

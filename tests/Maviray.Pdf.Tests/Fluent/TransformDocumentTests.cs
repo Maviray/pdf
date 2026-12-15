@@ -216,6 +216,98 @@ public sealed class TransformDocumentTests
         Assert.Equal(20, words[1].XMin - words[0].XMin, 0.5);
     }
 
+    // Doubled across and halved down about the item's top left, (50, 50), on an 800 pt page: 2 0 0 0.5 -50 375.
+    [Fact]
+    public void AScaleIsOneMatrix()
+    {
+        var path = Save(column => column.Item().Scale(2, 0.5).Width(50).Background(Red).Height(80));
+
+        AssertMatrix([2, 0, 0, 0.5, -50, 375], Assert.Single(Matrices(Content(path))));
+    }
+
+    // At half size the table is laid out in 1000 x 1400 pt: 70 rows of 20 pt on page 1, and the other 30 on page 2.
+    [Fact]
+    public void AScaledTableSplitsAcrossPages()
+    {
+        var path = SavePage(content => content.Scale(0.5).Table(table =>
+        {
+            table.Columns(columns => columns.Flex());
+            for (var row = 1; row <= 100; row++)
+            {
+                table.Cell().Height(20).Text(row.ToString(CultureInfo.InvariantCulture));
+            }
+        }));
+
+        var pages = Poppler.ExtractText(path).Split('\f');
+        Assert.Equal("2", Poppler.Info(path)["Pages"]);
+        Assert.Equal(Enumerable.Range(1, 70), Numbers(pages[0]));
+        Assert.Equal(Enumerable.Range(71, 30), Numbers(pages[1]));
+    }
+
+    [Fact]
+    public void ScaleOneAndAShrinkThatFitsWriteNoMatrix()
+    {
+        var path = Save(column =>
+        {
+            column.Item().Scale(1).Height(10);
+            column.Item().ShrinkToFit().Height(10);
+        });
+
+        Assert.DoesNotContain(" cm\n", Content(path), StringComparison.Ordinal);
+    }
+
+    // 50 pt are left under the first item, so the 100 x 100 box is drawn at half size there.
+    [Fact]
+    public void AShrinkNearThePageFootIsDrawnSmall()
+    {
+        var path = Save(column =>
+        {
+            column.Item().Height(650);
+            column.Item().ShrinkToFit().Width(100).Background(Red).Height(100);
+        });
+
+        Assert.Equal("1", Poppler.Info(path)["Pages"]);
+        AssertMatrix([0.5, 0, 0, 0.5], Assert.Single(Matrices(Content(path)))[..4]);
+    }
+
+    // 0.05 pt are left, too little even at 1/1024, so the box moves to page 2, where it fits at full size.
+    [Fact]
+    public void AShrinkThatFitsNowhereOnThisPageMovesOn()
+    {
+        var path = Save(column =>
+        {
+            column.Item().Height(699.95);
+            column.Item().ShrinkToFit().Width(100).Background(Red).Height(100);
+        });
+
+        Assert.Equal("2", Poppler.Info(path)["Pages"]);
+        Assert.Empty(Matrices(Content(path)));
+    }
+
+    // A page break inside can't fit in full at any scale.
+    [Fact]
+    public void AShrinkThatNeverFitsThrows()
+    {
+        var error = Assert.Throws<LayoutException>(() => SavePage(content => content.ShrinkToFit().Column(column =>
+        {
+            column.Item().Height(10);
+            column.Item().PageBreak();
+            column.Item().Height(10);
+        })));
+
+        Assert.Equal("Page 1 > Content > ShrinkToFit: it doesn't fit in full even at the smallest scale, 1/1024.", error.Message);
+    }
+
+    [Fact]
+    public void TheFactorsAreChecked()
+    {
+        Assert.Equal("factor", Refused(root => root.Scale(0)));
+        Assert.Equal("factor", Refused(root => root.Scale(-1)));
+        Assert.Equal("factor", Refused(root => root.Scale(double.NaN)));
+        Assert.Equal("y", Refused(root => root.Scale(1, 0)));
+        Assert.Equal("x", Refused(root => root.Scale(double.PositiveInfinity, 1)));
+    }
+
     [Fact]
     public void TheArgumentsAreChecked()
     {
@@ -255,6 +347,9 @@ public sealed class TransformDocumentTests
         Matrix.Matches(content).Select(match => match.Groups.Values.Skip(1).Select(group => Number(group.Value)).ToArray()).ToList();
 
     private static double Number(string text) => double.Parse(text, NumberStyles.Float, CultureInfo.InvariantCulture);
+
+    private static List<int> Numbers(string text) =>
+        text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Select(word => int.Parse(word, CultureInfo.InvariantCulture)).ToList();
 
     private static string Content(string path) => Encoding.Latin1.GetString(File.ReadAllBytes(path));
 
