@@ -4,7 +4,8 @@ namespace Maviray.Pdf.Layout;
 
 /// <summary>
 /// A page set (spec L-04): pages of one size, margins and background, whose content flows across as many pages as it
-/// needs, with the header and footer on every page. The next set starts on a new page.
+/// needs, with the header and footer on every page, and the page layers under and over each page (PG-01). The next set
+/// starts on a new page.
 /// </summary>
 internal sealed class PageSet
 {
@@ -21,7 +22,10 @@ internal sealed class PageSet
     /// settles them over layout passes (spec TC-02).</param>
     /// <param name="restart">Where the set restarts the page numbers (spec PN-01), or null for a set that continues the
     /// numbering before it.</param>
-    public PageSet(double width, double height, Margins margins, RgbColor? background, Element? header, Element content, Element? footer, bool usesPageInfo = false, bool listsPlaces = false, NumberingRestart? restart = null)
+    /// <param name="backgroundLayer">The layer over the page's colour and under everything else, across the whole page
+    /// (spec PG-01), or null.</param>
+    /// <param name="foregroundLayer">The layer over everything else, across the whole page (spec PG-01), or null.</param>
+    public PageSet(double width, double height, Margins margins, RgbColor? background, Element? header, Element content, Element? footer, bool usesPageInfo = false, bool listsPlaces = false, NumberingRestart? restart = null, Element? backgroundLayer = null, Element? foregroundLayer = null)
     {
         ArgumentNullException.ThrowIfNull(content);
         Width = Positive(width, nameof(width));
@@ -35,6 +39,8 @@ internal sealed class PageSet
         Header = header is null ? null : new Slot("Header", header);
         Content = new Slot("Content", content);
         Footer = footer is null ? null : new Slot("Footer", footer);
+        BackgroundLayer = backgroundLayer is null ? null : new Slot("Background", backgroundLayer);
+        ForegroundLayer = foregroundLayer is null ? null : new Slot("Foreground", foregroundLayer);
         UsesPageInfo = usesPageInfo;
         ListsPlaces = listsPlaces;
         Restart = restart;
@@ -54,6 +60,12 @@ internal sealed class PageSet
 
     public Slot? Footer { get; }
 
+    /// <summary>The layer under the header, content and footer, across the whole page (PG-01), or null.</summary>
+    public Slot? BackgroundLayer { get; }
+
+    /// <summary>The layer over the header, content and footer, across the whole page (PG-01), or null.</summary>
+    public Slot? ForegroundLayer { get; }
+
     /// <summary>Whether a page condition or a page component in it uses page information (CO-04).</summary>
     public bool UsesPageInfo { get; }
 
@@ -64,7 +76,12 @@ internal sealed class PageSet
     public NumberingRestart? Restart { get; }
 
     /// <summary>Whether any of its slots shows the page count.</summary>
-    public bool ShowsPageCount => Content.ShowsPageCount || Header?.ShowsPageCount == true || Footer?.ShowsPageCount == true;
+    public bool ShowsPageCount =>
+        Content.ShowsPageCount
+        || Header?.ShowsPageCount == true
+        || Footer?.ShowsPageCount == true
+        || BackgroundLayer?.ShowsPageCount == true
+        || ForegroundLayer?.ShowsPageCount == true;
 
     /// <summary>Resets every slot, before a pass.</summary>
     public void Reset()
@@ -72,6 +89,8 @@ internal sealed class PageSet
         Header?.Reset();
         Content.Reset();
         Footer?.Reset();
+        BackgroundLayer?.Reset();
+        ForegroundLayer?.Reset();
     }
 
     private static double Positive(double value, string paramName) => double.IsFinite(value) && value > 0

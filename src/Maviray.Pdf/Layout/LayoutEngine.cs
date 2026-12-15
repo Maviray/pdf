@@ -257,21 +257,12 @@ internal static class LayoutEngine
 
     /// <summary>
     /// One page of <paramref name="set"/>. Returns whether its content ended on it. A page that starts a run of
-    /// <paramref name="labels"/> labels the pages from it on, right after it begins (PN-03).
+    /// <paramref name="labels"/> labels the pages from it on, right after it begins (PN-03). Everything on the page is
+    /// measured before it begins, and measuring draws nothing, so the canvas sees the same calls in the same order as if
+    /// the page began first.
     /// </summary>
     private static bool RunPage(PageSet set, ICanvas canvas, NumberingRestart? labels, PageContext page)
     {
-        canvas.BeginPage(set.Width, set.Height);
-        if (labels is not null)
-        {
-            canvas.LabelPages(labels.Format, labels.Start);
-        }
-
-        if (set.Background is { } background)
-        {
-            canvas.FillRectangle(0, 0, set.Width, set.Height, background);
-        }
-
         var margins = set.Margins;
         var inner = new Size(Math.Max(0, set.Width - margins.Left - margins.Right), Math.Max(0, set.Height - margins.Top - margins.Bottom));
         var headerHeight = MeasureRepeating(set.Header, inner, page, "header");
@@ -304,6 +295,25 @@ internal static class LayoutEngine
             throw Error(page, content, content.Reason ?? "it can never fit. The space is " + LayoutErrors.Size(content.Space) + LayoutErrors.Needs(content) + ".");
         }
 
+        // The page layers cover the whole page, margins included, and fit in full on it (PG-01).
+        var pageSize = new Size(set.Width, set.Height);
+        _ = MeasureRepeating(set.BackgroundLayer, pageSize, page, "background layer");
+        _ = MeasureRepeating(set.ForegroundLayer, pageSize, page, "foreground layer");
+
+        canvas.BeginPage(pageSize.Width, pageSize.Height);
+        if (labels is not null)
+        {
+            canvas.LabelPages(labels.Format, labels.Start);
+        }
+
+        if (set.Background is { } background)
+        {
+            canvas.FillRectangle(0, 0, pageSize.Width, pageSize.Height, background);
+        }
+
+        // PG-01's order: the page's colour, the background layer, the header, content and footer, the foreground layer.
+        DrawRepeating(set.BackgroundLayer, canvas, page, 0, 0, pageSize);
+
         // The header goes first, so a page's content stream reads header, content, footer: tools that read it in order,
         // such as screen readers on untagged files, meet them in that order.
         DrawRepeating(set.Header, canvas, page, margins.Left, margins.Top, new Size(inner.Width, headerHeight));
@@ -315,12 +325,16 @@ internal static class LayoutEngine
             throw Error(page, content, "it split across pages but drew nothing of itself on this page. The space is " + LayoutErrors.Size(content.Space) + ".");
         }
 
-        DrawRepeating(set.Footer, canvas, page, margins.Left, set.Height - margins.Bottom - footerHeight, new Size(inner.Width, footerHeight));
+        DrawRepeating(set.Footer, canvas, page, margins.Left, pageSize.Height - margins.Bottom - footerHeight, new Size(inner.Width, footerHeight));
+        DrawRepeating(set.ForegroundLayer, canvas, page, 0, 0, pageSize);
         canvas.EndPage();
         return content.Fit == Fit.Full;
     }
 
-    /// <summary>The height of a header or footer, which must fit in full because it repeats on every page; 0 for none.</summary>
+    /// <summary>
+    /// The height of a header, a footer or a page layer, which must fit in full because it repeats on every page; 0 for
+    /// none.
+    /// </summary>
     private static double MeasureRepeating(Slot? slot, Size space, PageContext page, string kind)
     {
         if (slot is null)
@@ -340,7 +354,10 @@ internal static class LayoutEngine
         return measurement.Size.Height;
     }
 
-    /// <summary>Draws a header or footer at its measured height, then resets it, so it draws again on the next page.</summary>
+    /// <summary>
+    /// Draws a header or footer at its measured height, or a page layer at the page's size, then resets it, so it draws
+    /// again on the next page.
+    /// </summary>
     private static void DrawRepeating(Slot? slot, ICanvas canvas, PageContext page, double x, double y, Size size)
     {
         if (slot is null)
