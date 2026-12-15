@@ -181,10 +181,13 @@ Document.Create(doc =>
 - `degrees`, the offsets and `spread` must be finite;
 - `x` and `y` of `Translate` must be finite, and in points no larger than 3.4028235E+38, the largest number a PDF holds;
 - the factors of `Scale` and the `ratio` must be from 0.0001 to 10,000;
-- `radius`, `blur`, `gap` and the spacings must be zero or more, and finite;
+- `radius` and `blur` must be zero or more, and in points no larger than 3.4028235E+38;
+- `gap` and the spacings must be zero or more, and finite;
 - `opacity` is 0 to 1, and `count` is 1 or more.
 
 *Amended on 2026-12-15, in P3.18's review: a factor below 0.0001 rounds to 0 in the content's four decimals, and the other bounds keep each matrix writable and each size short enough to print. Before, such values failed only when the file was written, or printed numbers of hundreds of digits.*
+
+*Amended on 2026-12-15, in P3.19's plan (ruling 10): the bound on `radius` and `blur` keeps each sum of a shadow's shape and its mask finite. Under "finite" alone, a radius of more than half the largest double became 0 when fitted to its box.*
 
 `Background()` and `Foreground()` may be called once for each page set, as `Header()` may; a second call throws `InvalidOperationException`.
 
@@ -245,7 +248,7 @@ Document.Create(doc =>
 ### DC-02 Shadows
 
 - **The shape** `Shadow(color, blur, offsetX, offsetY, spread, opacity)` draws under its child is:
-  - the box the child is drawn in on each page part, as a border's box is (L-06);
+  - the box the child is drawn in on each page part, as a border's box is (L-06). Under a `Border` or `Background` that doesn't stretch, directly inside the shadow or inside its `CornerRadius`, the box is only as tall as that element. *Amended on 2026-12-15, in P3.19's review: as first built, the shape filled a taller cell under a short card.*
   - rounded as a `CornerRadius` directly inside the shadow rounds it;
   - moved by the offsets, right and down;
   - grown by `spread` on every side, or shrunk where `spread` is negative, with its radius growing or shrinking alike, at least 0. A shape shrunk to nothing draws nothing.

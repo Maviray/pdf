@@ -62,6 +62,22 @@ internal sealed class PlaceCanvas : ICanvas
     {
     }
 
+    public void FillPath(VectorPath path, RgbColor color)
+    {
+    }
+
+    public void PushClip(VectorPath path)
+    {
+    }
+
+    public void PopClip()
+    {
+    }
+
+    public void DrawShadow(ShadowShape shape, RgbColor color, double opacity)
+    {
+    }
+
     public void DrawTextLine(TextLayout layout, int lineIndex, double x, double y, IReadOnlyList<SpanPaint> paints, int firstRun = 0, int endRun = int.MaxValue)
     {
     }

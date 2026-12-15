@@ -36,6 +36,28 @@ internal interface ICanvas
     void FillRectangle(double x, double y, double width, double height, RgbColor color);
 
     /// <summary>
+    /// Fills <paramref name="path"/>, in points from the current offset, y downward, by the nonzero rule (P3.19 plan,
+    /// ruling 3).
+    /// </summary>
+    void FillPath(VectorPath path, RgbColor color);
+
+    /// <summary>
+    /// Clips what follows, until the matching <see cref="PopClip"/>, to <paramref name="path"/>, in points from the current
+    /// offset. Link areas, destinations and headings aren't clipped (spec DC-01).
+    /// </summary>
+    void PushClip(VectorPath path);
+
+    /// <summary>Undoes the last <see cref="PushClip"/>.</summary>
+    void PopClip();
+
+    /// <summary>
+    /// Draws a shadow's <paramref name="shape"/>, in points from the current offset, in <paramref name="color"/> at
+    /// <paramref name="opacity"/>, from 0 to 1 (spec DC-02; P3.19 plan, ruling 3). A blur of 0 is a filled path, and a
+    /// blur above 0 an image drawn through its blurred mask. It takes no space, so it doesn't count in a link's area.
+    /// </summary>
+    void DrawShadow(ShadowShape shape, RgbColor color, double opacity);
+
+    /// <summary>
     /// Draws line <paramref name="lineIndex"/> of <paramref name="layout"/>, with the paragraph's left edge at
     /// <paramref name="x"/> and the line's top at <paramref name="y"/>: each glyph run on the line's baseline, in its
     /// span's text colour from <paramref name="paints"/>, and each decoration in its style, in its line's colour.

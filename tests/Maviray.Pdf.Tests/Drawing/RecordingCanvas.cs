@@ -94,6 +94,15 @@ internal sealed class RecordingCanvas : ICanvas
     public void FillRectangle(double x, double y, double width, double height, RgbColor color) =>
         Page().Calls.Add(new CanvasCall("Rectangle", _x + x, _y + y, width, height, color));
 
+    public void FillPath(VectorPath path, RgbColor color) => Page().Calls.Add(new CanvasCall("Path", _x, _y, Color: color, Path: path));
+
+    public void PushClip(VectorPath path) => Page().Calls.Add(new CanvasCall("Clip", _x, _y, Path: path));
+
+    public void PopClip() => Page().Calls.Add(new CanvasCall("EndClip", _x, _y));
+
+    public void DrawShadow(ShadowShape shape, RgbColor color, double opacity) =>
+        Page().Calls.Add(new CanvasCall("Shadow", _x, _y, Color: color, Shadow: shape, Opacity: opacity));
+
     public void DrawTextLine(TextLayout layout, int lineIndex, double x, double y, IReadOnlyList<SpanPaint> paints, int firstRun = 0, int endRun = int.MaxValue) =>
         Page().Calls.Add(new CanvasCall("TextLine", _x + x, _y + y, Layout: layout, LineIndex: lineIndex, Paints: paints, FirstRun: firstRun, EndRun: endRun));
 
