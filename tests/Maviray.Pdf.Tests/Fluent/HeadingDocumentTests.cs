@@ -48,13 +48,14 @@ public sealed class HeadingDocumentTests
         Assert.Equal(5, PdfNavigation.OutlineCount(path));
     }
 
-    // Spec MN-02: every entry's links and count follow the headings' levels, through a level skipped and a return to the top.
+    // Spec MN-02: every entry's links and count follow the headings' levels, through a level skipped, a return to the top,
+    // and a middle sibling, F, which has both a /Prev and a /Next (P3.17 review, Important 1).
     [Fact]
     public void EveryBookmarkLinksToItsParentSiblingsAndChildren()
     {
         var path = Save(content => content.Column(column =>
         {
-            foreach (var (title, level) in new[] { ("A", 1), ("B", 3), ("C", 2), ("D", 1), ("E", 2), ("F", 2), ("G", 3) })
+            foreach (var (title, level) in new[] { ("A", 1), ("B", 3), ("C", 2), ("D", 1), ("E", 2), ("F", 2), ("G", 3), ("H", 2) })
             {
                 column.Item().Heading(title, level).Height(10);
             }
@@ -62,14 +63,15 @@ public sealed class HeadingDocumentTests
 
         Assert.Equal(
             [
-                new PdfOutlineLinks("Outlines", null, null, null, "A", "D", 7),
+                new PdfOutlineLinks("Outlines", null, null, null, "A", "D", 8),
                 new PdfOutlineLinks("A", "Outlines", null, "D", "B", "C", 2),
                 new PdfOutlineLinks("B", "A", null, "C", null, null, null),
                 new PdfOutlineLinks("C", "A", "B", null, null, null, null),
-                new PdfOutlineLinks("D", "Outlines", "A", null, "E", "F", 3),
+                new PdfOutlineLinks("D", "Outlines", "A", null, "E", "H", 4),
                 new PdfOutlineLinks("E", "D", null, "F", null, null, null),
-                new PdfOutlineLinks("F", "D", "E", null, "G", "G", 1),
+                new PdfOutlineLinks("F", "D", "E", "H", "G", "G", 1),
                 new PdfOutlineLinks("G", "F", null, null, null, null, null),
+                new PdfOutlineLinks("H", "D", "F", null, null, null, null),
             ],
             PdfNavigation.OutlineLinks(path));
     }
