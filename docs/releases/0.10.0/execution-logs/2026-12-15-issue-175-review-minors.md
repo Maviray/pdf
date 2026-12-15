@@ -77,3 +77,8 @@ Issue [#175](https://github.com/Maviray/pdf/issues/175). Plan: [2026-12-15-issue
     - **A `ShowWhen` inside a page component under a heading still gives a bookmark,** by ruling 3. `Tally`'s public summary, "through containers that hold one child", could be read as taking in a page component.
     - **Nothing makes P3.18, P3.19 and P3.21's new elements join the search.** Their issues say they do; a test that reflects over the elements holding one child, or a line in each plan adding the new elements to `Wrappers`, would hold them to it.
 - **Task 4, the records:** this log; the plan, with a correction to Task 2's mutants; the spec's status line, approved in #174; and the 0.10.0 index's rows for the approved spec and #175 to #181.
+- **CI** on pull request [#182](https://github.com/Maviray/pdf/pull/182). Fuzz runs only where a parser, its harness or its corpus changes, so Build is the one workflow:
+
+  | Run | Commit | Result |
+  | --- | --- | --- |
+  | [49426675382](https://github.com/Maviray/pdf/actions/runs/49426675382) | `37678b5` | Build passed, restoring veraPDF and Mustang from `develop`'s cache: 3,437 of 3,437, 555 of 555 without ICU, and the allocation guard within its ceilings: invoice 1,225,816 bytes, report 141,847,840, table 322,275,880, catalogue 617,838,656. The twelve gate files in its `generated-pdfs` artifact keep 0.9.0's hashes, so RG-01 holds on Linux too |
