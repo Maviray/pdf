@@ -1,6 +1,6 @@
 # P3 Transformations and layouts: design
 
-**Status:** in review, 2026-12-14. Release 0.10.0. The fourth spec for phase P3 of the [design document](../../../design/Maviray.Pdf-Design-Document.md), which this spec amends to draft v0.17. It builds on:
+**Status:** approved, 2026-12-14, in [#174](https://github.com/Maviray/pdf/pull/174). Release 0.10.0. The fourth spec for phase P3 of the [design document](../../../design/Maviray.Pdf-Design-Document.md), which this spec amends to draft v0.17. It builds on:
 - the [P1 layout spec](../../0.1.0/specs/2026-11-23-p1-layout-design.md), for the element protocol, pages and passes, and today's containers (L-03, L-04, L-06);
 - the [P2 images spec](../../0.4.0/specs/2026-12-03-p2-images-design.md), for images with a soft mask, and how images are shared (IM-06, IM-07);
 - the [P2 composition spec](../../0.5.0/specs/2026-12-03-p2-composition-design.md), for page conditions, tallies and layers (CO-05 to CO-07);
