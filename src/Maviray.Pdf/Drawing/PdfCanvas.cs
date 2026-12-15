@@ -19,6 +19,7 @@ internal sealed class PdfCanvas : ICanvas
     private readonly Stack<(double X, double Y)> _offsets = new();
     private TransformStack? _transforms;
     private PdfPageWriter? _page;
+    private int _clips;
     private double _x;
     private double _y;
 
@@ -52,6 +53,11 @@ internal sealed class PdfCanvas : ICanvas
         if (_transforms is { Count: > 0 })
         {
             throw new InvalidOperationException($"{_transforms.Count} transforms are still pushed at the end of the page.");
+        }
+
+        if (_clips > 0)
+        {
+            throw new InvalidOperationException($"{_clips} clips are still pushed at the end of the page.");
         }
 
         _writer.EndPage(page);
@@ -134,6 +140,79 @@ internal sealed class PdfCanvas : ICanvas
     {
         var page = Page();
         page.Content.SetFillColor(color).Rectangle(_x + x, page.Height - (_y + y) - height, width, height).Fill();
+    }
+
+    /// <remarks>The colour, then each point written absolute, as <see cref="FillRectangle"/> writes its corner, then
+    /// <c>f</c> (P3.19 plan, ruling 4). A path of no commands writes nothing.</remarks>
+    public void FillPath(VectorPath path, RgbColor color)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        var page = Page();
+        if (path.Commands.Count == 0)
+        {
+            return;
+        }
+
+        page.Content.SetFillColor(color);
+        WriteAbsolute(page, path);
+        page.Content.Fill();
+    }
+
+    /// <remarks>A <c>q</c>, the path written absolute, and <c>W n</c>. A path of no commands clips to a box of no size,
+    /// so nothing inside it shows.</remarks>
+    public void PushClip(VectorPath path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        var page = Page();
+        page.Content.SaveState();
+        if (path.Commands.Count == 0)
+        {
+            page.Content.Rectangle(_x, page.Height - _y, 0, 0);
+        }
+        else
+        {
+            WriteAbsolute(page, path);
+        }
+
+        page.Content.ClipAndEndPath();
+        _clips++;
+    }
+
+    /// <remarks>Writes <c>Q</c>.</remarks>
+    /// <exception cref="InvalidOperationException">No clip is pushed.</exception>
+    public void PopClip()
+    {
+        var page = Page();
+        if (_clips == 0)
+        {
+            throw new InvalidOperationException("No clip is pushed.");
+        }
+
+        _clips--;
+        page.Content.RestoreState();
+    }
+
+    // A path in points from the offset, y downward, written in PDF space, where y is the page height minus the canvas's.
+    private void WriteAbsolute(PdfPageWriter page, VectorPath path)
+    {
+        var content = page.Content;
+        var height = page.Height;
+        foreach (var command in path.Commands)
+        {
+            _ = command.Kind switch
+            {
+                PathCommandKind.MoveTo => content.MoveTo(_x + command.X1, height - (_y + command.Y1)),
+                PathCommandKind.LineTo => content.LineTo(_x + command.X1, height - (_y + command.Y1)),
+                PathCommandKind.CurveTo => content.CurveTo(
+                    _x + command.X1,
+                    height - (_y + command.Y1),
+                    _x + command.X2,
+                    height - (_y + command.Y2),
+                    _x + command.X3,
+                    height - (_y + command.Y3)),
+                _ => content.ClosePath(),
+            };
+        }
     }
 
     /// <remarks>

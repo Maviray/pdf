@@ -55,6 +55,35 @@ public sealed class BoundsCanvasTests
         Assert.Equal(new CanvasCall("Link", 6, 7, 10, 20, Target: Target, Transform: Transform.Identity), link);
     }
 
+    // A path counts by the bounding box of its points (P3.19 plan, ruling 4).
+    [Fact]
+    public void APathCountsItsBoundingBox()
+    {
+        var (recording, bounds) = Open();
+
+        bounds.PushOffset(5, 5);
+        bounds.FillPath(RoundedBox.Path(0, 0, 100, 40, CornerRadii.Uniform(8)), Red);
+        bounds.PopOffset();
+
+        Assert.Equal((5d, 5d, 100d, 40d), bounds.Box);
+        var path = Assert.Single(recording.Pages[0].Calls, call => call.Kind == "Path");
+        Assert.Equal((5d, 5d), (path.X, path.Y));
+    }
+
+    // A clip passes on, and what is drawn inside it counts in full, as a link's area isn't clipped either.
+    [Fact]
+    public void AClipPassesOnAndLeavesTheBoundsAlone()
+    {
+        var (recording, bounds) = Open();
+
+        bounds.PushClip(RoundedBox.Path(0, 0, 10, 10, CornerRadii.Uniform(2)));
+        bounds.FillRectangle(0, 0, 100, 40, Red);
+        bounds.PopClip();
+
+        Assert.Equal((0d, 0d, 100d, 40d), bounds.Box);
+        Assert.Equal(["Clip", "Rectangle", "EndClip"], recording.Pages[0].Calls.Select(call => call.Kind));
+    }
+
     private static (RecordingCanvas Recording, BoundsCanvas Bounds) Open()
     {
         var recording = new RecordingCanvas();

@@ -36,6 +36,21 @@ internal interface ICanvas
     void FillRectangle(double x, double y, double width, double height, RgbColor color);
 
     /// <summary>
+    /// Fills <paramref name="path"/>, in points from the current offset, y downward, by the nonzero rule (P3.19 plan,
+    /// ruling 3).
+    /// </summary>
+    void FillPath(VectorPath path, RgbColor color);
+
+    /// <summary>
+    /// Clips what follows, until the matching <see cref="PopClip"/>, to <paramref name="path"/>, in points from the current
+    /// offset. Link areas, destinations and headings aren't clipped (spec DC-01).
+    /// </summary>
+    void PushClip(VectorPath path);
+
+    /// <summary>Undoes the last <see cref="PushClip"/>.</summary>
+    void PopClip();
+
+    /// <summary>
     /// Draws line <paramref name="lineIndex"/> of <paramref name="layout"/>, with the paragraph's left edge at
     /// <paramref name="x"/> and the line's top at <paramref name="y"/>: each glyph run on the line's baseline, in its
     /// span's text colour from <paramref name="paints"/>, and each decoration in its style, in its line's colour.

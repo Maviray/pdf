@@ -9,7 +9,7 @@ namespace Maviray.Pdf;
 public sealed class PathBuilder
 {
     // A quarter circle's handle length as a share of its radius: 4/3·(√2 − 1).
-    private const double Kappa = 0.5522847498307936;
+    internal const double Kappa = 0.5522847498307936;
 
     private readonly List<PathCommand> _commands = [];
     private (double X, double Y)? _current;

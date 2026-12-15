@@ -596,6 +596,58 @@ public sealed class PdfCanvasTests
         Assert.Equal("No transform is pushed.", error.Message);
     }
 
+    // The box (0, 0, 100, 40) at the offset (50, 50), with corners of 8: its top edge is at y 792 in PDF space, and its
+    // top-right curve runs from (142, 792) to (150, 784), its handles Kappa times 8, 4.4183, from its ends (P3.19 plan,
+    // ruling 4).
+    [Fact]
+    public void AFilledPathIsWrittenAbsolute()
+    {
+        var file = Draw(canvas =>
+        {
+            canvas.PushOffset(50, 50);
+            canvas.FillPath(RoundedBox.Path(0, 0, 100, 40, CornerRadii.Uniform(8)), Red);
+            canvas.PopOffset();
+        });
+
+        Assert.Contains("1 0 0 rg\n58 792 m\n142 792 l\n146.4183 792 150 788.4183 150 784 c\n", file, StringComparison.Ordinal);
+        Assert.Contains("h\nf\n", file, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AClipIsSavedAndRestored()
+    {
+        var file = Draw(canvas =>
+        {
+            canvas.PushOffset(50, 50);
+            canvas.PushClip(RoundedBox.Path(0, 0, 100, 40, CornerRadii.Uniform(8)));
+            canvas.FillRectangle(0, 0, 100, 40, Red);
+            canvas.PopClip();
+            canvas.PopOffset();
+        });
+
+        var save = file.IndexOf("q\n58 792 m\n", StringComparison.Ordinal);
+        var clip = file.IndexOf("h\nW n\n", StringComparison.Ordinal);
+        var fill = file.IndexOf("50 752 100 40 re\nf\n", StringComparison.Ordinal);
+        var restore = file.IndexOf("Q\n", fill, StringComparison.Ordinal);
+        Assert.True(save >= 0 && save < clip && clip < fill && fill < restore, $"save {save}, clip {clip}, fill {fill}, restore {restore}");
+    }
+
+    [Fact]
+    public void AClipStillPushedAtTheEndOfThePageThrows()
+    {
+        var error = Assert.Throws<InvalidOperationException>(() => Draw(canvas => canvas.PushClip(RoundedBox.Path(0, 0, 10, 10, CornerRadii.Uniform(2)))));
+
+        Assert.Equal("1 clips are still pushed at the end of the page.", error.Message);
+    }
+
+    [Fact]
+    public void PoppingNoClipThrows()
+    {
+        var error = Assert.Throws<InvalidOperationException>(() => Draw(canvas => canvas.PopClip()));
+
+        Assert.Equal("No clip is pushed.", error.Message);
+    }
+
     /// <summary>Draws <paramref name="draw"/> at the offset (50, 50), through <paramref name="transform"/>.</summary>
     private static void InTheBox(PdfCanvas canvas, Transform transform, Action draw)
     {

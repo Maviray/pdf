@@ -81,6 +81,39 @@ internal sealed class BoundsCanvas : ICanvas
         _inner.FillRectangle(x, y, width, height, color);
     }
 
+    /// <summary>Counts the bounding box of the path's points, through the transforms (P3.19 plan, ruling 4).</summary>
+    public void FillPath(VectorPath path, RgbColor color)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        var (left, top, right, bottom) = (double.PositiveInfinity, double.PositiveInfinity, double.NegativeInfinity, double.NegativeInfinity);
+        foreach (var command in path.Commands)
+        {
+            var points = command.Kind switch
+            {
+                PathCommandKind.CurveTo => 3,
+                PathCommandKind.Close => 0,
+                _ => 1,
+            };
+            (double X, double Y)[] all = [(command.X1, command.Y1), (command.X2, command.Y2), (command.X3, command.Y3)];
+            foreach (var (x, y) in all.AsSpan(0, points))
+            {
+                (left, top, right, bottom) = (Math.Min(left, x), Math.Min(top, y), Math.Max(right, x), Math.Max(bottom, y));
+            }
+        }
+
+        if (left <= right)
+        {
+            Add(left, top, right - left, bottom - top);
+        }
+
+        _inner.FillPath(path, color);
+    }
+
+    /// <summary>Passes the clip on, and leaves the bounds alone, as a link's area isn't clipped either (spec DC-01).</summary>
+    public void PushClip(VectorPath path) => _inner.PushClip(path);
+
+    public void PopClip() => _inner.PopClip();
+
     public void DrawTextLine(TextLayout layout, int lineIndex, double x, double y, IReadOnlyList<SpanPaint> paints, int firstRun = 0, int endRun = int.MaxValue)
     {
         ArgumentNullException.ThrowIfNull(layout);
