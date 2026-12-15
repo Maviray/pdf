@@ -9,7 +9,8 @@ namespace Maviray.Pdf.Elements;
 /// child its container aligns or stretches is covered where it is drawn; a child that draws nothing keeps its measured
 /// size at the link's corner (P3.6 review, Critical 1). Link areas inside it are written after its own. A link to a
 /// section reports to the pass's recorder, which finds names no section has (P3.6 plan, ruling 9). The layout passes
-/// write nothing, so they skip the tracking. It adds no name to its descendants' paths.
+/// write nothing, so they skip the tracking. Content that a <c>ShowWhen</c> hides, inside it through elements that hold
+/// one child, makes no area and reports no target on that page (spec MN-01). It adds no name to its descendants' paths.
 /// </summary>
 internal sealed class LinkElement : Element
 {
@@ -28,6 +29,8 @@ internal sealed class LinkElement : Element
 
     public override bool ShowsPageCount => _child.ShowsPageCount;
 
+    internal override Element? OnlyChild => _child;
+
     internal override string PathOfChildren => Parent?.PathOfChildren ?? string.Empty;
 
     public override Measurement Measure(Size available, PageContext page) => _child.Measure(available, page);
@@ -37,7 +40,7 @@ internal sealed class LinkElement : Element
         ArgumentNullException.ThrowIfNull(canvas);
         ArgumentNullException.ThrowIfNull(page);
         var measurement = _child.Measure(available, page);
-        if (measurement.Fit == Fit.None || (_child is ShowWhen condition && condition.Hides(page)))
+        if (measurement.Fit == Fit.None || ShowWhen.HidesContent(_child, page))
         {
             return _child.Draw(available, canvas, page);
         }

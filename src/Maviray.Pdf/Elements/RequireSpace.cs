@@ -38,6 +38,8 @@ internal sealed class RequireSpace : Element
 
     public override bool ShowsPageCount => _child.ShowsPageCount;
 
+    internal override Element? OnlyChild => _child;
+
     public override bool KeepsTogether => true;
 
     public override Measurement Measure(Size available, PageContext page)

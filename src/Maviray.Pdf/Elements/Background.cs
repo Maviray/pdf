@@ -28,6 +28,8 @@ internal sealed class Background : Element
 
     public override bool ShowsPageCount => _child.ShowsPageCount;
 
+    internal override Element? OnlyChild => _child;
+
     public override Measurement Measure(Size available, PageContext page)
     {
         var measurement = _child.Measure(available, page);

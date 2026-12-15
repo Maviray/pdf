@@ -32,6 +32,8 @@ internal sealed class ShowWhen : Element
 
     public override bool ShowsPageCount => _child.ShowsPageCount;
 
+    internal override Element? OnlyChild => _child;
+
     public override Measurement Measure(Size available, PageContext page) =>
         Shows(page) ? _child.Measure(available, page) : Measurement.Full(new Size(0, 0), this);
 
@@ -55,8 +57,28 @@ internal sealed class ShowWhen : Element
         _child.Reset();
     }
 
-    /// <summary>Whether it hides its child on <paramref name="page"/>, so a <c>Tally</c> right around it adds nothing (CO-06).</summary>
+    /// <summary>Whether it hides its child on <paramref name="page"/>.</summary>
     internal bool Hides(PageContext page) => !Shows(page);
+
+    /// <summary>
+    /// Whether a <c>ShowWhen</c> hides <paramref name="content"/> on <paramref name="page"/>: the content itself, or one
+    /// reached from it through elements that hold one child (spec MN-01). A heading, a section, a tally and a link ask it
+    /// of their child, so content hidden one wrapper down or deeper records nothing on that page. A <c>ShowWhen</c> that
+    /// shows is passed through, and an element of several children ends the search, since its other children may show
+    /// (P3.17 plan, rulings 1 to 3).
+    /// </summary>
+    internal static bool HidesContent(Element content, PageContext page)
+    {
+        for (var element = content; element is not null; element = element.OnlyChild)
+        {
+            if (element is ShowWhen condition && condition.Hides(page))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     private bool Shows(PageContext page) => !_leftOut && (_started || _condition(page.Info));
 }

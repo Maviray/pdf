@@ -7,8 +7,9 @@ namespace Maviray.Pdf.Elements;
 /// Adds an amount to its page's tally (spec CO-06), on the page where its child is drawn in full: on the page of its last
 /// part, if it splits. It is measured and drawn as its child. In <see cref="Draw"/>, it measures its child at the space it
 /// is drawn in, draws it, and records the amount when that measurement was <see cref="Fit.Full"/>, so the relax loop's
-/// measurements add nothing (L-03; P2.16 plan, ruling 5). A <c>ShowWhen</c> right inside it that hides its content hides
-/// the amount too, as one around it does (P2.16 review). It adds no name to paths (ruling 4).
+/// measurements add nothing (L-03; P2.16 plan, ruling 5). A <c>ShowWhen</c> that hides its content, inside it through
+/// elements that hold one child, hides the amount too, as one around it does (P2.16 review; spec MN-01). It adds no name
+/// to paths (ruling 4).
 /// </summary>
 internal sealed class Tally : Element
 {
@@ -30,6 +31,8 @@ internal sealed class Tally : Element
 
     public override bool ShowsPageCount => _child.ShowsPageCount;
 
+    internal override Element? OnlyChild => _child;
+
     internal override string PathOfChildren => Parent?.PathOfChildren ?? string.Empty;
 
     public override Measurement Measure(Size available, PageContext page) => _child.Measure(available, page);
@@ -37,7 +40,7 @@ internal sealed class Tally : Element
     public override bool Draw(Size available, ICanvas canvas, PageContext page)
     {
         ArgumentNullException.ThrowIfNull(page);
-        var finishes = _child.Measure(available, page).Fit == Fit.Full && !(_child is ShowWhen condition && condition.Hides(page));
+        var finishes = _child.Measure(available, page).Fit == Fit.Full && !ShowWhen.HidesContent(_child, page);
         var advanced = _child.Draw(available, canvas, page);
         if (finishes)
         {
