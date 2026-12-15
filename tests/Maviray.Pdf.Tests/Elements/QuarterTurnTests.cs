@@ -62,6 +62,17 @@ public sealed class QuarterTurnTests
         Assert.Equal((Fit.None, "TurnLeft", KeptOnOnePage), (measurement.Fit, measurement.Source.Path, measurement.Reason));
     }
 
+    // A turn passes on the reason its content knows, from the element that knows it (P3.18 review, minor 1).
+    [Fact]
+    public void AChildsReasonIsPassedOn()
+    {
+        var inner = new QuarterTurn(left: true, new SplittingBlock("Lines", 40, 12, 30, Blue));
+
+        var measurement = new QuarterTurn(left: true, inner).Measure(new Size(100, 40), Page());
+
+        Assert.Equal((Fit.None, "TurnLeft > TurnLeft", KeptOnOnePage), (measurement.Fit, measurement.Source.Path, measurement.Reason));
+    }
+
     [Fact]
     public void AChildThatNeverFitsNeedsItsTurnedSize()
     {

@@ -178,10 +178,13 @@ Document.Create(doc =>
 ```
 
 **Arguments** are checked at the call, and a wrong one throws `ArgumentOutOfRangeException`:
-- `degrees`, `x` and `y` of `Translate`, the offsets and `spread` must be finite;
-- the factors of `Scale` and the `ratio` must be positive and finite;
+- `degrees`, the offsets and `spread` must be finite;
+- `x` and `y` of `Translate` must be finite, and in points no larger than 3.4028235E+38, the largest number a PDF holds;
+- the factors of `Scale` and the `ratio` must be from 0.0001 to 10,000;
 - `radius`, `blur`, `gap` and the spacings must be zero or more, and finite;
 - `opacity` is 0 to 1, and `count` is 1 or more.
+
+*Amended on 2026-12-15, in P3.18's review: a factor below 0.0001 rounds to 0 in the content's four decimals, and the other bounds keep each matrix writable and each size short enough to print. Before, such values failed only when the file was written, or printed numbers of hundreds of digits.*
 
 `Background()` and `Foreground()` may be called once for each page set, as `Header()` may; a second call throws `InvalidOperationException`.
 

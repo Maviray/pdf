@@ -742,7 +742,8 @@ public static class ContainerExtensions
     /// <param name="x">The move to the right in points. A negative one moves left.</param>
     /// <param name="y">The move down in points. A negative one moves up.</param>
     /// <returns>The container of the content.</returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="x"/> or <paramref name="y"/> isn't finite.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="x"/> or <paramref name="y"/> isn't finite, or is
+    /// larger than 3.4028235E+38, the largest number a PDF holds.</exception>
     public static IContainer Translate(this IContainer container, double x, double y) => Translate(container, x, y, Unit.Point);
 
     /// <summary>
@@ -754,8 +755,9 @@ public static class ContainerExtensions
     /// <param name="y">The move down. A negative one moves up.</param>
     /// <param name="unit">Their unit.</param>
     /// <returns>The container of the content.</returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="x"/> or <paramref name="y"/> isn't finite, or
-    /// <paramref name="unit"/> isn't defined.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="x"/> or <paramref name="y"/> isn't finite, or is
+    /// larger in points than 3.4028235E+38, the largest number a PDF holds, or <paramref name="unit"/> isn't
+    /// defined.</exception>
     public static IContainer Translate(this IContainer container, double x, double y, Unit unit)
     {
         var right = Units.OffsetToPoints(x, unit, nameof(x));
@@ -765,7 +767,9 @@ public static class ContainerExtensions
 
     /// <summary>
     /// Turns the content a quarter counter-clockwise, so its text reads upward (spec TR-03). It is laid out turned: the
-    /// content gets the height as its width. It doesn't split, so content that doesn't fit in full moves to the next page.
+    /// content gets the height as its width, and the width as its height. So in a Column item, which is as wide as the
+    /// column, a background or border inside the turn stretches to the column's width. It doesn't split, so content that
+    /// doesn't fit in full moves to the next page.
     /// </summary>
     /// <param name="container">The container to fill.</param>
     /// <returns>The container of the content.</returns>
@@ -773,7 +777,9 @@ public static class ContainerExtensions
 
     /// <summary>
     /// Turns the content a quarter clockwise, so its text reads downward (spec TR-03). It is laid out turned: the content
-    /// gets the height as its width. It doesn't split, so content that doesn't fit in full moves to the next page.
+    /// gets the height as its width, and the width as its height. So in a Column item, which is as wide as the column, a
+    /// background or border inside the turn stretches to the column's width. It doesn't split, so content that doesn't fit
+    /// in full moves to the next page.
     /// </summary>
     /// <param name="container">The container to fill.</param>
     /// <returns>The container of the content.</returns>
@@ -784,9 +790,9 @@ public static class ContainerExtensions
     /// divided by the factor, and still splits across pages.
     /// </summary>
     /// <param name="container">The container to fill.</param>
-    /// <param name="factor">The factor, across and down: positive and finite. Below 1 it shrinks the content.</param>
+    /// <param name="factor">The factor, across and down: from 0.0001 to 10,000. Below 1 it shrinks the content.</param>
     /// <returns>The container of the content.</returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="factor"/> isn't positive and finite.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="factor"/> isn't from 0.0001 to 10,000.</exception>
     public static IContainer Scale(this IContainer container, double factor)
     {
         CheckFactor(factor, nameof(factor));
@@ -798,11 +804,11 @@ public static class ContainerExtensions
     /// content is laid out in the space divided by the factors, and still splits across pages.
     /// </summary>
     /// <param name="container">The container to fill.</param>
-    /// <param name="x">The factor across: positive and finite.</param>
-    /// <param name="y">The factor down: positive and finite.</param>
+    /// <param name="x">The factor across: from 0.0001 to 10,000.</param>
+    /// <param name="y">The factor down: from 0.0001 to 10,000.</param>
     /// <returns>The container of the content.</returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="x"/> or <paramref name="y"/> isn't positive and
-    /// finite.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="x"/> or <paramref name="y"/> isn't from 0.0001 to
+    /// 10,000.</exception>
     public static IContainer Scale(this IContainer container, double x, double y)
     {
         CheckFactor(x, nameof(x));
@@ -825,14 +831,14 @@ public static class ContainerExtensions
     /// page.
     /// </summary>
     /// <param name="container">The container to fill.</param>
-    /// <param name="ratio">The width over the height: positive and finite.</param>
+    /// <param name="ratio">The width over the height: from 0.0001 to 10,000.</param>
     /// <returns>The container of the content.</returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="ratio"/> isn't positive and finite.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="ratio"/> isn't from 0.0001 to 10,000.</exception>
     public static IContainer AspectRatio(this IContainer container, double ratio)
     {
-        if (!(double.IsFinite(ratio) && ratio > 0))
+        if (!InBounds(ratio))
         {
-            throw new ArgumentOutOfRangeException(nameof(ratio), ratio, "The ratio must be positive and finite.");
+            throw new ArgumentOutOfRangeException(nameof(ratio), ratio, "The ratio must be from 0.0001 to 10,000.");
         }
 
         return Wrap(container, new AspectRatioNode(ratio)).Slot;
@@ -901,11 +907,15 @@ public static class ContainerExtensions
 
     private static void CheckFactor(double factor, string paramName)
     {
-        if (!(double.IsFinite(factor) && factor > 0))
+        if (!InBounds(factor))
         {
-            throw new ArgumentOutOfRangeException(paramName, factor, "A scale factor must be positive and finite.");
+            throw new ArgumentOutOfRangeException(paramName, factor, "A scale factor must be from 0.0001 to 10,000.");
         }
     }
+
+    // A factor or ratio from 0.0001, the least the content's four decimals write, to 10,000: past these, matrices and
+    // sizes have no use and no short form (P3.18 review, minors 2 to 4). NaN is in neither.
+    private static bool InBounds(double value) => value is >= 0.0001 and <= 10_000;
 
     private static ContainerSlot Pad(IContainer container, double left, double top, double right, double bottom) =>
         Wrap(container, new PaddingNode(left, top, right, bottom)).Slot;

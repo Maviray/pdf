@@ -37,6 +37,9 @@ internal sealed class QuarterTurn : Element
         {
             Fit.Full => Measurement.Full(Turned(measurement.Size), this),
             Fit.Partial => Measurement.None(this, available, reason: KeptOnOnePage),
+
+            // Content that knows why it can't fit says so, from where it is (P3.18 review, minor 1).
+            _ when measurement.Reason is not null => measurement,
             _ => Measurement.None(this, available, measurement.Needed is { } needed ? Turned(needed) : null),
         };
     }

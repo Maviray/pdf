@@ -16,17 +16,22 @@ internal static class Units
         return InPoints(value, unit);
     }
 
-    /// <summary><paramref name="value"/> in points: an offset, of either sign, and finite (P3.18 plan, ruling 10).</summary>
-    /// <exception cref="ArgumentOutOfRangeException">The unit isn't defined, or the offset isn't finite.</exception>
+    /// <summary>
+    /// <paramref name="value"/> in points: an offset, of either sign, finite, and in points a number a PDF can hold (P3.18
+    /// plan, ruling 10; P3.18 review, minor 2).
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The unit isn't defined, or the offset isn't finite, or is larger in
+    /// points than 3.4028235E+38.</exception>
     public static double OffsetToPoints(double value, Unit unit, string paramName)
     {
         CheckUnit(unit);
-        if (!double.IsFinite(value))
+        var points = double.IsFinite(value) ? InPoints(value, unit) : value;
+        if (!double.IsFinite(points) || Math.Abs(points) > float.MaxValue)
         {
-            throw new ArgumentOutOfRangeException(paramName, value, "An offset must be finite.");
+            throw new ArgumentOutOfRangeException(paramName, value, "An offset must be finite, and at most 3.4028235E+38 points either way.");
         }
 
-        return InPoints(value, unit);
+        return points;
     }
 
     private static void CheckUnit(Unit unit)

@@ -150,8 +150,13 @@ public sealed class TransformDocumentTests
         var left = Save(column => column.Item().TurnLeft().Text("Upward"));
         var right = Save(column => column.Item().TurnRight().Text("Downward"), name: nameof(ATurnLeftIsAQuarterMatrix) + "-Right");
 
-        AssertMatrix([0, 1, -1, 0, 800], Assert.Single(Matrices(Content(left)))[..5]);
-        AssertMatrix([0, -1, 1, 0], Assert.Single(Matrices(Content(right)))[..4]);
+        // The turned box is as tall as the word is long, which poppler reads along the turned baseline; turned right, the
+        // box's 500 pt width alone places it (P3.18 review, minor 5).
+        var matrix = Assert.Single(Matrices(Content(left)));
+        var word = Assert.Single(Poppler.Words(left, 1));
+        AssertMatrix([0, 1, -1, 0, 800], matrix[..5]);
+        Assert.Equal(700 - (word.YMax - word.YMin), matrix[5], 0.5);
+        AssertMatrix([0, -1, 1, 0, -200, 800], Assert.Single(Matrices(Content(right))));
     }
 
     // The 60 x 20 link, turned, is 20 wide and 60 tall, and still upright. The fill is held to 60 x 20 inside the link,
@@ -298,6 +303,20 @@ public sealed class TransformDocumentTests
         Assert.Equal("Page 1 > Content > ShrinkToFit: it doesn't fit in full even at the smallest scale, 1/1024.", error.Message);
     }
 
+    // The shrink's reason reaches the error through the turn (P3.18 review, minor 1).
+    [Fact]
+    public void AShrinkThatNeverFitsInATurnSaysWhy()
+    {
+        var error = Assert.Throws<LayoutException>(() => SavePage(content => content.TurnLeft().ShrinkToFit().Column(column =>
+        {
+            column.Item().Height(10);
+            column.Item().PageBreak();
+            column.Item().Height(10);
+        })));
+
+        Assert.Equal("Page 1 > Content > TurnLeft > ShrinkToFit: it doesn't fit in full even at the smallest scale, 1/1024.", error.Message);
+    }
+
     [Fact]
     public void TheFactorsAreChecked()
     {
@@ -306,6 +325,15 @@ public sealed class TransformDocumentTests
         Assert.Equal("factor", Refused(root => root.Scale(double.NaN)));
         Assert.Equal("y", Refused(root => root.Scale(1, 0)));
         Assert.Equal("x", Refused(root => root.Scale(double.PositiveInfinity, 1)));
+
+        // Below 0.0001 a factor rounds to 0 in the content, and above 10,000 it makes matrices and sizes past any use
+        // (P3.18 review, minors 2 and 3).
+        Assert.Equal("factor", Refused(root => root.Scale(0.00009)));
+        Assert.Equal("factor", Refused(root => root.Scale(10_001)));
+        Assert.Equal("factor", Refused(root => root.Scale(1e39)));
+        Assert.Equal("y", Refused(root => root.Scale(1, 0.00001)));
+        Assert.NotNull(new ContainerSlot().Scale(0.0001));
+        Assert.NotNull(new ContainerSlot().Scale(10_000, 0.0001));
     }
 
     // At 4, the 500 pt wide box is 125 pt tall, so the next item starts at y 175, 625 pt up an 800 pt page.
@@ -383,6 +411,12 @@ public sealed class TransformDocumentTests
         Assert.Equal("ratio", Refused(root => root.AspectRatio(-1)));
         Assert.Equal("ratio", Refused(root => root.AspectRatio(double.NaN)));
         Assert.Equal("ratio", Refused(root => root.AspectRatio(double.PositiveInfinity)));
+
+        // Past these bounds a box's size has hundreds of digits (P3.18 review, minor 4).
+        Assert.Equal("ratio", Refused(root => root.AspectRatio(1e-300)));
+        Assert.Equal("ratio", Refused(root => root.AspectRatio(10_001)));
+        Assert.NotNull(new ContainerSlot().AspectRatio(0.0001));
+        Assert.NotNull(new ContainerSlot().AspectRatio(10_000));
     }
 
     [Fact]
@@ -393,6 +427,12 @@ public sealed class TransformDocumentTests
         Assert.Equal("x", Refused(root => root.Translate(double.NaN, 0)));
         Assert.Equal("y", Refused(root => root.Translate(0, double.NegativeInfinity)));
         Assert.Equal("unit", Refused(root => root.Translate(0, 1, (Unit)99)));
+
+        // An offset must be a PDF number in points: a larger one used to fail only when the file was written (P3.18
+        // review, minor 2).
+        Assert.Equal("x", Refused(root => root.Translate(1e39, 0)));
+        Assert.Equal("y", Refused(root => root.Translate(0, -1e39)));
+        Assert.Equal("x", Refused(root => root.Translate(1e307, 0, Unit.Millimetre)));
 
         Assert.NotNull(new ContainerSlot().Translate(-5, 2, Unit.Millimetre));
     }
