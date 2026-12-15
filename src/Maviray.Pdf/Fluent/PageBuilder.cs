@@ -151,7 +151,8 @@ public sealed class PageBuilder
     /// Makes each page as tall as what it holds: its top margin, header, content, footer and bottom margin, at least 3
     /// points. The height of the set's size becomes the maximum, A4's without a size. Content that goes on to the next
     /// page leaves a page as tall as what it holds, whatever makes it go on, and content that takes all the height it is
-    /// given makes its page as tall as the maximum. The width stays the size's. PDF/A's limits are checked on the maximum.
+    /// given makes its page as tall as the maximum. A page layer that doesn't fit a page grows it, to the height the layer
+    /// takes on a page of the maximum height. The width stays the size's. PDF/A's limits are checked on the maximum.
     /// </summary>
     public PageBuilder AutoHeight()
     {
@@ -216,7 +217,8 @@ public sealed class PageBuilder
     /// <summary>
     /// The background layer, over the page's colour and under the header, the content and the footer. It covers the whole
     /// page, from edge to edge, margins included, on every page of the set, and takes no space. It must fit in full on
-    /// the page. A <c>ShowWhen</c> or a page component inside it picks its pages, as in a header.
+    /// the page, which with <see cref="AutoHeight"/> grows to hold it. A <c>ShowWhen</c> or a page component inside it
+    /// picks its pages, as in a header.
     /// </summary>
     /// <exception cref="InvalidOperationException">The background layer was already asked for.</exception>
     public IContainer Background() => _backgroundLayer = Once(_backgroundLayer, "background layer");
@@ -224,7 +226,8 @@ public sealed class PageBuilder
     /// <summary>
     /// The foreground layer, over the header, the content and the footer, such as a watermark. It covers the whole page,
     /// from edge to edge, margins included, on every page of the set, and takes no space. It must fit in full on the
-    /// page. A <c>ShowWhen</c> or a page component inside it picks its pages, as in a header.
+    /// page, which with <see cref="AutoHeight"/> grows to hold it. A <c>ShowWhen</c> or a page component inside it picks
+    /// its pages, as in a header.
     /// </summary>
     /// <exception cref="InvalidOperationException">The foreground layer was already asked for.</exception>
     public IContainer Foreground() => _foregroundLayer = Once(_foregroundLayer, "foreground layer");

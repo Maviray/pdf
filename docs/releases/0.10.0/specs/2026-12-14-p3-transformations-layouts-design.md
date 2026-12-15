@@ -286,10 +286,13 @@ Document.Create(doc =>
   - The header and footer are measured as today.
   - The content is measured in the height that the maximum leaves it, and drawn in the height it measured.
   - The footer follows the content, and the page layers are measured at the page's own size (PG-01).
+  - **A page layer that doesn't fit** in the height the rest gives the page grows it, to the height the layer takes on a page of the maximum height. A layer that fits leaves the page as it is, even one that takes all the height it is given. The footer stays at the page's foot. A layer that doesn't fit even at the maximum throws, as PG-01 has it.
 - **Content that goes on to the next page** leaves a page as tall as what it holds, at most the maximum, whatever makes it go on: the maximum, a `PageBreak`, or a block that moves on whole. The next page is again as tall as it needs. So a receipt that a `PageBreak` splits into a merchant's copy and a customer's copy gives two short pages. *The author's call, after the builder check.*
 - **Content that takes all the height it is given** makes its page as tall as the maximum.
 - **Each page's `/MediaBox`** is its own size. PDF/A's limits are checked on the maximum, as on a page set's size today. Without a `Size`, the maximum is A4's height.
 - **No pass is added.** A page's height comes from its own measuring, in the pass that draws it.
+
+*Amended on 2026-12-16, in P3.20's review: a page layer grows a page that is too short for it. Before, a layer had to fit the height the content gave the page, so this spec's own receipt, whose watermark is 65 pt tall, threw on a copy of one or two lines, and worked from three.*
 
 ### FL-01 Columns
 

@@ -54,6 +54,33 @@ public sealed class AutoHeightDocumentTests
         AssertBoxes([(200, 80), (200, 80)], Poppler.MediaBoxes(path));
     }
 
+    // The spec's receipt (NA-01). Its watermark is taller than a copy of one line, whose page would be 20 + 2 x 5 mm, or
+    // 34.17 pt. So each page grows to hold it (PG-02, as amended in P3.20's review), and no further.
+    [Fact]
+    public void AReceiptGrowsForItsWatermark()
+    {
+        var path = Save(
+            page =>
+            {
+                page.Size(80, 2000, Unit.Millimetre);
+                page.Margin(5, Unit.Millimetre);
+                page.AutoHeight();
+                page.Foreground().AlignCenter().AlignMiddle().Rotate(-30).Text("COPY").FontSize(48);
+            },
+            column =>
+            {
+                column.Item().Height(20).Text("Haendlerkopie");
+                column.Item().PageBreak();
+                column.Item().Height(20).Text("Kundenkopie");
+            });
+
+        var boxes = Poppler.MediaBoxes(path);
+
+        Assert.Equal(2, boxes.Count);
+        Assert.Equal(boxes[0], boxes[1]);
+        Assert.InRange(boxes[0].Height, 35, 100);
+    }
+
     // A4 is 841.8898 high, which holds 21 items of 40.
     [Fact]
     public void WithoutASizeTheMaximumIsA4() =>

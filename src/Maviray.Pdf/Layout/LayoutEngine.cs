@@ -299,10 +299,15 @@ internal static class LayoutEngine
         }
 
         // PG-02: with AutoHeight, a page is as tall as what it holds, at least PDF's smallest side and at most the set's
-        // height. A set lower than the smallest side keeps its height (P3.20 plan, ruling 3).
-        var height = set.AutoHeight
-            ? Math.Min(set.Height, Math.Max(MinPageSide, margins.Top + headerHeight + content.Size.Height + footerHeight + margins.Bottom))
-            : set.Height;
+        // height. A set lower than the smallest side keeps its height (P3.20 plan, ruling 3). A layer that doesn't fit
+        // grows the page, as PG-02 has it since P3.20's review.
+        var height = set.Height;
+        if (set.AutoHeight)
+        {
+            height = Math.Min(set.Height, Math.Max(MinPageSide, margins.Top + headerHeight + content.Size.Height + footerHeight + margins.Bottom));
+            height = Math.Max(height, LayerHeight(set.BackgroundLayer, set, height, page, "background layer"));
+            height = Math.Max(height, LayerHeight(set.ForegroundLayer, set, height, page, "foreground layer"));
+        }
 
         // The page layers cover the whole page, margins included, and fit in full on it (PG-01).
         var pageSize = new Size(set.Width, height);
@@ -364,6 +369,17 @@ internal static class LayoutEngine
 
         return measurement.Size.Height;
     }
+
+    /// <summary>
+    /// The height an <c>AutoHeight</c> page needs for a page layer: <paramref name="height"/>, the page's height so far, if
+    /// the layer fits a page of that height, and otherwise the height the layer takes on a page of the set's height, which
+    /// grows the page to it (PG-02). So a layer that takes all the height it is given doesn't grow the page.
+    /// </summary>
+    /// <exception cref="LayoutException">The layer doesn't fit in full even on a page of the set's height.</exception>
+    private static double LayerHeight(Slot? slot, PageSet set, double height, PageContext page, string kind) =>
+        slot is null || slot.Measure(new Size(set.Width, height), page).Fit == Fit.Full
+            ? height
+            : MeasureRepeating(slot, new Size(set.Width, set.Height), page, kind);
 
     /// <summary>
     /// Draws a header or footer at its measured height, or a page layer at the page's size, then resets it, so it draws

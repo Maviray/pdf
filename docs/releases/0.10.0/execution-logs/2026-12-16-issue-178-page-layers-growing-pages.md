@@ -70,3 +70,11 @@ Issue [#178](https://github.com/Maviray/pdf/issues/178). Plan: [2026-12-16-issue
   | Run | Commit | Result |
   | --- | --- | --- |
   | [49676135527](https://github.com/Maviray/pdf/actions/runs/49676135527) | `1795a30` | Build passed, restoring veraPDF and Mustang from the cache: 3,672 of 3,672, 555 of 555 without ICU, and the allocation guard within its ceilings: invoice 1,226,184 bytes, report 141,776,704, table 322,464,824, catalogue 617,834,104. The twelve gate files in its `generated-pdfs` artifact keep 0.9.0's hashes |
+- **The maintainer's decision on short pages** ("go with your pick"), after the review: a page layer that doesn't fit an `AutoHeight` page grows it. PG-02 is amended to say so, with a dated note. The review's minors follow in a pull request of their own.
+  - **The rule:** a layer that fits the page the rest makes leaves it as it is, even one that takes all the height it is given. One that doesn't fit grows the page to the height it takes on a page of the maximum height, and the footer stays at the page's foot. One that doesn't fit even at the maximum throws, naming the maximum's size. `PageBuilder`'s docs say so.
+  - **Red:** `ALayerTallerThanTheContentGrowsThePage`, for each layer, and `AReceiptGrowsForItsWatermark` threw `LayoutException`, because the layer didn't fit the short page. `ALayerThatDoesntFitTheMaximumNamesIt` failed on the space it named, 595 x 420 pt, not 595 x 842. `ALayerThatFillsItsSpaceDoesntGrowThePage` passed at once, as a pin.
+  - **Green:** `AutoHeightTests`, `AutoHeightDocumentTests`, `PageLayerTests`, `PageLayersDocumentTests` and `LayoutEngineTests`, 72 of 72. The spec's receipt, with its 48 pt watermark and a copy of one line on each of two pages, gets two pages 65.38 pt high, the watermark's height. A copy's own height would be 34.17.
+  - **The mutants,** each restored and touched before the next, against the 40 tests of the four layer and height classes:
+    - growing the page for every layer: 1 failed, `ALayerThatFillsItsSpaceDoesntGrowThePage`;
+    - growing no page: 3 failed, `ALayerTallerThanTheContentGrowsThePage` for each layer and `AReceiptGrowsForItsWatermark`.
+  - **The suite:** 3,651 of 3,651 in Release. The twelve gate files keep their hashes.

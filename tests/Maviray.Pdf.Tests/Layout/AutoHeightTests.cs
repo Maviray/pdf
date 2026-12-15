@@ -146,10 +146,48 @@ public sealed class AutoHeightTests
         LayoutEngine.Generate([Auto(Blocks(3), foreground: new SpaceProbe("Front", 10, 10, Red))], canvas);
 
         Assert.Equal(new CanvasCall("Rectangle", 0, 0, 595, 420, Red), Assert.Single(canvas.Pages).Calls[^1]);
+    }
+
+    // A layer that doesn't fit the page the content makes grows it, to the height it takes on a page of the maximum
+    // height (PG-02, as amended in P3.20's review). The footer stays at the page's foot.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ALayerTallerThanTheContentGrowsThePage(bool foreground)
+    {
+        var canvas = new RecordingCanvas();
+        var mark = new FixedBlock("Mark", 595, 500, Red);
+
+        LayoutEngine.Generate([foreground ? Auto(Blocks(3), foreground: mark) : Auto(Blocks(3), background: mark)], canvas);
+
+        var page = Assert.Single(canvas.Pages);
+        Assert.Equal(500.0, page.Height);
+        Assert.Equal(new CanvasCall("Rectangle", 0, 0, 595, 500, Red), page.Calls.Single(call => call.Color == Red));
+        Assert.Equal((50.0, 440.0), Footer(page));
+    }
+
+    // A layer that fits the page the content makes leaves it as it is, even one that takes all the height it is given.
+    [Fact]
+    public void ALayerThatFillsItsSpaceDoesntGrowThePage()
+    {
+        var canvas = new RecordingCanvas();
+
+        LayoutEngine.Generate([Auto(Blocks(3), background: new FillingBlock("Fill", 595, Red))], canvas);
+
+        var page = Assert.Single(canvas.Pages);
+        Assert.Equal(420.0, page.Height);
+        Assert.Equal(new CanvasCall("Rectangle", 0, 0, 595, 420, Red), page.Calls.Single(call => call.Color == Red));
+    }
+
+    [Fact]
+    public void ALayerThatDoesntFitTheMaximumNamesIt()
+    {
         var error = Assert.Throws<LayoutException>(
-            () => LayoutEngine.Generate([Auto(Blocks(3), background: new FixedBlock("Tall", 595, 500, Black))], new RecordingCanvas()));
+            () => LayoutEngine.Generate([Auto(Blocks(3), background: new FixedBlock("Tall", 595, 900, Black))], new RecordingCanvas()));
+
+        Assert.Equal("Page 1 > Background > Tall", error.ElementPath);
         Assert.Equal(
-            "Page 1 > Background > Tall: the background layer must fit in full, because it repeats on every page. The space is 595 \u00D7 420 pt, and it needs 595 \u00D7 500 pt.",
+            "Page 1 > Background > Tall: the background layer must fit in full, because it repeats on every page. The space is 595 \u00D7 842 pt, and it needs 595 \u00D7 900 pt.",
             error.Message);
     }
 
