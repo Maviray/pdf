@@ -103,11 +103,11 @@ internal sealed class RecordingCanvas : ICanvas
     public void DrawVector(VectorDrawing drawing, double x, double y) =>
         Page().Calls.Add(new CanvasCall("Vector", _x + x, _y + y, drawing.Width * drawing.Scale, drawing.Height * drawing.Scale, Drawing: drawing));
 
-    public void AddDestination(string name, double x, double y, double width) =>
-        Page().Calls.Add(new CanvasCall("Destination", _x + x, _y + y, width, Name: name));
+    public void AddDestination(string name, double x, double y, double width, double height) =>
+        Page().Calls.Add(new CanvasCall("Destination", _x + x, _y + y, width, height, Name: name));
 
-    public void AddHeading(string title, int level, string? section, double x, double y, double width, Transform transform) =>
-        Page().Calls.Add(new CanvasCall("Heading", _x + x, _y + y, width, Name: title, Level: level, Section: section, Transform: transform));
+    public void AddHeading(string title, int level, string? section, double x, double y, double width, double height, Transform transform) =>
+        Page().Calls.Add(new CanvasCall("Heading", _x + x, _y + y, width, height, Name: title, Level: level, Section: section, Transform: transform));
 
     public void AddLink(double x, double y, double width, double height, LinkTarget target, Transform transform) =>
         Page().Calls.Add(new CanvasCall("Link", _x + x, _y + y, width, height, Target: target, Transform: transform));

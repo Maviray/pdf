@@ -56,7 +56,7 @@ internal sealed class NullCanvas : ICanvas
     {
     }
 
-    public void AddDestination(string name, double x, double y, double width)
+    public void AddDestination(string name, double x, double y, double width, double height)
     {
     }
 
@@ -64,7 +64,7 @@ internal sealed class NullCanvas : ICanvas
     {
     }
 
-    public void AddHeading(string title, int level, string? section, double x, double y, double width, Transform transform)
+    public void AddHeading(string title, int level, string? section, double x, double y, double width, double height, Transform transform)
     {
     }
 

@@ -277,12 +277,12 @@ internal sealed class PdfCanvas : ICanvas
     }
 
     /// <remarks>The destination's top is in PDF space, where y is the page height minus the canvas's y (LK-04), at the
-    /// highest point of the section's top edge as drawn (TR-01).</remarks>
-    public void AddDestination(string name, double x, double y, double width)
+    /// highest point of the section's box as drawn (TR-01).</remarks>
+    public void AddDestination(string name, double x, double y, double width, double height)
     {
         ArgumentNullException.ThrowIfNull(name);
         var page = Page();
-        page.AddDestination(name, Top(page, x, y, width, Transform.Identity));
+        page.AddDestination(name, Top(page, x, y, width, height, Transform.Identity));
     }
 
     /// <remarks>The writer keeps the open page's index with the format and start, for the catalog's page labels.</remarks>
@@ -293,12 +293,12 @@ internal sealed class PdfCanvas : ICanvas
     }
 
     /// <remarks>The heading's top is in PDF space, where y is the page height minus the canvas's y (BK-02), at the highest
-    /// point of its top edge as drawn (TR-01).</remarks>
-    public void AddHeading(string title, int level, string? section, double x, double y, double width, Transform transform)
+    /// point of its box as drawn (TR-01).</remarks>
+    public void AddHeading(string title, int level, string? section, double x, double y, double width, double height, Transform transform)
     {
         ArgumentNullException.ThrowIfNull(title);
         var page = Page();
-        page.AddHeading(title, level, section, Top(page, x, y, width, transform));
+        page.AddHeading(title, level, section, Top(page, x, y, width, height, transform));
     }
 
     /// <remarks>
@@ -341,11 +341,11 @@ internal sealed class PdfCanvas : ICanvas
             map.IsUpright ? null : [.. pdf.SelectMany(point => new[] { point.X, point.Y })]);
     }
 
-    // The top of an edge in PDF space: as today's untransformed, or the highest point of its two ends as drawn (TR-01).
-    private double Top(PdfPageWriter page, double x, double y, double width, Transform transform) =>
+    // The top of a box in PDF space: as today's untransformed, or the highest of its four corners as drawn (TR-01).
+    private double Top(PdfPageWriter page, double x, double y, double width, double height, Transform transform) =>
         TransformStack.Untransformed(_transforms, transform)
             ? page.Height - (_y + y)
-            : page.Height - TransformStack.Through(_transforms, transform, _x, _y).TopOfEdge(x, y, width);
+            : page.Height - TransformStack.Through(_transforms, transform, _x, _y).TopOfBox(x, y, width, height);
 
     /// <remarks>
     /// The drawing goes in a <c>q</c> and <c>Q</c> of its own (P2.21 plan, ruling 6). One <c>cm</c> maps its unit and its

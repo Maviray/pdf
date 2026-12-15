@@ -548,21 +548,36 @@ public sealed class PdfCanvasTests
             StringComparison.Ordinal);
     }
 
-    // The top edge's right end, turned, is the highest point of it (TR-01).
+    // The box's top right corner, turned, is the highest point of it (TR-01).
     [Fact]
-    public void AHeadingInARotationTakesTheHighestPointOfItsTopEdge()
+    public void AHeadingInARotationTakesTheHighestPointOfItsBox()
     {
-        var file = Draw(canvas => InTheBox(canvas, Turned, () => canvas.AddHeading("A", 1, null, 0, 0, 100, Transform.Identity)));
+        var file = Draw(canvas => InTheBox(canvas, Turned, () => canvas.AddHeading("A", 1, null, 0, 0, 100, 40, Transform.Identity)));
 
         Assert.Contains("/XYZ null 814.3205 null", file, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void ADestinationInARotationTakesTheHighestPointOfItsTopEdge()
+    public void ADestinationInARotationTakesTheHighestPointOfItsBox()
     {
-        var file = Draw(canvas => InTheBox(canvas, Turned, () => canvas.AddDestination("d", 0, 0, 100)));
+        var file = Draw(canvas => InTheBox(canvas, Turned, () => canvas.AddDestination("d", 0, 0, 100, 40)));
 
         Assert.Contains("/XYZ null 814.3205 null", file, StringComparison.Ordinal);
+    }
+
+    // Flipped top to bottom, the box's top edge is drawn at its bottom, 752, and its top is still 792 (P3.18 review,
+    // Important 1).
+    [Fact]
+    public void AHeadingAndADestinationUnderAFlipTakeTheTopOfTheirBox()
+    {
+        var flip = new Transform(1, 0, 0, -1, 0, 40);
+        var file = Draw(canvas => InTheBox(canvas, flip, () =>
+        {
+            canvas.AddHeading("A", 1, null, 0, 0, 100, 40, Transform.Identity);
+            canvas.AddDestination("d", 0, 0, 100, 40);
+        }));
+
+        Assert.Equal(2, Regex.Count(file, @"/XYZ null 792 null"));
     }
 
     [Fact]

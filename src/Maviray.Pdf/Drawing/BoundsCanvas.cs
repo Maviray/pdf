@@ -22,7 +22,7 @@ internal sealed class BoundsCanvas : ICanvas
     private readonly Stack<(double X, double Y)> _offsets = new();
     private TransformStack? _transforms;
     private readonly List<(double X, double Y, double Width, double Height, LinkTarget Target, Transform Transform)> _links = [];
-    private readonly List<(string Title, int Level, string? Section, double X, double Y, double Width, Transform Transform)> _headings = [];
+    private readonly List<(string Title, int Level, string? Section, double X, double Y, double Width, double Height, Transform Transform)> _headings = [];
     private double _x;
     private double _y;
     private double _left = double.PositiveInfinity;
@@ -102,18 +102,19 @@ internal sealed class BoundsCanvas : ICanvas
         _inner.DrawVector(drawing, x, y);
     }
 
-    public void AddDestination(string name, double x, double y, double width) => _inner.AddDestination(name, x, y, width);
+    public void AddDestination(string name, double x, double y, double width, double height) =>
+        _inner.AddDestination(name, x, y, width, height);
 
     /// <summary>Passes the labels on, as they label pages, not an area.</summary>
     public void LabelPages(NumberFormat format, int start) => _inner.LabelPages(format, start);
 
     /// <summary>Holds the heading until <see cref="Flush"/>.</summary>
-    public void AddHeading(string title, int level, string? section, double x, double y, double width, Transform transform)
+    public void AddHeading(string title, int level, string? section, double x, double y, double width, double height, Transform transform)
     {
         ArgumentNullException.ThrowIfNull(title);
         _headings.Add(Untransformed(transform)
-            ? (title, level, section, _x + x, _y + y, width, Transform.Identity)
-            : (title, level, section, x, y, width, TransformStack.Through(_transforms, transform, _x, _y)));
+            ? (title, level, section, _x + x, _y + y, width, height, Transform.Identity)
+            : (title, level, section, x, y, width, height, TransformStack.Through(_transforms, transform, _x, _y)));
     }
 
     /// <summary>Holds the area until <see cref="Flush"/>, and counts it in the box.</summary>
@@ -137,9 +138,9 @@ internal sealed class BoundsCanvas : ICanvas
             _inner.AddLink(x, y, width, height, target, transform);
         }
 
-        foreach (var (title, level, section, x, y, width, transform) in _headings)
+        foreach (var (title, level, section, x, y, width, height, transform) in _headings)
         {
-            _inner.AddHeading(title, level, section, x, y, width, transform);
+            _inner.AddHeading(title, level, section, x, y, width, height, transform);
         }
 
         _links.Clear();

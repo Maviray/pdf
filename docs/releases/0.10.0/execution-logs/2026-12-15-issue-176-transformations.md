@@ -54,7 +54,7 @@ Issue [#176](https://github.com/Maviray/pdf/issues/176). Plan: [2026-12-15-issue
     - **The ScaleTurn nesting is `Scale(2, 0.5)`,** not `Scale(0.5, 2)`. The plan's scale leaves the turn a space 20 wide, and the 40 pt fill can never fit. The new one keeps an unequal scale outside a quarter turn, in a space of 80 × 50.
     - **Each theory case names its file short,** as `Link-ScaleTurn.pdf` or `Top-ScaleTurn.pdf`. At the full test name, the paths in this worktree were 260 to 272 characters long, and PDFium couldn't open them.
     - **The section and the heading get a box each,** the heading's 40 pt lower. Chained with the section, the heading's bookmark leads to the section's named destination (TC-01), so it has no top of its own; the second run read 0 for it in every case.
-    - **The tops are the highest point of the fill's top edge,** worked out by hand for each nesting, not the top of what is drawn. The spec puts a section's destination and a heading's bookmark there. In the TurnFlipRotate nesting, the fill's lower left corner stands 6.8 pt above its top edge: the top is 731.6928, and the drawing's 738.5332.
+    - **The tops are the highest point of the fill's top edge,** worked out by hand for each nesting, not the top of what is drawn. The spec puts a section's destination and a heading's bookmark there. In the TurnFlipRotate nesting, a corner off the fill's top edge stands above it: the edge's highest point is 731.6928, and PDFium puts the drawing's top at 765.9076, since the fill's background stretches to the 100 pt height of its turned space. The review replaced this ruling.
     - **The TranslateRotate nesting turns by -45,** not 45. In all four of the plan's nestings the top edge's left end is its highest, so the plan's third mutant, which takes the left end only, failed no case. At -45 the right end is the higher, 732.0711 against 703.7868.
   - **Green:** 11 of 11 on the third run, without a change to the library.
   - **The mutants,** each restored and touched before the next:
@@ -66,3 +66,40 @@ Issue [#176](https://github.com/Maviray/pdf/issues/176). Plan: [2026-12-15-issue
     | `PdfCanvas` takes a top from the top edge's left end only | The TranslateRotate case of `ASectionAndAHeadingThroughNestedTransformsLeadToTheirTops` only |
   - **The suite:** 3,519 of 3,519 in Release. The twelve gate files keep their hashes.
 - **Task 7, the records:** this log; the plan; #182's last CI run, in the P3.17 log; and the 0.10.0 index's rows for #175 and #176.
+- **The review:** one fresh reviewer, on Opus, read the whole branch, `255ff6f..cc5fad0`.
+  - **What it verified,** in worktrees of its own:
+    - the suite, 3,519 of 3,519 in Release, and the twelve gate files' hashes;
+    - the allocation guard on the branch and on `255ff6f`: invoice, table and catalogue within a few bytes, and report 45 KB higher, about 0.03%, inside the runs' noise. All four are well under their ceilings;
+    - `PdfCanvas`'s `cm`, derived on its own, and the order of nested matrices;
+    - each of the plan's five Review Focus cases, by probes as well as the tests;
+    - by probes: turned table column headings; `KeepTogether` around a rotation, which moves on whole; rotated and turned headers and footers; `AspectRatio` in a row beside a taller item; `ShrinkToFit` in a table row, in a row and around a long paragraph, at a stable scale; three nested `ShrinkToFit`s, at 68 ms against 42 ms; and `Rotate(1e308)`, `Rotate(-0.0)` and `Rotate(-1e-20)`, the last two with no `cm`;
+    - each mutant of the log fails exactly the test it names.
+  - **Critical:** none.
+  - **Important, fixed:** **under `FlipVertical`, or a turn past 90 degrees, a destination, a bookmark and a contents entry led to the bottom of what is drawn.** TR-01 took the highest point of the element's top edge, and a vertical flip or a half turn draws that edge at the bottom: `FlipVertical().Section("s")` around a fill from 710 to 750 had its destination at 710, which a viewer puts at the top of its window, with the section above it. Task 6's third ruling had followed that line of the spec. The spec's goal 2 and its anti-goals want them to lead to their section or heading, so the line was amended: they take the highest point of their element's box, after the transforms.
+    - **Red:** `ASectionAndAHeadingThroughNestedTransformsLeadToTheirTops` compares the tops with each fill's box from PDFium again, as the plan first said, and gains two nestings, `Flip` and `HalfTurn`. `AContentsEntryLeadsToTheTopOfAFlippedHeading` and `AFlippedHeadingInsideALinkLeadsToItsTop` are new. Five cases failed: the flips and the half turn at 710 for 750, and TurnFlipRotate at 731.69 for 765.91.
+    - **What changed:** `AddDestination` and `AddHeading` take the element's height, which the bounds already had, and `Transform.TopOfBox` takes the highest of the box's four corners in place of `TopOfEdge`. The untransformed path is unchanged, so RG-01's bytes hold.
+    - **The mutants,** each restored and touched before the next:
+
+      | Mutant | What failed |
+      | --- | --- |
+      | `TopOfBox` takes the top edge only | The five cases above, and `AHeadingAndADestinationUnderAFlipTakeTheTopOfTheirBox` |
+      | `BoundsCanvas.Flush` passes a held heading's height as 0 | `AFlippedHeadingInsideALinkLeadsToItsTop` only |
+    - **Green:** `TransformNavigationDocumentTests` 17 of 17, `PdfCanvasTests` 50 of 50, `PlaceCanvasTests`, `BoundsCanvasTests` and `TransformDocumentTests` all passed. The suite: 3,526 of 3,526 in Release. The twelve gate files keep their hashes.
+  - **Rulings on what the reviewer set aside:**
+    - **A rotation turns about the centre of the box it is drawn in,** the full width of a column item, not of what is visible. TR-02 says so, as CSS does.
+    - **`AspectRatio` in a row's auto item without a height takes the rest of the page's height.** TR-06 says so; a `Height` bounds it.
+    - **`ShrinkToFit` near the foot of a page draws small, rather than moving on.** TR-05 makes that the author's call.
+    - **`TurnRight`'s text stands at the cell's right edge, reading downward.** That is TR-03's geometry.
+    - **The order of `/QuadPoints`, and viewers that ignore them.** The spec leaves these to the viewer check; the `/Rect` still covers the area.
+    - **How mirrored text copies out.** TR-04 says the library adds nothing.
+    - **A last-bit difference between Windows' and Linux's sine or cosine,** at a rounding boundary. The spec's constraints accept it, as for arcs.
+    - **A child hidden by `ShowWhen` inside a transform writes an empty `q`, `cm` and `Q`.** It is harmless, and no gate file meets it.
+  - **Minors, for the maintainer:**
+    - **A turn drops its child's reason** (`QuarterTurn`'s `None` passes only the size): `TurnLeft().ShrinkToFit()` around content that never fits names no R2, and a turn in a turn loses R1.
+    - **Huge finite arguments fail only in `ToBytes`,** naming the writer's parameters: `Scale(1e39)`, `Translate(1e39, 0)`, and `Translate(1e307, 0, Unit.Millimetre)`, which becomes infinite. `Width` in millimetres does the same today.
+    - **A factor below 0.00005 writes a singular matrix,** `0 0 0 0 e f cm`, after rounding to four places. The content is invisible either way.
+    - **`AspectRatio(1e-300)`'s error prints a number of 300 digits.**
+    - **`ATurnLeftIsAQuarterMatrix` pins five of the matrix's six numbers.** `QuarterTurnTests` checks the sizes.
+    - **`TurnLeft` and `TurnRight`'s docs could say** that in a full-width item the content gets the item's width as its height, so a background or border stretches to it (Task 3's ruling).
+    - **This log had recorded no allocation-guard run.** The reviewer's run is above, and CI records its own.
+    - A minor on a test comment's spec reference, TR-06 for TR-01, no longer applies: the fix rewrote the comment.

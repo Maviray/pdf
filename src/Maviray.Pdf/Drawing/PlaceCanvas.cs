@@ -74,7 +74,7 @@ internal sealed class PlaceCanvas : ICanvas
     {
     }
 
-    public void AddDestination(string name, double x, double y, double width)
+    public void AddDestination(string name, double x, double y, double width, double height)
     {
     }
 
@@ -89,13 +89,13 @@ internal sealed class PlaceCanvas : ICanvas
 
     /// <summary>
     /// Records the heading in the pass's recorder, on the current page, at its top in PDF space: the highest point of its
-    /// top edge as drawn, by <see cref="PdfCanvas"/>'s expressions (TR-01).
+    /// box as drawn, by <see cref="PdfCanvas"/>'s expressions (TR-01).
     /// </summary>
-    public void AddHeading(string title, int level, string? section, double x, double y, double width, Transform transform)
+    public void AddHeading(string title, int level, string? section, double x, double y, double width, double height, Transform transform)
     {
         var top = TransformStack.Untransformed(_transforms, transform)
             ? _height - (_y + y)
-            : _height - TransformStack.Through(_transforms, transform, _x, _y).TopOfEdge(x, y, width);
+            : _height - TransformStack.Through(_transforms, transform, _x, _y).TopOfBox(x, y, width, height);
         _recorder.HeadingPlaced(new PlacedHeading(title, level, section, _page, top));
     }
 }

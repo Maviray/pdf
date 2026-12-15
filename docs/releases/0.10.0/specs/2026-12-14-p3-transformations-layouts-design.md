@@ -191,7 +191,7 @@ Document.Create(doc =>
 - **Areas follow** (goal 2). Every canvas keeps the areas it is given in page space, through every transform around them:
   - **a link inside a transform** clicks on its transformed area. That quadrilateral is written as the annotation's `/QuadPoints`, and its bounding box as `/Rect` (LK-04). An area that is still an upright rectangle is written as today, with no `/QuadPoints`;
   - **a link around a transformed element** covers the bounding box of what is drawn, transformed, as LK-02 makes a link's area from what its child draws;
-  - **a section's destination and a heading's bookmark** take the highest point of their element's top edge, after the transforms. Contents entries and `PageNumberOf` spans use the same page as before.
+  - **a section's destination and a heading's bookmark** take the highest point of their element's box, after the transforms, so they lead to the top of what is drawn, flipped or turned too. Contents entries and `PageNumberOf` spans use the same page as before. *Amended on 2026-12-15, in P3.18's review: the highest point of the top edge, as first written, sent them below content flipped top to bottom or turned past 90 degrees, against goal 2 and the anti-goals.*
 - **Inline elements** follow the text they stand in. An inline element that is turned takes its turned size in its line, and one rotated by `Rotate` keeps its upright box (IE-01). This settles the risk that 0.9.0's spec recorded.
 - **The clip of a page** still holds: what a transform moves past the page's edge isn't seen.
 

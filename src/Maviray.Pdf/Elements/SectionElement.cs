@@ -61,8 +61,8 @@ internal sealed class SectionElement : Element
         var bounds = new BoundsCanvas(canvas);
         var advanced = _child.Draw(available, bounds, page);
         bounds.Flush();
-        var (x, y, width, _) = bounds.IsEmpty ? (0d, 0d, 0d, 0d) : bounds.Box;
-        canvas.AddDestination(_name, x, y, width);
+        var (x, y, width, height) = bounds.IsEmpty ? (0d, 0d, 0d, 0d) : bounds.Box;
+        canvas.AddDestination(_name, x, y, width, height);
         return advanced;
     }
 

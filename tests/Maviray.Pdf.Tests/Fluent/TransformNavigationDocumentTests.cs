@@ -25,6 +25,8 @@ public sealed class TransformNavigationDocumentTests
     [InlineData("TranslateRotate")]
     [InlineData("TurnFlipRotate")]
     [InlineData("ScaleTurn")]
+    [InlineData("Flip")]
+    [InlineData("HalfTurn")]
     public void ALinkThroughNestedTransformsCoversItsDrawing(string nesting)
     {
         var path = Save(column => Small(Nest(Box(column), nesting).Hyperlink(Address)), $"Link-{nesting}");
@@ -40,16 +42,17 @@ public sealed class TransformNavigationDocumentTests
         }
     }
 
-    // The top is the highest point of the fill's top edge (spec TR-06), worked out by hand from each nesting's steps.
-    // The first two nestings raise the edge's left end and right end highest, and in the third the fill's lower left
-    // corner stands 6.8 pt above its top edge, so the top is below the drawing's (P3.18 plan, Task 6 rulings). The
-    // heading has its own box, 40 pt lower: chained with the section, its bookmark would lead to the section's name.
+    // The top is the highest point of the element's box, after the transforms (spec TR-01, amended in the P3.18
+    // review), so a destination or bookmark leads to the top of what is drawn, flipped or turned too. The heading has
+    // its own box, 40 pt lower: chained with the section, its bookmark would lead to the section's name.
     [Theory]
-    [InlineData("RotateScale", 772.3205)]
-    [InlineData("TranslateRotate", 732.0711)]
-    [InlineData("TurnFlipRotate", 731.6928)]
-    [InlineData("ScaleTurn", 750)]
-    public void ASectionAndAHeadingThroughNestedTransformsLeadToTheirTops(string nesting, double top)
+    [InlineData("RotateScale")]
+    [InlineData("TranslateRotate")]
+    [InlineData("TurnFlipRotate")]
+    [InlineData("ScaleTurn")]
+    [InlineData("Flip")]
+    [InlineData("HalfTurn")]
+    public void ASectionAndAHeadingThroughNestedTransformsLeadToTheirTops(string nesting)
     {
         var path = Save(
             column =>
@@ -59,8 +62,10 @@ public sealed class TransformNavigationDocumentTests
             },
             $"Top-{nesting}");
 
-        Assert.Equal(top, Assert.Single(PdfNavigation.Destinations(path)).Top, 0.5);
-        Assert.Equal(top - 40, Assert.Single(PdfNavigation.Outline(path)).Top, 0.5);
+        var fills = Pdfium.Objects(path, 1).Where(item => item.Kind == "path").ToList();
+        Assert.Equal(2, fills.Count);
+        Assert.Equal(fills[0].Top, Assert.Single(PdfNavigation.Destinations(path)).Top, 0.5);
+        Assert.Equal(fills[1].Top, Assert.Single(PdfNavigation.Outline(path)).Top, 0.5);
     }
 
     // Review Focus 4: the outer link's Flush passes the inner link on with its rotation, so it keeps its quadrilateral,
@@ -97,6 +102,33 @@ public sealed class TransformNavigationDocumentTests
         Assert.Equal(Assert.Single(PdfNavigation.Outline(path)).Top, link.DestTop!.Value, 0.001);
     }
 
+    // A flipped heading's top edge is drawn at the bottom of its box, and the entry leads to the top of what is drawn
+    // (P3.18 review, Important 1).
+    [Fact]
+    public void AContentsEntryLeadsToTheTopOfAFlippedHeading()
+    {
+        var path = Save(column =>
+        {
+            column.Item().TableOfContents();
+            column.Item().PageBreak();
+            Fill(Box(column).FlipVertical().Heading("Flipped"));
+        });
+
+        var link = Assert.Single(PdfNavigation.Links(path));
+        Assert.Equal(2, link.DestPage);
+        Assert.Equal(750, link.DestTop!.Value, 0.5);
+        Assert.Equal(Assert.Single(PdfNavigation.Outline(path)).Top, link.DestTop!.Value, 0.001);
+    }
+
+    // The link's bounds hold the heading with its flip, and pass its box on.
+    [Fact]
+    public void AFlippedHeadingInsideALinkLeadsToItsTop()
+    {
+        var path = Save(column => Fill(Box(column).Hyperlink(Address).FlipVertical().Heading("Flipped")));
+
+        Assert.Equal(750, Assert.Single(PdfNavigation.Outline(path)).Top, 0.5);
+    }
+
     [Fact]
     public void APageNumberOfASectionInATransformIsItsPage()
     {
@@ -121,6 +153,8 @@ public sealed class TransformNavigationDocumentTests
         "TranslateRotate" => container.Translate(10, 5).Rotate(-45),
         "TurnFlipRotate" => container.TurnLeft().FlipHorizontal().Rotate(20),
         "ScaleTurn" => container.Scale(2, 0.5).TurnRight(),
+        "Flip" => container.FlipVertical(),
+        "HalfTurn" => container.Rotate(180),
         _ => throw new ArgumentOutOfRangeException(nameof(nesting), nesting, "No such nesting."),
     };
 

@@ -58,8 +58,11 @@ internal readonly record struct Transform(double A, double B, double C, double D
         E * next.B + F * next.D + next.F);
 
     /// <summary>
-    /// The top of the edge from (<paramref name="x"/>, <paramref name="y"/>), <paramref name="width"/> long, once mapped:
-    /// the smaller y of its two ends, as y grows downward (TR-01).
+    /// The top of the box at (<paramref name="x"/>, <paramref name="y"/>), <paramref name="width"/> ×
+    /// <paramref name="height"/>, once mapped: the smallest y of its four corners, as y grows downward (TR-01).
     /// </summary>
-    public double TopOfEdge(double x, double y, double width) => Math.Min(Apply(x, y).Y, Apply(x + width, y).Y);
+    public double TopOfBox(double x, double y, double width, double height) =>
+        Math.Min(
+            Math.Min(Apply(x, y).Y, Apply(x + width, y).Y),
+            Math.Min(Apply(x + width, y + height).Y, Apply(x, y + height).Y));
 }

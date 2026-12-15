@@ -62,10 +62,10 @@ internal interface ICanvas
 
     /// <summary>
     /// Marks a named destination (spec LK-04) on the page: where a link to <paramref name="name"/> scrolls the page to,
-    /// the highest point of the section's top edge, from (<paramref name="x"/>, <paramref name="y"/>) and
-    /// <paramref name="width"/> long, as drawn (TR-01).
+    /// the highest point of the section's box at (<paramref name="x"/>, <paramref name="y"/>),
+    /// <paramref name="width"/> × <paramref name="height"/>, as drawn (TR-01).
     /// </summary>
-    void AddDestination(string name, double x, double y, double width);
+    void AddDestination(string name, double x, double y, double width, double height);
 
     /// <summary>
     /// Makes the area whose top-left corner is at (<paramref name="x"/>, <paramref name="y"/>),
@@ -79,10 +79,10 @@ internal interface ICanvas
     /// <summary>
     /// Marks a heading (spec BK-01) on the page: a bookmark with <paramref name="title"/> at <paramref name="level"/>,
     /// which points at the section named <paramref name="section"/> if there is one, or else at the highest point of the
-    /// heading's top edge, from (<paramref name="x"/>, <paramref name="y"/>) and <paramref name="width"/> long, mapped by
-    /// <paramref name="transform"/> as <see cref="AddLink"/> maps an area (TR-01).
+    /// heading's box at (<paramref name="x"/>, <paramref name="y"/>), <paramref name="width"/> ×
+    /// <paramref name="height"/>, mapped by <paramref name="transform"/> as <see cref="AddLink"/> maps an area (TR-01).
     /// </summary>
-    void AddHeading(string title, int level, string? section, double x, double y, double width, Transform transform);
+    void AddHeading(string title, int level, string? section, double x, double y, double width, double height, Transform transform);
 
     /// <summary>
     /// Labels the open page, and the pages after it, from <paramref name="start"/>, in <paramref name="format"/> (spec

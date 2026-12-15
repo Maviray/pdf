@@ -18,7 +18,7 @@ public sealed class PlaceCanvasTests
         canvas.BeginPage(595, 842);
         canvas.PushOffset(50, 50);
         canvas.PushTransform(Transform.Translation(-50, -20).Then(Transform.Rotation(30)).Then(Transform.Translation(50, 20)));
-        canvas.AddHeading("A", 1, null, 0, 0, 100, Transform.Identity);
+        canvas.AddHeading("A", 1, null, 0, 0, 100, 40, Transform.Identity);
         canvas.PopTransform();
         canvas.PopOffset();
         canvas.EndPage();
