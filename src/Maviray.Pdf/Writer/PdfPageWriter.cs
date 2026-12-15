@@ -9,11 +9,11 @@ internal sealed class PdfPageWriter
     private List<(double Left, double Bottom, double Right, double Top, LinkTarget Target, IReadOnlyList<double>? QuadPoints)>? _links;
     private List<(string Title, int Level, string? Section, double Top)>? _headings;
 
-    internal PdfPageWriter(double width, double height, FontResources fonts, ImageResources images)
+    internal PdfPageWriter(double width, double height, FontResources fonts, ImageResources images, int? nestingLimit = null)
     {
         Width = width;
         Height = height;
-        Content = new ContentStreamBuilder(fonts, images);
+        Content = new ContentStreamBuilder(fonts, images) { NestingLimit = nestingLimit };
     }
 
     /// <summary>The page width in points.</summary>

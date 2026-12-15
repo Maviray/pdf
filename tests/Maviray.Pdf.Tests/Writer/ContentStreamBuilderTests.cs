@@ -49,6 +49,21 @@ public sealed class ContentStreamBuilderTests
         Assert.Equal("1 0 0 rg\n1 0 0 RG\n", Written(builder => builder.SetFillColor(Red).SetStrokeColor(Red)));
     }
 
+    // P3.19 review, minor 3: under a nesting limit, saves as deep as it allows go through, and a deeper one throws.
+    [Fact]
+    public void ASaveDeeperThanTheNestingLimitThrows()
+    {
+        using var builder = new ContentStreamBuilder { NestingLimit = 2 };
+        builder.SaveState().SaveState();
+
+        var error = Assert.Throws<InvalidOperationException>(() => builder.SaveState());
+
+        Assert.Equal(
+            "PDF/A allows graphics states (q) nested at most 2 deep, and this page nests them deeper. "
+            + "Nest fewer transforms, rounded corners or clips.",
+            error.Message);
+    }
+
     [Fact]
     public void RestoreStateRestoresTheTrackedValues()
     {

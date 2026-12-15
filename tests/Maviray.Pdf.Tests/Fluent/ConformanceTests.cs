@@ -555,6 +555,22 @@ public sealed class ConformanceTests
         }
     }
 
+    // P3.19 review, minor 3: PDF/A allows graphics states nested 28 deep (veraPDF's rule 6.1.13-8), and each rounded
+    // card below nests one more. The 29th is refused where it is drawn; without a conformance it saves.
+    // ConformanceVeraPdfTests checks that 28 pass.
+    [Theory]
+    [MemberData(nameof(Conforming))]
+    public void GraphicsStatesNestedDeeperThanPdfAAllowsThrow(PdfConformance conformance)
+    {
+        var error = Assert.Throws<InvalidOperationException>(Nested(29, conformance).ToBytes);
+
+        Assert.Equal(
+            "PDF/A allows graphics states (q) nested at most 28 deep, and this page nests them deeper. "
+            + "Nest fewer transforms, rounded corners or clips.",
+            error.Message);
+        Assert.NotEmpty(Nested(29, PdfConformance.None).ToBytes());
+    }
+
     // Both parts refuse it with the message, also under a culture that writes numbers differently, before anything is
     // written; without a conformance it saves.
     private static void AssertRefused(Func<PdfConformance, Document> make, string message)
@@ -640,6 +656,22 @@ public sealed class ConformanceTests
             _ => metadata.Language(value),
         });
         document.Page(_ => { });
+    });
+
+    // A text inside rounded cards nested `depth` deep, each clipping its content.
+    private static Document Nested(int depth, PdfConformance conformance) => Document.Create(document =>
+    {
+        document.Settings(settings => settings.Fonts(Fonts).Conformance(conformance));
+        document.Page(page =>
+        {
+            var container = page.Content();
+            for (var i = 0; i < depth; i++)
+            {
+                container = container.CornerRadius(6).Background(Color.FromHex("#EEEEEE")).Padding(4);
+            }
+
+            container.Text("Tief");
+        });
     });
 
     private static string Latin1(byte[] file) => Encoding.Latin1.GetString(file);

@@ -98,6 +98,16 @@ public sealed class CornerRadiusTests
         Assert.Equal(["Rectangle"], unclipped.Select(call => call.Kind));
     }
 
+    // Review minor 2: with no chain, a radius larger than the box is made smaller for it, so a square photo becomes a
+    // circle, and this box a pill.
+    [Fact]
+    public void WithNoChainALargeRadiusIsMadeSmallerForItsBox()
+    {
+        var (_, calls) = ElementCanvas.Draw(new CornerRadius(1000, clips: true, Block(100, 40)), Box);
+
+        AssertPath(RoundedBox.Path(0, 0, 100, 40, CornerRadii.Uniform(20)), calls[0]);
+    }
+
     [Fact]
     public void ItsLayoutIsItsChilds()
     {

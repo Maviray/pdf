@@ -66,10 +66,24 @@ internal sealed class ContentStreamBuilder : IDisposable
     /// <summary>The images this content stream drew, each once, for the page's <c>/Resources</c>.</summary>
     public IReadOnlyCollection<(PdfName Name, PdfReference Reference)> ImagesUsed => _imagesUsed;
 
+    /// <summary>
+    /// The deepest the graphics states may nest, or null for no limit: PDF/A's 28 on a PDF/A page (P3.19 review, minor 3).
+    /// </summary>
+    public int? NestingLimit { get; init; }
+
     /// <summary>Writes <c>q</c>: saves the graphics state, including the tracked values.</summary>
+    /// <exception cref="InvalidOperationException">A path or a text object is open, or the states would nest deeper than
+    /// <see cref="NestingLimit"/>.</exception>
     public ContentStreamBuilder SaveState()
     {
         ThrowIfPathOpenOrInText("SaveState (q)");
+        if (_saved.Count >= NestingLimit)
+        {
+            throw new InvalidOperationException(
+                $"PDF/A allows graphics states (q) nested at most {NestingLimit} deep, and this page nests them deeper. "
+                + "Nest fewer transforms, rounded corners or clips.");
+        }
+
         _saved.Push(_state);
         return Operator("q"u8);
     }

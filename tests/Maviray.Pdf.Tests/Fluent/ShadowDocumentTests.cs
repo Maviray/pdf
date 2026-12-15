@@ -161,6 +161,31 @@ public sealed class ShadowDocumentTests
         Assert.InRange(mask.Width * mask.Height, 1, 4_194_304);
     }
 
+    // Review minor 1: a blur or spread past 14,400 points, the largest page side PDF/A allows, is refused at the call.
+    // Before, a blur of 3e38 or a spread of 2e38 passed it, and the mask's box failed when the file was written.
+    [Fact]
+    public void ABlurOrSpreadPastTheLargestPageIsRefused()
+    {
+        Assert.Equal("blur", Refused(root => root.Shadow(Black, 3e38)));
+        Assert.Equal("blur", Refused(root => root.Shadow(Black, 14_400.01)));
+        Assert.Equal("blur", Refused(root => root.Shadow(Black, 201, Unit.Inch)));
+        Assert.Equal("spread", Refused(root => root.Shadow(Black, 6, spread: 2e38)));
+        Assert.Equal("spread", Refused(root => root.Shadow(Black, 6, spread: -14_400.01)));
+    }
+
+    // At the limits, and with offsets as far as a PDF number reaches, every number of the shape and the mask is written.
+    [Fact]
+    public void AShadowAtItsLimitsSaves()
+    {
+        var path = Save(column =>
+        {
+            Card(Box(column).Shadow(Black, 14_400, float.MaxValue, -float.MaxValue, 14_400));
+            Card(Box(column).Shadow(Black, 0, -float.MaxValue, float.MaxValue, 14_400));
+        });
+
+        Assert.Single(Poppler.ListImages(path), image => image.Type == "smask");
+    }
+
     [Fact]
     public void TheArgumentsAreChecked()
     {
