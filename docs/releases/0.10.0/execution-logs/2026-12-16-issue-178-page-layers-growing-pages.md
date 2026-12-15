@@ -65,3 +65,8 @@ Issue [#178](https://github.com/Maviray/pdf/issues/178). Plan: [2026-12-16-issue
     3. Stale summaries: `Slot`'s names only the header, content and footer, `PageSet`'s says "pages of one size", and `LayoutEngine`'s names a header or footer that doesn't fit, not the layers.
     4. Untested, though sound by construction: a `Section`'s destination and a link's `/Rect` on a short page; a root `Background()` or `Border()` under `AutoHeight` in a document; and a document whose layer is too tall for a short page.
     5. No regression test keeps the reviewer's differential property: the same calls with and without `AutoHeight`, with only the heights and footers moving.
+- **CI** on pull request [#186](https://github.com/Maviray/pdf/pull/186). Fuzz runs only where a parser, its harness or its corpus changes, so Build is the one workflow:
+
+  | Run | Commit | Result |
+  | --- | --- | --- |
+  | [49676135527](https://github.com/Maviray/pdf/actions/runs/49676135527) | `1795a30` | Build passed, restoring veraPDF and Mustang from the cache: 3,672 of 3,672, 555 of 555 without ICU, and the allocation guard within its ceilings: invoice 1,226,184 bytes, report 141,776,704, table 322,464,824, catalogue 617,834,104. The twelve gate files in its `generated-pdfs` artifact keep 0.9.0's hashes |
