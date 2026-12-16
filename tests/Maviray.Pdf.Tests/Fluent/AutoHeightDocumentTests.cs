@@ -128,6 +128,80 @@ public sealed class AutoHeightDocumentTests
         Assert.DoesNotContain("/XYZ null 290 null", file, StringComparison.Ordinal);
     }
 
+    // As the bookmark above: the section is the seventh item, at the top of the second page, which is 200 high, and the
+    // link to it is the eighth, whose background is 180 x 45, 55 below the page's top. Both count from the short page's
+    // foot, not from the set's height of 300.
+    [Fact]
+    public void ASectionAndALinkOnAShortPageCountFromItsFoot()
+    {
+        var path = Save(Receipt, column =>
+        {
+            for (var n = 1; n <= 10; n++)
+            {
+                var item = n switch
+                {
+                    7 => column.Item().Section("zweiter-teil"),
+                    8 => column.Item().Link("zweiter-teil").Background(Color.FromRgb(230, 230, 230)),
+                    _ => column.Item(),
+                };
+                item.Height(45).Text($"Posten {n}");
+            }
+        });
+
+        var destination = Assert.Single(PdfNavigation.Destinations(path));
+        var link = Assert.Single(PdfNavigation.Links(path));
+
+        Assert.Equal(("zweiter-teil", 2), (destination.Name, destination.Page));
+        Assert.Equal(190, destination.Top, 0.001);
+        Assert.Equal(2, link.Page);
+        Assert.Equal(10, link.Left, 0.001);
+        Assert.Equal(100, link.Bottom, 0.001);
+        Assert.Equal(190, link.Right, 0.001);
+        Assert.Equal(145, link.Top, 0.001);
+    }
+
+    // The content is drawn in the height it measured (PG-02), so a background and a border around all of it end with it.
+    // Three items of 45 in a border of 1 are 137 high, which makes a page of 157: the background is 180 x 137, 10 above
+    // the page's foot, and the border's bottom band is there too, not 280 high from the top margin.
+    [Fact]
+    public void ABackgroundAndABorderAroundTheContentEndWithIt()
+    {
+        var path = Save(
+            Receipt,
+            content => content.Background(Color.FromRgb(230, 230, 230)).Border(1, Color.Black).Column(Items(3, 45)));
+
+        var file = Encoding.Latin1.GetString(File.ReadAllBytes(path));
+
+        AssertBoxes([(200, 157)], Poppler.MediaBoxes(path));
+        Assert.Contains("10 10 180 137 re", file, StringComparison.Ordinal);
+        Assert.Contains("10 146 180 1 re", file, StringComparison.Ordinal);
+        Assert.Contains("10 10 180 1 re", file, StringComparison.Ordinal);
+        Assert.Contains("10 10 1 137 re", file, StringComparison.Ordinal);
+    }
+
+    // A layer too tall even for the maximum throws, and the space it names is the maximum's, not the short page's
+    // (PG-02, as amended in P3.20's review).
+    [Fact]
+    public void ALayerTooTallForTheMaximumNamesTheMaximum()
+    {
+        var document = Document.Create(document =>
+        {
+            document.Settings(settings => settings.Fonts(Fonts).Deterministic());
+            document.Page(page =>
+            {
+                Receipt(page);
+                page.DefaultTextStyle(style => style.FontFamily("Noto Sans").FontSize(10));
+                page.Foreground().Height(400).Text("KOPIE");
+                page.Content().Column(Items(1, 45));
+            });
+        });
+
+        var error = Assert.Throws<LayoutException>(() => document.ToBytes());
+
+        Assert.StartsWith("Page 1 > Foreground", error.ElementPath, StringComparison.Ordinal);
+        Assert.Contains("the foreground layer must fit in full, because it repeats on every page. The space is 200 \u00D7 300 pt", error.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void ASplitTableAndParagraphCopyOutWhole()
     {
@@ -229,6 +303,9 @@ public sealed class AutoHeightDocumentTests
     }
 
     private static string Save(Action<PageBuilder> size, Action<ColumnBuilder> content, [System.Runtime.CompilerServices.CallerMemberName] string name = "") =>
+        Save(size, container => container.Column(content), name);
+
+    private static string Save(Action<PageBuilder> size, Action<IContainer> content, [System.Runtime.CompilerServices.CallerMemberName] string name = "") =>
         GeneratedFiles.Save(
             Document.Create(document =>
             {
@@ -237,7 +314,7 @@ public sealed class AutoHeightDocumentTests
                 {
                     size(page);
                     page.DefaultTextStyle(style => style.FontFamily("Noto Sans").FontSize(10));
-                    page.Content().Column(content);
+                    content(page.Content());
                 });
             }).ToBytes(),
             name: name);

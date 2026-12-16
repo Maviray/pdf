@@ -5,8 +5,8 @@ using Maviray.Pdf.Drawing;
 namespace Maviray.Pdf.Layout;
 
 /// <summary>
-/// Lays page sets out on pages and draws them (spec L-04). Every loop stops: content that can never fit, a header or
-/// footer that doesn't fit in full, and an element that splits without drawing anything each throw a
+/// Lays page sets out on pages and draws them (spec L-04). Every loop stops: content that can never fit, a header, a
+/// footer or a page layer that doesn't fit in full, and an element that splits without drawing anything each throw a
 /// <see cref="LayoutException"/> on the page where it happens, naming the element. Content that can never fit gives
 /// the reason its measurement carries, when it carries one (P2.7 plan, ruling 1). Before that, a page whose content is
 /// <see cref="Fit.None"/> is measured again with keep-together relaxed, and drawn so if the content then fits (TB-08).
