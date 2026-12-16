@@ -1,6 +1,6 @@
 # Viewer check
 
-Status: 2026-12-16
+Status: 2026-12-17
 
 A check by hand that the gate files open cleanly and read correctly in the viewers CI can't run. It is repeated for each release (design document, Testing and validation).
 - **The hello-world file** is the P0 gate.
