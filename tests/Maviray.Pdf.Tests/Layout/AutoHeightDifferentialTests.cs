@@ -17,7 +17,7 @@ public sealed class AutoHeightDifferentialTests
     private static readonly Color Head = Color.FromRgb(0, 0, 255);
     private static readonly Color Foot = Color.FromRgb(255, 0, 0);
 
-    public static TheoryData<string> Trees => ["blocks", "paragraphs", "table", "navigation", "decorated", "breaks", "transformed"];
+    public static TheoryData<string> Trees => ["blocks", "paragraphs", "table", "navigation", "decorated", "breaks", "transformed", "columns"];
 
     [Theory]
     [MemberData(nameof(Trees))]
@@ -123,6 +123,14 @@ public sealed class AutoHeightDifferentialTests
                             item.Height(25 + (7 * n % 40)).Background(Grey);
                         }
                     }
+                });
+                break;
+            case "columns":
+                // Columns drawn in the height they measured lay out as in the full height (P3.21 plan, ruling 4).
+                content.Columns(2, 10).Column(column =>
+                {
+                    Compose("blocks", column.Item());
+                    Compose("paragraphs", column.Item());
                 });
                 break;
             case "paragraphs":

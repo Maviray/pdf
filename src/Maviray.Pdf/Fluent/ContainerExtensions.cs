@@ -937,6 +937,49 @@ public static class ContainerExtensions
         return Wrap(container, new AspectRatioNode(ratio)).Slot;
     }
 
+    /// <summary>
+    /// Lays the content out in <paramref name="count"/> columns side by side, <paramref name="gap"/> points apart, as a
+    /// newspaper does (spec FL-01). The columns share the width the gaps leave. The content fills the first
+    /// column from the top, then the second, and so on, and what doesn't fit the last column goes on in the first column
+    /// of the next page. Each column is a page to the content: a <c>PageBreak</c> ends a column, and a
+    /// <c>KeepTogether</c> that doesn't fit moves to the next one. The columns are as tall as the tallest of them, and
+    /// aren't balanced, so a short text stays in the first.
+    /// <para>
+    /// Columns need a bounded width, which a <c>Row</c>'s <c>Auto</c> item and an element in a line of text don't give.
+    /// On a page with <c>AutoHeight</c>, content that fits in the maximum stays in the first column, so columns belong on
+    /// pages of a fixed height. To measure a page's columns, the content is laid out again from its start, so the time
+    /// they take grows with the pages they fill.
+    /// </para>
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="count">The number of columns, one or more.</param>
+    /// <param name="gap">The space between two columns in points.</param>
+    /// <returns>The container of the content.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="count"/> is below 1, or <paramref name="gap"/> is
+    /// negative or not finite.</exception>
+    public static IContainer Columns(this IContainer container, int count, double gap = 0) => Columns(container, count, gap, Unit.Point);
+
+    /// <summary>
+    /// Lays the content out in <paramref name="count"/> columns side by side, <paramref name="gap"/> apart, as a
+    /// newspaper does (spec FL-01). See <see cref="Columns(IContainer, int, double)"/>.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="count">The number of columns, one or more.</param>
+    /// <param name="gap">The space between two columns.</param>
+    /// <param name="unit">Its unit.</param>
+    /// <returns>The container of the content.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="count"/> is below 1, or <paramref name="gap"/> is
+    /// negative or not finite.</exception>
+    public static IContainer Columns(this IContainer container, int count, double gap, Unit unit)
+    {
+        if (count < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(count), count, "There must be one column or more.");
+        }
+
+        return Wrap(container, new ColumnsNode(count, Units.ToPoints(gap, unit, nameof(gap)))).Slot;
+    }
+
     /// <summary>Mirrors the content left to right in the space it is drawn in (spec TR-04). Its layout is the content's.</summary>
     /// <param name="container">The container to fill.</param>
     /// <returns>The container of the content.</returns>
