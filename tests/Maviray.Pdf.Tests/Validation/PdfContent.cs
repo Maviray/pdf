@@ -12,6 +12,9 @@ internal static class PdfContent
     private static readonly Regex Matrix = new(
         @"(?m)^q\n(?:/\S+ gs\n)?(\S+) (\S+) (\S+) (\S+) (\S+) (\S+) cm\n(/\S+ Do\n)?", RegexOptions.CultureInvariant);
 
+    // Any line that ends in a cm.
+    private static readonly Regex AnyMatrix = new(@"(?m)^.* cm$", RegexOptions.CultureInvariant);
+
     /// <summary>
     /// The content of page <paramref name="page"/>, counted from 1, of the PDF at <paramref name="path"/>: the streams of
     /// its <c>/Contents</c>, as qpdf's JSON lists them, each decoded by <see cref="Qpdf.StreamData"/>, joined with a line
@@ -40,16 +43,30 @@ internal static class PdfContent
     /// Each matrix that <paramref name="content"/> sets with a <c>cm</c> on the line right after a <c>q</c>, or after a
     /// <c>q</c> and a <c>gs</c>, in content order, and whether the line after it paints an image XObject. The library
     /// places images this way, and shadows' masks after the graphics state that sets their opacity, and draws each
-    /// transformation's matrix too.
+    /// transformation's matrix too. Fails if a <c>cm</c> stands anywhere else, so that a matrix written another way fails
+    /// a check instead of being left out of it.
     /// </summary>
-    public static IReadOnlyList<PdfMatrix> Matrices(string content) => [.. Matrix.Matches(content).Select(match => new PdfMatrix(
-        Number(match.Groups[1].Value),
-        Number(match.Groups[2].Value),
-        Number(match.Groups[3].Value),
-        Number(match.Groups[4].Value),
-        Number(match.Groups[5].Value),
-        Number(match.Groups[6].Value),
-        match.Groups[7].Success))];
+    public static IReadOnlyList<PdfMatrix> Matrices(string content)
+    {
+        var matches = Matrix.Matches(content);
+        var read = matches.Select(match => match.Groups[1].Index).ToHashSet();
+        var unread = AnyMatrix.Matches(content).Where(line => !read.Contains(line.Index)).ToList();
+        if (unread.Count > 0)
+        {
+            Assert.Fail(
+                "These lines aren't right after a q, or after a q and a gs, so their matrices aren't read: " +
+                $"{string.Join(", ", unread.Select(line => line.Value))}.");
+        }
+
+        return [.. matches.Select(match => new PdfMatrix(
+            Number(match.Groups[1].Value),
+            Number(match.Groups[2].Value),
+            Number(match.Groups[3].Value),
+            Number(match.Groups[4].Value),
+            Number(match.Groups[5].Value),
+            Number(match.Groups[6].Value),
+            match.Groups[7].Success))];
+    }
 
     private static int ObjectNumber(string reference) =>
         int.Parse(reference.Split(' ')[0], CultureInfo.InvariantCulture);
