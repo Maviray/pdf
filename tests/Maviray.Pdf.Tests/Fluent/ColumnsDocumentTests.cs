@@ -91,9 +91,9 @@ public sealed class ColumnsDocumentTests
         Assert.Contains("Posten=58", pages[1], StringComparison.Ordinal);
     }
 
-    // The KeepTogether doesn't fit the rest of the first column or the empty second one, so it starts page 2, where it
-    // splits. The items after it run into page 3's second column, so page 3's measure draws page 2's columns again;
-    // only the real draw reports it.
+    // The KeepTogether doesn't fit the rest of the first column, and the empty second one can't hold it either, so it
+    // splits there, as at the top of a page (#179's review). The items after it run into the second columns of pages 2
+    // and 3, so their measures draw page 1's columns again; only the real draw reports it.
     [Fact]
     public void AKeepTogetherTallerThanAColumnIsReportedOnce()
     {
@@ -120,7 +120,7 @@ public sealed class ColumnsDocumentTests
 
         var diagnostic = Assert.Single(seen);
         Assert.Equal(
-            (DiagnosticKind.KeepTogetherBroken, 2, "Page 2 > Content > Columns > Column > Item 2 > KeepTogether"),
+            (DiagnosticKind.KeepTogetherBroken, 1, "Page 1 > Content > Columns > Column > Item 2 > KeepTogether"),
             (diagnostic.Kind, diagnostic.PageNumber, diagnostic.ElementPath));
     }
 

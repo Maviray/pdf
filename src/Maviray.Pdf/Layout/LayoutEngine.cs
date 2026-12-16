@@ -272,27 +272,11 @@ internal static class LayoutEngine
         var footerHeight = MeasureRepeating(set.Footer, new Size(inner.Width, Math.Max(0, inner.Height - headerHeight)), page, "footer");
 
         var space = new Size(inner.Width, Math.Max(0, inner.Height - headerHeight - footerHeight));
-        var contentPage = page;
-        var content = set.Content.Measure(space, contentPage);
 
-        // Content that can't be kept together splits instead, on this page only. Only the content is relaxed: the header
-        // and footer fit in full, and relaxing changes nothing for what fits in full (P2.8 plan, ruling 2). It is relaxed
-        // one element at a time, the one that can't fit first, so a group that would fit on the next page still moves
-        // there whole (TB-12). Each round relaxes an element not relaxed yet, so it ends.
-        while (content.Fit == Fit.None && content.Source.KeepsTogether && !contentPage.Relaxes(content.Source))
-        {
-            contentPage = contentPage.Relaxed(content.Source);
-            content = set.Content.Measure(space, contentPage);
-        }
-
-        if (content.Fit == Fit.None)
-        {
-            // What can't fit can't be relaxed, such as a table's header that leaves its first row no room: relax every
-            // element, as TB-08 has it (P2.10 plan, ruling 2).
-            contentPage = page.Relaxed();
-            content = set.Content.Measure(space, contentPage);
-        }
-
+        // Content that can't be kept together splits instead, on this page only, one element at a time (TB-12), or every
+        // element where that doesn't help (TB-08). Only the content is relaxed: the header and footer fit in full, and
+        // relaxing changes nothing for what fits in full (P2.8 plan, ruling 2).
+        var (content, contentPage) = Relaxing.Measure(set.Content, space, page);
         if (content.Fit == Fit.None)
         {
             throw Error(page, content, content.Reason ?? "it can never fit. The space is " + LayoutErrors.Size(content.Space) + LayoutErrors.Needs(content) + ".");

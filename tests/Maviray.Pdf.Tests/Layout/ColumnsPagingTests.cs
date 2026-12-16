@@ -12,6 +12,7 @@ public sealed class ColumnsPagingTests
 {
     private static readonly RgbColor Blue = new(0, 0, 1);
     private static readonly RgbColor Red = new(1, 0, 0);
+    private static readonly RgbColor Green = new(0, 0.5, 0);
     private static readonly RgbColor Grey = new(0.9, 0.9, 0.9);
 
     [Fact]
@@ -24,18 +25,51 @@ public sealed class ColumnsPagingTests
         Assert.Equal(Places(10, 6), Drawn(canvas.Pages[1], Blue));
     }
 
-    // The KeepTogether doesn't fit the empty second column, so the page's columns end; on the next page it is None in
-    // the first column, which the engine relaxes, so it splits there (P3.21 plan, ruling 8).
+    // The KeepTogether doesn't fit below A, and the empty second column can't hold it either, so it splits there, as at
+    // the top of a page (#179's review). Page 2's measure draws its first column, then puts the child back by replaying
+    // page 1's columns, the second on a page that relaxes the KeepTogether, so it splits there again.
     [Fact]
-    public void AKeepTogetherTallerThanAColumnSplitsAtTheTopOfTheNextPage()
+    public void AKeepTogetherTallerThanAColumnSplitsAtTheTopOfTheNextColumn()
     {
-        var child = new Column([new FixedBlock("A", 240, 100, Blue), new KeepTogether(new SplittingBlock("Red", 240, 10, 20, Red))], 0);
+        var child = new Column([new FixedBlock("A", 240, 100, Blue), new KeepTogether(new SplittingBlock("Red", 240, 10, 30, Red))], 0);
 
         var canvas = Generate(new Columns(2, 20, child));
 
         Assert.Equal(2, canvas.Pages.Count);
-        Assert.Equal(new CanvasCall("Rectangle", 10, 10, 240, 100, Blue), Assert.Single(canvas.Pages[0].Calls));
-        Assert.Equal(Places(10, 12, 8), Drawn(canvas.Pages[1], Red));
+        Assert.Equal([(10d, 10d)], Drawn(canvas.Pages[0], Blue));
+        Assert.Equal(Places(10, [270], 12), Drawn(canvas.Pages[0], Red));
+        Assert.Equal(Places(10, 12, 6), Drawn(canvas.Pages[1], Red));
+    }
+
+    // At the top of the second column only the outer KeepTogether is relaxed: Red's 6 lines fit there, and Green's 10
+    // fit the next column whole, so they move there, as on a page (TB-12).
+    [Fact]
+    public void AtTheTopOfAColumnKeepTogethersAreRelaxedOneAtATime()
+    {
+        var group = new KeepTogether(new Column(
+            [new KeepTogether(new SplittingBlock("Red", 240, 10, 6, Red)), new KeepTogether(new SplittingBlock("Green", 240, 10, 10, Green))],
+            0));
+
+        var canvas = Generate(new Columns(2, 20, new Column([new FixedBlock("A", 240, 100, Blue), group], 0)));
+
+        Assert.Equal(2, canvas.Pages.Count);
+        Assert.Equal(Places(10, [270], 6), Drawn(canvas.Pages[0], Red));
+        Assert.Empty(Drawn(canvas.Pages[0], Green));
+        Assert.Equal(Places(10, 10), Drawn(canvas.Pages[1], Green));
+    }
+
+    // The SourceHider names itself as the source of the KeepTogether's None, so at the top of the second column every
+    // element is relaxed, as on a page (TB-12).
+    [Fact]
+    public void WhenTheSourceCantBeRelaxedEveryElementInTheColumnIs()
+    {
+        var child = new Column([new FixedBlock("A", 240, 100, Blue), new SourceHider(new KeepTogether(new SplittingBlock("Red", 240, 10, 20, Red)))], 0);
+
+        var canvas = Generate(new Columns(2, 20, child));
+
+        Assert.Equal(2, canvas.Pages.Count);
+        Assert.Equal(Places(10, [270], 12), Drawn(canvas.Pages[0], Red));
+        Assert.Equal(Places(10, 8), Drawn(canvas.Pages[1], Red));
     }
 
     // Nothing in the first column is the child's own None, so the error names what can't fit and the column it had.
@@ -144,6 +178,20 @@ public sealed class ColumnsPagingTests
         Assert.Equal(Places(10, [10, 135, 270, 395], 12, 12, 12, 12), Drawn(canvas.Pages[0], Blue));
         Assert.Equal(Places(10, [10, 135, 270, 395], 12, 12, 12, 12), Drawn(canvas.Pages[1], Blue));
         Assert.Equal(Places(10, 4), Drawn(canvas.Pages[2], Blue));
+    }
+
+    // The inner columns stand at x 10, 135, 270 and 395. The KeepTogether splits at the top of the inner second column,
+    // and runs on through the outer second column, so page 1 holds 36 of its 50 lines (#179's review).
+    [Fact]
+    public void NestedColumnsFillThePageAroundATallKeepTogether()
+    {
+        var inner = new Columns(2, 10, new Column([new FixedBlock("A", 115, 100, Blue), new KeepTogether(new SplittingBlock("Red", 115, 10, 50, Red))], 0));
+
+        var canvas = Generate(new Columns(2, 20, inner));
+
+        Assert.Equal(2, canvas.Pages.Count);
+        Assert.Equal(Places(10, [135, 270, 395], 12, 12, 12), Drawn(canvas.Pages[0], Red));
+        Assert.Equal(Places(10, [10, 135], 12, 2), Drawn(canvas.Pages[1], Red));
     }
 
     [Fact]

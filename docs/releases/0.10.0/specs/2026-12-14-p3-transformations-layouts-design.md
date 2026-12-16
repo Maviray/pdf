@@ -300,7 +300,7 @@ Document.Create(doc =>
 
 - **The columns:** `Columns(count, gap)` lays its child out in `count` columns side by side, `gap` apart. Each is `(width − gap × (count − 1)) / count` wide.
 - **Filling:** the child fills the first column from the top, then the second, and so on. What doesn't fit the last column goes on in the first column of the next page.
-- **Each column is a page to the child:** it is measured and drawn in each column's size in turn. So a `PageBreak` inside ends a column, and a `KeepTogether` that doesn't fit moves to the next column.
+- **Each column is a page to the child:** it is measured and drawn in each column's size in turn. So a `PageBreak` inside ends a column, and a `KeepTogether` that doesn't fit moves to the next column. A column after the first starts empty, as a page does, so what can't be kept together there splits there, as at the top of a page (TB-08, TB-12).
 - **Its size** is the available width, and the height of its tallest column.
 - **Its fit:**
   - `Full` when the child finishes in the columns;
@@ -318,6 +318,8 @@ Document.Create(doc =>
   - a width that leaves a column no room is `Fit.None`, as a padding's is (L-06);
   - one column lays its child out as the child alone would.
 - **On a page with `AutoHeight`,** the content is measured in the height the maximum leaves (PG-02), so the child fills the first column up to it, and the other columns stay empty. Columns belong on pages of a fixed height. *The author's call, after the builder check.*
+
+*Amended on 2026-12-16, after P3.21's review: what can't be kept together splits at the top of a column after the first. Before, P3.21's plan ended the page's columns there (ruling 8), so a `KeepTogether` taller than a column moved to the next page and left the page's later columns empty, and nested columns left more of the page empty.*
 
 ### FL-02 Wrap
 
