@@ -12,7 +12,7 @@ namespace Maviray.Pdf.Tests.Elements;
 // before the last onto nothing, then puts it back where it stood.
 public sealed class ColumnsTests
 {
-    private const string NeedsABoundedWidth = "columns need a bounded width, which a Row's Auto item and an element in a line of text don't give.";
+    private const string NeedsABoundedWidth = "columns need a bounded width, which a Row's Auto item, an element in a line of text and an item of a wrap don't give.";
 
     private static readonly RgbColor Blue = new(0, 0, 1);
     private static readonly Size Space = new(500, 120);

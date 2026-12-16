@@ -201,6 +201,16 @@ public sealed class WrapDocumentTests
     }
 
     [Fact]
+    public void ColumnsInAnItemThrow()
+    {
+        var error = Assert.Throws<LayoutException>(() => Save(content => content.Wrap(wrap => wrap.Item().Columns(2).Text("x"))));
+
+        Assert.Equal(
+            "Page 1 > Content > Wrap > Item 1 > Columns: columns need a bounded width, which a Row's Auto item, an element in a line of text and an item of a wrap don't give.",
+            error.Message);
+    }
+
+    [Fact]
     public void ALineTooTallForAPageThrows()
     {
         var error = Assert.Throws<LayoutException>(() => Save(content => content.Wrap(wrap => wrap.Item().Height(800))));

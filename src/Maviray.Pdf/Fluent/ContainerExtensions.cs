@@ -974,10 +974,10 @@ public static class ContainerExtensions
     /// <c>KeepTogether</c> that doesn't fit moves to the next one, where it splits if it is taller than a column. The
     /// columns are as tall as the tallest of them, and aren't balanced, so a short text stays in the first.
     /// <para>
-    /// Columns need a bounded width, which a <c>Row</c>'s <c>Auto</c> item and an element in a line of text don't give.
-    /// On a page with <c>AutoHeight</c>, content that fits in the maximum stays in the first column, so columns belong on
-    /// pages of a fixed height. To measure a page's columns, the content is laid out again from its start, so the time
-    /// they take grows with the pages they fill.
+    /// Columns need a bounded width, which a <c>Row</c>'s <c>Auto</c> item, an element in a line of text and an item of
+    /// a <c>Wrap</c> don't give. On a page with <c>AutoHeight</c>, content that fits in the maximum stays in the first
+    /// column, so columns belong on pages of a fixed height. To measure a page's columns, the content is laid out again
+    /// from its start, so the time they take grows with the pages they fill.
     /// </para>
     /// </summary>
     /// <param name="container">The container to fill.</param>
