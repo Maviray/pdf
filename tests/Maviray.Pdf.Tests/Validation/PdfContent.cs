@@ -7,9 +7,10 @@ namespace Maviray.Pdf.Tests.Validation;
 /// <summary>A page's content as qpdf decodes it, and the matrices it sets (P3.23 plan, ruling 3).</summary>
 internal static class PdfContent
 {
-    // A matrix on the line after a q, and the image the next line paints, if it paints one.
+    // A matrix on the line after a q, or after a q and a graphics state, and the image the next line paints, if it paints
+    // one.
     private static readonly Regex Matrix = new(
-        @"(?m)^q\n(\S+) (\S+) (\S+) (\S+) (\S+) (\S+) cm\n(/\S+ Do\n)?", RegexOptions.CultureInvariant);
+        @"(?m)^q\n(?:/\S+ gs\n)?(\S+) (\S+) (\S+) (\S+) (\S+) (\S+) cm\n(/\S+ Do\n)?", RegexOptions.CultureInvariant);
 
     /// <summary>
     /// The content of page <paramref name="page"/>, counted from 1, of the PDF at <paramref name="path"/>: the streams of
@@ -36,9 +37,10 @@ internal static class PdfContent
     }
 
     /// <summary>
-    /// Each matrix that <paramref name="content"/> sets with a <c>cm</c> on the line right after a <c>q</c>, in content
-    /// order, and whether the line after it paints an image XObject. The library places images and shadows' masks this
-    /// way, and draws each transformation's matrix too.
+    /// Each matrix that <paramref name="content"/> sets with a <c>cm</c> on the line right after a <c>q</c>, or after a
+    /// <c>q</c> and a <c>gs</c>, in content order, and whether the line after it paints an image XObject. The library
+    /// places images this way, and shadows' masks after the graphics state that sets their opacity, and draws each
+    /// transformation's matrix too.
     /// </summary>
     public static IReadOnlyList<PdfMatrix> Matrices(string content) => [.. Matrix.Matches(content).Select(match => new PdfMatrix(
         Number(match.Groups[1].Value),
