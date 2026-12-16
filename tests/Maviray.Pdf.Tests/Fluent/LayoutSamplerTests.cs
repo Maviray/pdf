@@ -28,6 +28,9 @@ public sealed class LayoutSamplerTests
     // A line of the default style, Noto Sans at 10 pt: 1.362 em, its ascent and descent, 1,069 and 293 units of 1,000.
     private const double LineHeight = 13.62;
 
+    // The default style's full stop: 268 units of 1,000.
+    private const double FullStop = 2.68;
+
     private const string ShrunkText =
         "This text is too long for its box, so it is drawn smaller, at the largest scale at which all of it fits. " +
         "The scale is found by bisection, in steps of 1/1024, so the same text gets the same scale on every platform. " +
@@ -222,9 +225,9 @@ public sealed class LayoutSamplerTests
     }
 
     // 4. The outline, and where its bookmarks and the section lead: each to the top of its Rose fill, the turned heading's
-    // the highest of its corners. The link to the section, on page 6, covers its page number: poppler reads the number and
-    // the full stop after it as one word, which the link starts at and ends inside, and the watermark as words of one
-    // capital letter, two of which cross the link.
+    // the highest of its corners. The link to the section, on page 6, covers its page number and not the full stop after it:
+    // poppler reads the two as one word, which the link starts at and ends a full stop's width before the end of, and the
+    // watermark as words of one capital letter, two of which cross the link.
     private static void CheckNavigation(string path, IReadOnlyList<PdfPageObject> page1)
     {
         var outline = PdfNavigation.Outline(path);
@@ -250,7 +253,7 @@ public sealed class LayoutSamplerTests
             !WatermarkLetter.IsMatch(word.Text) && Overlaps(word, (link.Left, link.Bottom, link.Right, link.Top)));
         Assert.Equal("5.", number.Text);
         Assert.Equal(link.Left, number.XMin, PlaceTolerance);
-        Assert.InRange(link.Right, number.XMin, number.XMax);
+        Assert.Equal(number.XMax - FullStop, link.Right, PlaceTolerance);
     }
 
     // 5. The page layers, on the nine A5 pages: the background's top band first, in the margins, and the watermark's text
