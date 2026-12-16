@@ -96,3 +96,48 @@ Issue [#179](https://github.com/Maviray/pdf/issues/179). Plan: [2026-12-16-issue
   | Run | Commit | Result |
   | --- | --- | --- |
   | [49763399275](https://github.com/Maviray/pdf/actions/runs/49763399275) | `a83b8e0` | Build passed, restoring veraPDF and Mustang from the cache: 3,736 of 3,736, 555 of 555 without ICU, and the allocation guard within its ceilings: invoice 1,226,184 bytes, report 141,867,224, table 322,564,064, catalogue 617,818,600. The twelve gate files in its `generated-pdfs` artifact keep 0.9.0's hashes |
+  | [49764665530](https://github.com/Maviray/pdf/actions/runs/49764665530) | `1ec10aa` | Build passed, on the CI record: 3,736 of 3,736, 555 of 555 without ICU, and the allocation guard within its ceilings: invoice 1,226,184 bytes, report 141,849,664, table 322,279,880, catalogue 617,844,848 |
+- **The review's minors, fixed** at the maintainer's request ("lets fix these three minors in a follow-up pull request"), with the first done the way the maintainer chose ("the KeepTogether split at the top of the next column"), after #188 merged as `a3c7b0b`, on `feature/179-review-minors`, cut from that merge. The baseline there: 3,710 of 3,710 in Release, and the twelve gate files keep their hashes.
+  - **A `KeepTogether` taller than a column splits at the top of a later column** (minor 1, `849e232`), as it does at the top of a page. Before, the plan's ruling 8 ended the page's columns there, so it moved to the next page and left the page's later columns empty.
+    - **How:** the engine's step that relaxes content at the top of a page moves into `Relaxing`, unchanged: one element at a time, the one that can't fit first (TB-12), then every element where that doesn't help (TB-08). `Columns` calls it for each column after the first, in its trial and in its draw. The first column still passes the child's `None` up, so the engine relaxes it there, or a parent moves the columns on whole. The log keeps the page each column was drawn on, relaxed, so a replay splits the child again where the draw did.
+    - **The docs:** FL-01 says so, with a dated note, and so do `Columns`' public docs and its summary.
+    - **Ruling:** the step relaxes every element too, as on a page, where relaxing one at a time doesn't help, such as around an element that names itself as the source of its child's `None`. A later column's top is treated as a page's top. So where columns start below other content, a `KeepTogether` taller than the page's later columns, but short enough for the next page's, splits rather than moving on whole. The engine does the same at the top of a page whose next page is taller. If that is wrong, such a group splits where it could have stayed whole, and the fix is to keep the old ending for columns that don't start at the top of the page, which `Columns` can't tell today.
+    - **Red:** six tests failed on the code before the fix, each with the old behaviour:
+      - `ColumnsTests.AKeepTogetherTallerThanAColumnSplitsInTheNextColumn`: the columns measured 500 x 100, not 500 x 120;
+      - `ColumnsPagingTests.AKeepTogetherTallerThanAColumnSplitsAtTheTopOfTheNextColumn`, which replaces the test of ruling 8, and `NestedColumnsFillThePageAroundATallKeepTogether`: 3 pages, not 2;
+      - `AtTheTopOfAColumnKeepTogethersAreRelaxedOneAtATime` and `WhenTheSourceCantBeRelaxedEveryElementInTheColumnIs`: nothing in page 1's second column;
+      - `ColumnsDocumentTests.AKeepTogetherTallerThanAColumnIsReportedOnce`: reported on page 2, not page 1.
+    - **Green:** the three `Columns` classes and the engine's `KeepTogether` paging tests, 63 of 63. `InThreeColumnsATallKeepTogetherEndsInTheThird` was added after the fix, for the trial's draw on the relaxed page, which only a third column shows. The suite: 3,715 of 3,715 in Release. The twelve gate files keep their hashes.
+    - **The mutants,** each restored and touched before the next, against the three `Columns` classes:
+
+      | Mutant | What failed |
+      | --- | --- |
+      | A later column relaxes every element at once | `AtTheTopOfAColumnKeepTogethersAreRelaxedOneAtATime` only |
+      | The log keeps the page unrelaxed | `AKeepTogetherTallerThanAColumnSplitsAtTheTopOfTheNextColumn`, `NestedColumnsFillThePageAroundATallKeepTogether`, `AKeepTogetherTallerThanAColumnIsReportedOnce` |
+      | The draw doesn't relax | seven tests, all six of the red ones among them |
+      | The trial's measure doesn't relax | `AKeepTogetherTallerThanAColumnSplitsInTheNextColumn`, `InThreeColumnsATallKeepTogetherEndsInTheThird` |
+      | The trial draws on the unrelaxed page | `InThreeColumnsATallKeepTogetherEndsInTheThird` only |
+  - **The wrong reason** (minor 2). The entries for Task 1 and Task 2 above say that the log's mutant passes the tally checks because the tally recorder doesn't count twice. It does: `TallyRecorder.Add` sums every call. The engine gives each page a recorder of its own and copies its amounts right after laying the page out (`LayoutEngine.RunPass`), so a replay that adds to page 1's recorder during page 2's measure is never read. The navigation recorder keeps each name's first place (`TryAdd`), so sections, headings and links are never recorded twice either. The conclusions stand: `ReplaysCarryNoSink` catches the mutant, and so does `AKeepTogetherTallerThanAColumnIsReportedOnce`, since a replay on a real page reports its diagnostic again. The entries above stay as written.
+  - **The untested cases** (minor 3), nine tests:
+    - `ColumnsDocumentTests.InNestedColumnsShowWhenAndTalliesAreDecidedOnThePageTheyAreDrawnOn`: `Columns(2, 12)` of `Columns(2, 6)` give four columns 117.8189 wide. With a footer of 20, page 1 holds 144 items, with the fifth hidden there, and page 2's 85 run into its outer second column, so page 2's measure replays page 1's outer columns, and each replays its inner ones. The footers count 144 and 85, and the items keep their order;
+    - `ATableInColumnsRepeatsItsHeaderAtTheTopOfEachColumn`: a table of 120 rows of 20 under a header of 20, 36 rows to a column. The header heads each column of both pages, at x 50 and 303.6, at the same top;
+    - `ColumnsInARowsFlexItemShareItsWidth`: a row's flex item 380.2756 wide, from x 165, holds columns from x 165 and 360.1378, and the row splits, with items 75 to 100 on page 2;
+    - `ColumnsInATableCellShareItsWidth`: a table's flex cell 395.2756 wide, from x 150, holds columns from x 150 and 352.6378, 37 and 13 items;
+    - `ColumnsInAHeaderShowEachPagesNumber`: a header's columns show "Seite" and the page number from x 50, and "von 3" from x 303.6378, on each of three pages;
+    - `AContentsInColumnsFillsThemInTurn`: a contents of 70 headings, one to a page from page 2, fills its first column and goes on in the second at the same top. Each entry ends with its heading's page;
+    - `APageNumberOfAndAPageComponentInColumnsShowTheirPages`: "Ziel auf Seite 3" on page 1 names a section after the columns, and a page component, the last item, is composed for page 2, where it is drawn in the second column;
+    - `ColumnsPagingTests.TurnedLeftTheColumnsShareTheHeight`: turned left, two columns get the 120 across as their height's width, 50 wide and 500 high, and hold 60 lines in full;
+    - `ShrunkToFitTheColumnsAreMeasuredAtEachScale`: 48 lines in columns 120 high fit at half size, where the columns are laid out in 1000 x 240, and the second stands at x 520 before the scale.
+    - **Red:** the nine tests passed at once, as pins of what #188 and the fix above built. Each fails under a mutant, each restored and touched before the next, against the three `Columns` classes:
+
+      | Mutant | What failed among the nine |
+      | --- | --- |
+      | The trial draws on the real page | the nested `ShowWhen` and tallies |
+      | The replay uses the page being measured | the nested `ShowWhen` and tallies |
+      | The kept result ignores the size | the shrunk columns |
+      | No gap between the columns | all but the nested `ShowWhen` and tallies |
+      | `Columns` doesn't show the page count | the header |
+      | A quiet page doesn't know the last pass's headings | the contents |
+
+      Five of them, the table's header, the row, the table cell, the page component and the turned columns, are pins of where things land, which only the gap mutant moves.
+    - **Green:** the suite, 3,724 of 3,724 in Release. The twelve gate files keep their hashes.
