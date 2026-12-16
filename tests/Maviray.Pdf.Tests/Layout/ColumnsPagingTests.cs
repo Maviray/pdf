@@ -1,3 +1,4 @@
+using Maviray.Pdf.Drawing;
 using Maviray.Pdf.Elements;
 using Maviray.Pdf.Layout;
 using Maviray.Pdf.Tests.Drawing;
@@ -192,6 +193,31 @@ public sealed class ColumnsPagingTests
         Assert.Equal(2, canvas.Pages.Count);
         Assert.Equal(Places(10, [135, 270, 395], 12, 12, 12), Drawn(canvas.Pages[0], Red));
         Assert.Equal(Places(10, [10, 135], 12, 2), Drawn(canvas.Pages[1], Red));
+    }
+
+    // Turned left, the columns get the 120 across as their height's width: two columns 50 wide and 500 high, at x 10 and
+    // 80 before the turn, so the 60 lines fit in full, 50 and 10.
+    [Fact]
+    public void TurnedLeftTheColumnsShareTheHeight()
+    {
+        var canvas = Generate(new QuarterTurn(left: true, new Columns(2, 20, new SplittingBlock("Lines", 50, 10, 60, Blue))));
+
+        var page = Assert.Single(canvas.Pages);
+        Assert.Equal("Transform", page.Calls[0].Kind);
+        Assert.Equal(Places(10, [10, 80], 50, 10), Drawn(page, Blue));
+    }
+
+    // At 1, the columns hold 24 of the 48 lines; at half size they are laid out in 1000 x 240, and hold 24 each. The scale
+    // is a multiple of 1/1024, and at 513/1024 they hold 23 each, so it is half, and the second column stands at x 520
+    // before the scale. Each scale tried measures the columns in a size of its own.
+    [Fact]
+    public void ShrunkToFitTheColumnsAreMeasuredAtEachScale()
+    {
+        var canvas = Generate(new ShrinkToFit(new Columns(2, 20, Lines(48))));
+
+        var page = Assert.Single(canvas.Pages);
+        Assert.Equal(Transform.Scaling(0.5, 0.5), page.Calls[0].Transform);
+        Assert.Equal(Places(10, [10, 520], 24, 24), Drawn(page, Blue));
     }
 
     [Fact]
