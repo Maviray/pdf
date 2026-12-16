@@ -3,9 +3,10 @@ using Maviray.Pdf.Writer;
 namespace Maviray.Pdf.Layout;
 
 /// <summary>
-/// A page set (spec L-04): pages of one size, margins and background, whose content flows across as many pages as it
-/// needs, with the header and footer on every page, and the page layers under and over each page (PG-01). The next set
-/// starts on a new page.
+/// A page set (spec L-04): pages of one width, margins and background, whose content flows across as many pages as it
+/// needs, with the header and footer on every page, and the page layers under and over each page (PG-01). Each page is
+/// the set's height, or, with <see cref="AutoHeight"/>, as tall as what it holds, up to that height (PG-02). The next
+/// set starts on a new page.
 /// </summary>
 internal sealed class PageSet
 {

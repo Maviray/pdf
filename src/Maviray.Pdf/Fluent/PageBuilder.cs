@@ -149,10 +149,13 @@ public sealed class PageBuilder
 
     /// <summary>
     /// Makes each page as tall as what it holds: its top margin, header, content, footer and bottom margin, at least 3
-    /// points. The height of the set's size becomes the maximum, A4's without a size. Content that goes on to the next
-    /// page leaves a page as tall as what it holds, whatever makes it go on, and content that takes all the height it is
-    /// given makes its page as tall as the maximum. A page layer that doesn't fit a page grows it, to the height the layer
-    /// takes on a page of the maximum height. The width stays the size's. PDF/A's limits are checked on the maximum.
+    /// points, or the maximum where that is lower. The height of the set's size becomes the maximum, A4's without a size.
+    /// The content is drawn in the height it measured, so what fills the space it is given ends with it: a
+    /// <c>Background</c>, a <c>Border</c> or a <c>Layers</c> element around all of the content ends where the content
+    /// does, and <c>AlignBottom</c> or <c>AlignMiddle</c> around all of it leaves it at the top. Content that goes on to the
+    /// next page leaves a page as tall as what it holds, whatever makes it go on, and content that takes all the height it
+    /// is given makes its page as tall as the maximum. A page layer that doesn't fit a page grows it, to the height the
+    /// layer takes on a page of the maximum height. The width stays the size's. PDF/A's limits are checked on the maximum.
     /// </summary>
     public PageBuilder AutoHeight()
     {

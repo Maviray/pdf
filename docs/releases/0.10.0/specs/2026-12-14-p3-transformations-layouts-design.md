@@ -282,7 +282,7 @@ Document.Create(doc =>
 ### PG-02 Pages as tall as their content
 
 - **The maximum:** `AutoHeight()` makes the height of the page set's size a maximum.
-- **Each page is as tall as it needs:** its top margin, header, content, footer and bottom margin, at least 3 pt.
+- **Each page is as tall as it needs:** its top margin, header, content, footer and bottom margin, at least 3 pt, or the maximum where that is lower.
   - The header and footer are measured as today.
   - The content is measured in the height that the maximum leaves it, and drawn in the height it measured.
   - The footer follows the content, and the page layers are measured at the page's own size (PG-01).
@@ -293,6 +293,8 @@ Document.Create(doc =>
 - **No pass is added.** A page's height comes from its own measuring, in the pass that draws it.
 
 *Amended on 2026-12-16, in P3.20's review: a page layer grows a page that is too short for it. Before, a layer had to fit the height the content gave the page, so this spec's own receipt, whose watermark is 65 pt tall, threw on a copy of one or two lines, and worked from three.*
+
+*Amended on 2026-12-16, after P3.20's review: a maximum lower than 3 pt is every page's height, as P3.20's plan ruled (ruling 3). Before, this section said only "at least 3 pt".*
 
 ### FL-01 Columns
 
