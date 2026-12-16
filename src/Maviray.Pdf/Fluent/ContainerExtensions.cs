@@ -942,8 +942,8 @@ public static class ContainerExtensions
     /// newspaper does (spec FL-01). The columns share the width the gaps leave. The content fills the first
     /// column from the top, then the second, and so on, and what doesn't fit the last column goes on in the first column
     /// of the next page. Each column is a page to the content: a <c>PageBreak</c> ends a column, and a
-    /// <c>KeepTogether</c> that doesn't fit moves to the next one. The columns are as tall as the tallest of them, and
-    /// aren't balanced, so a short text stays in the first.
+    /// <c>KeepTogether</c> that doesn't fit moves to the next one, where it splits if it is taller than a column. The
+    /// columns are as tall as the tallest of them, and aren't balanced, so a short text stays in the first.
     /// <para>
     /// Columns need a bounded width, which a <c>Row</c>'s <c>Auto</c> item and an element in a line of text don't give.
     /// On a page with <c>AutoHeight</c>, content that fits in the maximum stays in the first column, so columns belong on

@@ -55,6 +55,32 @@ public sealed class ColumnsTests
         Assert.Equal([(0d, 1), (260d, 5)], ByColumn(calls));
     }
 
+    // The second column starts empty, as a page does, so a KeepTogether taller than it splits there, and the columns
+    // are as tall as the part it holds (#179's review).
+    [Fact]
+    public void AKeepTogetherTallerThanAColumnSplitsInTheNextColumn()
+    {
+        var child = new Column([new FixedBlock("A", 240, 100, Blue), new KeepTogether(Lines(20))], 0);
+
+        var (measurement, calls) = ElementCanvas.Draw(new Columns(2, 20, child), Space);
+
+        Assert.Equal((Fit.Partial, new Size(500, 120)), (measurement.Fit, measurement.Size));
+        Assert.Equal([(0d, 1), (260d, 12)], ByColumn(calls));
+    }
+
+    // Measuring draws the second column onto nothing on the page that relaxes the KeepTogether, as the real draw does,
+    // so the third column holds its last 8 lines, and the child ends there.
+    [Fact]
+    public void InThreeColumnsATallKeepTogetherEndsInTheThird()
+    {
+        var child = new Column([new FixedBlock("A", 160, 100, Blue), new KeepTogether(new SplittingBlock("Lines", 160, 10, 20, Blue))], 0);
+
+        var (measurement, calls) = ElementCanvas.Draw(new Columns(3, 10, child), Space);
+
+        Assert.Equal((Fit.Full, new Size(500, 120)), (measurement.Fit, measurement.Size));
+        Assert.Equal([(0d, 1), (170d, 12), (340d, 8)], ByColumn(calls));
+    }
+
     [Fact]
     public void NothingInTheFirstColumnIsTheChildsNone()
     {

@@ -8,7 +8,9 @@ namespace Maviray.Pdf.Elements;
 /// other, and goes on in the first column of the next page. Each column is a page to the child, which is measured and
 /// drawn in the column's size, so a <c>PageBreak</c> ends a column and a <c>KeepTogether</c> that doesn't fit moves to
 /// the next one. The size is the width given and the height of the tallest column. Nothing in the first column is the
-/// child's own <see cref="Fit.None"/>, so the engine can relax a keep-together there.
+/// child's own <see cref="Fit.None"/>, so the engine can relax a keep-together there, or the columns move on whole. Each
+/// later column starts empty, as a page does, so what can't be kept together there splits, as at the top of a page
+/// (<see cref="Relaxing"/>; #179's review).
 /// <para>
 /// To say how far the child gets in a page's columns without moving it, <see cref="Measure"/> draws the child through
 /// the columns before the last onto a canvas that draws nothing, with a page that records nothing. It then resets the
@@ -68,20 +70,19 @@ internal sealed class Columns : Element
             return false;
         }
 
-        var quiet = page.Quiet();
         var advanced = false;
         for (var i = 0; i < _count; i++)
         {
-            var measurement = _child.Measure(column, page);
+            var (measurement, columnPage) = InColumn(i, column, page);
             if (measurement.Fit == Fit.None)
             {
                 break;
             }
 
             canvas.PushOffset(i * (column.Width + _gap), 0);
-            advanced |= _child.Draw(column, canvas, page);
+            advanced |= _child.Draw(column, canvas, columnPage);
             canvas.PopOffset();
-            _drawn.Add((column, quiet));
+            _drawn.Add((column, columnPage.Quiet()));
             if (measurement.Fit == Fit.Full)
             {
                 break;
@@ -120,7 +121,7 @@ internal sealed class Columns : Element
         {
             for (var i = 0; i < _count; i++)
             {
-                var measurement = _child.Measure(column, page);
+                var (measurement, columnPage) = InColumn(i, column, page);
                 if (measurement.Fit == Fit.None)
                 {
                     if (i == 0)
@@ -139,7 +140,7 @@ internal sealed class Columns : Element
 
                 if (i < _count - 1)
                 {
-                    _ = _child.Draw(column, NullCanvas.Instance, page.Quiet());
+                    _ = _child.Draw(column, NullCanvas.Instance, columnPage.Quiet());
                     drew = true;
                 }
             }
@@ -154,6 +155,14 @@ internal sealed class Columns : Element
             }
         }
     }
+
+    /// <summary>
+    /// The child's measurement in column <paramref name="index"/>, and the page it is drawn on there. In the first, it is
+    /// measured on <paramref name="page"/>; in each later one, which it starts at the top of, it is relaxed as content at
+    /// the top of a page is.
+    /// </summary>
+    private (Measurement Measurement, PageContext Page) InColumn(int index, Size column, PageContext page) =>
+        index == 0 ? (_child.Measure(column, page), page) : Relaxing.Measure(_child, column, page);
 
     /// <summary>Resets the child and replays the columns it was drawn in since the last reset, on their own pages.</summary>
     private void PutBack()
