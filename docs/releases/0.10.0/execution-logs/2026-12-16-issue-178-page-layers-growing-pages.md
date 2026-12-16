@@ -100,3 +100,8 @@ Issue [#178](https://github.com/Maviray/pdf/issues/178). Plan: [2026-12-16-issue
     | A page's height leaves out the footer | five of the seven differential cases. The paragraphs and the table draw no rectangle at their foot, so the footer covers only text there |
     | The footer stands at the set's foot | the seven differential cases |
   - **Green:** the two classes, 20 of 20. The suite: 3,661 of 3,661 in Release. The twelve gate files keep their hashes.
+- **CI** on pull request [#187](https://github.com/Maviray/pdf/pull/187), for the fixed minors. Fuzz runs only where a parser, its harness or its corpus changes, so Build is the one workflow:
+
+  | Run | Commit | Result |
+  | --- | --- | --- |
+  | [49699319401](https://github.com/Maviray/pdf/actions/runs/49699319401) | `39451ec` | Build passed, restoring veraPDF and Mustang from the cache: 3,687 of 3,687, 555 of 555 without ICU, and the allocation guard within its ceilings: invoice 1,226,184 bytes, report 141,815,640, table 322,485,336, catalogue 617,868,720. The twelve gate files in its `generated-pdfs` artifact keep 0.9.0's hashes |
