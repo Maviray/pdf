@@ -260,6 +260,22 @@ public sealed class WrapTests
 
         ElementContract.Check(() => Make(Blocks(10, 150, 40), 10, 10), sizes);
         ElementContract.Check(() => Make(Blocks(10, 150, 40), 10, 10, TextAlignment.Justify, VerticalAlignment.Bottom), sizes);
+        ElementContract.Check(() => Make([]), sizes);
+    }
+
+    [Fact]
+    public void AFinishedWrapsDrawReturnsTrue()
+    {
+        var wrap = Make(Blocks(2, 150, 20));
+        var page = Page();
+        var canvas = new RecordingCanvas();
+        canvas.BeginPage(595, 842);
+
+        var first = wrap.Draw(Space, canvas, page);
+        var again = wrap.Draw(Space, canvas, page);
+        canvas.EndPage();
+
+        Assert.Equal((true, true), (first, again));
     }
 
     [Fact]
