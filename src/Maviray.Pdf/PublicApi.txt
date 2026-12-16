@@ -222,9 +222,12 @@ enum Maviray.Pdf.NumberFormat : int
   UpperLetters = 4
   UpperRoman = 2
 sealed class Maviray.Pdf.PageBuilder
+  Maviray.Pdf.IContainer Background()
   Maviray.Pdf.IContainer Content()
   Maviray.Pdf.IContainer Footer()
+  Maviray.Pdf.IContainer Foreground()
   Maviray.Pdf.IContainer Header()
+  Maviray.Pdf.PageBuilder AutoHeight()
   Maviray.Pdf.PageBuilder Background(Maviray.Pdf.Color color)
   Maviray.Pdf.PageBuilder DefaultTextStyle(System.Func<Maviray.Pdf.TextStyle, Maviray.Pdf.TextStyle> configure)
   Maviray.Pdf.PageBuilder Margin(double all)

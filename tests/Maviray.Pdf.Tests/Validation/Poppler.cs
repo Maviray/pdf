@@ -201,6 +201,26 @@ internal static class Poppler
             .ToList();
     }
 
+    /// <summary>
+    /// Each page's media box, in page order, as its width and height in points, from <c>pdfinfo -box</c>'s lines
+    /// <c>Page    N MediaBox: x0 y0 x1 y1</c>.
+    /// </summary>
+    public static IReadOnlyList<(double Width, double Height)> MediaBoxes(string path)
+    {
+        var result = ExternalTool.Run("pdfinfo", "-box", "-f", "1", "-l", "9999", path);
+        if (result.ExitCode != 0 || Diagnostics(result.StandardError).Count > 0)
+        {
+            Assert.Fail($"pdfinfo -box exited with {result.ExitCode} for {path}:\n{result.StandardError}");
+        }
+
+        return [.. result.StandardOutput.Split('\n')
+            .Select(line => Regex.Match(line, @"^Page\s+\d+\s+MediaBox:\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)"))
+            .Where(match => match.Success)
+            .Select(match => (Number(match, 3) - Number(match, 1), Number(match, 4) - Number(match, 2)))];
+
+        static double Number(Match match, int group) => double.Parse(match.Groups[group].Value, CultureInfo.InvariantCulture);
+    }
+
     /// <summary>The document information <c>pdfinfo</c> reports, by its labels such as <c>Title</c>, in UTF-8.</summary>
     public static IReadOnlyDictionary<string, string> Info(string path)
     {

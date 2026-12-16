@@ -6,8 +6,8 @@ using Maviray.Pdf.Layout;
 namespace Maviray.Pdf;
 
 /// <summary>
-/// Builds a page set: its size, margins and background, its default text style, and its header, content and footer.
-/// Without any call it is A4, with no margins and no background.
+/// Builds a page set: its size, margins and background, its default text style, its header, content and footer, and the
+/// layers under and over its pages. Without any call it is A4, with no margins and no background.
 /// </summary>
 public sealed class PageBuilder
 {
@@ -23,6 +23,9 @@ public sealed class PageBuilder
     private ContainerSlot? _header;
     private ContainerSlot? _content;
     private ContainerSlot? _footer;
+    private ContainerSlot? _backgroundLayer;
+    private ContainerSlot? _foregroundLayer;
+    private bool _autoHeight;
 
     internal PageBuilder()
     {
@@ -144,6 +147,19 @@ public sealed class PageBuilder
         return this;
     }
 
+    /// <summary>
+    /// Makes each page as tall as what it holds: its top margin, header, content, footer and bottom margin, at least 3
+    /// points. The height of the set's size becomes the maximum, A4's without a size. Content that goes on to the next
+    /// page leaves a page as tall as what it holds, whatever makes it go on, and content that takes all the height it is
+    /// given makes its page as tall as the maximum. A page layer that doesn't fit a page grows it, to the height the layer
+    /// takes on a page of the maximum height. The width stays the size's. PDF/A's limits are checked on the maximum.
+    /// </summary>
+    public PageBuilder AutoHeight()
+    {
+        _autoHeight = true;
+        return this;
+    }
+
     /// <summary>The text style every text of the page set inherits, over the built-in default.</summary>
     /// <param name="configure">Sets values on an empty style and returns it.</param>
     /// <exception cref="ArgumentException"><paramref name="configure"/> returned null.</exception>
@@ -198,6 +214,24 @@ public sealed class PageBuilder
     /// <exception cref="InvalidOperationException">The footer was already asked for.</exception>
     public IContainer Footer() => _footer = Once(_footer, "footer");
 
+    /// <summary>
+    /// The background layer, over the page's colour and under the header, the content and the footer. It covers the whole
+    /// page, from edge to edge, margins included, on every page of the set, and takes no space. It must fit in full on
+    /// the page, which with <see cref="AutoHeight"/> grows to hold it. A <c>ShowWhen</c> or a page component inside it
+    /// picks its pages, as in a header.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The background layer was already asked for.</exception>
+    public IContainer Background() => _backgroundLayer = Once(_backgroundLayer, "background layer");
+
+    /// <summary>
+    /// The foreground layer, over the header, the content and the footer, such as a watermark. It covers the whole page,
+    /// from edge to edge, margins included, on every page of the set, and takes no space. It must fit in full on the
+    /// page, which with <see cref="AutoHeight"/> grows to hold it. A <c>ShowWhen</c> or a page component inside it picks
+    /// its pages, as in a header.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The foreground layer was already asked for.</exception>
+    public IContainer Foreground() => _foregroundLayer = Once(_foregroundLayer, "foreground layer");
+
     internal PageSet Build(FontRegistry fonts, PlacedImages? images = null, SectionNames? sections = null, HyphenationRegistry? hyphenation = null, string? language = null)
     {
         var needs = new LayoutNeeds();
@@ -205,7 +239,11 @@ public sealed class PageBuilder
         var header = _header?.Build(context);
         var content = _content?.Build(context) ?? new Column([], 0);
         var footer = _footer?.Build(context);
-        return new PageSet(_width, _height, new Margins(_left, _top, _right, _bottom), _background?.ToRgb(), header, content, footer, needs.PageInfo, needs.Places, _restart);
+
+        // The layers are built after the footer, so a set without them builds its elements in the same order as before.
+        var backgroundLayer = _backgroundLayer?.Build(context);
+        var foregroundLayer = _foregroundLayer?.Build(context);
+        return new PageSet(_width, _height, new Margins(_left, _top, _right, _bottom), _background?.ToRgb(), header, content, footer, needs.PageInfo, needs.Places, _restart, backgroundLayer, foregroundLayer, _autoHeight);
     }
 
     private static ContainerSlot Once(ContainerSlot? slot, string name) => slot is null
