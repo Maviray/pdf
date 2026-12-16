@@ -620,10 +620,7 @@ public sealed class LayoutSamplerTests
             row.Flex().Border(0.5, Grey).Translate(10, 8).Background(Rose).Padding(6).Text("Moved 10 right and 8 down");
         });
         Label(column, "Shrunk to fit a box 60 pt high");
-        column.Item().Height(60).Background(Rose).ShrinkToFit().Padding(4).Text(
-            "This text is too long for its box, so it is drawn smaller, at the largest scale at which all of it fits. " +
-            "The scale is found by bisection, in steps of 1/1024, so the same text gets the same scale on every platform. " +
-            "Nothing is cut: every word of these three sentences is drawn inside the box.");
+        column.Item().Height(60).Background(Rose).ShrinkToFit().Padding(4).Text(ShrunkText);
         Label(column, "An image in a box of 3:2");
         column.Item().AlignLeft().Width(120).AspectRatio(1.5).Image(TestImages.Bytes("rgb.jpg"), ImageFit.Stretch);
         Label(column, "A table with turned headings");
