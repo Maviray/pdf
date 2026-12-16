@@ -158,6 +158,35 @@ public sealed class ContainerExtensionsTests
         Assert.Equal("width", Assert.Throws<ArgumentOutOfRangeException>(() => root.Width(length)).ParamName);
         Assert.Equal("thickness", Assert.Throws<ArgumentOutOfRangeException>(() => root.HorizontalLine(length, Color.Black)).ParamName);
         Assert.Equal("height", Assert.Throws<ArgumentOutOfRangeException>(() => root.RequireSpace(length)).ParamName);
+        Assert.Equal("gap", Assert.Throws<ArgumentOutOfRangeException>(() => root.Columns(2, length)).ParamName);
+    }
+
+    // FL-01's columns share the width the gaps leave: in 495, a gap of 1 cm leaves two columns 233.3268 wide, so the
+    // second starts at 261.6732. 74 lines of 10 fill the first column of 742.
+    [Fact]
+    public void ColumnsTakeAGapInAnyUnit()
+    {
+        var centimetre = new ContainerSlot();
+        Put(centimetre.Columns(2, 1, Unit.Centimetre), new SplittingBlock("Lines", 100, 10, 100, Blue));
+        var points = new ContainerSlot();
+        Put(points.Columns(2, 12), new SplittingBlock("Lines", 100, 10, 100, Blue));
+
+        var calls = ElementCanvas.Draw(Build(centimetre), Space).Calls;
+        var second = calls.Where(call => call.X > 0).ToList();
+
+        Assert.Equal(74, calls.Count(call => call.X == 0));
+        Assert.Equal(26, second.Count);
+        Assert.All(second, call => Assert.Equal(261.6732, call.X, 1e-4));
+        Assert.Equal([0d, 253.5], ElementCanvas.Draw(Build(points), Space).Calls.Select(call => call.X).Distinct());
+    }
+
+    [Fact]
+    public void AColumnsCountBelowOneThrows()
+    {
+        var error = Assert.Throws<ArgumentOutOfRangeException>(() => new ContainerSlot().Columns(0));
+
+        Assert.Equal("count", error.ParamName);
+        Assert.StartsWith("There must be one column or more.", error.Message, StringComparison.Ordinal);
     }
 
     [Fact]

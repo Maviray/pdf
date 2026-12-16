@@ -34,6 +34,21 @@ internal static class ElementContract
             CheckInfiniteWidth(make(), new Size(double.PositiveInfinity, sizes[0].Height), page);
         }
 
+        CheckSizes(make, page, sizes);
+    }
+
+    /// <summary>
+    /// Checks the contract at each size, but not at an infinite width, for an element that needs a bounded width and
+    /// throws there, such as <c>Columns</c> (P3.21 plan, ruling 10).
+    /// </summary>
+    public static void CheckBounded(Func<Element> make, params Size[] sizes)
+    {
+        ArgumentNullException.ThrowIfNull(make);
+        CheckSizes(make, new PageContext(1, 1, isRenderPass: true), sizes);
+    }
+
+    private static void CheckSizes(Func<Element> make, PageContext page, Size[] sizes)
+    {
         foreach (var size in sizes)
         {
             var element = make();
