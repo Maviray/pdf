@@ -131,6 +131,7 @@ static class Maviray.Pdf.ContainerExtensions
   static void Text(this Maviray.Pdf.IContainer container, System.Action<Maviray.Pdf.TextBuilder> compose)
   static void VerticalLine(this Maviray.Pdf.IContainer container, double thickness, Maviray.Pdf.Color color)
   static void VerticalLine(this Maviray.Pdf.IContainer container, double thickness, Maviray.Pdf.Unit unit, Maviray.Pdf.Color color)
+  static void Wrap(this Maviray.Pdf.IContainer container, System.Action<Maviray.Pdf.WrapBuilder> compose)
 sealed class Maviray.Pdf.Diagnostic
   Maviray.Pdf.DiagnosticKind Kind { get; }
   int PageNumber { get; }
@@ -382,3 +383,18 @@ enum Maviray.Pdf.Unit : int
   Inch = 3
   Millimetre = 1
   Point = 0
+sealed class Maviray.Pdf.WrapBuilder
+  Maviray.Pdf.IContainer Item()
+  Maviray.Pdf.WrapBuilder AlignBottom()
+  Maviray.Pdf.WrapBuilder AlignCenter()
+  Maviray.Pdf.WrapBuilder AlignLeft()
+  Maviray.Pdf.WrapBuilder AlignMiddle()
+  Maviray.Pdf.WrapBuilder AlignRight()
+  Maviray.Pdf.WrapBuilder AlignTop()
+  Maviray.Pdf.WrapBuilder HorizontalSpacing(double spacing)
+  Maviray.Pdf.WrapBuilder HorizontalSpacing(double spacing, Maviray.Pdf.Unit unit)
+  Maviray.Pdf.WrapBuilder Justify()
+  Maviray.Pdf.WrapBuilder Spacing(double spacing)
+  Maviray.Pdf.WrapBuilder Spacing(double spacing, Maviray.Pdf.Unit unit)
+  Maviray.Pdf.WrapBuilder VerticalSpacing(double spacing)
+  Maviray.Pdf.WrapBuilder VerticalSpacing(double spacing, Maviray.Pdf.Unit unit)
