@@ -82,8 +82,8 @@ public static class ContainerExtensions
     /// is less, and with an unbounded height. It is set whole, so one that doesn't fit in full, such as one wider than the
     /// wrap or one holding a page break, throws <see cref="LayoutException"/>, naming its path.</item>
     /// <item>A line stands at the left of the wrap's width, in its middle, at its right, or spread with
-    /// <see cref="WrapBuilder.Justify"/>, which leaves the last line at the left. Each item stands at the top, middle or
-    /// bottom of its line, which is as tall as its tallest item.</item>
+    /// <see cref="WrapBuilder.Justify"/>, which leaves the wrap's last line at the left. Each item stands at the top,
+    /// middle or bottom of its line, which is as tall as its tallest item.</item>
     /// <item>A line that doesn't fit the rest of the page moves to the next page whole, with no spacing above it there. A
     /// line too tall for an empty page throws <see cref="LayoutException"/>.</item>
     /// <item>The wrap is as wide as its space. In a space of unbounded width, such as a <c>Row</c>'s <c>Auto</c> item,

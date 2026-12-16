@@ -92,8 +92,9 @@ public sealed class WrapBuilder
     public WrapBuilder AlignRight() => Align(TextAlignment.Right);
 
     /// <summary>
-    /// Each line's spare width is spread evenly between its items, except on the last line, and on a line with fewer
-    /// than two items that take width, which stand at the left.
+    /// Each line's spare width is spread evenly between its items that take width, except on the wrap's last line, and
+    /// on a line with fewer than two such items, which stand at the left. The last line of a page that the wrap goes on
+    /// from is spread as any other.
     /// </summary>
     /// <returns>This builder.</returns>
     public WrapBuilder Justify() => Align(TextAlignment.Justify);
