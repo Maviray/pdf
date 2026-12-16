@@ -25,6 +25,9 @@ public sealed class LayoutSamplerTests
     private const string WhiteFill = "#FFFFFF";
     private const string BlackFill = "#000000";
 
+    // A line of the default style, Noto Sans at 10 pt: 1.362 em, its ascent and descent, 1,069 and 293 units of 1,000.
+    private const double LineHeight = 13.62;
+
     private const string ShrunkText =
         "This text is too long for its box, so it is drawn smaller, at the largest scale at which all of it fits. " +
         "The scale is found by bisection, in steps of 1/1024, so the same text gets the same scale on every platform. " +
@@ -117,7 +120,7 @@ public sealed class LayoutSamplerTests
         var scale = steps / 1024;
         AssertMatrix(new(scale, 0, 0, scale, shrink.Left * (1 - scale), shrink.Top * (1 - scale), false), transforms[4]);
         AssertMatrix(watermark, transforms[5]);
-        CheckShrunkText(path, shrink);
+        CheckShrunkText(path, shrink, steps);
 
         // Page 2: the three turned headings' cells, 64 tall and 30, 40 and 30 wide, and the scaled table's header, whose
         // first fill follows the first table's five.
@@ -163,7 +166,9 @@ public sealed class LayoutSamplerTests
 
     // The shrunk text: page 1's raw text holds its words in order between the labels, and the poppler words that overlap
     // its box are its words, each inside. poppler reads the turned watermark as words of one letter; the text has none.
-    private static void CheckShrunkText(string path, PdfPageObject box)
+    // The scale is the largest that fits (TR-05): the text's lines and its padding of 4 above and below fit the box's
+    // 60 pt at steps / 1024, and not at one step more. A larger scale leaves less width, so it never needs fewer lines.
+    private static void CheckShrunkText(string path, PdfPageObject box, double steps)
     {
         var words = Words(ShrunkText);
         Assert.Equal(words, Between(Words(Poppler.ExtractRawText(path, 1)), "Shrunk to fit a box 60 pt high", "An image in a box of 3:2"));
@@ -176,6 +181,12 @@ public sealed class LayoutSamplerTests
             Assert.InRange(PageHeight - word.YMin, box.Bottom - PlaceTolerance, box.Top + PlaceTolerance);
             Assert.InRange(PageHeight - word.YMax, box.Bottom - PlaceTolerance, box.Top + PlaceTolerance);
         });
+
+        var baselines = inBox.Select(word => word.YMax).Order().ToList();
+        var lines = 1 + baselines.Zip(baselines.Skip(1)).Count(pair => pair.Second - pair.First > PlaceTolerance);
+        var content = (lines * LineHeight) + 8;
+        Assert.InRange(content * steps / 1024, 0.0, 60 + MatrixTolerance);
+        Assert.True(content * (steps + 1) / 1024 > 60, $"{lines} lines fit at {steps + 1}/1024 too.");
     }
 
     // 3. The rotated link: its /QuadPoints, turned back by the inverse of the block's rotation, are an upright rectangle
@@ -197,7 +208,7 @@ public sealed class LayoutSamplerTests
         Assert.Equal(ys[0], ys[1], 0.01);
         Assert.Equal(ys[2], ys[3], 0.01);
         Assert.Equal(frame.Left + 0.5 + 1 + 10, xs[0], PlaceTolerance);
-        Assert.Equal(13.62 + 8, ys[3] - ys[0], PlaceTolerance);
+        Assert.Equal(LineHeight + 8, ys[3] - ys[0], PlaceTolerance);
 
         var quadXs = Enumerable.Range(0, 4).Select(i => quad[2 * i]).ToList();
         var quadYs = Enumerable.Range(0, 4).Select(i => quad[(2 * i) + 1]).ToList();
