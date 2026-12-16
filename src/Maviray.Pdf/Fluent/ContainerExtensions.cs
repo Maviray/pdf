@@ -77,13 +77,13 @@ public static class ContainerExtensions
     /// the rest of a line starts the next one, and a line holds at least one item.
     /// <list type="bullet">
     /// <item>The spacings between two items in a line and between two lines are 0 unless set. An item with no width, such
-    /// as an empty one or one a <c>ShowWhen</c> hides, takes no spacing.</item>
+    /// as an empty one or one a <c>ShowWhen</c> hides, takes no spacing, and neither does a line with no height.</item>
     /// <item>An item is measured as an element in a line of text is: at its own width, or at the wrap's width where that
     /// is less, and with an unbounded height. It is set whole, so one that doesn't fit in full, such as one wider than the
     /// wrap or one holding a page break, throws <see cref="LayoutException"/>, naming its path.</item>
     /// <item>A line stands at the left of the wrap's width, in its middle, at its right, or spread with
-    /// <see cref="WrapBuilder.Justify"/>, which leaves the last line at the left. Each item stands at the top, middle or
-    /// bottom of its line, which is as tall as its tallest item.</item>
+    /// <see cref="WrapBuilder.Justify"/>, which leaves the wrap's last line at the left. Each item stands at the top,
+    /// middle or bottom of its line, which is as tall as its tallest item.</item>
     /// <item>A line that doesn't fit the rest of the page moves to the next page whole, with no spacing above it there. A
     /// line too tall for an empty page throws <see cref="LayoutException"/>.</item>
     /// <item>The wrap is as wide as its space. In a space of unbounded width, such as a <c>Row</c>'s <c>Auto</c> item,
@@ -974,10 +974,10 @@ public static class ContainerExtensions
     /// <c>KeepTogether</c> that doesn't fit moves to the next one, where it splits if it is taller than a column. The
     /// columns are as tall as the tallest of them, and aren't balanced, so a short text stays in the first.
     /// <para>
-    /// Columns need a bounded width, which a <c>Row</c>'s <c>Auto</c> item and an element in a line of text don't give.
-    /// On a page with <c>AutoHeight</c>, content that fits in the maximum stays in the first column, so columns belong on
-    /// pages of a fixed height. To measure a page's columns, the content is laid out again from its start, so the time
-    /// they take grows with the pages they fill.
+    /// Columns need a bounded width, which a <c>Row</c>'s <c>Auto</c> item, an element in a line of text and an item of
+    /// a <c>Wrap</c> don't give. On a page with <c>AutoHeight</c>, content that fits in the maximum stays in the first
+    /// column, so columns belong on pages of a fixed height. To measure a page's columns, the content is laid out again
+    /// from its start, so the time they take grows with the pages they fill.
     /// </para>
     /// </summary>
     /// <param name="container">The container to fill.</param>

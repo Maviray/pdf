@@ -325,7 +325,7 @@ Document.Create(doc =>
 
 ### FL-02 Wrap
 
-- **The items** are placed left to right, `horizontal` spacing apart, as words are placed in a line. An item that doesn't fit the rest of the line starts the next line, `vertical` spacing below the line above. A line holds at least one item. The spacings are 0 unless set. Spacing goes only between two items that both take width: an item with no width, such as an empty one or one a `ShowWhen` hides, takes none, as a `Column` gives none to an item with no height.
+- **The items** are placed left to right, `horizontal` spacing apart, as words are placed in a line. An item that doesn't fit the rest of the line starts the next line, `vertical` spacing below the line above. A line holds at least one item. The spacings are 0 unless set. Spacing goes only between two items that both take width: an item with no width, such as an empty one or one a `ShowWhen` hides, takes none, as a `Column` gives none to an item with no height. In the same way, `vertical` spacing goes only between two lines that both take height: a line with no height, such as one of items a `ShowWhen` hides whose width is set outside it, takes none, and stands at the end of the line above.
 - **An item is measured as an inline element is** (IE-01):
   - at an unbounded width, for its own width, or at the wrap's width where that is less;
   - with an unbounded height;
@@ -334,7 +334,7 @@ Document.Create(doc =>
   An empty item is a box of 0 by 0.
 - **A line's place:**
   - `AlignLeft()`, the default, `AlignCenter()` and `AlignRight()` place each line's items in the wrap's width;
-  - `Justify()` spreads each line's spare width evenly between its items that take width, except on the last line, and on a line with fewer than two such items, which are aligned left.
+  - `Justify()` spreads each line's spare width evenly between its items that take width, except on the wrap's last line, and on a line with fewer than two such items, which are aligned left.
 - **An item's place in its line:** `AlignTop()`, the default, `AlignMiddle()` and `AlignBottom()` place each item in its line's height, which is its tallest item's.
 - **Across pages:**
   - a line that doesn't fit moves to the next page whole, and the spacing above it isn't carried to the top of the page;
@@ -344,6 +344,8 @@ Document.Create(doc =>
 - **Paths:** an item's path is the wrap's, then `Item n`, counted from 1.
 
 *Amended on 2026-12-16, in P3.22's plan: an item with no width takes no spacing. Before, an empty or hidden item was placed as any other, with the spacing on both sides, so a hidden item left a double gap.*
+
+*Amended on 2026-12-16, after P3.22's review: a line with no height takes no spacing. Before, it took the spacing above it and gave it below, so a line of hidden items left a double gap. The `Justify()` bullet now says "the wrap's last line", which is what it meant: the last line of a page the wrap goes on from is spread as any other.*
 
 ### MN-01 Content hidden inside a heading, section, tally or link
 

@@ -23,7 +23,7 @@ namespace Maviray.Pdf.Elements;
 internal sealed class Columns : Element
 {
     /// <summary>Why columns can't be measured in an unbounded width.</summary>
-    internal const string NeedsABoundedWidth = "columns need a bounded width, which a Row's Auto item and an element in a line of text don't give.";
+    internal const string NeedsABoundedWidth = "columns need a bounded width, which a Row's Auto item, an element in a line of text and an item of a wrap don't give.";
 
     private readonly int _count;
     private readonly double _gap;

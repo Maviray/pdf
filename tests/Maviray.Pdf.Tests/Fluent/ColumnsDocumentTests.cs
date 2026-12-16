@@ -9,7 +9,7 @@ namespace Maviray.Pdf.Tests.Fluent;
 // two columns 241.6378 wide, from x 50 and 303.6378, 741.8898 high; items of 20 go 37 to a column.
 public sealed class ColumnsDocumentTests
 {
-    private const string NeedsABoundedWidth = "columns need a bounded width, which a Row's Auto item and an element in a line of text don't give.";
+    private const string NeedsABoundedWidth = "columns need a bounded width, which a Row's Auto item, an element in a line of text and an item of a wrap don't give.";
 
     // Paragraphs of 40 words that fill 50 pages of two columns, found while building (P3.21 plan, ruling 13).
     private const int FiftyPagesOfParagraphs = 580;

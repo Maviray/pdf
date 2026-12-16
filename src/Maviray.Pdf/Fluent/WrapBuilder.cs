@@ -56,13 +56,19 @@ public sealed class WrapBuilder
         return this;
     }
 
-    /// <summary>The space between two lines on one page. A line at the top of a page has none above it.</summary>
+    /// <summary>
+    /// The space between two lines on one page. A line at the top of a page has none above it, and a line with no
+    /// height, such as one of hidden items, takes none.
+    /// </summary>
     /// <param name="spacing">The spacing in points, zero or more and finite.</param>
     /// <returns>This builder.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="spacing"/> is negative or not finite.</exception>
     public WrapBuilder VerticalSpacing(double spacing) => VerticalSpacing(spacing, Unit.Point);
 
-    /// <summary>The space between two lines on one page. A line at the top of a page has none above it.</summary>
+    /// <summary>
+    /// The space between two lines on one page. A line at the top of a page has none above it, and a line with no
+    /// height, such as one of hidden items, takes none.
+    /// </summary>
     /// <param name="spacing">The spacing, zero or more and finite.</param>
     /// <param name="unit">The spacing's unit.</param>
     /// <returns>This builder.</returns>
@@ -86,8 +92,9 @@ public sealed class WrapBuilder
     public WrapBuilder AlignRight() => Align(TextAlignment.Right);
 
     /// <summary>
-    /// Each line's spare width is spread evenly between its items, except on the last line, and on a line with fewer
-    /// than two items that take width, which stand at the left.
+    /// Each line's spare width is spread evenly between its items that take width, except on the wrap's last line, and
+    /// on a line with fewer than two such items, which stand at the left. The last line of a page that the wrap goes on
+    /// from is spread as any other.
     /// </summary>
     /// <returns>This builder.</returns>
     public WrapBuilder Justify() => Align(TextAlignment.Justify);
