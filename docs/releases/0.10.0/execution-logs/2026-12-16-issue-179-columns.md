@@ -141,3 +141,8 @@ Issue [#179](https://github.com/Maviray/pdf/issues/179). Plan: [2026-12-16-issue
 
       Five of them, the table's header, the row, the table cell, the page component and the turned columns, are pins of where things land, which only the gap mutant moves.
     - **Green:** the suite, 3,724 of 3,724 in Release. The twelve gate files keep their hashes.
+- **CI** on pull request [#189](https://github.com/Maviray/pdf/pull/189), for the fixed minors. Fuzz runs only where a parser, its harness or its corpus changes, so Build is the one workflow:
+
+  | Run | Commit | Result |
+  | --- | --- | --- |
+  | [49770168256](https://github.com/Maviray/pdf/actions/runs/49770168256) | `eaff352` | Build passed, restoring veraPDF and Mustang from the cache: 3,750 of 3,750, 555 of 555 without ICU, and the allocation guard within its ceilings: invoice 1,226,184 bytes, report 141,820,584, table 322,483,096, catalogue 617,823,328. The twelve gate files in its `generated-pdfs` artifact keep 0.9.0's hashes |
