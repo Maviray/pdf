@@ -1,6 +1,6 @@
 # Release 0.10.0: Transformations and layouts
 
-**Status:** being released from `release/v0.10.0`, updated 2026-12-17.
+**Status:** released 2026-12-17, as `v0.10.0`, from [#194](https://github.com/Maviray/pdf/pull/194), updated 2026-12-17.
 
 Release 0.10.0 is the fourth part of phase P3 of the [design document](../../design/Maviray.Pdf-Design-Document.md). It rotates, turns, scales, flips, moves and shrinks content, and holds it to an aspect ratio. It rounds the corners of borders and backgrounds, and casts soft shadows. It gives a page set a background and a foreground over the whole page, and pages as tall as their content. It flows content through columns, and wraps items from line to line. It also closes the review minors that 0.7.0 and 0.8.0 left open. Work items are GitHub issues in the milestone v0.10.0, created once the spec is approved.
 
@@ -19,7 +19,13 @@ Before the release:
 
 - **Done, 2026-12-17:** `release/v0.10.0` is cut from `develop` at `0f8f4e7`. `main` is an ancestor of `develop`, so no merge of `main` is needed. `next-version` is 0.10.0 already.
 - **Done, 2026-12-17:** the README's status names the transformations, rounded corners and shadows, page layers and growing pages, columns and wraps, as RG-03 asks. It cites the design document's draft v0.17.
-- **Not run yet:** the [viewer check](../../qa/checklists/viewer-check.md), on the layout sampler, with its check 8. The ten other gate files, the navigation sampler and the paragraph sampler keep the SHA-256 values that [0.9.0's check](../../qa/reports/2026-12-14-viewer-check-run.md) passed, so its verdicts cover them.
+- **Done, 2026-12-17:** the [viewer check](../../qa/checklists/viewer-check.md), on the layout sampler, with its check 8, which the maintainer reported as passed: [report](../../qa/reports/2026-12-17-viewer-check-run.md). Its files are from the `generated-pdfs` artifact of #194's CI run, [49930553122](https://github.com/Maviray/pdf/actions/runs/49930553122), on `e5e5382`.
+  - The layout sampler, `TheLayoutSamplerPassesItsChecks.pdf`, has the SHA-256 value `9c8edf841e529e682877cf97febe4f5d1e19f53b60f66c1983fbb7e3ff64ede4`, as in the local run.
+  - The ten other gate files and the navigation sampler keep the values listed in [0.8.0's index](../0.8.0/README.md), which [0.8.0's check](../../qa/reports/2026-12-08-viewer-check-run.md) passed. The paragraph sampler keeps the value listed in [0.9.0's index](../0.9.0/README.md), which [0.9.0's check](../../qa/reports/2026-12-14-viewer-check-run.md) passed. So their verdicts cover them.
+- **Merged into `main`, 2026-12-17,** as `a224ad5`, from [#194](https://github.com/Maviray/pdf/pull/194), whose tree is `e5e5382`'s.
+  - Its CI run, [49930553122](https://github.com/Maviray/pdf/actions/runs/49930553122), on `e5e5382`, passed 3,818 of 3,818, with none skipped, and 555 of 555 without ICU. The allocation guard was within its ceilings: invoice 1,226,184 bytes, report 141,787,952, table 322,474,160, catalogue 617,836,128. No parser changed, so no fuzz run was due.
+  - GitVersion 6.8.2 gave `0.10.0-rc.97` on `release/v0.10.0`, and `0.10.0` on `main` after either a merge commit or a squash.
+- **Released, 2026-12-17:** the publish run, [49932878542](https://github.com/Maviray/pdf/actions/runs/49932878542), computed `0.10.0`, passed its tests, 3,788 of 3,792, and tagged `v0.10.0` on `a224ad5`. The four tests it skipped compare pinned hashes, which only a development build gives ([#147](https://github.com/Maviray/pdf/issues/147)): 0.9.0's three, and the cards' bytes from P3.19. It pushed the packages to GitHub Packages and made the GitHub release, with `Maviray.Pdf.0.10.0.nupkg`, `Maviray.Pdf.Fonts.Default.0.10.0.nupkg` and `Maviray.Pdf.Hyphenation.0.10.0.nupkg`. Milestone v0.10.0 is closed.
 
 ## Layout
 
