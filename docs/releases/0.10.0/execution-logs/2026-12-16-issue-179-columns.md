@@ -64,3 +64,30 @@ Issue [#179](https://github.com/Maviray/pdf/issues/179). Plan: [2026-12-16-issue
     Twice the paragraphs take 3.4 times as long, as the spec's risk expects, since each page draws the content again from its start.
   - **The suite:** 3,710 of 3,710 in Release, with no warnings. The twelve gate files keep their hashes.
 - **Task 3, the records:** this log; the plan; #187's last CI run, in the P3.20 log; and the 0.10.0 index's rows for #178 and #179.
+- **The review:** one fresh reviewer, on Opus, read the whole branch, `4b17ac5..954aeb9`.
+  - **What it verified,** in a worktree of its own:
+    - the suite, 3,710 of 3,710 in Release, and the twelve gate files' hashes;
+    - nine scratch probes, all passing:
+      - a table of 300 rows with a header, in `Columns(2, 12)` over 5 pages: each row once and in order, with a header at the top of each column;
+      - `PageNumberOf`, page components and a section, over 3 pages;
+      - a long flow under `AutoHeight`: pages of 300, 300 and 200, every item once;
+      - `Columns` in a `Row`'s flex item and in a table cell, and `ShrinkToFit` and `TurnLeft` around `Columns`: every word once, in order;
+      - `Columns` in a header, with page numbers and the page count, right on all 6 pages;
+      - a contents list inside `Columns`, whose entries match the outline;
+      - columns inside columns, with a `ShowWhen`, tallies and a `KeepTogether`: every item in order, the tallies adding up, and one `KeepTogetherBroken`;
+    - a mutant whose `Reset` keeps the log: 6 of the 40 tests of the `Columns` classes fail;
+    - timings, three runs each: 8 pages of flat columns in 57 to 70 ms, 15 pages in 115 to 166 ms, 103 pages in 463 to 529 ms; columns inside columns, 10 pages in 73 to 108 ms and 19 pages in 272 to 294 ms; the 50-page flow with a page-count footer, which adds layout passes, in 269 to 302 ms.
+  - **Critical:** none. **Important:** none.
+  - **Rulings on what the reviewer set aside:**
+    - **Balanced columns, elements that span them, rules between them and uneven widths** are the spec's non-goals.
+    - **The cost that grows with the square of the pages** is the spec's accepted risk, measured above.
+    - **The plan's reading of FL-01's line on `AutoHeight`** (ruling 9) was approved with the plan, and a short flow stays in the first column, as FL-01 says.
+    - **A `ShowWhen`'s condition and a page component's `Compose` run more often** in columns, during trials and replays. This follows from the spec's approach A, and components are documented as stateless.
+    - **`Columns` throws in a `Row`'s `Auto` item and in a line of text,** as FL-01's limits say.
+    - **A gap that leaves a column no room** gives "it can never fit" without naming the gaps, as a padding's does (L-06; ruling 2).
+    - **`Columns(1)`'s `Partial` names `Columns` as its source,** not the child. The layout is the child's own, as `OneColumnIsTheChildAlone` checks; only the error for a child that splits without drawing names `Columns`.
+    - **A destination in the second column** carries only its top, as every destination of the library does.
+  - **Minors, for the maintainer:**
+    1. **Ruling 8 can leave much of a page empty.** A `KeepTogether` taller than a column, reached at the top of a later column, ends the page's columns, so a flat flow leaves a column empty, and columns inside columns more: in the reviewer's probe, page 2 held 54 of the 144 items it has room for. CSS relaxes it at the top of the next column. The public docs say only that a `KeepTogether` that doesn't fit moves to the next column.
+    2. **The reason given above for the log's mutant is wrong.** The tally recorder sums every call. A replay that adds to page 1's tallies goes unread because the engine copies each page's amounts right after laying the page out. The navigation recorder does keep each place once. The conclusions stand.
+    3. **Cases only the reviewer's probes cover:** columns inside columns with a `ShowWhen`, tallies and a `KeepTogether`; a table with a header in columns; `Columns` in a `Row`'s flex item and in a table cell; `ShrinkToFit` and `TurnLeft` around `Columns`; `Columns` in a header with page numbers; a contents list in columns; and `PageNumberOf` and page components in columns.
