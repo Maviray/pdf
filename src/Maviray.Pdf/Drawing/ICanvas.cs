@@ -12,7 +12,7 @@ internal interface ICanvas
     /// <summary>Starts a page of <paramref name="width"/> × <paramref name="height"/> points.</summary>
     void BeginPage(double width, double height);
 
-    /// <summary>Ends the page, which then goes to the output. No offset may be pushed.</summary>
+    /// <summary>Ends the page, which then goes to the output. No offset or transform may be pushed.</summary>
     void EndPage();
 
     /// <summary>Moves the origin by (<paramref name="x"/>, <paramref name="y"/>) until the matching <see cref="PopOffset"/>.
@@ -22,8 +22,40 @@ internal interface ICanvas
     /// <summary>Undoes the last <see cref="PushOffset"/>.</summary>
     void PopOffset();
 
+    /// <summary>
+    /// Draws what follows, until the matching <see cref="PopTransform"/>, through <paramref name="transform"/>, which is
+    /// in the canvas's current coordinates with its origin at the current offset (P3.18 plan, ruling 2). Transforms nest:
+    /// a later one applies first.
+    /// </summary>
+    void PushTransform(Transform transform);
+
+    /// <summary>Undoes the last <see cref="PushTransform"/>.</summary>
+    void PopTransform();
+
     /// <summary>Fills a rectangle whose top-left corner is at (<paramref name="x"/>, <paramref name="y"/>).</summary>
     void FillRectangle(double x, double y, double width, double height, RgbColor color);
+
+    /// <summary>
+    /// Fills <paramref name="path"/>, in points from the current offset, y downward, by the nonzero rule (P3.19 plan,
+    /// ruling 3).
+    /// </summary>
+    void FillPath(VectorPath path, RgbColor color);
+
+    /// <summary>
+    /// Clips what follows, until the matching <see cref="PopClip"/>, to <paramref name="path"/>, in points from the current
+    /// offset. Link areas, destinations and headings aren't clipped (spec DC-01).
+    /// </summary>
+    void PushClip(VectorPath path);
+
+    /// <summary>Undoes the last <see cref="PushClip"/>.</summary>
+    void PopClip();
+
+    /// <summary>
+    /// Draws a shadow's <paramref name="shape"/>, in points from the current offset, in <paramref name="color"/> at
+    /// <paramref name="opacity"/>, from 0 to 1 (spec DC-02; P3.19 plan, ruling 3). A blur of 0 is a filled path, and a
+    /// blur above 0 an image drawn through its blurred mask. It takes no space, so it doesn't count in a link's area.
+    /// </summary>
+    void DrawShadow(ShadowShape shape, RgbColor color, double opacity);
 
     /// <summary>
     /// Draws line <paramref name="lineIndex"/> of <paramref name="layout"/>, with the paragraph's left edge at
@@ -51,23 +83,28 @@ internal interface ICanvas
     void DrawVector(VectorDrawing drawing, double x, double y);
 
     /// <summary>
-    /// Marks a named destination (spec LK-04) on the page, at height <paramref name="y"/>: where a link to
-    /// <paramref name="name"/> scrolls the page to.
+    /// Marks a named destination (spec LK-04) on the page: where a link to <paramref name="name"/> scrolls the page to,
+    /// the highest point of the section's box at (<paramref name="x"/>, <paramref name="y"/>),
+    /// <paramref name="width"/> × <paramref name="height"/>, as drawn (TR-01).
     /// </summary>
-    void AddDestination(string name, double y);
+    void AddDestination(string name, double x, double y, double width, double height);
 
     /// <summary>
     /// Makes the area whose top-left corner is at (<paramref name="x"/>, <paramref name="y"/>),
-    /// <paramref name="width"/> × <paramref name="height"/>, a link to <paramref name="target"/> (spec LK-02). An area of
-    /// no width or no height is left out.
+    /// <paramref name="width"/> × <paramref name="height"/>, mapped by <paramref name="transform"/> about the current
+    /// offset, a link to <paramref name="target"/> (spec LK-02). An area of no width or no height is left out. Elements
+    /// pass <see cref="Transform.Identity"/>; a <see cref="BoundsCanvas"/> passes on the transforms its areas were added in
+    /// (P3.18 plan, ruling 2).
     /// </summary>
-    void AddLink(double x, double y, double width, double height, LinkTarget target);
+    void AddLink(double x, double y, double width, double height, LinkTarget target, Transform transform);
 
     /// <summary>
-    /// Marks a heading (spec BK-01) on the page, at height <paramref name="y"/>: a bookmark with <paramref name="title"/>
-    /// at <paramref name="level"/>, which points at the section named <paramref name="section"/> if there is one.
+    /// Marks a heading (spec BK-01) on the page: a bookmark with <paramref name="title"/> at <paramref name="level"/>,
+    /// which points at the section named <paramref name="section"/> if there is one, or else at the highest point of the
+    /// heading's box at (<paramref name="x"/>, <paramref name="y"/>), <paramref name="width"/> ×
+    /// <paramref name="height"/>, mapped by <paramref name="transform"/> as <see cref="AddLink"/> maps an area (TR-01).
     /// </summary>
-    void AddHeading(string title, int level, string? section, double y);
+    void AddHeading(string title, int level, string? section, double x, double y, double width, double height, Transform transform);
 
     /// <summary>
     /// Labels the open page, and the pages after it, from <paramref name="start"/>, in <paramref name="format"/> (spec

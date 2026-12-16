@@ -8,7 +8,8 @@ namespace Maviray.Pdf.Elements;
 /// as its child. When the child is drawn on a page, as <c>Tally</c> decides it, the heading's first drawing in a pass
 /// reports it to the canvas, at the top of what the child draws, through a <see cref="BoundsCanvas"/>, or at the element's
 /// top when it draws nothing (P3.7 plan, ruling 3). A heading drawn again, by a header, a footer, a repeated row, a layer
-/// or a page component, counts once, by its identity (ruling 2). It adds no name to its descendants' paths.
+/// or a page component, counts once, by its identity (ruling 2). Content that a <c>ShowWhen</c> hides, inside it through
+/// elements that hold one child, has no heading on that page (spec MN-01). It adds no name to its descendants' paths.
 /// </summary>
 internal sealed class HeadingElement : Element
 {
@@ -36,6 +37,8 @@ internal sealed class HeadingElement : Element
 
     public override bool ShowsPageCount => _child.ShowsPageCount;
 
+    internal override Element? OnlyChild => _child;
+
     internal override string PathOfChildren => Parent?.PathOfChildren ?? string.Empty;
 
     public override Measurement Measure(Size available, PageContext page) => _child.Measure(available, page);
@@ -45,7 +48,7 @@ internal sealed class HeadingElement : Element
         ArgumentNullException.ThrowIfNull(canvas);
         ArgumentNullException.ThrowIfNull(page);
         if (_child.Measure(available, page).Fit == Fit.None
-            || (Unchained(_child) is ShowWhen condition && condition.Hides(page))
+            || ShowWhen.HidesContent(_child, page)
             || page.Navigation?.Heading(_identity, page) != true
             || canvas is NullCanvas)
         {
@@ -55,15 +58,11 @@ internal sealed class HeadingElement : Element
         // The heading comes before the headings inside it, which the bounds hold (P3.7 review, Critical 1).
         var bounds = new BoundsCanvas(canvas);
         var advanced = _child.Draw(available, bounds, page);
-        canvas.AddHeading(_title, _level, _section, bounds.IsEmpty ? 0 : bounds.Box.Y);
+        var (x, y, width, height) = bounds.IsEmpty ? (0d, 0d, 0d, 0d) : bounds.Box;
+        canvas.AddHeading(_title, _level, _section, x, y, width, height, Transform.Identity);
         bounds.Flush();
         return advanced;
     }
-
-    /// <summary>The heading's child, or a chained section's child: the content both mark (P3.7 review, Important 2).</summary>
-    internal Element Child => _child;
-
-    private static Element Unchained(Element child) => child is SectionElement section ? section.Child : child;
 
     public override void Reset() => _child.Reset();
 }

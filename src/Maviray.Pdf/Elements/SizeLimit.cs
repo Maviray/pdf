@@ -40,6 +40,8 @@ internal sealed class SizeLimit : Element
 
     public override bool ShowsPageCount => _child.ShowsPageCount;
 
+    internal override Element? OnlyChild => _child;
+
     public static SizeLimit Width(double width, Element child) => new(nameof(Width), Finite(width, nameof(width)), width, 0, double.PositiveInfinity, child);
 
     public static SizeLimit MinWidth(double width, Element child) => new(nameof(MinWidth), width, double.PositiveInfinity, 0, double.PositiveInfinity, child);

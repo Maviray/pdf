@@ -311,6 +311,16 @@ public sealed class PngImageTests
         Assert.True(allocated < 1 << 20, $"Refusing it allocated {allocated:N0} bytes.");
     }
 
+    // #131's review: the zlib header is checked before the row bound, so a large image whose few bytes of data aren't zlib
+    // data is refused as such. Moving the bound above the header's check fails this test (spec MN-03).
+    [Fact]
+    public void ALargePngWithABadZlibHeaderIsntZlibData()
+    {
+        var file = new TestPngBuilder(268_435_458, 1, 3, 4).Palette((0, 0, 0)).ImageData([0x79, 0x9C, 1, 2, 3]).Build();
+
+        Assert.Equal(Damaged + "its image data isn't zlib data.", Assert.Throws<InvalidDataException>(() => PngImage.Read(file)).Message);
+    }
+
     // #131: deflate inflates at most 1,032 bytes from each byte, and zlib's smallest level comes within 0.4% of it on
     // zeros. Such a PNG still reads, so a bound of 1,024 would fail here.
     [Fact]

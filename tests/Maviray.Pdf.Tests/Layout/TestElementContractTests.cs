@@ -26,6 +26,12 @@ public sealed class TestElementContractTests
     public void PageCountBlockKeepsTheContract() => ElementContract.Check(() => new PageCountBlock("Count", count => 10 * count), Sizes);
 
     [Fact]
+    public void FillingBlockKeepsTheContract() => ElementContract.Check(() => new FillingBlock("Fill", 100, Black), Sizes);
+
+    [Fact]
+    public void CallCounterKeepsTheContract() => ElementContract.Check(() => new CallCounter(new SplittingBlock("Lines", 100, 12, 40, Black)), Sizes);
+
+    [Fact]
     public void TheCheckCatchesAnElementThatSplitsWithoutAdvancing()
     {
         var failure = Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => ElementContract.Check(() => new StallingBlock("Stalling"), new Size(100, 100)));

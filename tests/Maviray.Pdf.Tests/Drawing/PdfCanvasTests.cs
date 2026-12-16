@@ -20,6 +20,7 @@ public sealed class PdfCanvasTests
     private static readonly RgbColor Red = new(1, 0, 0);
     private static readonly RgbColor Blue = new(0, 0, 1);
     private static readonly RgbColor Green = new(0, 1, 0);
+    private static readonly RgbColor Black = new(0, 0, 0);
 
     [Fact]
     public void ARectangleAtTheTopLeftLandsAtThePagesTopLeft()
@@ -450,6 +451,241 @@ public sealed class PdfCanvasTests
         Assert.Contains("h\nf\n0 0 m\n10 0 l\n10 10 l\nh\nS\n", translucent, StringComparison.Ordinal);
         Assert.DoesNotContain("\nB\n", translucent, StringComparison.Ordinal);
         Assert.Contains("h\nB\n", opaque, StringComparison.Ordinal);
+    }
+
+    // The 100 x 40 box at the offset (50, 50), turned 30 degrees about its centre, (100, 70) on the canvas (P3.18 plan,
+    // ruling 4). Its cm is A -B -C D (C H + E) (H - D H - F) of the turn about (100, 70), and its corners land at
+    // (46.6987, 779.6795), (133.3013, 729.6795), (153.3013, 764.3205) and (66.6987, 814.3205) in PDF space.
+    private static readonly Transform Turned =
+        Transform.Translation(-50, -20).Then(Transform.Rotation(30)).Then(Transform.Translation(50, 20));
+
+    [Fact]
+    public void ATransformIsOneSaveMatrixAndRestore()
+    {
+        var file = Draw(canvas => InTheBox(canvas, Turned, () => canvas.FillRectangle(0, 0, 100, 40, Red)));
+
+        Assert.Contains(
+            "q\n0.866 -0.5 0.5 0.866 -372.6025 153.4284 cm\n1 0 0 rg\n50 752 100 40 re\nf\nQ\n", file, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AnIdentityWritesNothing()
+    {
+        var file = Draw(canvas =>
+        {
+            canvas.PushTransform(Transform.Identity);
+            canvas.PushTransform(Transform.Rotation(0));
+            canvas.FillRectangle(0, 0, 100, 40, Red);
+            canvas.PopTransform();
+            canvas.PopTransform();
+        });
+
+        Assert.Contains("1 0 0 rg\n0 802 100 40 re\nf\n", file, StringComparison.Ordinal);
+        Assert.DoesNotContain(" cm\n", file, StringComparison.Ordinal);
+        Assert.DoesNotContain("\nq\n", file, StringComparison.Ordinal);
+        Assert.DoesNotContain("\nQ\n", file, StringComparison.Ordinal);
+    }
+
+    // Each push writes its own matrix, in PDF space, and the second applies inside the first.
+    [Fact]
+    public void NestedTransformsNest()
+    {
+        var file = Draw(canvas =>
+        {
+            canvas.PushTransform(Transform.Translation(10, 0));
+            canvas.PushTransform(Transform.Scaling(2, 2));
+            canvas.FillRectangle(0, 0, 100, 40, Red);
+            canvas.PopTransform();
+            canvas.PopTransform();
+        });
+
+        Assert.Contains(
+            "q\n1 0 0 1 10 0 cm\nq\n2 0 0 2 0 -842 cm\n1 0 0 rg\n0 802 100 40 re\nf\nQ\nQ\n", file, StringComparison.Ordinal);
+    }
+
+    // ISO 32000 takes the quadrilateral counter-clockwise: the rectangle's bottom left, bottom right, top right and top left.
+    [Fact]
+    public void ALinkInARotationGetsQuadPointsAndTheirBoundingBox()
+    {
+        var file = Draw(canvas =>
+            InTheBox(canvas, Turned, () => canvas.AddLink(0, 0, 100, 40, new AddressTarget("https://example.com/"), Transform.Identity)));
+
+        Assert.Contains(
+            "/Rect [46.6987 729.6795 153.3013 814.3205] /QuadPoints [46.6987 779.6795 133.3013 729.6795 153.3013 764.3205 66.6987 814.3205]",
+            file,
+            StringComparison.Ordinal);
+    }
+
+    // A quarter turn about (100, 70) stands the box 40 wide and 100 tall around the same centre, still a rectangle.
+    [Fact]
+    public void ALinkInAQuarterTurnIsARectangle()
+    {
+        var quarter = Transform.Translation(-50, -20).Then(Transform.Rotation(90)).Then(Transform.Translation(50, 20));
+
+        var file = Draw(canvas =>
+            InTheBox(canvas, quarter, () => canvas.AddLink(0, 0, 100, 40, new AddressTarget("https://example.com/"), Transform.Identity)));
+
+        Assert.Contains("/Rect [80 722 120 822]", file, StringComparison.Ordinal);
+        Assert.DoesNotContain("/QuadPoints", file, StringComparison.Ordinal);
+    }
+
+    // Mirrored, the rectangle's bottom left, bottom right, top right and top left would run clockwise, so the corners go
+    // bottom left, top left, top right and bottom right. The mirror of the box about its centre is the box, so they are the
+    // turned box's corners, from the mirrored bottom left.
+    [Fact]
+    public void ALinkInAMirroredRotationListsItsCornersTheOtherWayRound()
+    {
+        var mirrored = Transform.Translation(-50, -20)
+            .Then(Transform.Scaling(-1, 1))
+            .Then(Transform.Rotation(30))
+            .Then(Transform.Translation(50, 20));
+
+        var file = Draw(canvas =>
+            InTheBox(canvas, mirrored, () => canvas.AddLink(0, 0, 100, 40, new AddressTarget("https://example.com/"), Transform.Identity)));
+
+        Assert.Contains(
+            "/Rect [46.6987 729.6795 153.3013 814.3205] /QuadPoints [133.3013 729.6795 153.3013 764.3205 66.6987 814.3205 46.6987 779.6795]",
+            file,
+            StringComparison.Ordinal);
+    }
+
+    // The box's top right corner, turned, is the highest point of it (TR-01).
+    [Fact]
+    public void AHeadingInARotationTakesTheHighestPointOfItsBox()
+    {
+        var file = Draw(canvas => InTheBox(canvas, Turned, () => canvas.AddHeading("A", 1, null, 0, 0, 100, 40, Transform.Identity)));
+
+        Assert.Contains("/XYZ null 814.3205 null", file, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ADestinationInARotationTakesTheHighestPointOfItsBox()
+    {
+        var file = Draw(canvas => InTheBox(canvas, Turned, () => canvas.AddDestination("d", 0, 0, 100, 40)));
+
+        Assert.Contains("/XYZ null 814.3205 null", file, StringComparison.Ordinal);
+    }
+
+    // Flipped top to bottom, the box's top edge is drawn at its bottom, 752, and its top is still 792 (P3.18 review,
+    // Important 1).
+    [Fact]
+    public void AHeadingAndADestinationUnderAFlipTakeTheTopOfTheirBox()
+    {
+        var flip = new Transform(1, 0, 0, -1, 0, 40);
+        var file = Draw(canvas => InTheBox(canvas, flip, () =>
+        {
+            canvas.AddHeading("A", 1, null, 0, 0, 100, 40, Transform.Identity);
+            canvas.AddDestination("d", 0, 0, 100, 40);
+        }));
+
+        Assert.Equal(2, Regex.Count(file, @"/XYZ null 792 null"));
+    }
+
+    [Fact]
+    public void ATransformStillPushedAtTheEndOfThePageThrows()
+    {
+        var error = Assert.Throws<InvalidOperationException>(() => Draw(canvas => canvas.PushTransform(Turned)));
+
+        Assert.Equal("1 transforms are still pushed at the end of the page.", error.Message);
+    }
+
+    [Fact]
+    public void PoppingNoTransformThrows()
+    {
+        var error = Assert.Throws<InvalidOperationException>(() => Draw(canvas => canvas.PopTransform()));
+
+        Assert.Equal("No transform is pushed.", error.Message);
+    }
+
+    // The box (0, 0, 100, 40) at the offset (50, 50), with corners of 8: its top edge is at y 792 in PDF space, and its
+    // top-right curve runs from (142, 792) to (150, 784), its handles Kappa times 8, 4.4183, from its ends (P3.19 plan,
+    // ruling 4).
+    [Fact]
+    public void AFilledPathIsWrittenAbsolute()
+    {
+        var file = Draw(canvas =>
+        {
+            canvas.PushOffset(50, 50);
+            canvas.FillPath(RoundedBox.Path(0, 0, 100, 40, CornerRadii.Uniform(8)), Red);
+            canvas.PopOffset();
+        });
+
+        Assert.Contains("1 0 0 rg\n58 792 m\n142 792 l\n146.4183 792 150 788.4183 150 784 c\n", file, StringComparison.Ordinal);
+        Assert.Contains("h\nf\n", file, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AClipIsSavedAndRestored()
+    {
+        var file = Draw(canvas =>
+        {
+            canvas.PushOffset(50, 50);
+            canvas.PushClip(RoundedBox.Path(0, 0, 100, 40, CornerRadii.Uniform(8)));
+            canvas.FillRectangle(0, 0, 100, 40, Red);
+            canvas.PopClip();
+            canvas.PopOffset();
+        });
+
+        var save = file.IndexOf("q\n58 792 m\n", StringComparison.Ordinal);
+        var clip = file.IndexOf("h\nW n\n", StringComparison.Ordinal);
+        var fill = file.IndexOf("50 752 100 40 re\nf\n", StringComparison.Ordinal);
+        var restore = file.IndexOf("Q\n", fill, StringComparison.Ordinal);
+        Assert.True(save >= 0 && save < clip && clip < fill && fill < restore, $"save {save}, clip {clip}, fill {fill}, restore {restore}");
+    }
+
+    [Fact]
+    public void AClipStillPushedAtTheEndOfThePageThrows()
+    {
+        var error = Assert.Throws<InvalidOperationException>(() => Draw(canvas => canvas.PushClip(RoundedBox.Path(0, 0, 10, 10, CornerRadii.Uniform(2)))));
+
+        Assert.Equal("1 clips are still pushed at the end of the page.", error.Message);
+    }
+
+    [Fact]
+    public void PoppingNoClipThrows()
+    {
+        var error = Assert.Throws<InvalidOperationException>(() => Draw(canvas => canvas.PopClip()));
+
+        Assert.Equal("No clip is pushed.", error.Message);
+    }
+
+    // A blur of 0 is the shape, filled at its opacity (P3.19 plan, ruling 12).
+    [Fact]
+    public void ASharpShadowIsAFillAtItsOpacity()
+    {
+        var file = Draw(canvas =>
+        {
+            canvas.PushOffset(50, 50);
+            canvas.DrawShadow(new ShadowShape(5, 5, 100, 40, 0, 0), Black, 0.5);
+            canvas.PopOffset();
+        });
+
+        Assert.Contains("q\n/GS1 gs\n0 0 0 rg\n55 787 m\n155 787 l\n155 747 l\n55 747 l\n55 787 l\nh\nf\nQ\n", file, StringComparison.Ordinal);
+    }
+
+    // The mask's box is the shape's and 9 pt around it, 472 x 232 pixels at 4 a point, so 118 x 58 pt from (41, 43).
+    [Fact]
+    public void ABlurredShadowIsAMaskedImage()
+    {
+        var file = Draw(canvas =>
+        {
+            canvas.PushOffset(50, 50);
+            canvas.DrawShadow(new ShadowShape(0, 2, 100, 40, 0, 6), Black, 0.3);
+            canvas.PopOffset();
+        });
+
+        Assert.Contains("q\n/GS1 gs\n118 0 0 58 41 741 cm\n/Im1 Do\nQ\n", file, StringComparison.Ordinal);
+        Assert.Contains("/Group <</Type /Group /S /Transparency /CS /DeviceRGB>>", file, StringComparison.Ordinal);
+    }
+
+    /// <summary>Draws <paramref name="draw"/> at the offset (50, 50), through <paramref name="transform"/>.</summary>
+    private static void InTheBox(PdfCanvas canvas, Transform transform, Action draw)
+    {
+        canvas.PushOffset(50, 50);
+        canvas.PushTransform(transform);
+        draw();
+        canvas.PopTransform();
+        canvas.PopOffset();
     }
 
     /// <summary>One A4-sized page drawn by <paramref name="draw"/>, as the file's text.</summary>

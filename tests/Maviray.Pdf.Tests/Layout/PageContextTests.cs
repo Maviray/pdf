@@ -88,4 +88,28 @@ public sealed class PageContextTests
 
         Assert.Equal((3, 7, true, false), (info.Number, info.Count, info.IsFirst, info.IsLast));
     }
+
+    // Columns draw their child again to measure it, through a page that records nothing: no diagnostics, tallies or
+    // navigation, and otherwise the same page, so the child lays out as it does there (P3.21 plan, ruling 6).
+    [Fact]
+    public void AQuietPageKeepsItsValuesAndRecordsNothing()
+    {
+        var tallies = new PageTallies(new Dictionary<string, decimal> { ["n"] = 3m }, new Dictionary<string, decimal> { ["n"] = 5m });
+        var known = new NavigationRecorder();
+        var label = new PageLabel(4, NumberFormat.LowerRoman);
+        var page = new PageContext(3, 7, isRenderPass: true, new DiagnosticSink(null), isFirst: true, isLast: true, tallies, new TallyRecorder(), new NavigationRecorder(), known, label).Relaxed(_a);
+
+        var quiet = page.Quiet();
+
+        Assert.Equal((3, 7, true, true, true), (quiet.PageNumber, quiet.PageCount, quiet.IsRenderPass, quiet.IsFirst, quiet.IsLast));
+        Assert.Same(tallies, quiet.Tallies);
+        Assert.Same(known, quiet.Known);
+        Assert.Equal(label, quiet.Label);
+        Assert.Equal((true, false), (quiet.Relaxes(_a), quiet.Relaxes(_b)));
+        Assert.Equal((4, 7), (quiet.Info.Number, quiet.Info.Count));
+        Assert.Null(quiet.Diagnostics);
+        Assert.Null(quiet.Recorder);
+        Assert.Null(quiet.Navigation);
+        Assert.True(page.Relaxed().Quiet().Relaxes(_b));
+    }
 }

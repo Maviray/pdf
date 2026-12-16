@@ -48,6 +48,7 @@ static class Maviray.Pdf.ContainerExtensions
   static Maviray.Pdf.IContainer AlignMiddle(this Maviray.Pdf.IContainer container)
   static Maviray.Pdf.IContainer AlignRight(this Maviray.Pdf.IContainer container)
   static Maviray.Pdf.IContainer AlignTop(this Maviray.Pdf.IContainer container)
+  static Maviray.Pdf.IContainer AspectRatio(this Maviray.Pdf.IContainer container, double ratio)
   static Maviray.Pdf.IContainer Background(this Maviray.Pdf.IContainer container, Maviray.Pdf.Color color, bool stretch = true)
   static Maviray.Pdf.IContainer Border(this Maviray.Pdf.IContainer container, double width, Maviray.Pdf.Color color, bool stretch = true)
   static Maviray.Pdf.IContainer Border(this Maviray.Pdf.IContainer container, double width, Maviray.Pdf.Unit unit, Maviray.Pdf.Color color, bool stretch = true)
@@ -59,7 +60,13 @@ static class Maviray.Pdf.ContainerExtensions
   static Maviray.Pdf.IContainer BorderRight(this Maviray.Pdf.IContainer container, double width, Maviray.Pdf.Unit unit, Maviray.Pdf.Color color, bool stretch = true)
   static Maviray.Pdf.IContainer BorderTop(this Maviray.Pdf.IContainer container, double width, Maviray.Pdf.Color color, bool stretch = true)
   static Maviray.Pdf.IContainer BorderTop(this Maviray.Pdf.IContainer container, double width, Maviray.Pdf.Unit unit, Maviray.Pdf.Color color, bool stretch = true)
+  static Maviray.Pdf.IContainer Columns(this Maviray.Pdf.IContainer container, int count, double gap = 0)
+  static Maviray.Pdf.IContainer Columns(this Maviray.Pdf.IContainer container, int count, double gap, Maviray.Pdf.Unit unit)
+  static Maviray.Pdf.IContainer CornerRadius(this Maviray.Pdf.IContainer container, double radius)
+  static Maviray.Pdf.IContainer CornerRadius(this Maviray.Pdf.IContainer container, double radius, Maviray.Pdf.Unit unit)
   static Maviray.Pdf.IContainer DefaultTextStyle(this Maviray.Pdf.IContainer container, System.Func<Maviray.Pdf.TextStyle, Maviray.Pdf.TextStyle> configure)
+  static Maviray.Pdf.IContainer FlipHorizontal(this Maviray.Pdf.IContainer container)
+  static Maviray.Pdf.IContainer FlipVertical(this Maviray.Pdf.IContainer container)
   static Maviray.Pdf.IContainer Heading(this Maviray.Pdf.IContainer container, string title, int level = 1)
   static Maviray.Pdf.IContainer Height(this Maviray.Pdf.IContainer container, double height)
   static Maviray.Pdf.IContainer Height(this Maviray.Pdf.IContainer container, double height, Maviray.Pdf.Unit unit)
@@ -90,9 +97,19 @@ static class Maviray.Pdf.ContainerExtensions
   static Maviray.Pdf.IContainer PaddingVertical(this Maviray.Pdf.IContainer container, double vertical, Maviray.Pdf.Unit unit)
   static Maviray.Pdf.IContainer RequireSpace(this Maviray.Pdf.IContainer container, double height)
   static Maviray.Pdf.IContainer RequireSpace(this Maviray.Pdf.IContainer container, double height, Maviray.Pdf.Unit unit)
+  static Maviray.Pdf.IContainer Rotate(this Maviray.Pdf.IContainer container, double degrees)
+  static Maviray.Pdf.IContainer Scale(this Maviray.Pdf.IContainer container, double factor)
+  static Maviray.Pdf.IContainer Scale(this Maviray.Pdf.IContainer container, double x, double y)
   static Maviray.Pdf.IContainer Section(this Maviray.Pdf.IContainer container, string name)
+  static Maviray.Pdf.IContainer Shadow(this Maviray.Pdf.IContainer container, Maviray.Pdf.Color color, double blur, Maviray.Pdf.Unit unit, double offsetX = 0, double offsetY = 0, double spread = 0, double opacity = 1)
+  static Maviray.Pdf.IContainer Shadow(this Maviray.Pdf.IContainer container, Maviray.Pdf.Color color, double blur, double offsetX = 0, double offsetY = 0, double spread = 0, double opacity = 1)
   static Maviray.Pdf.IContainer ShowWhen(this Maviray.Pdf.IContainer container, System.Func<Maviray.Pdf.PageInfo, bool> condition)
+  static Maviray.Pdf.IContainer ShrinkToFit(this Maviray.Pdf.IContainer container)
   static Maviray.Pdf.IContainer Tally(this Maviray.Pdf.IContainer container, string key, decimal amount)
+  static Maviray.Pdf.IContainer Translate(this Maviray.Pdf.IContainer container, double x, double y)
+  static Maviray.Pdf.IContainer Translate(this Maviray.Pdf.IContainer container, double x, double y, Maviray.Pdf.Unit unit)
+  static Maviray.Pdf.IContainer TurnLeft(this Maviray.Pdf.IContainer container)
+  static Maviray.Pdf.IContainer TurnRight(this Maviray.Pdf.IContainer container)
   static Maviray.Pdf.IContainer Width(this Maviray.Pdf.IContainer container, double width)
   static Maviray.Pdf.IContainer Width(this Maviray.Pdf.IContainer container, double width, Maviray.Pdf.Unit unit)
   static Maviray.Pdf.TextSpanBuilder Text(this Maviray.Pdf.IContainer container, string text)
@@ -114,6 +131,7 @@ static class Maviray.Pdf.ContainerExtensions
   static void Text(this Maviray.Pdf.IContainer container, System.Action<Maviray.Pdf.TextBuilder> compose)
   static void VerticalLine(this Maviray.Pdf.IContainer container, double thickness, Maviray.Pdf.Color color)
   static void VerticalLine(this Maviray.Pdf.IContainer container, double thickness, Maviray.Pdf.Unit unit, Maviray.Pdf.Color color)
+  static void Wrap(this Maviray.Pdf.IContainer container, System.Action<Maviray.Pdf.WrapBuilder> compose)
 sealed class Maviray.Pdf.Diagnostic
   Maviray.Pdf.DiagnosticKind Kind { get; }
   int PageNumber { get; }
@@ -207,9 +225,12 @@ enum Maviray.Pdf.NumberFormat : int
   UpperLetters = 4
   UpperRoman = 2
 sealed class Maviray.Pdf.PageBuilder
+  Maviray.Pdf.IContainer Background()
   Maviray.Pdf.IContainer Content()
   Maviray.Pdf.IContainer Footer()
+  Maviray.Pdf.IContainer Foreground()
   Maviray.Pdf.IContainer Header()
+  Maviray.Pdf.PageBuilder AutoHeight()
   Maviray.Pdf.PageBuilder Background(Maviray.Pdf.Color color)
   Maviray.Pdf.PageBuilder DefaultTextStyle(System.Func<Maviray.Pdf.TextStyle, Maviray.Pdf.TextStyle> configure)
   Maviray.Pdf.PageBuilder Margin(double all)
@@ -362,3 +383,18 @@ enum Maviray.Pdf.Unit : int
   Inch = 3
   Millimetre = 1
   Point = 0
+sealed class Maviray.Pdf.WrapBuilder
+  Maviray.Pdf.IContainer Item()
+  Maviray.Pdf.WrapBuilder AlignBottom()
+  Maviray.Pdf.WrapBuilder AlignCenter()
+  Maviray.Pdf.WrapBuilder AlignLeft()
+  Maviray.Pdf.WrapBuilder AlignMiddle()
+  Maviray.Pdf.WrapBuilder AlignRight()
+  Maviray.Pdf.WrapBuilder AlignTop()
+  Maviray.Pdf.WrapBuilder HorizontalSpacing(double spacing)
+  Maviray.Pdf.WrapBuilder HorizontalSpacing(double spacing, Maviray.Pdf.Unit unit)
+  Maviray.Pdf.WrapBuilder Justify()
+  Maviray.Pdf.WrapBuilder Spacing(double spacing)
+  Maviray.Pdf.WrapBuilder Spacing(double spacing, Maviray.Pdf.Unit unit)
+  Maviray.Pdf.WrapBuilder VerticalSpacing(double spacing)
+  Maviray.Pdf.WrapBuilder VerticalSpacing(double spacing, Maviray.Pdf.Unit unit)

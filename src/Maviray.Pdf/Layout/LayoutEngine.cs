@@ -5,8 +5,8 @@ using Maviray.Pdf.Drawing;
 namespace Maviray.Pdf.Layout;
 
 /// <summary>
-/// Lays page sets out on pages and draws them (spec L-04). Every loop stops: content that can never fit, a header or
-/// footer that doesn't fit in full, and an element that splits without drawing anything each throw a
+/// Lays page sets out on pages and draws them (spec L-04). Every loop stops: content that can never fit, a header, a
+/// footer or a page layer that doesn't fit in full, and an element that splits without drawing anything each throw a
 /// <see cref="LayoutException"/> on the page where it happens, naming the element. Content that can never fit gives
 /// the reason its measurement carries, when it carries one (P2.7 plan, ruling 1). Before that, a page whose content is
 /// <see cref="Fit.None"/> is measured again with keep-together relaxed, and drawn so if the content then fits (TB-08).
@@ -17,6 +17,9 @@ internal static class LayoutEngine
     // TC-02).
     private const int MaxLayoutPasses = 3;
     private const int MaxPageInfoPasses = 4;
+
+    // PDF's smallest page side, in points: no page that AutoHeight makes is lower (PG-02).
+    private const double MinPageSide = 3;
 
     /// <summary>Generates <paramref name="sets"/> on <paramref name="canvas"/>, as the overload that opens it does.</summary>
     /// <exception cref="LayoutException">Content can't be laid out, or the passes don't settle.</exception>
@@ -257,11 +260,45 @@ internal static class LayoutEngine
 
     /// <summary>
     /// One page of <paramref name="set"/>. Returns whether its content ended on it. A page that starts a run of
-    /// <paramref name="labels"/> labels the pages from it on, right after it begins (PN-03).
+    /// <paramref name="labels"/> labels the pages from it on, right after it begins (PN-03). Everything on the page is
+    /// measured before it begins, and measuring draws nothing, so the canvas sees the same calls in the same order as if
+    /// the page began first.
     /// </summary>
     private static bool RunPage(PageSet set, ICanvas canvas, NumberingRestart? labels, PageContext page)
     {
-        canvas.BeginPage(set.Width, set.Height);
+        var margins = set.Margins;
+        var inner = new Size(Math.Max(0, set.Width - margins.Left - margins.Right), Math.Max(0, set.Height - margins.Top - margins.Bottom));
+        var headerHeight = MeasureRepeating(set.Header, inner, page, "header");
+        var footerHeight = MeasureRepeating(set.Footer, new Size(inner.Width, Math.Max(0, inner.Height - headerHeight)), page, "footer");
+
+        var space = new Size(inner.Width, Math.Max(0, inner.Height - headerHeight - footerHeight));
+
+        // Content that can't be kept together splits instead, on this page only, one element at a time (TB-12), or every
+        // element where that doesn't help (TB-08). Only the content is relaxed: the header and footer fit in full, and
+        // relaxing changes nothing for what fits in full (P2.8 plan, ruling 2).
+        var (content, contentPage) = Relaxing.Measure(set.Content, space, page);
+        if (content.Fit == Fit.None)
+        {
+            throw Error(page, content, content.Reason ?? "it can never fit. The space is " + LayoutErrors.Size(content.Space) + LayoutErrors.Needs(content) + ".");
+        }
+
+        // PG-02: with AutoHeight, a page is as tall as what it holds, at least PDF's smallest side and at most the set's
+        // height. A set lower than the smallest side keeps its height (P3.20 plan, ruling 3). A layer that doesn't fit
+        // grows the page, as PG-02 has it since P3.20's review.
+        var height = set.Height;
+        if (set.AutoHeight)
+        {
+            height = Math.Min(set.Height, Math.Max(MinPageSide, margins.Top + headerHeight + content.Size.Height + footerHeight + margins.Bottom));
+            height = Math.Max(height, LayerHeight(set.BackgroundLayer, set, height, page, "background layer"));
+            height = Math.Max(height, LayerHeight(set.ForegroundLayer, set, height, page, "foreground layer"));
+        }
+
+        // The page layers cover the whole page, margins included, and fit in full on it (PG-01).
+        var pageSize = new Size(set.Width, height);
+        _ = MeasureRepeating(set.BackgroundLayer, pageSize, page, "background layer");
+        _ = MeasureRepeating(set.ForegroundLayer, pageSize, page, "foreground layer");
+
+        canvas.BeginPage(pageSize.Width, pageSize.Height);
         if (labels is not null)
         {
             canvas.LabelPages(labels.Format, labels.Start);
@@ -269,58 +306,35 @@ internal static class LayoutEngine
 
         if (set.Background is { } background)
         {
-            canvas.FillRectangle(0, 0, set.Width, set.Height, background);
+            canvas.FillRectangle(0, 0, pageSize.Width, pageSize.Height, background);
         }
 
-        var margins = set.Margins;
-        var inner = new Size(Math.Max(0, set.Width - margins.Left - margins.Right), Math.Max(0, set.Height - margins.Top - margins.Bottom));
-        var headerHeight = MeasureRepeating(set.Header, inner, page, "header");
-        var footerHeight = MeasureRepeating(set.Footer, new Size(inner.Width, Math.Max(0, inner.Height - headerHeight)), page, "footer");
-
-        var space = new Size(inner.Width, Math.Max(0, inner.Height - headerHeight - footerHeight));
-        var contentPage = page;
-        var content = set.Content.Measure(space, contentPage);
-
-        // Content that can't be kept together splits instead, on this page only. Only the content is relaxed: the header
-        // and footer fit in full, and relaxing changes nothing for what fits in full (P2.8 plan, ruling 2). It is relaxed
-        // one element at a time, the one that can't fit first, so a group that would fit on the next page still moves
-        // there whole (TB-12). Each round relaxes an element not relaxed yet, so it ends.
-        while (content.Fit == Fit.None && content.Source.KeepsTogether && !contentPage.Relaxes(content.Source))
-        {
-            contentPage = contentPage.Relaxed(content.Source);
-            content = set.Content.Measure(space, contentPage);
-        }
-
-        if (content.Fit == Fit.None)
-        {
-            // What can't fit can't be relaxed, such as a table's header that leaves its first row no room: relax every
-            // element, as TB-08 has it (P2.10 plan, ruling 2).
-            contentPage = page.Relaxed();
-            content = set.Content.Measure(space, contentPage);
-        }
-
-        if (content.Fit == Fit.None)
-        {
-            throw Error(page, content, content.Reason ?? "it can never fit. The space is " + LayoutErrors.Size(content.Space) + LayoutErrors.Needs(content) + ".");
-        }
+        // PG-01's order: the page's colour, the background layer, the header, content and footer, the foreground layer.
+        DrawRepeating(set.BackgroundLayer, canvas, page, 0, 0, pageSize);
 
         // The header goes first, so a page's content stream reads header, content, footer: tools that read it in order,
         // such as screen readers on untagged files, meet them in that order.
         DrawRepeating(set.Header, canvas, page, margins.Left, margins.Top, new Size(inner.Width, headerHeight));
+        // With AutoHeight, the content is drawn in the height it measured (PG-02), which gives the same fit and size as
+        // the space it was measured in, by L-03's contract. So what stretches to its space ends with the content.
         canvas.PushOffset(margins.Left, margins.Top + headerHeight);
-        var advanced = set.Content.Draw(space, canvas, contentPage);
+        var advanced = set.Content.Draw(set.AutoHeight ? new Size(space.Width, content.Size.Height) : space, canvas, contentPage);
         canvas.PopOffset();
         if (content.Fit == Fit.Partial && !advanced)
         {
             throw Error(page, content, "it split across pages but drew nothing of itself on this page. The space is " + LayoutErrors.Size(content.Space) + ".");
         }
 
-        DrawRepeating(set.Footer, canvas, page, margins.Left, set.Height - margins.Bottom - footerHeight, new Size(inner.Width, footerHeight));
+        DrawRepeating(set.Footer, canvas, page, margins.Left, pageSize.Height - margins.Bottom - footerHeight, new Size(inner.Width, footerHeight));
+        DrawRepeating(set.ForegroundLayer, canvas, page, 0, 0, pageSize);
         canvas.EndPage();
         return content.Fit == Fit.Full;
     }
 
-    /// <summary>The height of a header or footer, which must fit in full because it repeats on every page; 0 for none.</summary>
+    /// <summary>
+    /// The height of a header, a footer or a page layer, which must fit in full because it repeats on every page; 0 for
+    /// none.
+    /// </summary>
     private static double MeasureRepeating(Slot? slot, Size space, PageContext page, string kind)
     {
         if (slot is null)
@@ -340,7 +354,21 @@ internal static class LayoutEngine
         return measurement.Size.Height;
     }
 
-    /// <summary>Draws a header or footer at its measured height, then resets it, so it draws again on the next page.</summary>
+    /// <summary>
+    /// The height an <c>AutoHeight</c> page needs for a page layer: <paramref name="height"/>, the page's height so far, if
+    /// the layer fits a page of that height, and otherwise the height the layer takes on a page of the set's height, which
+    /// grows the page to it (PG-02). So a layer that takes all the height it is given doesn't grow the page.
+    /// </summary>
+    /// <exception cref="LayoutException">The layer doesn't fit in full even on a page of the set's height.</exception>
+    private static double LayerHeight(Slot? slot, PageSet set, double height, PageContext page, string kind) =>
+        slot is null || slot.Measure(new Size(set.Width, height), page).Fit == Fit.Full
+            ? height
+            : MeasureRepeating(slot, new Size(set.Width, set.Height), page, kind);
+
+    /// <summary>
+    /// Draws a header or footer at its measured height, or a page layer at the page's size, then resets it, so it draws
+    /// again on the next page.
+    /// </summary>
     private static void DrawRepeating(Slot? slot, ICanvas canvas, PageContext page, double x, double y, Size size)
     {
         if (slot is null)

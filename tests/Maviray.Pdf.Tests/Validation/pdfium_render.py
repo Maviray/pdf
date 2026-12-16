@@ -18,13 +18,15 @@ Chrome's viewer copies (P2.23 plan, Task 6).
 labels prints each page's label as PDFium reads it from the file's page labels, one per line, in UTF-8: what Chrome's
 viewer shows in its page box (P3.9 plan, ruling 9). A page without a label prints an empty line.
 
-objects prints each image and path object of the page, counted from 1, in content order, those inside a form XObject
-too, one to a line: image or path, then its left, bottom, right and top in points from the page's bottom left, as
-pypdfium2's get_objects() and get_bounds() give them (P3.16 plan, ruling 4).
+objects prints each image, path and text object of the page, counted from 1, in content order, those inside a form
+XObject too, one to a line: image, path or text, then its left, bottom, right and top in points from the page's bottom
+left, as pypdfium2's get_objects() and get_bounds() give them (P3.16 plan, ruling 4). A path's line goes on with its fill
+colour, as #RRGGBB, and its alpha, 0 to 255, as FPDFPageObj_GetFillColor gives them (P3.23 plan, ruling 3).
 
 Any failure is printed to stderr, and the script exits with 1.
 """
 
+import ctypes
 import sys
 
 import pypdfium2 as pdfium
@@ -71,11 +73,21 @@ def objects(path, page):
         number = int(page)
         if not 1 <= number <= len(document):
             raise ValueError(f'{path} has {len(document)} pages, so there is no page {number}')
-        kinds = {pdfium.raw.FPDF_PAGEOBJ_IMAGE: 'image', pdfium.raw.FPDF_PAGEOBJ_PATH: 'path'}
+        kinds = {
+            pdfium.raw.FPDF_PAGEOBJ_IMAGE: 'image',
+            pdfium.raw.FPDF_PAGEOBJ_PATH: 'path',
+            pdfium.raw.FPDF_PAGEOBJ_TEXT: 'text',
+        }
         for item in document[number - 1].get_objects():
             if item.type in kinds:
                 left, bottom, right, top = item.get_bounds()
-                print(f'{kinds[item.type]} {left!r} {bottom!r} {right!r} {top!r}')
+                line = f'{kinds[item.type]} {left!r} {bottom!r} {right!r} {top!r}'
+                if item.type == pdfium.raw.FPDF_PAGEOBJ_PATH:
+                    red, green, blue, alpha = (ctypes.c_uint() for _ in range(4))
+                    if not pdfium.raw.FPDFPageObj_GetFillColor(item.raw, red, green, blue, alpha):
+                        raise ValueError(f"PDFium couldn't read a path's fill colour on page {number} of {path}")
+                    line += f' #{red.value:02X}{green.value:02X}{blue.value:02X} {alpha.value}'
+                print(line)
     finally:
         document.close()
 

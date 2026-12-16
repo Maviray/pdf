@@ -20,4 +20,11 @@ internal sealed record PdfLinkAnnotation(int Page, double Left, double Bottom, d
         var middle = pageHeight - ((word.YMin + word.YMax) / 2);
         return word.XMin >= Left - 0.5 && word.XMax <= Right + 0.5 && middle > Bottom && middle < Top;
     }
+
+    /// <summary>
+    /// The <c>/QuadPoints</c> of a turned area, x and y of each of its four corners, or null when there are none (P3.18
+    /// plan, ruling 14).
+    /// </summary>
+    public IReadOnlyList<double>? QuadPoints =>
+        Dictionary.TryGetProperty("/QuadPoints", out var points) ? [.. points.EnumerateArray().Select(point => point.GetDouble())] : null;
 }

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using Maviray.Pdf.Drawing;
 using Maviray.Pdf.Elements;
 using Maviray.Pdf.Fluent.Nodes;
@@ -69,6 +70,35 @@ public static class ContainerExtensions
         var node = new RowNode();
         ContainerSlot.Of(container).Set(node);
         compose(new RowBuilder(node));
+    }
+
+    /// <summary>
+    /// Items left to right, as words are placed in a line (spec FL-02), such as tags or badges. An item that doesn't fit
+    /// the rest of a line starts the next one, and a line holds at least one item.
+    /// <list type="bullet">
+    /// <item>The spacings between two items in a line and between two lines are 0 unless set. An item with no width, such
+    /// as an empty one or one a <c>ShowWhen</c> hides, takes no spacing, and neither does a line with no height.</item>
+    /// <item>An item is measured as an element in a line of text is: at its own width, or at the wrap's width where that
+    /// is less, and with an unbounded height. It is set whole, so one that doesn't fit in full, such as one wider than the
+    /// wrap or one holding a page break, throws <see cref="LayoutException"/>, naming its path.</item>
+    /// <item>A line stands at the left of the wrap's width, in its middle, at its right, or spread with
+    /// <see cref="WrapBuilder.Justify"/>, which leaves the wrap's last line at the left. Each item stands at the top,
+    /// middle or bottom of its line, which is as tall as its tallest item.</item>
+    /// <item>A line that doesn't fit the rest of the page moves to the next page whole, with no spacing above it there. A
+    /// line too tall for an empty page throws <see cref="LayoutException"/>.</item>
+    /// <item>The wrap is as wide as its space. In a space of unbounded width, such as a <c>Row</c>'s <c>Auto</c> item,
+    /// its items stand on one line, and it is as wide as that line.</item>
+    /// </list>
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="compose">Adds the items and sets the spacings and alignments.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="compose"/> is null.</exception>
+    public static void Wrap(this IContainer container, Action<WrapBuilder> compose)
+    {
+        ArgumentNullException.ThrowIfNull(compose);
+        var node = new WrapNode();
+        ContainerSlot.Of(container).Set(node);
+        compose(new WrapBuilder(node));
     }
 
     /// <summary>
@@ -372,6 +402,98 @@ public static class ContainerExtensions
     /// <param name="stretch">Whether it sits at the foot of the height it is drawn at, such as a row's, or under the content.</param>
     public static IContainer BorderBottom(this IContainer container, double width, Unit unit, Color color, bool stretch = true) =>
         Wrap(container, new BorderNode(0, 0, 0, Units.ToPoints(width, unit, nameof(width)), color, stretch)).Slot;
+
+    /// <summary>
+    /// Rounds the corners of the borders and backgrounds directly inside by <paramref name="radius"/> points, and of a
+    /// shadow directly around (spec DC-01). The content inside them is clipped to the rounded box, and without a border or
+    /// background, to its own box, rounded. A radius larger than the box is made smaller in proportion. A radius of 0
+    /// changes nothing. A <c>Shadow</c> goes outside it, as in <c>Shadow(...).CornerRadius(8).Background(...)</c>: inside,
+    /// the clip hides the shadow.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="radius">The radius in points: zero or more, and at most 3.4028235E+38.</param>
+    /// <returns>The container of the content.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="radius"/> is negative, not finite, or larger than
+    /// 3.4028235E+38.</exception>
+    public static IContainer CornerRadius(this IContainer container, double radius) => CornerRadius(container, radius, Unit.Point);
+
+    /// <summary>
+    /// Rounds the corners of the borders and backgrounds directly inside by <paramref name="radius"/>, and of a shadow
+    /// directly around (spec DC-01). The content inside them is clipped to the rounded box, and without a border or
+    /// background, to its own box, rounded. A radius larger than the box is made smaller in proportion. A radius of 0
+    /// changes nothing. A <c>Shadow</c> goes outside it, as in <c>Shadow(...).CornerRadius(8).Background(...)</c>: inside,
+    /// the clip hides the shadow.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="radius">The radius: zero or more, and in points at most 3.4028235E+38.</param>
+    /// <param name="unit">Its unit.</param>
+    /// <returns>The container of the content.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="radius"/> is negative, not finite, or larger in points
+    /// than 3.4028235E+38, or <paramref name="unit"/> isn't defined.</exception>
+    public static IContainer CornerRadius(this IContainer container, double radius, Unit unit) =>
+        Wrap(container, new CornerRadiusNode(Units.LengthToPoints(radius, unit, nameof(radius)))).Slot;
+
+    /// <summary>
+    /// Casts a shadow of <paramref name="color"/> under the content: its box, rounded as a <c>CornerRadius</c> directly
+    /// inside rounds it, moved right by <paramref name="offsetX"/> and down by <paramref name="offsetY"/>, and grown by
+    /// <paramref name="spread"/> on every side (spec DC-02). <paramref name="blur"/> is CSS's: the edge is blurred with a
+    /// standard deviation of half of it, and 0 gives a sharp edge. The shadow takes no space, and may reach past the box.
+    /// When a <c>Border</c> or <c>Background</c> directly inside, or inside that <c>CornerRadius</c>, doesn't stretch, the
+    /// shadow is only as tall as it. Call it outside <c>CornerRadius</c>, as in
+    /// <c>Shadow(...).CornerRadius(8).Background(...)</c>: inside, the rounded clip hides it.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="color">The shadow's colour.</param>
+    /// <param name="blur">The blur in points: zero or more, and at most 14,400, the largest page side PDF/A allows.</param>
+    /// <param name="offsetX">How far right the shadow is moved, in points. A negative offset moves it left.</param>
+    /// <param name="offsetY">How far down the shadow is moved, in points. A negative offset moves it up.</param>
+    /// <param name="spread">How far the shadow grows on every side, in points: at most 14,400 either way. A negative
+    /// spread shrinks it.</param>
+    /// <param name="opacity">The shadow's opacity, from 0 to 1.</param>
+    /// <returns>The container of the content.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="blur"/> is negative, not finite, or larger than
+    /// 14,400; the spread isn't finite, or is larger than 14,400 either way; an offset isn't finite, or is larger than
+    /// 3.4028235E+38 either way; or <paramref name="opacity"/> isn't from 0 to 1.</exception>
+    [OverloadResolutionPriority(1)]
+    public static IContainer Shadow(this IContainer container, Color color, double blur, double offsetX = 0, double offsetY = 0, double spread = 0, double opacity = 1) =>
+        Shadow(container, color, blur, Unit.Point, offsetX, offsetY, spread, opacity);
+
+    /// <summary>
+    /// Casts a shadow of <paramref name="color"/> under the content: its box, rounded as a <c>CornerRadius</c> directly
+    /// inside rounds it, moved right by <paramref name="offsetX"/> and down by <paramref name="offsetY"/>, and grown by
+    /// <paramref name="spread"/> on every side (spec DC-02). <paramref name="blur"/> is CSS's: the edge is blurred with a
+    /// standard deviation of half of it, and 0 gives a sharp edge. The shadow takes no space, and may reach past the box.
+    /// When a <c>Border</c> or <c>Background</c> directly inside, or inside that <c>CornerRadius</c>, doesn't stretch, the
+    /// shadow is only as tall as it. Call it outside <c>CornerRadius</c>, as in
+    /// <c>Shadow(...).CornerRadius(8).Background(...)</c>: inside, the rounded clip hides it.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="color">The shadow's colour.</param>
+    /// <param name="blur">The blur: zero or more, and in points at most 14,400, the largest page side PDF/A allows.</param>
+    /// <param name="unit">The unit of the blur, the offsets and the spread.</param>
+    /// <param name="offsetX">How far right the shadow is moved. A negative offset moves it left.</param>
+    /// <param name="offsetY">How far down the shadow is moved. A negative offset moves it up.</param>
+    /// <param name="spread">How far the shadow grows on every side: in points, at most 14,400 either way. A negative
+    /// spread shrinks it.</param>
+    /// <param name="opacity">The shadow's opacity, from 0 to 1.</param>
+    /// <returns>The container of the content.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="blur"/> is negative, not finite, or larger in points
+    /// than 14,400; the spread isn't finite, or is larger in points than 14,400 either way; an offset isn't finite, or is
+    /// larger in points than 3.4028235E+38 either way; <paramref name="opacity"/> isn't from 0 to 1; or
+    /// <paramref name="unit"/> isn't defined.</exception>
+    public static IContainer Shadow(this IContainer container, Color color, double blur, Unit unit, double offsetX = 0, double offsetY = 0, double spread = 0, double opacity = 1)
+    {
+        var points = Units.ShadowLengthToPoints(blur, unit, nameof(blur), signed: false);
+        var right = Units.OffsetToPoints(offsetX, unit, nameof(offsetX));
+        var down = Units.OffsetToPoints(offsetY, unit, nameof(offsetY));
+        var grown = Units.ShadowLengthToPoints(spread, unit, nameof(spread), signed: true);
+        if (!(opacity >= 0 && opacity <= 1))
+        {
+            throw new ArgumentOutOfRangeException(nameof(opacity), opacity, "An opacity runs from 0 to 1.");
+        }
+
+        return Wrap(container, new ShadowNode(color, points, right, down, grown, opacity)).Slot;
+    }
 
     /// <summary>
     /// An image, read now: each save draws it as it was read here. A JPEG's compressed data goes into the PDF as it is,
@@ -699,8 +821,10 @@ public static class ContainerExtensions
     /// Adds <paramref name="amount"/> to <paramref name="key"/>'s tally on the page where the content is drawn in full: on
     /// the page of its last part, if it splits (spec CO-06). A page component or a page condition reads a page's tally, and
     /// the tally of the pages before it, from <see cref="PageInfo"/>, as a running subtotal does. Keys compare ordinally,
-    /// and amounts add up exactly. A condition around the tally, or right inside it, hides its amount with its content; a
-    /// condition deeper inside, under another container, hides only the content. A tally adds no name to element paths.
+    /// and amounts add up exactly. A condition around the tally, or inside it through containers that hold one child, such
+    /// as a padding, a border or a link, hides its amount with its content. A condition inside a container of several
+    /// children, such as a Column, or inside a page component, which builds its content for each page, hides only the
+    /// content. A tally adds no name to element paths.
     /// </summary>
     /// <param name="container">The container to fill.</param>
     /// <param name="key">The tally's key: not empty or blank.</param>
@@ -713,6 +837,189 @@ public static class ContainerExtensions
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
         return Wrap(container, new TallyNode(key, amount)).Slot;
     }
+
+    /// <summary>
+    /// Turns the content clockwise by <paramref name="degrees"/> about the centre of the space it is drawn in (spec TR-02).
+    /// Its layout is the content's, so it may draw over its neighbours. Links, sections and headings inside follow it.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="degrees">The angle, clockwise. A negative angle turns counter-clockwise.</param>
+    /// <returns>The container of the content.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="degrees"/> isn't finite.</exception>
+    public static IContainer Rotate(this IContainer container, double degrees)
+    {
+        if (!double.IsFinite(degrees))
+        {
+            throw new ArgumentOutOfRangeException(nameof(degrees), degrees, "The angle must be finite.");
+        }
+
+        return Wrap(container, new DrawnTransformNode(child => DrawnTransform.Rotate(degrees, child))).Slot;
+    }
+
+    /// <summary>
+    /// Moves the content right by <paramref name="x"/> and down by <paramref name="y"/> points when it is drawn (spec
+    /// TR-02). Its layout is the content's.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="x">The move to the right in points. A negative one moves left.</param>
+    /// <param name="y">The move down in points. A negative one moves up.</param>
+    /// <returns>The container of the content.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="x"/> or <paramref name="y"/> isn't finite, or is
+    /// larger than 3.4028235E+38, the largest number a PDF holds.</exception>
+    public static IContainer Translate(this IContainer container, double x, double y) => Translate(container, x, y, Unit.Point);
+
+    /// <summary>
+    /// Moves the content right by <paramref name="x"/> and down by <paramref name="y"/> when it is drawn (spec TR-02). Its
+    /// layout is the content's.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="x">The move to the right. A negative one moves left.</param>
+    /// <param name="y">The move down. A negative one moves up.</param>
+    /// <param name="unit">Their unit.</param>
+    /// <returns>The container of the content.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="x"/> or <paramref name="y"/> isn't finite, or is
+    /// larger in points than 3.4028235E+38, the largest number a PDF holds, or <paramref name="unit"/> isn't
+    /// defined.</exception>
+    public static IContainer Translate(this IContainer container, double x, double y, Unit unit)
+    {
+        var right = Units.OffsetToPoints(x, unit, nameof(x));
+        var down = Units.OffsetToPoints(y, unit, nameof(y));
+        return Wrap(container, new DrawnTransformNode(child => DrawnTransform.Translate(right, down, child))).Slot;
+    }
+
+    /// <summary>
+    /// Turns the content a quarter counter-clockwise, so its text reads upward (spec TR-03). It is laid out turned: the
+    /// content gets the height as its width, and the width as its height. So in a Column item, which is as wide as the
+    /// column, a background or border inside the turn stretches to the column's width. It doesn't split, so content that
+    /// doesn't fit in full moves to the next page.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <returns>The container of the content.</returns>
+    public static IContainer TurnLeft(this IContainer container) => Wrap(container, new QuarterTurnNode(left: true)).Slot;
+
+    /// <summary>
+    /// Turns the content a quarter clockwise, so its text reads downward (spec TR-03). It is laid out turned: the content
+    /// gets the height as its width, and the width as its height. So in a Column item, which is as wide as the column, a
+    /// background or border inside the turn stretches to the column's width. It doesn't split, so content that doesn't fit
+    /// in full moves to the next page.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <returns>The container of the content.</returns>
+    public static IContainer TurnRight(this IContainer container) => Wrap(container, new QuarterTurnNode(left: false)).Slot;
+
+    /// <summary>
+    /// Draws the content <paramref name="factor"/> times as large (spec TR-04). The content is laid out in the space
+    /// divided by the factor, and still splits across pages.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="factor">The factor, across and down: from 0.0001 to 10,000. Below 1 it shrinks the content.</param>
+    /// <returns>The container of the content.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="factor"/> isn't from 0.0001 to 10,000.</exception>
+    public static IContainer Scale(this IContainer container, double factor)
+    {
+        CheckFactor(factor, nameof(factor));
+        return Wrap(container, new ScaleNode(factor, factor)).Slot;
+    }
+
+    /// <summary>
+    /// Draws the content <paramref name="x"/> times as wide and <paramref name="y"/> times as tall (spec TR-04). The
+    /// content is laid out in the space divided by the factors, and still splits across pages.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="x">The factor across: from 0.0001 to 10,000.</param>
+    /// <param name="y">The factor down: from 0.0001 to 10,000.</param>
+    /// <returns>The container of the content.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="x"/> or <paramref name="y"/> isn't from 0.0001 to
+    /// 10,000.</exception>
+    public static IContainer Scale(this IContainer container, double x, double y)
+    {
+        CheckFactor(x, nameof(x));
+        CheckFactor(y, nameof(y));
+        return Wrap(container, new ScaleNode(x, y)).Slot;
+    }
+
+    /// <summary>
+    /// Draws the content at the largest scale, at most 1, at which it fits in full in the space it is given (spec TR-05).
+    /// Near a page's foot it is drawn small, so give it a box of a known size. Content that fits at no scale moves to the
+    /// next page.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <returns>The container of the content.</returns>
+    public static IContainer ShrinkToFit(this IContainer container) => Wrap(container, new ShrinkToFitNode()).Slot;
+
+    /// <summary>
+    /// Gives the content a box <paramref name="ratio"/> times as wide as it is tall (spec TR-06): the width of the space,
+    /// or in an unbounded width, such as a Row's auto item, the height. A box taller than the space moves to the next
+    /// page.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="ratio">The width over the height: from 0.0001 to 10,000.</param>
+    /// <returns>The container of the content.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="ratio"/> isn't from 0.0001 to 10,000.</exception>
+    public static IContainer AspectRatio(this IContainer container, double ratio)
+    {
+        if (!InBounds(ratio))
+        {
+            throw new ArgumentOutOfRangeException(nameof(ratio), ratio, "The ratio must be from 0.0001 to 10,000.");
+        }
+
+        return Wrap(container, new AspectRatioNode(ratio)).Slot;
+    }
+
+    /// <summary>
+    /// Lays the content out in <paramref name="count"/> columns side by side, <paramref name="gap"/> points apart, as a
+    /// newspaper does (spec FL-01). The columns share the width the gaps leave. The content fills the first
+    /// column from the top, then the second, and so on, and what doesn't fit the last column goes on in the first column
+    /// of the next page. Each column is a page to the content: a <c>PageBreak</c> ends a column, and a
+    /// <c>KeepTogether</c> that doesn't fit moves to the next one, where it splits if it is taller than a column. The
+    /// columns are as tall as the tallest of them, and aren't balanced, so a short text stays in the first.
+    /// <para>
+    /// Columns need a bounded width, which a <c>Row</c>'s <c>Auto</c> item, an element in a line of text and an item of
+    /// a <c>Wrap</c> don't give. On a page with <c>AutoHeight</c>, content that fits in the maximum stays in the first
+    /// column, so columns belong on pages of a fixed height. To measure a page's columns, the content is laid out again
+    /// from its start, so the time they take grows with the pages they fill.
+    /// </para>
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="count">The number of columns, one or more.</param>
+    /// <param name="gap">The space between two columns in points.</param>
+    /// <returns>The container of the content.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="count"/> is below 1, or <paramref name="gap"/> is
+    /// negative or not finite.</exception>
+    public static IContainer Columns(this IContainer container, int count, double gap = 0) => Columns(container, count, gap, Unit.Point);
+
+    /// <summary>
+    /// Lays the content out in <paramref name="count"/> columns side by side, <paramref name="gap"/> apart, as a
+    /// newspaper does (spec FL-01). See <see cref="Columns(IContainer, int, double)"/>.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="count">The number of columns, one or more.</param>
+    /// <param name="gap">The space between two columns.</param>
+    /// <param name="unit">Its unit.</param>
+    /// <returns>The container of the content.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="count"/> is below 1, or <paramref name="gap"/> is
+    /// negative or not finite.</exception>
+    public static IContainer Columns(this IContainer container, int count, double gap, Unit unit)
+    {
+        if (count < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(count), count, "There must be one column or more.");
+        }
+
+        return Wrap(container, new ColumnsNode(count, Units.ToPoints(gap, unit, nameof(gap)))).Slot;
+    }
+
+    /// <summary>Mirrors the content left to right in the space it is drawn in (spec TR-04). Its layout is the content's.</summary>
+    /// <param name="container">The container to fill.</param>
+    /// <returns>The container of the content.</returns>
+    public static IContainer FlipHorizontal(this IContainer container) =>
+        Wrap(container, new DrawnTransformNode(DrawnTransform.FlipHorizontal)).Slot;
+
+    /// <summary>Mirrors the content top to bottom in the space it is drawn in (spec TR-04). Its layout is the content's.</summary>
+    /// <param name="container">The container to fill.</param>
+    /// <returns>The container of the content.</returns>
+    public static IContainer FlipVertical(this IContainer container) =>
+        Wrap(container, new DrawnTransformNode(DrawnTransform.FlipVertical)).Slot;
 
     /// <summary>
     /// Composes a reusable block here, at the call, as if its content had been written in its place (spec CO-02).
@@ -762,6 +1069,18 @@ public static class ContainerExtensions
             throw new ArgumentOutOfRangeException(nameof(fit), fit, "The fit is Width, Contain or Stretch.");
         }
     }
+
+    private static void CheckFactor(double factor, string paramName)
+    {
+        if (!InBounds(factor))
+        {
+            throw new ArgumentOutOfRangeException(paramName, factor, "A scale factor must be from 0.0001 to 10,000.");
+        }
+    }
+
+    // A factor or ratio from 0.0001, the least the content's four decimals write, to 10,000: past these, matrices and
+    // sizes have no use and no short form (P3.18 review, minors 2 to 4). NaN is in neither.
+    private static bool InBounds(double value) => value is >= 0.0001 and <= 10_000;
 
     private static ContainerSlot Pad(IContainer container, double left, double top, double right, double bottom) =>
         Wrap(container, new PaddingNode(left, top, right, bottom)).Slot;

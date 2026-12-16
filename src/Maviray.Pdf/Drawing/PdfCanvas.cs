@@ -8,14 +8,18 @@ namespace Maviray.Pdf.Drawing;
 /// <summary>
 /// The canvas of the render pass (spec L-10). It maps the canvas, with its origin at the page's top left and y growing
 /// downward, onto the page's <see cref="ContentStreamBuilder"/>, where y becomes the page height minus y. The offsets
-/// are kept here and every position is written absolute, so the content stream needs no saved graphics state.
+/// are kept here and every position is written absolute, so the content stream needs no saved graphics state for them. A
+/// transform is the one exception: a <c>q</c> and one <c>cm</c>, and a <c>Q</c> when it is popped (P3.18 plan,
+/// ruling 4).
 /// </summary>
 internal sealed class PdfCanvas : ICanvas
 {
     private readonly PdfDocumentWriter _writer;
     private readonly Dictionary<TrueTypeFont, EmbeddedFont> _fonts = [];
     private readonly Stack<(double X, double Y)> _offsets = new();
+    private TransformStack? _transforms;
     private PdfPageWriter? _page;
+    private int _clips;
     private double _x;
     private double _y;
 
@@ -37,13 +41,23 @@ internal sealed class PdfCanvas : ICanvas
     }
 
     /// <summary>Ends the page, which the writer then writes out (P0 D-06).</summary>
-    /// <exception cref="InvalidOperationException">No page is open, or an offset is still pushed.</exception>
+    /// <exception cref="InvalidOperationException">No page is open, or an offset or a transform is still pushed.</exception>
     public void EndPage()
     {
         var page = Page();
         if (_offsets.Count > 0)
         {
             throw new InvalidOperationException($"{_offsets.Count} offsets are still pushed at the end of the page.");
+        }
+
+        if (_transforms is { Count: > 0 })
+        {
+            throw new InvalidOperationException($"{_transforms.Count} transforms are still pushed at the end of the page.");
+        }
+
+        if (_clips > 0)
+        {
+            throw new InvalidOperationException($"{_clips} clips are still pushed at the end of the page.");
         }
 
         _writer.EndPage(page);
@@ -67,6 +81,34 @@ internal sealed class PdfCanvas : ICanvas
         }
 
         (_x, _y) = _offsets.Pop();
+    }
+
+    /// <remarks>
+    /// A transform that isn't an identity is a <c>q</c> and one <c>cm</c>. For the pushed matrix (A, B, C, D, E, F), about
+    /// the offset, on a page H tall, the <c>cm</c> is A −B −C D (C·H + E) (H − D·H − F): the canvas's flip of y, the
+    /// matrix, and the flip back. What follows is written absolute, as ever, and the <c>cm</c> moves it.
+    /// </remarks>
+    public void PushTransform(Transform transform)
+    {
+        var page = Page();
+        var matrix = (_transforms ??= new()).Push(transform, _x, _y);
+        if (!matrix.IsIdentity)
+        {
+            var height = page.Height;
+            page.Content.SaveState().Transform(
+                matrix.A, -matrix.B, -matrix.C, matrix.D, matrix.C * height + matrix.E, height - matrix.D * height - matrix.F);
+        }
+    }
+
+    /// <remarks>Writes <c>Q</c> only for a transform that wrote a <c>q</c>.</remarks>
+    /// <exception cref="InvalidOperationException">No transform is pushed.</exception>
+    public void PopTransform()
+    {
+        var page = Page();
+        if (!(_transforms ??= new()).Pop().IsIdentity)
+        {
+            page.Content.RestoreState();
+        }
     }
 
     /// <remarks>
@@ -98,6 +140,108 @@ internal sealed class PdfCanvas : ICanvas
     {
         var page = Page();
         page.Content.SetFillColor(color).Rectangle(_x + x, page.Height - (_y + y) - height, width, height).Fill();
+    }
+
+    /// <remarks>The colour, then each point written absolute, as <see cref="FillRectangle"/> writes its corner, then
+    /// <c>f</c> (P3.19 plan, ruling 4). A path of no commands writes nothing.</remarks>
+    public void FillPath(VectorPath path, RgbColor color)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        var page = Page();
+        if (path.Commands.Count == 0)
+        {
+            return;
+        }
+
+        page.Content.SetFillColor(color);
+        WriteAbsolute(page, path);
+        page.Content.Fill();
+    }
+
+    /// <remarks>A <c>q</c>, the path written absolute, and <c>W n</c>. A path of no commands clips to a box of no size,
+    /// so nothing inside it shows.</remarks>
+    public void PushClip(VectorPath path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        var page = Page();
+        page.Content.SaveState();
+        if (path.Commands.Count == 0)
+        {
+            page.Content.Rectangle(_x, page.Height - _y, 0, 0);
+        }
+        else
+        {
+            WriteAbsolute(page, path);
+        }
+
+        page.Content.ClipAndEndPath();
+        _clips++;
+    }
+
+    /// <remarks>Writes <c>Q</c>.</remarks>
+    /// <exception cref="InvalidOperationException">No clip is pushed.</exception>
+    public void PopClip()
+    {
+        var page = Page();
+        if (_clips == 0)
+        {
+            throw new InvalidOperationException("No clip is pushed.");
+        }
+
+        _clips--;
+        page.Content.RestoreState();
+    }
+
+    /// <remarks>
+    /// In a <c>q</c> and <c>Q</c>, at the opacity (P3.19 plan, ruling 12). A blur of 0 fills the shape's path, written
+    /// absolute. A blur above 0 maps the unit square onto the mask's box, the shape's less its margin on the left and top,
+    /// and draws the image of the colour through the mask.
+    /// </remarks>
+    public void DrawShadow(ShadowShape shape, RgbColor color, double opacity)
+    {
+        var page = Page();
+        var content = page.Content;
+        content.SaveState().SetOpacity(opacity, 1);
+        if (shape.Blur == 0)
+        {
+            content.SetFillColor(color);
+            WriteAbsolute(page, RoundedBox.Path(shape.X, shape.Y, shape.Width, shape.Height, CornerRadii.Uniform(shape.Radius)));
+            content.Fill();
+        }
+        else
+        {
+            var mask = new ShadowMask(shape.Width, shape.Height, shape.Radius, shape.Blur);
+            var width = mask.PixelWidth / mask.Density;
+            var height = mask.PixelHeight / mask.Density;
+            var left = _x + shape.X - mask.Margin;
+            var top = _y + shape.Y - mask.Margin;
+            content.Transform(width, 0, 0, height, left, page.Height - top - height).DrawShadow(mask, color);
+        }
+
+        content.RestoreState();
+    }
+
+    // A path in points from the offset, y downward, written in PDF space, where y is the page height minus the canvas's.
+    private void WriteAbsolute(PdfPageWriter page, VectorPath path)
+    {
+        var content = page.Content;
+        var height = page.Height;
+        foreach (var command in path.Commands)
+        {
+            _ = command.Kind switch
+            {
+                PathCommandKind.MoveTo => content.MoveTo(_x + command.X1, height - (_y + command.Y1)),
+                PathCommandKind.LineTo => content.LineTo(_x + command.X1, height - (_y + command.Y1)),
+                PathCommandKind.CurveTo => content.CurveTo(
+                    _x + command.X1,
+                    height - (_y + command.Y1),
+                    _x + command.X2,
+                    height - (_y + command.Y2),
+                    _x + command.X3,
+                    height - (_y + command.Y3)),
+                _ => content.ClosePath(),
+            };
+        }
     }
 
     /// <remarks>
@@ -240,12 +384,13 @@ internal sealed class PdfCanvas : ICanvas
         content.Stroke().RestoreState();
     }
 
-    /// <remarks>The destination's top is in PDF space, where y is the page height minus the canvas's y (LK-04).</remarks>
-    public void AddDestination(string name, double y)
+    /// <remarks>The destination's top is in PDF space, where y is the page height minus the canvas's y (LK-04), at the
+    /// highest point of the section's box as drawn (TR-01).</remarks>
+    public void AddDestination(string name, double x, double y, double width, double height)
     {
         ArgumentNullException.ThrowIfNull(name);
         var page = Page();
-        page.AddDestination(name, page.Height - (_y + y));
+        page.AddDestination(name, Top(page, x, y, width, height, Transform.Identity));
     }
 
     /// <remarks>The writer keeps the open page's index with the format and start, for the catalog's page labels.</remarks>
@@ -255,17 +400,23 @@ internal sealed class PdfCanvas : ICanvas
         _writer.LabelPages(format, start);
     }
 
-    /// <remarks>The heading's top is in PDF space, where y is the page height minus the canvas's y (BK-02).</remarks>
-    public void AddHeading(string title, int level, string? section, double y)
+    /// <remarks>The heading's top is in PDF space, where y is the page height minus the canvas's y (BK-02), at the highest
+    /// point of its box as drawn (TR-01).</remarks>
+    public void AddHeading(string title, int level, string? section, double x, double y, double width, double height, Transform transform)
     {
         ArgumentNullException.ThrowIfNull(title);
         var page = Page();
-        page.AddHeading(title, level, section, page.Height - (_y + y));
+        page.AddHeading(title, level, section, Top(page, x, y, width, height, transform));
     }
 
-    /// <remarks>The area becomes a rectangle in PDF space, its bottom at the page height minus the canvas's y plus its
-    /// height (LK-04).</remarks>
-    public void AddLink(double x, double y, double width, double height, LinkTarget target)
+    /// <remarks>
+    /// Untransformed, the area becomes a rectangle in PDF space, its bottom at the page height minus the canvas's y plus its
+    /// height (LK-04). Otherwise its corners go through its transform, the offset and the pushed transforms, and its
+    /// <c>/Rect</c> is their bounding box. When they make no upright rectangle they are its <c>/QuadPoints</c> too, as
+    /// ISO 32000 orders them, counter-clockwise: the rectangle's bottom left, bottom right, top right and top left, or, as
+    /// a mirror turns that order around, its bottom left, top left, top right and bottom right (P3.18 plan, ruling 4).
+    /// </remarks>
+    public void AddLink(double x, double y, double width, double height, LinkTarget target, Transform transform)
     {
         ArgumentNullException.ThrowIfNull(target);
         var page = Page();
@@ -274,10 +425,35 @@ internal sealed class PdfCanvas : ICanvas
             return;
         }
 
-        var left = _x + x;
-        var top = page.Height - (_y + y);
-        page.AddLink(left, top - height, left + width, top, target);
+        if (TransformStack.Untransformed(_transforms, transform))
+        {
+            var left = _x + x;
+            var top = page.Height - (_y + y);
+            page.AddLink(left, top - height, left + width, top, target);
+            return;
+        }
+
+        var map = TransformStack.Through(_transforms, transform, _x, _y);
+        var (bottomLeft, bottomRight) = (map.Apply(x, y + height), map.Apply(x + width, y + height));
+        var (topRight, topLeft) = (map.Apply(x + width, y), map.Apply(x, y));
+        (double X, double Y)[] corners = map.A * map.D - map.B * map.C < 0
+            ? [bottomLeft, topLeft, topRight, bottomRight]
+            : [bottomLeft, bottomRight, topRight, topLeft];
+        var pdf = corners.Select(corner => (corner.X, Y: page.Height - corner.Y)).ToArray();
+        page.AddLink(
+            pdf.Min(point => point.X),
+            pdf.Min(point => point.Y),
+            pdf.Max(point => point.X),
+            pdf.Max(point => point.Y),
+            target,
+            map.IsUpright ? null : [.. pdf.SelectMany(point => new[] { point.X, point.Y })]);
     }
+
+    // The top of a box in PDF space: as today's untransformed, or the highest of its four corners as drawn (TR-01).
+    private double Top(PdfPageWriter page, double x, double y, double width, double height, Transform transform) =>
+        TransformStack.Untransformed(_transforms, transform)
+            ? page.Height - (_y + y)
+            : page.Height - TransformStack.Through(_transforms, transform, _x, _y).TopOfBox(x, y, width, height);
 
     /// <remarks>
     /// The drawing goes in a <c>q</c> and <c>Q</c> of its own (P2.21 plan, ruling 6). One <c>cm</c> maps its unit and its

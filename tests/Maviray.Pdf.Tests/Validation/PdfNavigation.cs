@@ -108,6 +108,28 @@ internal static class PdfNavigation
         return items;
     }
 
+    /// <summary>
+    /// The outline's links (spec BK-02): the outline dictionary first, then every item depth first, as
+    /// <see cref="Outline"/> walks them. None without <c>/Outlines</c>.
+    /// </summary>
+    public static IReadOnlyList<PdfOutlineLinks> OutlineLinks(string path)
+    {
+        using var json = Read(path);
+        var objects = json.RootElement.GetProperty("qpdf")[1];
+        var links = new List<PdfOutlineLinks>();
+        if (CatalogOf(objects).TryGetProperty("/Outlines", out var outlines))
+        {
+            var root = outlines.GetString()!;
+            links.Add(LinksOf(objects, root, root));
+            if (Resolve(objects, outlines).TryGetProperty("/First", out var first))
+            {
+                AddLinks(objects, root, first, links);
+            }
+        }
+
+        return links;
+    }
+
     /// <summary>The outline's <c>/Count</c>, or null without <c>/Outlines</c>.</summary>
     public static int? OutlineCount(string path)
     {
@@ -158,6 +180,43 @@ internal static class PdfNavigation
                 return;
             }
         }
+    }
+
+    // An item's links and its siblings' after it, each followed by its children's.
+    private static void AddLinks(JsonElement objects, string root, JsonElement reference, List<PdfOutlineLinks> links)
+    {
+        var next = reference;
+        while (true)
+        {
+            links.Add(LinksOf(objects, root, next.GetString()!));
+            var item = Resolve(objects, next);
+            if (item.TryGetProperty("/First", out var child))
+            {
+                AddLinks(objects, root, child, links);
+            }
+
+            if (!item.TryGetProperty("/Next", out next))
+            {
+                return;
+            }
+        }
+    }
+
+    // One entry's links, each reference named by the title of the item it points at, or Outlines for the root.
+    private static PdfOutlineLinks LinksOf(JsonElement objects, string root, string reference)
+    {
+        var entry = Object(objects, reference);
+        string? Named(string key) => entry.TryGetProperty(key, out var value)
+            ? value.GetString() == root ? "Outlines" : Text(Object(objects, value.GetString()!).GetProperty("/Title"))
+            : null;
+        return new PdfOutlineLinks(
+            reference == root ? "Outlines" : Text(entry.GetProperty("/Title")),
+            Named("/Parent"),
+            Named("/Prev"),
+            Named("/Next"),
+            Named("/First"),
+            Named("/Last"),
+            entry.TryGetProperty("/Count", out var count) ? count.GetInt32() : null);
     }
 
     private static JsonElement CatalogOf(JsonElement objects) =>

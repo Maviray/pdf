@@ -66,10 +66,24 @@ internal sealed class ContentStreamBuilder : IDisposable
     /// <summary>The images this content stream drew, each once, for the page's <c>/Resources</c>.</summary>
     public IReadOnlyCollection<(PdfName Name, PdfReference Reference)> ImagesUsed => _imagesUsed;
 
+    /// <summary>
+    /// The deepest the graphics states may nest, or null for no limit: PDF/A's 28 on a PDF/A page (P3.19 review, minor 3).
+    /// </summary>
+    public int? NestingLimit { get; init; }
+
     /// <summary>Writes <c>q</c>: saves the graphics state, including the tracked values.</summary>
+    /// <exception cref="InvalidOperationException">A path or a text object is open, or the states would nest deeper than
+    /// <see cref="NestingLimit"/>.</exception>
     public ContentStreamBuilder SaveState()
     {
         ThrowIfPathOpenOrInText("SaveState (q)");
+        if (_saved.Count >= NestingLimit)
+        {
+            throw new InvalidOperationException(
+                $"PDF/A allows graphics states (q) nested at most {NestingLimit} deep, and this page nests them deeper. "
+                + "Nest fewer transforms, rounded corners or clips.");
+        }
+
         _saved.Push(_state);
         return Operator("q"u8);
     }
@@ -113,6 +127,33 @@ internal sealed class ContentStreamBuilder : IDisposable
 
         var used = _images.Use(image);
         NeedsTransparencyGroup |= image.HasSoftMask;
+        if (!_imagesUsed.Contains(used))
+        {
+            _imagesUsed.Add(used);
+        }
+
+        used.Name.WriteTo(_output);
+        _output.WriteByte((byte)' ');
+        return Operator("Do"u8);
+    }
+
+    /// <summary>
+    /// Writes <c>Do</c> for the image of a shadow of <paramref name="color"/> through <paramref name="mask"/>, which the
+    /// document writes at its first use (spec DC-02; P3.19 plan, ruling 12). It fills the unit square of the current
+    /// transformation, as an image does, and its page needs a transparency group, as for any soft mask.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">This builder has no image resources, or a path or text object is open.</exception>
+    public ContentStreamBuilder DrawShadow(Drawing.ShadowMask mask, RgbColor color)
+    {
+        ArgumentNullException.ThrowIfNull(mask);
+        ThrowIfPathOpenOrInText("DrawShadow (Do)");
+        if (_images is null)
+        {
+            throw new InvalidOperationException("This content stream has no image resources, so it can't draw a shadow.");
+        }
+
+        var used = _images.UseShadow(mask, color);
+        NeedsTransparencyGroup = true;
         if (!_imagesUsed.Contains(used))
         {
             _imagesUsed.Add(used);

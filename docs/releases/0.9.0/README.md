@@ -1,6 +1,6 @@
 # Release 0.9.0: Hyphenation, paragraphs and spans
 
-**Status:** being released from `release/v0.9.0`, updated 2026-12-14.
+**Status:** released 2026-12-14, as `v0.9.0`, from [#172](https://github.com/Maviray/pdf/pull/172), updated 2026-12-14.
 
 Release 0.9.0 is the third part of phase P3 of the [design document](../../design/Maviray.Pdf-Design-Document.md). It hyphenates text in German, English, Russian and Turkish, with the patterns in a package of their own. It gives one text spaced and indented paragraphs, a line limit with an ellipsis, and elements set in its lines. It gives spans superscript and subscript, a background, and styled underlines and strikethroughs. Work items are GitHub issues in the milestone v0.9.0.
 
@@ -21,7 +21,15 @@ Before the release:
 
 - **Done, 2026-12-14:** `release/v0.9.0` is cut from `develop` at `94a014a`. `main` is an ancestor of `develop`, so no merge of `main` is needed. `next-version` is 0.9.0 already.
 - **Done, 2026-12-14:** the README's status names hyphenation, the paragraph features and the span features, and its layout lists the patterns package, as RG-03 asks. It cites the design document's draft v0.16.
-- **Not run yet:** the [viewer check](../../qa/checklists/viewer-check.md), on the paragraph sampler, with its check 7. The ten other gate files and the navigation sampler keep the SHA-256 values [0.8.0's check](../../qa/reports/2026-12-08-viewer-check-run.md) passed, so its verdicts cover them.
+- **Done, 2026-12-14:** the [viewer check](../../qa/checklists/viewer-check.md), on the paragraph sampler, with its check 7, which the maintainer reported as passed: [report](../../qa/reports/2026-12-14-viewer-check-run.md). Its files are from the `generated-pdfs` artifact of #172's CI run, [49369080275](https://github.com/Maviray/pdf/actions/runs/49369080275), on `edce5b4`.
+  - The paragraph sampler, `TheParagraphSamplerPassesItsChecks.pdf`, has the SHA-256 value `fe0e956ff0edab06976f66621e1021581a83f44536889de3bc9f7705439e3733`, as in the local run.
+  - The ten other gate files and the navigation sampler keep the values listed in [0.8.0's index](../0.8.0/README.md), which [0.8.0's check](../../qa/reports/2026-12-08-viewer-check-run.md) passed, so its verdicts cover them.
+- **Merged into `main`, 2026-12-14,** as `8562d7e`, from [#172](https://github.com/Maviray/pdf/pull/172), whose tree is `edce5b4`'s.
+  - Its CI run, [49369080275](https://github.com/Maviray/pdf/actions/runs/49369080275), on `edce5b4`, passed 3,367 of 3,367, with none skipped, and 555 of 555 without ICU. The allocation guard was within its ceilings: invoice 1,225,816 bytes, report 141,814,848, table 322,539,480, catalogue 617,831,424.
+  - Its fuzz run, [49369080319](https://github.com/Maviray/pdf/actions/runs/49369080319), passed.
+  - GitVersion 6.8.2 gave `0.9.0-rc.115` on `release/v0.9.0`, and `0.9.0` on `main` after either a merge commit or a squash.
+- **Released, 2026-12-14:** the publish run, [49400375144](https://github.com/Maviray/pdf/actions/runs/49400375144), computed `0.9.0`, passed its tests, 3,338 of 3,341, and tagged `v0.9.0` on `8562d7e`. The three tests it skipped compare pinned hashes, which only a development build gives ([#147](https://github.com/Maviray/pdf/issues/147)). It pushed the packages to GitHub Packages and made the GitHub release, with `Maviray.Pdf.0.9.0.nupkg`, `Maviray.Pdf.Fonts.Default.0.9.0.nupkg` and, for the first time, `Maviray.Pdf.Hyphenation.0.9.0.nupkg`. Milestone v0.9.0 is closed.
+- **Back-merged:** [#173](https://github.com/Maviray/pdf/pull/173) brings the release into `develop` and raises `next-version` to 0.10.0. Its CI run [49402663646](https://github.com/Maviray/pdf/actions/runs/49402663646), on `141aca4`, passed 3,367 of 3,367 and 555 of 555 without ICU, and the allocation guard was within its ceilings: invoice 1,225,816 bytes, report 141,838,208, table 322,535,648, catalogue 617,822,136. The run on its CI record, [49403673267](https://github.com/Maviray/pdf/actions/runs/49403673267), on `e43594b`, passed too: 3,367 of 3,367, 555 of 555 without ICU, and the allocation guard within its ceilings: invoice 1,225,816 bytes, report 141,804,272, table 322,289,264, catalogue 617,823,744. Merged on 2026-12-14 as `fb4add6`, whose tree is `e43594b`'s.
 
 ## Layout
 

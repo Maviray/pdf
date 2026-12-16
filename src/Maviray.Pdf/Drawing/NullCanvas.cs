@@ -32,7 +32,31 @@ internal sealed class NullCanvas : ICanvas
     {
     }
 
+    public void PushTransform(Transform transform)
+    {
+    }
+
+    public void PopTransform()
+    {
+    }
+
     public void FillRectangle(double x, double y, double width, double height, RgbColor color)
+    {
+    }
+
+    public void FillPath(VectorPath path, RgbColor color)
+    {
+    }
+
+    public void PushClip(VectorPath path)
+    {
+    }
+
+    public void PopClip()
+    {
+    }
+
+    public void DrawShadow(ShadowShape shape, RgbColor color, double opacity)
     {
     }
 
@@ -48,15 +72,15 @@ internal sealed class NullCanvas : ICanvas
     {
     }
 
-    public void AddDestination(string name, double y)
+    public void AddDestination(string name, double x, double y, double width, double height)
     {
     }
 
-    public void AddLink(double x, double y, double width, double height, LinkTarget target)
+    public void AddLink(double x, double y, double width, double height, LinkTarget target, Transform transform)
     {
     }
 
-    public void AddHeading(string title, int level, string? section, double y)
+    public void AddHeading(string title, int level, string? section, double x, double y, double width, double height, Transform transform)
     {
     }
 

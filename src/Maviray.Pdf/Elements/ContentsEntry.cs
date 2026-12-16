@@ -123,7 +123,7 @@ internal sealed class ContentsEntry : Element
         }
 
         OnBaseline(_number, available.Width - number, baseline, canvas, page);
-        canvas.AddLink(0, 0, available.Width, measurement.Size.Height, _target);
+        canvas.AddLink(0, 0, available.Width, measurement.Size.Height, _target, Transform.Identity);
         return true;
     }
 

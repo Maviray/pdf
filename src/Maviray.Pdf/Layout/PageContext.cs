@@ -97,6 +97,12 @@ internal sealed class PageContext
     /// <summary>The same page, with keep-together relaxed for every element (TB-08).</summary>
     public PageContext Relaxed() => new(PageNumber, PageCount, IsRenderPass, Diagnostics, IsFirst, IsLast, Tallies, Recorder, Navigation, Known, Label, _relaxed, relaxesEvery: true);
 
+    /// <summary>
+    /// The same page, which records nothing: no diagnostics, tallies or navigation. <c>Columns</c> draw their child again
+    /// through it to measure it, so only the real draw records (spec FL-01; P3.21 plan, ruling 6).
+    /// </summary>
+    public PageContext Quiet() => new(PageNumber, PageCount, IsRenderPass, null, IsFirst, IsLast, Tallies, null, null, Known, Label, _relaxed, _relaxesEvery);
+
     /// <summary>The same page, with keep-together relaxed for <paramref name="element"/> too (TB-12).</summary>
     public PageContext Relaxed(Element element) =>
         new(PageNumber, PageCount, IsRenderPass, Diagnostics, IsFirst, IsLast, Tallies, Recorder, Navigation, Known, Label, _relaxed.Add(element), _relaxesEvery);

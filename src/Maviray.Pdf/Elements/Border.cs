@@ -10,7 +10,9 @@ namespace Maviray.Pdf.Elements;
 /// <see cref="Padding"/>. On every page part it draws the child, then fills the top, bottom, left and right bands of its
 /// box: the width it is drawn at, and by default the height it is drawn at, so a Row's cell is framed to the row's
 /// height; without stretching, the child's height plus the top and bottom widths (P1.10 plan, ruling 3, amended by the
-/// user's decision of 2026-11-24).
+/// user's decision of 2026-11-24). In a <c>CornerRadius</c> chain it fills the ring between its box's rounded outline and
+/// its child's, so a band of no width tapers to nothing at the corner, and the chain's last clips its child to the inner
+/// outline (spec DC-01; P3.19 plan, ruling 6).
 /// </summary>
 internal sealed class Border : Element
 {
@@ -21,6 +23,7 @@ internal sealed class Border : Element
     private readonly RgbColor _color;
     private readonly Element _child;
     private readonly bool _stretch;
+    private readonly Rounding? _rounding;
 
     /// <param name="left">The left band's width in points, zero or more and finite.</param>
     /// <param name="top">The top band's width in points, zero or more and finite.</param>
@@ -29,10 +32,12 @@ internal sealed class Border : Element
     /// <param name="color">The bands' colour.</param>
     /// <param name="child">The framed element.</param>
     /// <param name="stretch">Whether the box is the height it is drawn at, or wraps its child.</param>
-    public Border(double left, double top, double right, double bottom, RgbColor color, Element child, bool stretch = true)
+    /// <param name="rounding">How it rounds its box in a <c>CornerRadius</c> chain, or null for plain bands.</param>
+    public Border(double left, double top, double right, double bottom, RgbColor color, Element child, bool stretch = true, Rounding? rounding = null)
         : base("Border")
     {
         _stretch = stretch;
+        _rounding = rounding;
         _left = Padding.Length(left, nameof(left));
         _top = Padding.Length(top, nameof(top));
         _right = Padding.Length(right, nameof(right));
@@ -42,6 +47,8 @@ internal sealed class Border : Element
     }
 
     public override bool ShowsPageCount => _child.ShowsPageCount;
+
+    internal override Element? OnlyChild => _child;
 
     public override Measurement Measure(Size available, PageContext page)
     {
@@ -64,6 +71,11 @@ internal sealed class Border : Element
     {
         var inner = Inner(available);
         var height = _stretch ? available.Height : _child.Measure(inner, page).Size.Height + _top + _bottom;
+        if (_rounding is not null)
+        {
+            return DrawRounded(_rounding, available.Width, height, inner, canvas, page);
+        }
+
         canvas.PushOffset(_left, _top);
         var advanced = _child.Draw(inner, canvas, page);
         canvas.PopOffset();
@@ -72,6 +84,44 @@ internal sealed class Border : Element
         Band(canvas, 0, height - _bottom, available.Width, _bottom);
         Band(canvas, 0, 0, _left, height);
         Band(canvas, available.Width - _right, 0, _right, height);
+        return advanced;
+    }
+
+    /// <summary>
+    /// Draws the child, clipped to the inner outline when the border ends its chain, then the bands: as rectangles when no
+    /// corner is round, and otherwise as the ring between the outlines.
+    /// </summary>
+    private bool DrawRounded(Rounding rounding, double width, double height, Size inner, ICanvas canvas, PageContext page)
+    {
+        var radii = rounding.RadiiOf(width, height);
+        var innerWidth = Math.Max(0, width - _left - _right);
+        var innerHeight = Math.Max(0, height - _top - _bottom);
+        var innerRadii = radii.Inset(_left, _top, _right, _bottom);
+        if (rounding.Clips)
+        {
+            canvas.PushClip(RoundedBox.Path(_left, _top, innerWidth, innerHeight, innerRadii));
+        }
+
+        canvas.PushOffset(_left, _top);
+        var advanced = _child.Draw(inner, canvas, page);
+        canvas.PopOffset();
+        if (rounding.Clips)
+        {
+            canvas.PopClip();
+        }
+
+        if (radii.IsZero)
+        {
+            Band(canvas, 0, 0, width, _top);
+            Band(canvas, 0, height - _bottom, width, _bottom);
+            Band(canvas, 0, 0, _left, height);
+            Band(canvas, width - _right, 0, _right, height);
+        }
+        else
+        {
+            canvas.FillPath(RoundedBox.Ring(0, 0, width, height, radii, _left, _top, innerWidth, innerHeight, innerRadii), _color);
+        }
+
         return advanced;
     }
 
