@@ -77,7 +77,7 @@ public static class ContainerExtensions
     /// the rest of a line starts the next one, and a line holds at least one item.
     /// <list type="bullet">
     /// <item>The spacings between two items in a line and between two lines are 0 unless set. An item with no width, such
-    /// as an empty one or one a <c>ShowWhen</c> hides, takes no spacing.</item>
+    /// as an empty one or one a <c>ShowWhen</c> hides, takes no spacing, and neither does a line with no height.</item>
     /// <item>An item is measured as an element in a line of text is: at its own width, or at the wrap's width where that
     /// is less, and with an unbounded height. It is set whole, so one that doesn't fit in full, such as one wider than the
     /// wrap or one holding a page break, throws <see cref="LayoutException"/>, naming its path.</item>

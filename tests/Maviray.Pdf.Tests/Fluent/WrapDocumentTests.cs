@@ -148,6 +148,24 @@ public sealed class WrapDocumentTests
         Assert.Equal(220, words["Rest"].XMin, 0.5);
     }
 
+    // The hidden item's Width stands outside its ShowWhen, so it takes width but no height, and its line has none.
+    [Fact]
+    public void ALineOfHiddenItemsTakesNoSpacing()
+    {
+        var path = Save(content => content.Wrap(wrap =>
+        {
+            wrap.VerticalSpacing(10);
+            wrap.Item().Width(300).Height(20).Text("Above");
+            wrap.Item().Width(300).ShowWhen(_ => false).Text("Hidden");
+            wrap.Item().Width(300).Height(20).Text("Below");
+        }));
+
+        var words = Words(path, 1);
+
+        Assert.False(words.ContainsKey("Hidden"));
+        Assert.Equal(30, words["Below"].YMin - words["Above"].YMin, 0.01);
+    }
+
     [Fact]
     public void APageCountInAnItemCountsThePages()
     {

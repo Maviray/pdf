@@ -11,7 +11,9 @@ namespace Maviray.Pdf.Elements;
 /// fit in full: one that doesn't throws, naming its path.</item>
 /// <item>A line takes items while they fit the width, and always its first. Spacing goes between two items that both
 /// take width, so an item with no width, such as an empty or a hidden one, takes none (ruling 5). A line is as tall as
-/// its tallest item.</item>
+/// its tallest item. Spacing goes between two lines that both take height, so a line with no height, such as one of
+/// hidden items, takes none, and stands at the end of the line before, as an item with no height in a
+/// <see cref="Column"/> does.</item>
 /// <item>A line is whole: one that doesn't fit the height ends the part, and moves to the next page, with no spacing
 /// above it there. The wrap is <see cref="Fit.None"/> only when its first remaining line doesn't fit.</item>
 /// <item>Its width is the available width when that is bounded, and otherwise its widest line's: at an unbounded width
@@ -90,6 +92,7 @@ internal sealed class Wrap : Element
         var widest = 0.0;
         var height = 0.0;
         var lines = 0;
+        var tookHeight = false;
         var measured = _cursor;
         var start = _cursor;
         while (start < _items.Length)
@@ -118,7 +121,7 @@ internal sealed class Wrap : Element
                 end++;
             }
 
-            var top = lines > 0 ? height + _vertical : height;
+            var top = tookHeight && lineHeight > 0 ? height + _vertical : height;
             if (!LayoutTolerance.Fits(top + lineHeight, available.Height))
             {
                 return lines == 0
@@ -136,6 +139,7 @@ internal sealed class Wrap : Element
 
             widest = Math.Max(widest, lineWidth);
             height = top + lineHeight;
+            tookHeight |= lineHeight > 0;
             lines++;
             start = end;
         }

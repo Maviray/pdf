@@ -173,6 +173,31 @@ public sealed class WrapTests
     }
 
     [Fact]
+    public void ALineWithNoHeightTakesNoSpacing()
+    {
+        var wrap = Make([Block("A", 400, 20), new FixedBlock("Flat", 300, 0, Red), Block("B", 400, 20)], 10, 10);
+
+        var (measurement, calls) = ElementCanvas.Draw(wrap, Space);
+
+        Assert.Equal((Fit.Full, new Size(500, 50)), (measurement.Fit, measurement.Size));
+        AssertPlaces([(0, 0), (0, 30)], calls);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ALineWithNoHeightAtEitherEndTakesNoSpacing(bool first)
+    {
+        var flat = new FixedBlock("Flat", 300, 0, Red);
+        Element[] items = first ? [flat, Block("A", 400, 20)] : [Block("A", 400, 20), flat];
+
+        var (measurement, calls) = ElementCanvas.Draw(Make(items, 10, 10), Space);
+
+        Assert.Equal((Fit.Full, new Size(500, 20)), (measurement.Fit, measurement.Size));
+        AssertPlaces([(0, 0)], calls);
+    }
+
+    [Fact]
     public void AWrapWithNoItemsIsFullAndFlat()
     {
         var bounded = Make([]).Measure(Space, Page());

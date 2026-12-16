@@ -56,13 +56,19 @@ public sealed class WrapBuilder
         return this;
     }
 
-    /// <summary>The space between two lines on one page. A line at the top of a page has none above it.</summary>
+    /// <summary>
+    /// The space between two lines on one page. A line at the top of a page has none above it, and a line with no
+    /// height, such as one of hidden items, takes none.
+    /// </summary>
     /// <param name="spacing">The spacing in points, zero or more and finite.</param>
     /// <returns>This builder.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="spacing"/> is negative or not finite.</exception>
     public WrapBuilder VerticalSpacing(double spacing) => VerticalSpacing(spacing, Unit.Point);
 
-    /// <summary>The space between two lines on one page. A line at the top of a page has none above it.</summary>
+    /// <summary>
+    /// The space between two lines on one page. A line at the top of a page has none above it, and a line with no
+    /// height, such as one of hidden items, takes none.
+    /// </summary>
     /// <param name="spacing">The spacing, zero or more and finite.</param>
     /// <param name="unit">The spacing's unit.</param>
     /// <returns>This builder.</returns>
