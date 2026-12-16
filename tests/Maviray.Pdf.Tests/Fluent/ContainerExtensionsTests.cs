@@ -159,7 +159,38 @@ public sealed class ContainerExtensionsTests
         Assert.Equal("thickness", Assert.Throws<ArgumentOutOfRangeException>(() => root.HorizontalLine(length, Color.Black)).ParamName);
         Assert.Equal("height", Assert.Throws<ArgumentOutOfRangeException>(() => root.RequireSpace(length)).ParamName);
         Assert.Equal("gap", Assert.Throws<ArgumentOutOfRangeException>(() => root.Columns(2, length)).ParamName);
+
+        // A wrap's node is set before its compose runs, so each call takes a new container.
+        Assert.Equal("spacing", Assert.Throws<ArgumentOutOfRangeException>(() => new ContainerSlot().Wrap(wrap => wrap.Spacing(length))).ParamName);
+        Assert.Equal("spacing", Assert.Throws<ArgumentOutOfRangeException>(() => new ContainerSlot().Wrap(wrap => wrap.HorizontalSpacing(length))).ParamName);
+        Assert.Equal("spacing", Assert.Throws<ArgumentOutOfRangeException>(() => new ContainerSlot().Wrap(wrap => wrap.VerticalSpacing(length))).ParamName);
     }
+
+    // FL-02's wrap: 1 cm is 28.3465 points, so two blocks of 200 take 428.3465 of 495, and the third starts the next
+    // line, 0.5 cm below the first, which is 20 high.
+    [Fact]
+    public void AWrapBuilderPlacesItsItems()
+    {
+        var places = WrapPlaces(wrap => wrap.HorizontalSpacing(1, Unit.Centimetre).VerticalSpacing(0.5, Unit.Centimetre).AlignRight().AlignBottom());
+
+        (double X, double Y)[] expected = [(66.6535, 10), (295, 0), (295, 34.1732)];
+        Assert.Equal(expected.Length, places.Count);
+        for (var k = 0; k < expected.Length; k++)
+        {
+            Assert.Equal(expected[k].X, places[k].X, 1e-4);
+            Assert.Equal(expected[k].Y, places[k].Y, 1e-4);
+        }
+    }
+
+    [Fact]
+    public void AWrapsDefaultsAreNoSpacingLeftAndTop() => Assert.Equal([(0d, 0d), (200, 0), (0, 20)], WrapPlaces(_ => { }));
+
+    [Fact]
+    public void SpacingSetsBothSpacings() => Assert.Equal([(0d, 0d), (210, 0), (0, 30)], WrapPlaces(wrap => wrap.Spacing(10)));
+
+    [Fact]
+    public void AWrapNeedsItsCompose() =>
+        Assert.Equal("compose", Assert.Throws<ArgumentNullException>(() => new ContainerSlot().Wrap(null!)).ParamName);
 
     // FL-01's columns share the width the gaps leave: in 495, a gap of 1 cm leaves two columns 233.3268 wide, so the
     // second starts at 261.6732. 74 lines of 10 fill the first column of 742.
@@ -198,6 +229,21 @@ public sealed class ContainerExtensionsTests
     }
 
     private static FixedBlock Block(double width, double height) => new("Block", width, height, Blue);
+
+    // Blocks 200 x 10, 200 x 20 and 200 x 10 in a wrap with the given settings, and where each is drawn.
+    private static List<(double X, double Y)> WrapPlaces(Action<WrapBuilder> settings)
+    {
+        var root = new ContainerSlot();
+        root.Wrap(wrap =>
+        {
+            settings(wrap);
+            Put(wrap.Item(), Block(200, 10));
+            Put(wrap.Item(), Block(200, 20));
+            Put(wrap.Item(), Block(200, 10));
+        });
+
+        return [.. ElementCanvas.Draw(Build(root), Space).Calls.Select(call => (call.X, call.Y))];
+    }
 
     private static SplittingBlock Lines() => new("Lines", 100, 10, 30, Blue);
 

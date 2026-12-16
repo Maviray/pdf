@@ -140,9 +140,11 @@ The decisions have ids, so plans and tests can refer to them. NA is the public n
 | Columns | `IContainer Columns(int count, double gap = 0)` and `Columns(int count, double gap, Unit unit)` |
 | Wrapping items | `void Wrap(Action<WrapBuilder> compose)` |
 | An item | `IContainer WrapBuilder.Item()` |
-| Spacing | `WrapBuilder.Spacing(double spacing)` and `Spacing(double horizontal, double vertical)`, each also with a `Unit unit` last |
+| Spacing | `WrapBuilder.Spacing(double spacing)`, which sets both, `HorizontalSpacing(double spacing)` and `VerticalSpacing(double spacing)`, each also with a `Unit unit` last |
 | A line's place | `WrapBuilder.AlignLeft()`, `AlignCenter()`, `AlignRight()` and `Justify()` |
 | An item's place in its line | `WrapBuilder.AlignTop()`, `AlignMiddle()` and `AlignBottom()` |
+
+*Amended on 2026-12-16, in P3.22's plan: `Spacing(double horizontal, double vertical)` became `HorizontalSpacing` and `VerticalSpacing`, because `Spacing(10, 0)` was ambiguous with `Spacing(double spacing, Unit unit)` and didn't compile.*
 
 The container methods are extension methods on `IContainer`, as today's are. `Rotate`, `Scale`, `Translate`, `FlipHorizontal`, `FlipVertical`, `AspectRatio`, `CornerRadius`, `Shadow`, `Background` and `Foreground` are generic graphics and CSS terms, and stay. QuestPDF's distinctive names get names of our own: `Columns`, `Wrap`, `AutoHeight`, `ShrinkToFit`, `TurnLeft` and `TurnRight`, as the design document's API principles ask.
 

@@ -17,7 +17,7 @@ public sealed class AutoHeightDifferentialTests
     private static readonly Color Head = Color.FromRgb(0, 0, 255);
     private static readonly Color Foot = Color.FromRgb(255, 0, 0);
 
-    public static TheoryData<string> Trees => ["blocks", "paragraphs", "table", "navigation", "decorated", "breaks", "transformed", "columns"];
+    public static TheoryData<string> Trees => ["blocks", "paragraphs", "table", "navigation", "decorated", "breaks", "transformed", "columns", "wrap"];
 
     [Theory]
     [MemberData(nameof(Trees))]
@@ -131,6 +131,17 @@ public sealed class AutoHeightDifferentialTests
                 {
                     Compose("blocks", column.Item());
                     Compose("paragraphs", column.Item());
+                });
+                break;
+            case "wrap":
+                // A wrap drawn in the height it measured sets the same lines (P3.22 plan, ruling 7).
+                content.Wrap(wrap =>
+                {
+                    wrap.HorizontalSpacing(6).VerticalSpacing(4).Justify().AlignMiddle();
+                    for (var n = 1; n <= 80; n++)
+                    {
+                        wrap.Item().Width(30 + (n % 4 * 12)).Height(15 + (n % 3 * 5)).Background(Grey).Text($"{n}");
+                    }
                 });
                 break;
             case "paragraphs":

@@ -73,6 +73,35 @@ public static class ContainerExtensions
     }
 
     /// <summary>
+    /// Items left to right, as words are placed in a line (spec FL-02), such as tags or badges. An item that doesn't fit
+    /// the rest of a line starts the next one, and a line holds at least one item.
+    /// <list type="bullet">
+    /// <item>The spacings between two items in a line and between two lines are 0 unless set. An item with no width, such
+    /// as an empty one or one a <c>ShowWhen</c> hides, takes no spacing.</item>
+    /// <item>An item is measured as an element in a line of text is: at its own width, or at the wrap's width where that
+    /// is less, and with an unbounded height. It is set whole, so one that doesn't fit in full, such as one wider than the
+    /// wrap or one holding a page break, throws <see cref="LayoutException"/>, naming its path.</item>
+    /// <item>A line stands at the left of the wrap's width, in its middle, at its right, or spread with
+    /// <see cref="WrapBuilder.Justify"/>, which leaves the last line at the left. Each item stands at the top, middle or
+    /// bottom of its line, which is as tall as its tallest item.</item>
+    /// <item>A line that doesn't fit the rest of the page moves to the next page whole, with no spacing above it there. A
+    /// line too tall for an empty page throws <see cref="LayoutException"/>.</item>
+    /// <item>The wrap is as wide as its space. In a space of unbounded width, such as a <c>Row</c>'s <c>Auto</c> item,
+    /// its items stand on one line, and it is as wide as that line.</item>
+    /// </list>
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="compose">Adds the items and sets the spacings and alignments.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="compose"/> is null.</exception>
+    public static void Wrap(this IContainer container, Action<WrapBuilder> compose)
+    {
+        ArgumentNullException.ThrowIfNull(compose);
+        var node = new WrapNode();
+        ContainerSlot.Of(container).Set(node);
+        compose(new WrapBuilder(node));
+    }
+
+    /// <summary>
     /// A table: columns of fixed and flexible widths, then the header rows, the footer rows and the cells, each in
     /// reading order. On every page the table is on, the header rows head its rows and the footer rows follow them
     /// directly. A row that doesn't fit below the rows before it moves to the next page whole, with the rows a row span

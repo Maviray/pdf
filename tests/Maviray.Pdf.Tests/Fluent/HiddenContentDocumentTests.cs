@@ -100,6 +100,7 @@ public sealed class HiddenContentDocumentTests
     [InlineData("Row")]
     [InlineData("Table")]
     [InlineData("Layers")]
+    [InlineData("Wrap")]
     [InlineData("Text")]
     public void AHiddenChildAmongSeveralLeavesTheHeading(string container)
     {
@@ -135,6 +136,13 @@ public sealed class HiddenContentDocumentTests
                     {
                         layers.Layer().ShowWhen(_ => false).Height(10);
                         layers.Main().Height(10);
+                    });
+                    break;
+                case "Wrap":
+                    inside.Wrap(wrap =>
+                    {
+                        wrap.Item().ShowWhen(_ => false).Height(10);
+                        wrap.Item().Height(10);
                     });
                     break;
                 default:
