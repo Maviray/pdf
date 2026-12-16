@@ -53,4 +53,16 @@ public sealed class PdfContentTests
         Assert.Matches(@"q\n/\S+ gs\n16 0 0 16 17 167 cm\n", content);
         Assert.Equal([new PdfMatrix(16, 0, 0, 16, 17, 167, PaintsImage: true)], PdfContent.Matrices(content));
     }
+
+    // A cm after a clip, which the library doesn't write: the reader fails and names it, rather than skip a matrix that a
+    // check would then miss.
+    [Fact]
+    public void AMatrixWrittenAnotherWayFails()
+    {
+        const string content = "q\n1 0 0 1 10 -20 cm\n0 0 10 10 re\nf\nQ\nq\n0 0 10 10 re\nW n\n2 0 0 2 5 5 cm\nQ\n";
+
+        var failure = Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => PdfContent.Matrices(content));
+
+        Assert.Contains("2 0 0 2 5 5 cm", failure.Message, StringComparison.Ordinal);
+    }
 }
