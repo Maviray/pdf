@@ -1,6 +1,6 @@
 # Viewer check
 
-Status: 2026-12-14
+Status: 2026-12-16
 
 A check by hand that the gate files open cleanly and read correctly in the viewers CI can't run. It is repeated for each release (design document, Testing and validation).
 - **The hello-world file** is the P0 gate.
@@ -15,6 +15,7 @@ A check by hand that the gate files open cleanly and read correctly in the viewe
 - **The shaping sampler**, a test document with kerning and ligatures (P3 kerning, ligatures and benchmarks spec, RG-02), joins the 0.8.0 release check, which ships 0.7.0's work.
 - **The navigation sampler**, a test document with links, bookmarks, a contents page and page labels (P3 links, bookmarks, contents and page numbering spec, RG-02), joins the 0.8.0 release check.
 - **The paragraph sampler**, a test document with hyphenation in five sets of patterns, paragraphs, a line limit, inline elements and styled spans (P3 hyphenation, paragraphs and spans spec, RG-02), joins the 0.9.0 release check.
+- **The layout sampler**, a test document with transformations, rounded corners and shadows, page layers, pages as tall as their content, columns and wraps (P3 transformations and layouts spec, RG-02), joins the 0.10.0 release check.
 - **Since 0.8.0, which ships 0.7.0's work, text is kerned and ligated by default** (0.7.0's RG-01), so every file but hello world, the fonts file and the image sampler sets its letters a little differently from 0.6.0's.
 - **Since 0.4.0, the invoice and e-invoice files carry a logo** with transparency (images spec IM-11), the image viewers differ most on.
 - **Since 0.5.0, they carry their subtotal from page to page** (composition spec CO-11): a `Zwischensumme` row at the end of every page but the last, and an `Übertrag` row at the start of every page but the first.
@@ -38,6 +39,7 @@ This checklist is never ticked. For each run, copy the report template at the en
    - The shaping sampler: `ShapingSamplerTests/TheShapingSamplerPassesItsChecks.pdf`. Its first page's words, one to a line, `TheShapingSamplerPassesItsChecks.txt`, are beside it.
    - The navigation sampler: `NavigationSamplerTests/TheNavigationSamplerPassesItsChecks.pdf`.
    - The paragraph sampler: `ParagraphSamplerTests/TheParagraphSamplerPassesItsChecks.pdf`. Its 25 hyphenated words, each after the word before it and split at `|` where its line ends, one to a line, `TheParagraphSamplerPassesItsChecks.txt`, are beside it.
+   - The layout sampler: `LayoutSamplerTests/TheLayoutSamplerPassesItsChecks.pdf`.
 4. Note each PDF's SHA-256 for the report: `Get-FileHash <path> -Algorithm SHA256` in PowerShell. The writer's output is deterministic, so a later commit that produces the same hash is covered by the same verdicts.
 
 The other files in the artifact belong to other tests. Some are broken on purpose, to prove that the validators catch errors, so don't use them for this check.
@@ -316,6 +318,56 @@ Four A5 pages in portrait, white, in Noto Sans at 11 pt, inside a margin of 36 p
   - `Underlines:`, then `solid`, `double`, `dotted`, `dashed` and `wavy`, each underlined in red in the style it names, and `Strikethroughs:`, then the same words, each struck through in red.
 - **What to look out for:** no character shows as an empty box or a question mark, and no letter is clipped.
 
+## What the layout sampler should look like
+
+Twelve pages, white, in Noto Sans, dark grey. Headings and labels are bold, and the labels dark blue.
+- **The first nine pages** are A5 in portrait, inside a margin of 36 pt, about 1.3 cm. On each:
+  - a thin dark blue frame, about 5 mm inside the page's edges;
+  - `Layout sampler, page n`, centred at the foot;
+  - `SAMPLE`, in large pale pink letters, rising to the right across the page's middle, over everything else.
+- **The last three pages** are receipts, 80 mm wide, with no frame and no `SAMPLE`.
+- **Page 1:** `Layout sampler`, large and bold, a sentence, and `Transformations`:
+  - a pale blue block, with a dark blue border, tilted 12 degrees anticlockwise inside a thin grey frame that stays upright. It holds `A rotated block` on a pale pink band, a sentence, and the link `example.com/rotated`, white on dark blue;
+  - under `Mirrored and moved`, three boxes:
+    - `Mirrored left to right`, its letters reversed as in a mirror;
+    - `Mirrored top to bottom`, upside down;
+    - a pale pink `Moved 10 right and 8 down`, out of its thin grey frame to the right and below;
+  - under `Shrunk to fit a box 60 pt high`, a pale pink box. Its three sentences are a little smaller than the rest of the text, and every word is inside the box;
+  - the label `An image in a box of 3:2`.
+- **Page 2:**
+  - the image, in red, green, blue and yellow quarters, 1.5 times as wide as tall;
+  - under `A table with turned headings`, a table of four articles whose `Quantity`, `Unit` and `VAT` headings read upward;
+  - under `A table scaled to 80 %, over a page break`, a table a little smaller than the first, with rows `1` to `10`.
+- **Page 3:** the scaled table's headings again, and rows `11` to `36`.
+- **Page 4:** `Rounded corners and shadows`:
+  - under `Rounded borders and backgrounds, and a photo in rounded corners`:
+    - a pale blue card with rounded corners in a dark blue border;
+    - a pale blue card with a thick dark blue border on its left and a thin one on its top;
+    - the image, with rounded corners;
+  - under `Shadows`, five white cards in two rows:
+    - the first with a hard grey shadow below and to its right;
+    - the second and the fifth with soft grey shadows below them;
+    - the third, without a border, with a soft blue glow on every side;
+    - the fourth, with rounded corners, with a soft rounded shadow;
+  - `Columns and wraps`, `Two columns, over a page break`, and paragraphs 1 to 3 in two columns.
+- **Page 5:** paragraphs 4 to 20 in two columns. The first column holds `The heading in a column` on a pale pink band, and the paragraph `This paragraph is a section, …` on pale pink.
+- **Page 6:**
+  - paragraphs 21 to 24 in the first column;
+  - `The section in the two columns is on page 5.`;
+  - under `Three columns, over a page break`, items 1 to 21 in three columns.
+- **Page 7:** items 22 to 37 in the first column and 38 to 40 in the second. The third is empty.
+- **Page 8:** `Tags in a wrap`:
+  - four wraps of the same 18 tags, small, on pale blue with rounded corners, in lines of 7, 7 and 4: `Aligned left`, `Centred`, `Aligned right` and `Justified`. The justified wrap's first two lines reach both edges, and its last starts at the left;
+  - `Tags of three sizes, in the middle of their lines`, and that wrap's first three lines.
+- **Page 9:** the sized wrap's last seven lines, its tags in three sizes, each centred in its line's height.
+- **Pages 10 to 12, the receipts:**
+  - `Receipt 1, shorter than its page's maximum`, with 6 lines and `Total 31.50`;
+  - `Receipt 2, longer than its page's maximum`, with lines 1 to 19;
+  - its lines 20 to 30 and `Total 697.50`.
+
+  Each page ends just below its last line.
+- **What to look out for:** no character shows as an empty box or a question mark, no text runs out of its box, and no shadow shows steps or bands at its edges.
+
 ## Viewers
 
 | Viewer | Engine | Make sure that |
@@ -329,14 +381,14 @@ Four A5 pages in portrait, white, in Noto Sans at 11 pt, inside a margin of 36 p
 
 1. **Opens cleanly.** The file opens with no error, warning or "repaired" message. Acrobat's PDF/A bar on the e-invoice file is neither.
 2. **Looks right.**
-   - The page matches its description above. For the hello-world file, that's the four elements, their sizes, positions and colours, and nothing else. For the fonts file, it's the 24 lines in their styles, with every character and accent drawn. For the text file, it's the six paragraphs, their alignment and their decorations. For the invoice, it's the ten pages, with the header, its logo and the footer on each and the totals on the last. For the e-invoice, it's the same ten pages. For the image sampler, it's the five pages: each image at its size and place, upright, in its colours, the CMYK ones not inverted, and white where a PNG is transparent. For the composition sampler, it's the four pages: the header's, the footer's and the content's lines on each as listed, the blue-grey area under the text, and `SAMPLE` over it at the same place on every page. For the typography sampler, it's the seven pages: page 1's lines flush at both edges but for those that end short, its spaces, page 2's symbols on their baselines, and each case's lines on the pages listed. For the canvas sampler, it's the two pages: each row's drawings as listed, the caps, joins and overlaps as described, and the framed drawing at the top of page 2. For the shaping sampler, it's the two pages: the unkerned lines a little wider than their kerned twins, the ligatures joined where listed and apart where not, and the justified paragraph flush at both edges. For the navigation sampler, it's the eleven pages as listed, the contents' entries with their dots and numbers, and no border round any link. For the paragraph sampler, it's the four pages: the specimens' lines flush at both edges but for each paragraph's last, the hyphens where listed, page 3's indents and address lines, the inline elements where described, and each line style in red.
+   - The page matches its description above. For the hello-world file, that's the four elements, their sizes, positions and colours, and nothing else. For the fonts file, it's the 24 lines in their styles, with every character and accent drawn. For the text file, it's the six paragraphs, their alignment and their decorations. For the invoice, it's the ten pages, with the header, its logo and the footer on each and the totals on the last. For the e-invoice, it's the same ten pages. For the image sampler, it's the five pages: each image at its size and place, upright, in its colours, the CMYK ones not inverted, and white where a PNG is transparent. For the composition sampler, it's the four pages: the header's, the footer's and the content's lines on each as listed, the blue-grey area under the text, and `SAMPLE` over it at the same place on every page. For the typography sampler, it's the seven pages: page 1's lines flush at both edges but for those that end short, its spaces, page 2's symbols on their baselines, and each case's lines on the pages listed. For the canvas sampler, it's the two pages: each row's drawings as listed, the caps, joins and overlaps as described, and the framed drawing at the top of page 2. For the shaping sampler, it's the two pages: the unkerned lines a little wider than their kerned twins, the ligatures joined where listed and apart where not, and the justified paragraph flush at both edges. For the navigation sampler, it's the eleven pages as listed, the contents' entries with their dots and numbers, and no border round any link. For the paragraph sampler, it's the four pages: the specimens' lines flush at both edges but for each paragraph's last, the hyphens where listed, page 3's indents and address lines, the inline elements where described, and each line style in red. For the layout sampler, it's the twelve pages as listed: the block tilted in its upright frame, the mirrored texts reversed, the turned headings reading upward, the rounded corners and the shadows as described, `SAMPLE` over every A5 page, the columns side by side, and the tags in their lines.
    - Check the page size in the viewer's document properties:
      - Acrobat: *File › Properties › Page Size*;
      - Chrome: *⋮ › Document properties*;
      - Firefox: *» › Document Properties*.
 
-     The size is A4, 210 × 297 mm (8.27 × 11.69 in), portrait. The image sampler's 595 × 842 pt may show as 209.9 × 297 mm. The composition sampler isn't A4: its 420 × 600 pt show as 148.2 × 211.7 mm (5.83 × 8.33 in), portrait. The typography, canvas, shaping, navigation and paragraph samplers are A5: 148 × 210 mm (5.83 × 8.27 in), 419.5 × 595.3 pt, portrait.
-3. **Text copies out exactly.** The image sampler has no text, the composition and canvas samplers are checked by their look, the navigation sampler by its look and check 6, and the paragraph sampler by its look and check 7, so this check applies to none of them. For the typography and shaping samplers, it applies to page 1 only.
+     The size is A4, 210 × 297 mm (8.27 × 11.69 in), portrait. The image sampler's 595 × 842 pt may show as 209.9 × 297 mm. The composition sampler isn't A4: its 420 × 600 pt show as 148.2 × 211.7 mm (5.83 × 8.33 in), portrait. The typography, canvas, shaping, navigation and paragraph samplers are A5: 148 × 210 mm (5.83 × 8.27 in), 419.5 × 595.3 pt, portrait. So are the layout sampler's first nine pages. Its last three, the receipts, are 80 mm wide and 57.2, 124.2 and 78.3 mm tall: 226.8 pt by 162, 352 and 222 pt.
+3. **Text copies out exactly.** The image sampler has no text, the composition and canvas samplers are checked by their look, the navigation sampler by its look and check 6, the paragraph sampler by its look and check 7, and the layout sampler by its look and check 8, so this check applies to none of them. For the typography and shaping samplers, it applies to page 1 only.
    - Select all the text on the page, copy it, then run the file's snippet below in PowerShell. Both compare character by character (ordinal), so a lookalike or a decomposed accent, such as `o` followed by U+0308 instead of `ö`, counts as a difference. PowerShell's own `-ceq` and `Compare-Object` treat those as equal.
    - For the hello-world file, the snippet holds the two lines:
 
@@ -451,6 +503,14 @@ Four A5 pages in portrait, white, in Noto Sans at 11 pt, inside a margin of 36 p
    - **Line styles.** On page 4, each of `solid`, `double`, `dotted`, `dashed` and `wavy` is underlined, and then struck through, in red, in the style it names: one line, two lines, dots, dashes and a wave. Zoom in to 200% or more: smaller, a viewer may draw the double line's two lines as one, and the dots and dashes faintly, as PDFium's renders at 144 dpi do. Above them, the pale yellow background runs from `A background` to the end of its line, and on from the start of the next line to `one.`.
    - **Inline elements.** On page 3, the coloured square stands on the baseline, the framed `sits` is centred on the line's lowercase letters, the logo's top is level with the top of its line and the next line starts below the logo, and the framed `1` starts its text's second line at the left edge.
    - **What passes:** the line styles and the inline elements look as described. What the snippet prints is recorded only.
+8. **The layout sampler only: shadows and clips, the rotated link, and mirrored text.**
+   - **Shadows and clips.** On page 4, zoom in to 200% or more:
+     - the first shadow card's shadow is hard-edged, below and to the right of it;
+     - the others are soft: the second's and the fifth's below them, the third's blue and spread on every side, and the rounded card's rounded;
+     - the photo's corners are rounded, and the second pale blue card's inner corners follow its borders of 8 and 2 pt.
+   - **The rotated link.** On page 1, point at `example.com/rotated`. Then point at each corner of the upright box that would just hold the tilted link, outside the link itself. Record where the pointer becomes a hand. A viewer that reads the link's `/QuadPoints` makes only the tilted link clickable. One that doesn't makes the whole upright box clickable (the spec's risks).
+   - **Mirrored text.** On page 1, select `Mirrored left to right` and `Mirrored top to bottom`, copy them, and paste them into a plain-text editor such as Notepad. Record what each viewer copies: the words, their letters reversed, or nothing.
+   - **What passes:** the shadows and clips look as described. Where the rotated link is clickable and what the mirrored text copies as are recorded only, and pass either way (spec TR-04, and the spec's risks).
 
 A viewer passes when all its checks pass. A viewer that can't be checked, such as Preview without a Mac, is recorded as "not checked", with the reason.
 
@@ -588,6 +648,17 @@ Checklist: [viewer-check.md](../checklists/viewer-check.md). Files from the `gen
 `ParagraphSamplerTests/TheParagraphSamplerPassesItsChecks.pdf`, SHA-256 `<hash>`.
 
 | Viewer | Version | Opens cleanly | Looks right | Hyphenated words: `Exact`, or what the snippet printed | Line styles | Inline elements | No repair (Acrobat) | Verdict |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Adobe Acrobat Reader | | | | | | | | |
+| Google Chrome | | | | | | | n/a | |
+| Mozilla Firefox | | | | | | | n/a | |
+| macOS Preview | | | | | | | n/a | |
+
+## Layout sampler
+
+`LayoutSamplerTests/TheLayoutSamplerPassesItsChecks.pdf`, SHA-256 `<hash>`.
+
+| Viewer | Version | Opens cleanly | Looks right | Shadows and clips | Rotated link: where it's clickable | Mirrored text: what it copies | No repair (Acrobat) | Verdict |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Adobe Acrobat Reader | | | | | | | | |
 | Google Chrome | | | | | | | n/a | |

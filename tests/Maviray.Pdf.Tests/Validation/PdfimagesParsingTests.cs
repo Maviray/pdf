@@ -13,9 +13,9 @@ public sealed class PdfimagesParsingTests
     [Fact]
     public void ItReadsTheListing() => Assert.Equal(
         [
-            new PdfImageReport(1, "image", 48, 32, "gray", 1, 8, "jpeg", 2),
-            new PdfImageReport(1, "image", 32, 48, "rgb", 3, 8, "jpeg", 5),
-            new PdfImageReport(3, "smask", 48, 32, "gray", 1, 8, "image", 14),
+            new PdfImageReport(1, "image", 48, 32, "gray", 1, 8, "jpeg", 2, 72, 72),
+            new PdfImageReport(1, "image", 32, 48, "rgb", 3, 8, "jpeg", 5, 72, 72),
+            new PdfImageReport(3, "smask", 48, 32, "gray", 1, 8, "image", 14, 72, 72),
         ],
         Poppler.ReadImages(Listing));
 }

@@ -158,7 +158,9 @@ internal static class Poppler
             int.Parse(columns[6], CultureInfo.InvariantCulture),
             int.Parse(columns[7], CultureInfo.InvariantCulture),
             columns[8],
-            int.Parse(columns[10], CultureInfo.InvariantCulture)))
+            int.Parse(columns[10], CultureInfo.InvariantCulture),
+            int.Parse(columns[12], CultureInfo.InvariantCulture),
+            int.Parse(columns[13], CultureInfo.InvariantCulture)))
         .ToList();
 
     /// <summary>

@@ -68,9 +68,10 @@ internal static class Pdfium
     }
 
     /// <summary>
-    /// The image and path objects of page <paramref name="page"/>, counted from 1, of the PDF at <paramref name="path"/>,
-    /// in content order, with their bounds as PDFium reads them. Those inside a form XObject are listed too, after the
-    /// form, as pypdfium2 finds them. The test fails if PDFium can't read the page.
+    /// The image, path and text objects of page <paramref name="page"/>, counted from 1, of the PDF at
+    /// <paramref name="path"/>, in content order, with their bounds as PDFium reads them, and a path's fill colour and
+    /// alpha. Those inside a form XObject are listed too, after the form, as pypdfium2 finds them. The test fails if
+    /// PDFium can't read the page.
     /// </summary>
     public static IReadOnlyList<PdfPageObject> Objects(string path, int page)
     {
@@ -88,7 +89,9 @@ internal static class Pdfium
                 double.Parse(columns[1], CultureInfo.InvariantCulture),
                 double.Parse(columns[2], CultureInfo.InvariantCulture),
                 double.Parse(columns[3], CultureInfo.InvariantCulture),
-                double.Parse(columns[4], CultureInfo.InvariantCulture)))
+                double.Parse(columns[4], CultureInfo.InvariantCulture),
+                columns.Length > 5 ? columns[5] : "",
+                columns.Length > 6 ? int.Parse(columns[6], CultureInfo.InvariantCulture) : 0))
             .ToList();
     }
 
