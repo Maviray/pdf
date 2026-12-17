@@ -33,11 +33,13 @@ cid checks a CID-keyed CFF program we embed against the CFF font it was built fr
 file holds, space-separated, the source glyph of each program glyph. The program must hold one font with ROS
 Adobe-Identity-0, CIDCount and a program for each id, the charset .notdef then cid00001 on, no global subroutines and
 no Private DICT with Subrs. Its FontBBox must be the source's. Its Top DICT's FontMatrix must be the source's as
-written, or [0.001 0 0 0.001 0 0] for a name-keyed source without one; each Font DICT's must be its source Font DICT's
-as written, or the identity for a name-keyed source; no Font DICT may have a FontName. The glyphs of one source Font
-DICT must share one program Font DICT, the program's Font DICTs must come in the order of their first glyph, and each
-must hold its source Font DICT's Private entries without Subrs. Each glyph's outline must equal its source glyph's, with
-seac's components placed as fontTools places them, and T2WidthExtractor's width must equal the source's hmtx advance.
+written. Without one, it must be [1/u 0 0 1/u 0 0], to ten digits, for the source's unitsPerEm u: for a name-keyed
+source, and for a CID-keyed source of u other than 1,000 whose Font DICTs have none either. Each Font DICT's must be
+its source Font DICT's as written, or the identity for a name-keyed source; no Font DICT may have a FontName. The
+glyphs of one source Font DICT must share one program Font DICT, the program's Font DICTs must come in the order of
+their first glyph, and each must hold its source Font DICT's Private entries without Subrs. Each glyph's outline must
+equal its source glyph's, with seac's components placed as fontTools places them, and T2WidthExtractor's width must
+equal the source's hmtx advance.
 It prints {"glyphs": n, "fontDicts": k}.
 
 encoding prints, as JSON, the SID of each of the 256 codes of the standard encoding, through the CFF standard strings,
@@ -48,6 +50,7 @@ Any failure is printed to stderr, and the script exits with 1.
 
 import io
 import json
+import math
 import sys
 
 from fontTools.cffLib import CFFFontSet, cffStandardStrings
@@ -244,6 +247,13 @@ def check_programs(font_path, programs_path):
     json.dump({"glyphs": len(order), "seac": seac}, sys.stdout)
 
 
+def same_matrix(ours, expected):
+    """Whether two FontMatrix values, or two left out, agree: a computed 1/unitsPerEm to ten digits."""
+    if ours is None or expected is None:
+        return ours is expected
+    return len(ours) == len(expected) and all(math.isclose(a, b, rel_tol=1e-9) for a, b in zip(ours, expected))
+
+
 def check_cid(font_path, program_path, ids_path):
     with open(ids_path, encoding="ascii") as ids_file:
         ids = [int(token) for token in ids_file.read().split()]
@@ -280,8 +290,14 @@ def check_cid(font_path, program_path, ids_path):
         problems.append(f"{len(program.GlobalSubrs)} global subroutines")
     if raw.get("FontBBox") != source_raw.get("FontBBox"):
         problems.append(f"FontBBox {raw.get('FontBBox')}, expected {source_raw.get('FontBBox')}")
-    expected_matrix = source_raw.get("FontMatrix", None if source_cid else [0.001, 0, 0, 0.001, 0, 0])
-    if raw.get("FontMatrix") != expected_matrix:
+    units = source["head"].unitsPerEm
+    if "FontMatrix" in source_raw:
+        expected_matrix = source_raw["FontMatrix"]
+    elif not source_cid or (units != 1000 and not any("FontMatrix" in fd.rawDict for fd in source_top.FDArray)):
+        expected_matrix = [1 / units, 0, 0, 1 / units, 0, 0]
+    else:
+        expected_matrix = None
+    if not same_matrix(raw.get("FontMatrix"), expected_matrix):
         problems.append(f"Top DICT FontMatrix {raw.get('FontMatrix')}, expected {expected_matrix}")
 
     font_dicts = top.FDArray

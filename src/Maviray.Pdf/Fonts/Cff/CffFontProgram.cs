@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 
 namespace Maviray.Pdf.Fonts.Cff;
@@ -6,10 +7,11 @@ namespace Maviray.Pdf.Fonts.Cff;
 /// The CID-keyed CFF program a document embeds for a font with CFF outlines (spec CF-03; P3.25 plan, rulings 6 to 9).
 /// Glyph n of the program, CID n, holds the program of the n-th glyph it is given, with its subroutines written in, so
 /// the program has none. Its Font DICTs are the ones those glyphs use, in the order of their first glyph, each with its
-/// Private DICT copied without <c>Subrs</c>. The Top DICT copies the source's <c>FontBBox</c> and <c>FontMatrix</c>; a
-/// name-keyed source without a <c>FontMatrix</c> gets the default written out, and its one Font DICT the identity, as
-/// viewers need (ruling 1). Every number the program writes is an integer or a copy of the source's bytes, so the same
-/// glyphs give the same bytes on every platform.
+/// Private DICT copied without <c>Subrs</c>. The Top DICT copies the source's <c>FontBBox</c> and <c>FontMatrix</c>. A
+/// name-keyed source without a <c>FontMatrix</c> gets its em's scale written out, 1/<c>unitsPerEm</c>, the default's for
+/// 1,000 units, and its one Font DICT the identity, as viewers need (ruling 1); a CID-keyed source of another em with no
+/// matrix at all gets the scale too. Every number the program writes is an integer, a copy of the source's bytes, or a
+/// real written from integers, so the same glyphs give the same bytes on every platform.
 /// </summary>
 internal static class CffFontProgram
 {
@@ -26,11 +28,9 @@ internal static class CffFontProgram
     private const int FdSelectOperator = 0x0C25;
     private const int AdobeSid = 391;
     private const int IdentitySid = 392;
+    private const int DefaultUnitsPerEm = 1000;
 
     private static readonly byte[] Header = [1, 0, 4, 4];
-
-    // [0.001 0 0 0.001 0 0], the default matrix, its reals as 1E-3.
-    private static readonly byte[] DefaultMatrix = [0x1E, 0x1C, 0x3F, 0x8B, 0x8B, 0x1E, 0x1C, 0x3F, 0x8B, 0x8B];
 
     // [1 0 0 1 0 0].
     private static readonly byte[] IdentityMatrix = [0x8C, 0x8B, 0x8B, 0x8C, 0x8B, 0x8B];
@@ -68,6 +68,7 @@ internal static class CffFontProgram
 
         var programs = font.GetCffPrograms(glyphs);
         var cff = font.Cff!;
+        var scale = EmScale(font, cff);
 
         // Each glyph's Font DICT in the program: its source Font DICT, numbered in the order of its first glyph.
         var used = new List<int>();
@@ -94,7 +95,7 @@ internal static class CffFontProgram
         var fdSelect = FdSelect(fontDictOf);
 
         // Every offset is written in five bytes, so the DICTs that hold offsets are measured before they're known.
-        var topIndexLength = CffIndexWriter.Write([TopDict(cff, glyphs.Count, 0, 0, 0, 0)]).Length;
+        var topIndexLength = CffIndexWriter.Write([TopDict(cff, scale, glyphs.Count, 0, 0, 0, 0)]).Length;
         var fdArrayLength = CffIndexWriter.LengthOf([.. used.Select((source, k) => FontDict(cff, source, privates[k].Length, 0))]);
         var charsetAt = Header.Length + nameIndex.Length + topIndexLength + strings.Length + globalSubrs.Length;
         var fdSelectAt = charsetAt + charset.Length;
@@ -118,7 +119,7 @@ internal static class CffFontProgram
 
         byte[][] parts =
         [
-            Header, nameIndex, CffIndexWriter.Write([TopDict(cff, glyphs.Count, charsetAt, fdSelectAt, charStringsAt, (int)fdArrayAt)]),
+            Header, nameIndex, CffIndexWriter.Write([TopDict(cff, scale, glyphs.Count, charsetAt, fdSelectAt, charStringsAt, (int)fdArrayAt)]),
             strings, globalSubrs, charset, fdSelect, CffIndexWriter.Write(programs), CffIndexWriter.Write(fontDicts), .. privates,
         ];
         var program = new byte[length];
@@ -163,7 +164,8 @@ internal static class CffFontProgram
         return [.. whole];
     }
 
-    private static byte[] TopDict(CffTable cff, int glyphCount, int charsetAt, int fdSelectAt, int charStringsAt, int fdArrayAt)
+    private static byte[] TopDict(
+        CffTable cff, byte[]? scale, int glyphCount, int charsetAt, int fdSelectAt, int charStringsAt, int fdArrayAt)
     {
         var dict = new CffDictWriter()
             .Integer(AdobeSid).Integer(IdentitySid).Integer(0).Operator(RosOperator)
@@ -177,9 +179,9 @@ internal static class CffFontProgram
         {
             dict.Operands(matrix.Operands).Operator(FontMatrixOperator);
         }
-        else if (!cff.IsCidKeyed)
+        else if (scale is not null)
         {
-            dict.Operands(DefaultMatrix).Operator(FontMatrixOperator);
+            dict.Operands(scale).Operator(FontMatrixOperator);
         }
 
         return dict
@@ -188,6 +190,82 @@ internal static class CffFontProgram
             .Offset(charStringsAt).Operator(CharStringsOperator)
             .Offset(fdArrayAt).Operator(FdArrayOperator)
             .ToArray();
+    }
+
+    // The Top DICT's matrix where the source has none: its em's scale, as FreeType draws the source and /W gives its
+    // widths. A CID-keyed source of 1,000 units gets none, and so does one with a matrix in a Font DICT, which readers
+    // take as the whole of its scale; either is read as the source is.
+    private static byte[]? EmScale(TrueTypeFont font, CffTable cff)
+    {
+        if (cff.TopDict.TryGet(FontMatrixOperator, out _))
+        {
+            return null;
+        }
+
+        if (cff.IsCidKeyed
+            && (font.UnitsPerEm == DefaultUnitsPerEm || cff.FontDicts.Any(fontDict => fontDict.Dict!.TryGet(FontMatrixOperator, out _))))
+        {
+            return null;
+        }
+
+        var (mantissa, exponent) = Reciprocal(font.UnitsPerEm);
+        var real = Real(mantissa, exponent);
+        return [.. real, 0x8B, 0x8B, .. real, 0x8B, 0x8B];
+    }
+
+    // 1/u as m E-e from integers alone. It is exact where a power of ten up to 10^14 is a multiple of u, as for 1,000
+    // (1E-3, the default) and 2,048 (48828125E-11): 'head' allows 16 to 16,384 units, so that covers every em of twos and
+    // fives. Otherwise it is rounded to ten digits, 10^(9 + d) / u for an em of d digits, without trailing zeros.
+    private static (long Mantissa, int Exponent) Reciprocal(int unitsPerEm)
+    {
+        var power = 1L;
+        for (var exponent = 0; exponent <= 14; exponent++, power *= 10)
+        {
+            if (power % unitsPerEm == 0)
+            {
+                return (power / unitsPerEm, exponent);
+            }
+        }
+
+        var rounded = 9 + unitsPerEm.ToString(CultureInfo.InvariantCulture).Length;
+        var scaled = 1L;
+        for (var i = 0; i < rounded; i++)
+        {
+            scaled *= 10;
+        }
+
+        var mantissa = (scaled + (unitsPerEm / 2)) / unitsPerEm;
+        while (mantissa % 10 == 0)
+        {
+            mantissa /= 10;
+            rounded--;
+        }
+
+        return (mantissa, rounded);
+    }
+
+    // A real in form 30: the mantissa's digits, E- (nibble c), the exponent's digits, and f to end it, with another f to
+    // fill its last byte.
+    private static byte[] Real(long mantissa, int exponent)
+    {
+        var nibbles = mantissa.ToString(CultureInfo.InvariantCulture).Select(digit => digit - '0')
+            .Append(0xC)
+            .Concat(exponent.ToString(CultureInfo.InvariantCulture).Select(digit => digit - '0'))
+            .Append(0xF)
+            .ToList();
+        if (nibbles.Count % 2 == 1)
+        {
+            nibbles.Add(0xF);
+        }
+
+        var bytes = new byte[1 + (nibbles.Count / 2)];
+        bytes[0] = 30;
+        for (var i = 0; i < nibbles.Count; i += 2)
+        {
+            bytes[1 + (i / 2)] = (byte)((nibbles[i] << 4) | nibbles[i + 1]);
+        }
+
+        return bytes;
     }
 
     // A name-keyed source's one Font DICT has the identity matrix; a CID-keyed source's keeps its own, if it has one.

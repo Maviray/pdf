@@ -218,6 +218,39 @@ public sealed class CffFontProgramTests
         Assert.DoesNotContain(table.TopDict.Entries, entry => entry.Operator == FontMatrix);
     }
 
+    // A name-keyed source without a matrix is scaled by its em, 1/unitsPerEm, as FreeType draws it and /W gives its
+    // widths. The real is written from integers: the default's bytes for 1,000, exactly for an em of twos and fives, and
+    // to ten digits otherwise.
+    [Theory]
+    [InlineData(1000, "1e1c3f8b8b1e1c3f8b8b")]
+    [InlineData(2048, "1e48828125c11f8b8b1e48828125c11f8b8b")]
+    [InlineData(400, "1e25c4ff8b8b1e25c4ff8b8b")]
+    [InlineData(1200, "1e8333333333c13f8b8b1e8333333333c13f8b8b")]
+    public void ANameKeyedSourceWithoutAMatrixIsScaledByItsEm(ushort unitsPerEm, string matrix)
+    {
+        var program = CffFontProgram.Build(Font(new TestCffBuilder(), unitsPerEm), Glyphs, Name);
+
+        Assert.Equal(matrix, Convert.ToHexStringLower(Entry(Read(program, 4).TopDict.Entries, FontMatrix).Operands));
+    }
+
+    // A CID-keyed source without a matrix anywhere gets its em's scale in the Top DICT when its em isn't 1,000. One with
+    // a matrix in a Font DICT keeps that matrix as its whole scale, as readers take the source's.
+    [Theory]
+    [InlineData(1000, false, null)]
+    [InlineData(2048, false, "1e48828125c11f8b8b1e48828125c11f8b8b")]
+    [InlineData(2048, true, null)]
+    public void ACidKeyedSourceWithoutATopMatrixIsScaledByItsEm(ushort unitsPerEm, bool fontDictMatrix, string? matrix)
+    {
+        var cff = fontDictMatrix
+            ? new TestCffBuilder().CidKeyed(1).FontDictEntry(0, FontMatrix, HalfScale)
+            : new TestCffBuilder().CidKeyed(1);
+
+        var program = CffFontProgram.Build(Font(cff, unitsPerEm), Glyphs, Name);
+
+        var top = Read(program, 4).TopDict;
+        Assert.Equal(matrix, top.TryGet(FontMatrix, out var entry) ? Convert.ToHexStringLower(entry.Operands) : null);
+    }
+
     [Fact]
     public void ACidKeyedSourcesTopMatrixIsCopied()
     {
@@ -340,8 +373,8 @@ public sealed class CffFontProgramTests
         .Glyph(TestCharString.Of(program), 34)
         .Glyph(TestCharString.Of("endchar"), 35);
 
-    private static TrueTypeFont Font(TestCffBuilder cff) =>
-        TrueTypeFont.Load(new TestFontBuilder().Names("Cff-Test", "Cff Test", "Regular").CffOutlines(cff.Build().Data).Build());
+    private static TrueTypeFont Font(TestCffBuilder cff, ushort unitsPerEm = 1000) => TrueTypeFont.Load(
+        new TestFontBuilder().Names("Cff-Test", "Cff Test", "Regular").UnitsPerEm(unitsPerEm).CffOutlines(cff.Build().Data).Build());
 
     private static CffTable Read(byte[] program, int glyphCount) => CffTable.Read(program, glyphCount);
 

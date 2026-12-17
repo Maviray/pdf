@@ -96,6 +96,23 @@ public sealed class CffFontToolsAgreementTests
         }
     }
 
+    // Sources of another em, without a matrix: each program's scale is 1/unitsPerEm, as fontTools reads it.
+    [Theory]
+    [InlineData(2048, false)]
+    [InlineData(1200, false)]
+    [InlineData(2048, true)]
+    public void ProgramsOfAnotherEmAgreeWithFontTools(ushort unitsPerEm, bool cidKeyed)
+    {
+        var cff = cidKeyed ? new TestCffBuilder().CidKeyed(1).CidCharset() : new TestCffBuilder();
+        var bytes = new TestFontBuilder().Names("Cff-Test", "Cff Test", "Regular").UnitsPerEm(unitsPerEm)
+            .CffOutlines(cff.Build().Data).Build();
+        ushort[] glyphs = [0, 1, 2, 3];
+
+        var program = CffFontProgram.Build(TrueTypeFont.Load(bytes), glyphs, "ABCDEF+Cff-Test");
+
+        Assert.Equal((4, 1), WithFontFile(bytes, path => FontTools.CheckCidProgram(path, program, glyphs)));
+    }
+
     // A name-keyed font of 53 glyphs: .notdef; 25 bases, codes 65 to 89, each a moveto and one path operator in one of
     // its forms, three with 16.16 operands; the acute and the grave; and 25 accented glyphs, each at its own place.
     private static byte[] AccentedFont()

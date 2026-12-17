@@ -8,8 +8,8 @@ namespace Maviray.Pdf.Tests.Fluent;
 
 // Documents in OpenType CFF fonts (spec NA-01, CF-03, CF-04, RG-01; P3.25 plan, Task 3): Noto Serif Regular and Bold,
 // and the cut Noto Sans CJK, registered from their files. A PDF/A-2b page passes veraPDF, copies out, and has the same
-// bytes on every platform and every thread; the glyphs draw at their size in poppler and PDFium; and a glyph that can't
-// be built fails the document.
+// bytes on every platform and every thread; the glyphs draw at their size in poppler and PDFium, in a font of another
+// em too, which also passes veraPDF; and a glyph that can't be built fails the document.
 public sealed class CffFontDocumentTests
 {
     private const string Serif = "Noto Serif";
@@ -82,6 +82,30 @@ public sealed class CffFontDocumentTests
         }
     }
 
+    // "A" in the default CFF test font is 700 units high. In a font of 2,048 or 1,200 units to the em, without a matrix,
+    // it is 34.2 or 58.3 points high at 100 points, as FreeType draws the source.
+    [Theory]
+    [InlineData(2048, 34.2)]
+    [InlineData(1200, 58.3)]
+    public void AFontOfAnotherEmDrawsAtItsSize(ushort unitsPerEm, double height)
+    {
+        var path = GeneratedFiles.Save(AtAnotherEm(unitsPerEm).ToBytes(), name: $"{nameof(AFontOfAnotherEmDrawsAtItsSize)}{unitsPerEm}");
+
+        AssertInkHeight("poppler", Poppler.RenderPage(path, 1, 72), 1, height);
+        AssertInkHeight("PDFium", Pdfium.RenderPage(path, 1, 72), 1, height);
+    }
+
+    // veraPDF reads the glyphs' widths through the program's matrix, and compares them with /W (ISO 19005-2, 6.2.11.5).
+    [Theory]
+    [InlineData(2048)]
+    [InlineData(1200)]
+    public void APdfAPageInAFontOfAnotherEmPassesVeraPdf(ushort unitsPerEm)
+    {
+        var path = GeneratedFiles.Save(AtAnotherEm(unitsPerEm).ToBytes(), name: $"{nameof(APdfAPageInAFontOfAnotherEmPassesVeraPdf)}{unitsPerEm}");
+
+        VeraPdf.Check(path, "2b");
+    }
+
     [Fact]
     public void TheBytesArePinned()
     {
@@ -147,6 +171,23 @@ public sealed class CffFontDocumentTests
         {
             document.Settings(settings => settings.Fonts(fonts).Deterministic().Conformance(conformance));
             document.Page(page => page.Content().Text("A").FontFamily("Test"));
+        });
+    }
+
+    // "A" at 100 points on a PDF/A-2b page, in the default CFF test font with the em given and no matrix.
+    private static Document AtAnotherEm(ushort unitsPerEm)
+    {
+        var bytes = new TestFontBuilder().UnitsPerEm(unitsPerEm).CffOutlines(new TestCffBuilder().Build().Data).Build();
+        var fonts = new FontRegistry().Register("Test", bytes);
+        return Document.Create(document =>
+        {
+            document.Settings(settings => settings.Fonts(fonts).Deterministic().Conformance(PdfConformance.PdfA2b));
+            document.Page(page =>
+            {
+                page.Size(PageSize.A4);
+                page.Margin(72);
+                page.Content().Text("A").FontFamily("Test").FontSize(100);
+            });
         });
     }
 
