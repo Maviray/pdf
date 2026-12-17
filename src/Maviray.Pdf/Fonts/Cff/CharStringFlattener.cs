@@ -58,6 +58,7 @@ internal sealed class CharStringFlattener
     private readonly CffTable _cff;
     private readonly ushort _glyph;
     private readonly CffFontDict _fontDict;
+    private readonly ReadBudget _budget;
     private readonly ArrayBufferWriter<byte> _output = new();
     private readonly CharStringOperand[] _stack = new CharStringOperand[MaxOperands];
     private readonly Type2PathTracker _tracker = new();
@@ -71,11 +72,12 @@ internal sealed class CharStringFlattener
     private long _reads;
     private bool _ended;
 
-    private CharStringFlattener(CffTable cff, ushort glyph)
+    private CharStringFlattener(CffTable cff, ushort glyph, ReadBudget budget)
     {
         _cff = cff;
         _glyph = glyph;
         _fontDict = cff.FontDictOf(glyph);
+        _budget = budget;
     }
 
     /// <summary>
@@ -94,8 +96,8 @@ internal sealed class CharStringFlattener
     /// <exception cref="NotSupportedException">The program uses an operator that computes values.</exception>
     public static byte[] Flatten(CffTable cff, ushort glyph, int advance, ReadBudget budget)
     {
-        var flattener = new CharStringFlattener(cff, glyph);
-        var table = new FontTableReader(cff.Data.Span, "CFF ", budget);
+        var flattener = new CharStringFlattener(cff, glyph, budget);
+        var table = new FontTableReader(cff.Data.Span, "CFF ");
         flattener.WriteWidth(table, advance);
         var (start, length) = cff.CharStrings.RangeOf(glyph);
         flattener.Read(table, length);
@@ -287,7 +289,8 @@ internal sealed class CharStringFlattener
         Run(table, start, length, depth + 1);
     }
 
-    // Counts a program's bytes as read: towards the glyph's limit, and from the call's budget.
+    // Counts a program's bytes as read: towards the glyph's limit, and from the call's budget. Either running out names
+    // the glyph, as every program's error does (CF-01).
     private void Read(FontTableReader table, int length)
     {
         _reads += length;
@@ -296,7 +299,10 @@ internal sealed class CharStringFlattener
             throw Damage(table, $"reads more than {MaxReads:N0} bytes with its subroutines");
         }
 
-        table.Spend(length);
+        if (!_budget.TrySpend(length))
+        {
+            throw Damage(table, $"reads past its call's budget of {_budget.Allowance:N0} bytes, which it shares with the call's other glyphs");
+        }
     }
 
     private void EndChar(FontTableReader table)
