@@ -48,11 +48,13 @@ internal sealed class CffTable
     /// <summary>Whether the Top DICT has an ROS, so the font is CID-keyed.</summary>
     public bool IsCidKeyed => _fdSelect is not null;
 
+    /// <summary>The font's one Top DICT, whose entries locate its other parts.</summary>
     public CffDict TopDict { get; }
 
     /// <summary>The glyphs' programs, one per glyph.</summary>
     public CffIndex CharStrings { get; }
 
+    /// <summary>The global subroutines, which every glyph's program may call; empty if the font has none.</summary>
     public CffIndex GlobalSubrs { get; }
 
     /// <summary>A name-keyed font's one Font DICT, or a CID-keyed font's FDArray.</summary>
@@ -95,10 +97,17 @@ internal sealed class CffTable
         var (topStart, topLength) = topDicts.RangeOf(0);
         var top = CffDict.Read(table, topStart, topLength, "Top DICT");
 
-        if (top.TryGet(CharstringTypeOperator, out var type) && (type.Values.Length != 1 || type.Values[0] != 2))
+        if (top.TryGet(CharstringTypeOperator, out var type))
         {
-            var given = type.Values.Length == 1 ? type.Values[0].ToString(System.Globalization.CultureInfo.InvariantCulture) : "with no single value";
-            throw new NotSupportedException($"The 'CFF ' table has CharstringType {given}; only Type 2 programs are supported.");
+            if (type.Values.Length != 1)
+            {
+                throw table.Error($"gives CharstringType {type.Values.Length} values in its Top DICT, not 1");
+            }
+
+            if (type.Values[0] != 2)
+            {
+                throw new NotSupportedException($"The 'CFF ' table has CharstringType {Format(type.Values[0])}; only Type 2 programs are supported.");
+            }
         }
 
         if (top.TryGet(SyntheticBaseOperator, out _))
@@ -203,7 +212,7 @@ internal sealed class CffTable
             : throw table.Error($"gives {what} {entry.Values.Length} values in its {privateName}, not 1");
     }
 
-    // An entry's one operand, a whole number that, counted from base, lies inside the table.
+    // An entry's one operand, a whole number that, counted from origin, lies inside the table.
     private static int Offset(FontTableReader table, CffDictEntry entry, string what, string dictName, int origin)
     {
         if (entry.Values.Length != 1 || !IsWhole(entry.Values[0]) || origin + entry.Values[0] >= table.Length)
