@@ -57,6 +57,27 @@ public sealed class CffIndexTests
         Assert.Equal(data + 3, index.End);
     }
 
+    // One item of 256^(offSize - 1) bytes ends at offset 1 + 256^(offSize - 1), whose first and last bytes are both 1, so
+    // every byte of the offset counts.
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    public void EachByteOfAnOffsetCounts(int offSize)
+    {
+        var length = 1 << (8 * (offSize - 1));
+        var table = new byte[3 + (2 * offSize) + length];
+        table[1] = 1;
+        table[2] = (byte)offSize;
+        table[2 + offSize] = 1;
+        table[3 + offSize] = 1;
+        table[2 + (2 * offSize)] = 1;
+
+        var index = Read(table, 0);
+
+        Assert.Equal((3 + (2 * offSize), length), index.RangeOf(0));
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(5)]

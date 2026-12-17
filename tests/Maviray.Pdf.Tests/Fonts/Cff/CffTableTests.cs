@@ -1,3 +1,4 @@
+using Maviray.Pdf.Fonts;
 using Maviray.Pdf.Fonts.Cff;
 
 namespace Maviray.Pdf.Tests.Fonts.Cff;
@@ -61,6 +62,17 @@ public sealed class CffTableTests
         Assert.Equal(400.5, fontDict.NominalWidth);
     }
 
+    // A Private DICT without defaultWidthX and nominalWidthX has both at 0, the CFF specification's defaults.
+    [Fact]
+    public void WidthsLeftOutAreZero()
+    {
+        var cff = CffTable.Read(new TestCffBuilder().Widths(0, 500, 400).WithoutWidths(0).Build().Data, 4);
+
+        var fontDict = Assert.Single(cff.FontDicts);
+        Assert.Equal(0, fontDict.DefaultWidth);
+        Assert.Equal(0, fontDict.NominalWidth);
+    }
+
     [Theory]
     [InlineData(3)]
     [InlineData(0)]
@@ -91,6 +103,16 @@ public sealed class CffTableTests
         Assert.Equal([0, 1, 34, 35], Enumerable.Range(0, 4).Select(g => (int)cff.Charset!.SidOf((ushort)g)));
     }
 
+    // A format 1 range's count is one byte: the next range's first SID, 290, starts with a 1, which a two-byte count
+    // would take as its own.
+    [Fact]
+    public void AFormat1RangesCountIsOneByte()
+    {
+        var cff = CffTable.Read(new TestCffBuilder().Charset([1, 0, 1, 0, 1, 34, 1]).Build().Data, 4);
+
+        Assert.Equal([0, 1, 290, 291], Enumerable.Range(0, 4).Select(g => (int)cff.Charset!.SidOf((ushort)g)));
+    }
+
     [Fact]
     public void ACharsetRangePastTheGlyphsIsCut()
     {
@@ -110,6 +132,25 @@ public sealed class CffTableTests
         Assert.Equal("The 'CFF ' table has the predefined ISOAdobe charset and 230 glyphs, more than its 229.", error.Message);
     }
 
+    // A Top DICT without a charset entry has the predefined ISOAdobe charset, offset 0.
+    [Fact]
+    public void ACharsetLeftOutIsIsoAdobe()
+    {
+        var cff = CffTable.Read(new TestCffBuilder().Without(15).Build().Data, 4);
+
+        Assert.Equal([0, 1, 2, 3], Enumerable.Range(0, 4).Select(g => (int)cff.Charset!.SidOf((ushort)g)));
+    }
+
+    // The Name INDEX starts at the header's size, which may be more than the header's four bytes.
+    [Fact]
+    public void ALongerHeaderIsSkipped()
+    {
+        var cff = CffTable.Read(new TestCffBuilder().Header(1, 6).Build().Data, 4);
+
+        Assert.Equal(4, cff.CharStrings.Count);
+        Assert.Equal([0, 1, 34, 35], Enumerable.Range(0, 4).Select(g => (int)cff.Charset!.SidOf((ushort)g)));
+    }
+
     [Theory]
     [InlineData(1)]
     [InlineData(2)]
@@ -118,6 +159,36 @@ public sealed class CffTableTests
         var cff = CffTable.Read(new TestCffBuilder().PredefinedCharset(offset).Build().Data, 4);
 
         Assert.False(cff.Charset!.TryGetGlyph(34, out _));
+
+        // Not even a glyph by its own number, as the ISOAdobe charset's identity would, and every SID is 0.
+        Assert.False(cff.Charset.TryGetGlyph(2, out _));
+        Assert.Equal(0, cff.Charset.SidOf(2));
+    }
+
+    // A range in format 3 gives its Font DICT to every glyph up to the next range's first.
+    [Fact]
+    public void AnFdSelectRangeCoversItsGlyphs()
+    {
+        var cff = CffTable.Read(new TestCffBuilder().CidKeyed(2).FdSelect([3, 0, 2, 0, 0, 1, 0, 2, 0, 0, 4]).Build().Data, 4);
+
+        Assert.Equal([1, 1, 0, 0], Enumerable.Range(0, 4).Select(g => IndexOf(cff, cff.FontDictOf((ushort)g))));
+    }
+
+    // The charset spends its glyph count, and the FDSelect its glyph count in format 0 and its range count in format 3.
+    [Theory]
+    [InlineData("charset", 4)]
+    [InlineData("FDSelect in format 0", 4)]
+    [InlineData("FDSelect in format 3", 1)]
+    public void EachPartsCountIsSpent(string part, int count)
+    {
+        var table = PartOfFourGlyphs(part);
+
+        ReadPart(part, table, new ReadBudget(count));
+        var error = Assert.Throws<InvalidDataException>(() => ReadPart(part, table, new ReadBudget(count - 1)));
+
+        Assert.Equal(
+            $"The 'CFF ' table reads more than {count - 1} entries from its {table.Length} bytes, so its parts must overlap or repeat.",
+            error.Message);
     }
 
     [Fact]
@@ -245,6 +316,27 @@ public sealed class CffTableTests
         .Widths(0, 500, 0)
         .Widths(1, 1000, 0)
         .Widths(2, 300, 50);
+
+    // The part at byte 3, past the predefined charsets' offsets, for four glyphs and one Font DICT.
+    private static byte[] PartOfFourGlyphs(string part) => part switch
+    {
+        "charset" => [9, 9, 9, 0, 0, 34, 0, 35, 0, 36],
+        "FDSelect in format 0" => [9, 9, 9, 0, 0, 0, 0, 0],
+        _ => [9, 9, 9, 3, 0, 1, 0, 0, 0, 0, 4],
+    };
+
+    private static void ReadPart(string part, byte[] table, ReadBudget budget)
+    {
+        var reader = new FontTableReader(table, "CFF ", budget);
+        if (part == "charset")
+        {
+            CffCharset.Read(reader, 3, 4);
+        }
+        else
+        {
+            CffFdSelect.Read(reader, 3, 4, 1);
+        }
+    }
 
     private static TestCffBuilder Glyphs(int count)
     {
