@@ -123,3 +123,37 @@ Issue [#197](https://github.com/Maviray/pdf/issues/197). Plan: [2026-12-17-issue
   - **The suite:** 4,052 of 4,052 in Release. The thirteen gate files keep their hashes.
 - **The spec's risk of fonts that compute:** no test font uses an operator that computes. `EveryTestFontsGlyphBuilds` builds the programs of every glyph of the three in one call, and the font target builds them again from the seeds. Ruling 1 found none in the full CJK font either. The maintainer has named no other `.otf` file.
 - **Task 6, the records:** this log; the plan; #196's two CI runs, in the 0.11.0 index's spec row; and the index's row for #197.
+- **The review:** one fresh reviewer, on Opus, read the whole branch, `46b4bef..b450f90`.
+  - **What it verified,** in a worktree of its own:
+    - the suite, 4,052 of 4,052 in Release, and the thirteen gate files' hashes;
+    - 403,384 random changes, of one to eight bytes inside the `CFF ` table of each of the four CFF seeds, through the font target, for 150 seconds. 37,906 were accepted, the slowest took 56 ms, and nothing escaped the contract;
+    - 4,000 fonts of random programs, with calls, masks, accented glyphs, extreme operands and widths. Every program that built passed the target's check, and nothing escaped;
+    - 800 random accented glyphs, in four fonts, with paths in every form, 16.16 operands, paths and hints of their own, and widths on five-operand `endchar`s. fontTools 4.68.0 agreed on every one;
+    - three mutants, named below, and timing probes.
+  - **Critical:** none.
+  - **Important:** seven damage paths added while building had no test, though the spec's done-when asks for tests of CF-01's and CF-02's error cases. One of them guards the contract. Without the range check on a component's first move, an accented glyph whose base starts 64,000 units from the glyph's own last point threw `ArgumentOutOfRangeException` from `Type2Number`, and every test still passed.
+    - **Fixed** (`1b65a64`) with seven rows:
+      - `CffTableTests.EachDamagedPartThrowsNamingIt`: a charset range past SID 65,535; a Private DICT entry of 1.5 and 100; and a `defaultWidthX` of two values;
+      - `ACharstringTypeOtherThanTwoIsRefused`, now a theory: a `CharstringType` of two values;
+      - `CffDictTests.AnEscapedOperatorCutShortIsDamage`: an escape whose second byte lies past the DICT, in the table;
+      - `SeacTests.EachBrokenAccentThrows`: an `rlineto` of three operands in the accented glyph's own path, and a base placed too far.
+    - **Red:** the code was right, so each row ran against a mutant that removes its guard, and each failed alone. Three found no exception, two another message, and two another exception: `IndexOutOfRangeException` for the DICT, and `ArgumentOutOfRangeException` for the base placed too far.
+    - **Green:** the three classes, 84 of 84, and the suite, 4,059 of 4,059 in Release. The thirteen gate files keep their hashes.
+  - **Rulings on what the reviewer set aside:**
+    - **Stems declared after the first hintmask are damage,** though fontTools counts them. The Type 2 specification declares every stem before the first mask, so only a malformed program does this, and it is refused as documented.
+    - **A hintmask with no stems has no bytes,** and operands before a later mask are damage, where fontTools counts again. Only a malformed program has such a mask.
+    - **Operand counts are checked only where the tracker needs them** (ruling 16), so a malformed first operator, such as `x rmoveto`, becomes another valid program. A valid program is copied unchanged, and nothing escapes the contract.
+    - **Some written numbers are computed, not copied:** a 16.16 width from a real `nominalWidthX`, and the 16.16 moves that place a component. Ruling 13 keeps CF-01's intent, that nothing is formatted on one platform and read on another.
+    - **A `nominalWidthX` that isn't a multiple of 1/65,536** gives a width less than 1/65,536 off `hmtx`'s. No viewer draws the difference, and P3.25's validation owns the width's tolerance.
+    - **Until P3.25, registering a damaged or unusual `.otf`** throws the loader's `InvalidDataException` before the registry's refusal. Both are documented, and the state exists only on `develop`.
+    - **The call's budget** of 16 bytes a byte of the table, 1,024 a glyph and 262,144 more stands. Ruling 1 measured real fonts at no more than twice their table.
+    - **The new test fonts aren't in `THIRD-PARTY-NOTICES.md`,** which lists what the packages ship. The test fonts ship in no package, and carry their licences beside them, as DejaVu Sans does.
+    - **About 1.2 MB of fonts and seeds,** two seeds the same files as two test fonts, is ruling 19's choice of real fonts as seeds.
+    - **Operands before `dotsection` are damage,** even when one is a width. `dotsection` takes no width, so only a malformed program does this.
+    - **The FDSelect's fill and the charset search for each accented glyph** grow with the ranges and the glyphs: 62 ms for 65,535 ranges, and 337 ms for 65,000 accented glyphs in one call, both within the budget.
+  - **Minors, for the maintainer:**
+    1. **Two shapes of accented glyph have no test,** though both are right: an accented glyph with hints of its own, and a width on a five-operand `endchar`. `DropHints` as a no-op, and an `endchar` that takes a width only with one operand, both survive every test. Both shapes are common in fonts converted from Type 1, and no test font has an accented glyph.
+    2. **The font target's pass over the glyphs one by one** gives each glyph a budget of its own. A crafted table of 65,535 glyphs, about 660 KB, could take about 10.5 seconds, over the fuzz workflow's limit of 10, a false hang. The library's call for all glyphs refuses the same font in 14 ms.
+    3. **When a call's budget runs out, the message names the font but not the glyph,** against CF-01's "naming the font and the glyph". Ruling 12 chose the reader's message, and `ACallsGlyphsShareABudget` pins it.
+    4. **Task 1's code was written before its tests,** and moved aside for the red run, as this log records.
+    5. **Nits:** `CffTable.TopDict` and `GlobalSubrs` have no XML summary; the comment on `CffTable.Offset` says "base" for the parameter `origin`; `CffDict.ReadReal` allocates an array of two for each byte; and "has CharstringType with no single value" reads awkwardly.
