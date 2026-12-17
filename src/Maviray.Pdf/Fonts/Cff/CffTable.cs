@@ -167,7 +167,10 @@ internal sealed class CffTable
     }
 
     /// <summary>The glyph's Font DICT.</summary>
-    public CffFontDict FontDictOf(ushort glyph) => _fdSelect is null ? FontDicts[0] : FontDicts[_fdSelect.FontDictOf(glyph)];
+    public CffFontDict FontDictOf(ushort glyph) => FontDicts[FontDictIndexOf(glyph)];
+
+    /// <summary>The index of the glyph's Font DICT in <see cref="FontDicts"/>: 0 in a name-keyed font, else the FDSelect's.</summary>
+    public int FontDictIndexOf(ushort glyph) => _fdSelect?.FontDictOf(glyph) ?? 0;
 
     private static CffFontDict ReadFontDict(
         FontTableReader table, CffDict owner, CffDict? dict, string ownerName, string privateName, string subrsName)

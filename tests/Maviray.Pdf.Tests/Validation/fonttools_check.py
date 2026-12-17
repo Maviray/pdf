@@ -5,6 +5,7 @@ Usage:
     fonttools_check.py subset <original font> <subset> <glyph ids file>
     fonttools_check.py layout <font>
     fonttools_check.py programs <font> <programs file>
+    fonttools_check.py cid <source font> <program> <glyph ids file>
     fonttools_check.py encoding
 
 dump prints, as JSON, the font's unitsPerEm, numGlyphs, hhea ascender and descender, OS/2 fsType, yStrikeoutSize,
@@ -28,16 +29,28 @@ the width taken off. For every glyph, our program's outline must equal the sourc
 fontTools places them, and T2WidthExtractor's width of our program must equal the hmtx advance. It prints
 {"glyphs": n, "seac": s}.
 
+cid checks a CID-keyed CFF program we embed against the CFF font it was built from (P3.25 plan, ruling 14). The ids
+file holds, space-separated, the source glyph of each program glyph. The program must hold one font with ROS
+Adobe-Identity-0, CIDCount and a program for each id, the charset .notdef then cid00001 on, no global subroutines and
+no Private DICT with Subrs. Its FontBBox must be the source's. Its Top DICT's FontMatrix must be the source's as
+written, or [0.001 0 0 0.001 0 0] for a name-keyed source without one; each Font DICT's must be its source Font DICT's
+as written, or the identity for a name-keyed source; no Font DICT may have a FontName. The glyphs of one source Font
+DICT must share one program Font DICT, the program's Font DICTs must come in the order of their first glyph, and each
+must hold its source Font DICT's Private entries without Subrs. Each glyph's outline must equal its source glyph's, with
+seac's components placed as fontTools places them, and T2WidthExtractor's width must equal the source's hmtx advance.
+It prints {"glyphs": n, "fontDicts": k}.
+
 encoding prints, as JSON, the SID of each of the 256 codes of the standard encoding, through the CFF standard strings,
 and 0 for .notdef.
 
 Any failure is printed to stderr, and the script exits with 1.
 """
 
+import io
 import json
 import sys
 
-from fontTools.cffLib import cffStandardStrings
+from fontTools.cffLib import CFFFontSet, cffStandardStrings
 from fontTools.encodings.StandardEncoding import StandardEncoding
 from fontTools.misc.psCharStrings import T2CharString, T2WidthExtractor, calcSubrBias
 from fontTools.pens.recordingPen import DecomposingRecordingPen, RecordingPen
@@ -231,6 +244,102 @@ def check_programs(font_path, programs_path):
     json.dump({"glyphs": len(order), "seac": seac}, sys.stdout)
 
 
+def check_cid(font_path, program_path, ids_path):
+    with open(ids_path, encoding="ascii") as ids_file:
+        ids = [int(token) for token in ids_file.read().split()]
+    with open(program_path, "rb") as program_file:
+        data = program_file.read()
+
+    program = CFFFontSet()
+    program.decompile(io.BytesIO(data), TTFont())
+    if len(program.fontNames) != 1:
+        raise ValueError(f"{len(program.fontNames)} fonts in the program, expected 1")
+    top = program[program.fontNames[0]]
+    raw = top.rawDict
+
+    source = TTFont(font_path)
+    source_cff = source["CFF "].cff
+    source_top = source_cff[source_cff.fontNames[0]]
+    source_raw = source_top.rawDict
+    source_cid = "ROS" in source_raw
+    order = source.getGlyphOrder()
+    glyph_set = source.getGlyphSet()
+    hmtx = source["hmtx"]
+
+    problems = []
+    if tuple(getattr(top, "ROS", ())) != ("Adobe", "Identity", 0):
+        problems.append(f"ROS {getattr(top, 'ROS', None)}, expected Adobe-Identity-0")
+    if raw.get("CIDCount") != len(ids):
+        problems.append(f"CIDCount {raw.get('CIDCount')}, expected {len(ids)}")
+    expected_charset = [".notdef"] + [f"cid{cid:05d}" for cid in range(1, len(ids))]
+    if list(top.charset) != expected_charset:
+        problems.append(f"charset {list(top.charset)[:6]}, expected {expected_charset[:6]}")
+    if len(top.CharStrings) != len(ids):
+        problems.append(f"{len(top.CharStrings)} programs, expected {len(ids)}")
+    if len(program.GlobalSubrs) != 0:
+        problems.append(f"{len(program.GlobalSubrs)} global subroutines")
+    if raw.get("FontBBox") != source_raw.get("FontBBox"):
+        problems.append(f"FontBBox {raw.get('FontBBox')}, expected {source_raw.get('FontBBox')}")
+    expected_matrix = source_raw.get("FontMatrix", None if source_cid else [0.001, 0, 0, 0.001, 0, 0])
+    if raw.get("FontMatrix") != expected_matrix:
+        problems.append(f"Top DICT FontMatrix {raw.get('FontMatrix')}, expected {expected_matrix}")
+
+    font_dicts = top.FDArray
+    for index, font_dict in enumerate(font_dicts):
+        if "FontName" in font_dict.rawDict:
+            problems.append(f"Font DICT {index} has a FontName")
+        if "Subrs" in font_dict.Private.rawDict:
+            problems.append(f"Font DICT {index}'s Private DICT has Subrs")
+
+    # Each source Font DICT goes to one program Font DICT, numbered in the order of its first glyph.
+    mapping = {}
+    for cid, glyph_id in enumerate(ids):
+        theirs = source_top.FDSelect[glyph_id] if source_cid else 0
+        ours = top.FDSelect[cid]
+        if theirs not in mapping:
+            if ours != len(mapping):
+                problems.append(f"CID {cid} (glyph {glyph_id}): Font DICT {ours}, expected {len(mapping)}, the next new one")
+            mapping[theirs] = ours
+        elif mapping[theirs] != ours:
+            problems.append(f"CID {cid} (glyph {glyph_id}): Font DICT {ours}, expected {mapping[theirs]}")
+    if len(font_dicts) != len(mapping):
+        problems.append(f"{len(font_dicts)} Font DICTs, and the glyphs use {len(mapping)}")
+    for theirs, ours in mapping.items():
+        if ours >= len(font_dicts):
+            continue
+        source_dict = source_top.FDArray[theirs] if source_cid else None
+        source_private = source_dict.Private if source_cid else source_top.Private
+        expected = {key: value for key, value in source_private.rawDict.items() if key != "Subrs"}
+        if font_dicts[ours].Private.rawDict != expected:
+            problems.append(f"Font DICT {ours}'s Private DICT {font_dicts[ours].Private.rawDict}, expected {expected}")
+        matrix = source_dict.rawDict.get("FontMatrix") if source_cid else [1, 0, 0, 1, 0, 0]
+        if font_dicts[ours].rawDict.get("FontMatrix") != matrix:
+            problems.append(f"Font DICT {ours}'s FontMatrix {font_dicts[ours].rawDict.get('FontMatrix')}, expected {matrix}")
+
+    for cid, glyph_id in enumerate(ids):
+        name = order[glyph_id]
+        where = f"CID {cid} (glyph {glyph_id}, {name})"
+        ours = top.CharStrings[expected_charset[cid]]
+        bytecode, private = ours.bytecode, ours.private
+
+        ours_pen = RecordingPen()
+        ours.draw(ours_pen)
+        source_pen = DecomposingRecordingPen(glyph_set)
+        glyph_set[name].draw(source_pen)
+        if ours_pen.value != source_pen.value:
+            problems.append(f"{where}: outline {ours_pen.value[:6]}, expected {source_pen.value[:6]}")
+
+        extractor = T2WidthExtractor([], [], private.nominalWidthX, private.defaultWidthX)
+        extractor.execute(T2CharString(bytecode=bytecode, private=private))
+        if extractor.width != hmtx[name][0]:
+            problems.append(f"{where}: width {extractor.width}, expected {hmtx[name][0]}")
+
+    if problems:
+        raise ValueError(f"{len(problems)} differences:\n" + "\n".join(problems[:20]))
+
+    json.dump({"glyphs": len(ids), "fontDicts": len(font_dicts)}, sys.stdout)
+
+
 def encoding():
     sids = [0 if name == ".notdef" else cffStandardStrings.index(name) for name in StandardEncoding]
     json.dump(sids, sys.stdout)
@@ -408,6 +517,8 @@ def main(argv):
         command = lambda: layout(argv[2])
     elif len(argv) == 4 and argv[1] == "programs":
         command = lambda: check_programs(argv[2], argv[3])
+    elif len(argv) == 5 and argv[1] == "cid":
+        command = lambda: check_cid(argv[2], argv[3], argv[4])
     elif len(argv) == 2 and argv[1] == "encoding":
         command = encoding
     else:
