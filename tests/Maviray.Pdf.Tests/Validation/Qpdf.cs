@@ -63,6 +63,51 @@ internal static class Qpdf
     }
 
     /// <summary>
+    /// Each font descriptor's embedded program (P3.25 plan, ruling 15): the descriptor's <c>/FontName</c>, the key that
+    /// holds the program (<c>FontFile</c>, <c>FontFile2</c> or <c>FontFile3</c>), the stream's <c>/Subtype</c> or null, and
+    /// its data decoded, through qpdf's JSON. Fails unless qpdf finds no errors and no warnings.
+    /// </summary>
+    public static IReadOnlyList<(string FontName, string Key, string? Subtype, byte[] Data)> FontFiles(string path)
+    {
+        var result = ExternalTool.Run(
+            "qpdf", "--json=2", "--json-key=qpdf", "--json-stream-data=inline", "--decode-level=generalized", path);
+        if (result.ExitCode != 0)
+        {
+            Assert.Fail($"qpdf --json exited with {result.ExitCode} for {path}:\n{result.StandardError}");
+        }
+
+        using var json = JsonDocument.Parse(result.StandardOutput);
+        var objects = json.RootElement.GetProperty("qpdf")[1];
+        var files = new List<(string, string, string?, byte[])>();
+        foreach (var entry in objects.EnumerateObject())
+        {
+            if (!entry.Value.TryGetProperty("value", out var value)
+                || value.ValueKind != JsonValueKind.Object
+                || !value.TryGetProperty("/Type", out var type)
+                || type.GetString() != "/FontDescriptor")
+            {
+                continue;
+            }
+
+            foreach (var key in new[] { "FontFile", "FontFile2", "FontFile3" })
+            {
+                if (value.TryGetProperty("/" + key, out var reference))
+                {
+                    var stream = objects.GetProperty($"obj:{reference.GetString()}").GetProperty("stream");
+                    var subtype = stream.GetProperty("dict").TryGetProperty("/Subtype", out var name) ? name.GetString()![1..] : null;
+                    files.Add((
+                        value.GetProperty("/FontName").GetString()![1..],
+                        key,
+                        subtype,
+                        Convert.FromBase64String(stream.GetProperty("data").GetString()!)));
+                }
+            }
+        }
+
+        return files;
+    }
+
+    /// <summary>
     /// The names of the attached files, each from its file specification's <c>/UF</c>, in the order of the name tree's
     /// keys. Fails unless qpdf finds no errors and no warnings.
     /// </summary>
