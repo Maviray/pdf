@@ -6,7 +6,8 @@ Release 0.11.0 is the fifth and last part of phase P3 of the [design document](.
 
 | Work item | Scope | Status |
 | --- | --- | --- |
-| P3 CFF fonts, collections and system fonts spec | Design of 0.11.0 and its five work items | In review, 2026-12-17, in [#196](https://github.com/Maviray/pdf/pull/196), whose CI run [49944012451](https://github.com/Maviray/pdf/actions/runs/49944012451) passed. Design: [P3 CFF fonts, collections and system fonts](specs/2026-12-17-p3-cff-collections-system-fonts-design.md) |
+| P3 CFF fonts, collections and system fonts spec | Design of 0.11.0 and its five work items | Approved, 2026-12-17, in [#196](https://github.com/Maviray/pdf/pull/196), merged as `46b4bef`. Its CI run [49944012451](https://github.com/Maviray/pdf/actions/runs/49944012451) passed, and the run on its CI record, [49944967280](https://github.com/Maviray/pdf/actions/runs/49944967280), on `1766882`, passed too. Design: [P3 CFF fonts, collections and system fonts](specs/2026-12-17-p3-cff-collections-system-fonts-design.md) |
+| [#197](https://github.com/Maviray/pdf/issues/197) P3.24 | Reading CFF fonts | In review, 2026-12-17. Plan: [issue 197](plans/2026-12-17-issue-197-reading-cff-fonts.md). Log: [issue 197](execution-logs/2026-12-17-issue-197-reading-cff-fonts.md) |
 
 ## Layout
 
