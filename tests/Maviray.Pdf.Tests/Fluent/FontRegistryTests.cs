@@ -77,6 +77,42 @@ public sealed class FontRegistryTests
     public void AFontThatCantBeLoadedThrowsAtRegistration() =>
         Assert.Throws<InvalidDataException>(() => new FontRegistry().Register("Broken", new byte[] { 1, 2, 3 }));
 
+    // A CFF font loads (P3.24), but isn't embedded until P3.25, so registering one throws as before.
+    [Theory]
+    [InlineData("bytes")]
+    [InlineData("stream")]
+    [InlineData("path")]
+    public void RegisteringACffFontStillThrows(string source)
+    {
+        var path = TestFonts.NotoSerifPath("Regular");
+        var registry = new FontRegistry();
+
+        var error = Assert.Throws<NotSupportedException>(() =>
+        {
+            switch (source)
+            {
+                case "bytes":
+                    registry.Register("Noto Serif", File.ReadAllBytes(path));
+                    break;
+                case "stream":
+                    using (var stream = File.OpenRead(path))
+                    {
+                        registry.Register("Noto Serif", stream);
+                    }
+
+                    break;
+                default:
+                    registry.Register("Noto Serif", path);
+                    break;
+            }
+        });
+
+        Assert.Equal(
+            "NotoSerif-Regular: The font has CFF outlines (an OpenType .otf font), which aren't supported. Use a TrueType (.ttf) version of the font.",
+            error.Message);
+        Assert.Empty(registry.Families);
+    }
+
     [Fact]
     public void StreamAndPathRegisterTheSameFace()
     {

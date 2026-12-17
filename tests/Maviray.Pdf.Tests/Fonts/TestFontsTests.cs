@@ -30,4 +30,29 @@ public sealed class TestFontsTests
 
         Assert.Equal(sha256, Convert.ToHexStringLower(SHA256.HashData(bytes)));
     }
+
+    // The checksums of NotoSerif-v2.015 (notofonts/latin-greek-cyrillic), its unhinted CFF files, recorded in the P3.24
+    // plan, ruling 1.
+    [Theory]
+    [InlineData("NotoSerif-Regular.otf", "effc8af8f0abbcca580d7f018f854ca6373dd981d807c0ea66e67439b12b981c")]
+    [InlineData("NotoSerif-Bold.otf", "c855efec2da8ce202be462f089e6ee2446305d17503a29ddc5ca4847a294dca2")]
+    [InlineData("OFL.txt", "cee9892f9f0cc8fe882c9e9537ee6a89621d86ee7ceaf70b02e2b2b1c25c061a")]
+    public void NotoSerifFilesAreTheRecordedRelease(string fileName, string sha256)
+    {
+        var bytes = File.ReadAllBytes(TestFonts.NotoSerifFilePath(fileName));
+
+        Assert.Equal(sha256, Convert.ToHexStringLower(SHA256.HashData(bytes)));
+    }
+
+    // The cut that make_test_fonts.py makes from Noto Sans CJK SC Regular at notofonts/noto-cjk's tag Sans2.004, and
+    // that repository's licence, recorded in the P3.24 plan, rulings 1 and 17.
+    [Theory]
+    [InlineData("NotoSansCJKsc-Regular-cut.otf", "b051a361515b621ed3254206e8ef71495641585edadea4c37e3ce706580f06d4")]
+    [InlineData("LICENSE", "6a73f9541c2de74158c0e7cf6b0a58ef774f5a780bf191f2d7ec9cc53efe2bf2")]
+    public void NotoSansCjkFilesAreTheRecordedCut(string fileName, string sha256)
+    {
+        var bytes = File.ReadAllBytes(TestFonts.NotoSansCjkFilePath(fileName));
+
+        Assert.Equal(sha256, Convert.ToHexStringLower(SHA256.HashData(bytes)));
+    }
 }

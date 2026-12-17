@@ -4,6 +4,8 @@ Usage:
     fonttools_check.py dump <font>
     fonttools_check.py subset <original font> <subset> <glyph ids file>
     fonttools_check.py layout <font>
+    fonttools_check.py programs <font> <programs file>
+    fonttools_check.py encoding
 
 dump prints, as JSON, the font's unitsPerEm, numGlyphs, hhea ascender and descender, OS/2 fsType, yStrikeoutSize,
 yStrikeoutPosition and USE_TYPO_METRICS (fsSelection bit 7), and the glyph ID
@@ -19,12 +21,26 @@ spec, OT-02): the selected kern and liga lookups; every non-zero pair of the ker
 applies deciding in each and the lookups adding up; the legacy kern table's pairs, used or not; the result of the
 ligature rule on each listed ligature's glyphs; and GDEF's glyph classes, attachment classes and mark sets.
 
+programs checks our Type 2 programs against a CFF font (P3.24 plan, ruling 18). The file holds one line per glyph, in
+glyph order: our program in lower-case hex. For a glyph that isn't accented (seac), our tokens with the width taken off
+must equal the source's with its subroutines written in, return, dotsection and everything after endchar dropped, and
+the width taken off. For every glyph, our program's outline must equal the source's with seac's components placed as
+fontTools places them, and T2WidthExtractor's width of our program must equal the hmtx advance. It prints
+{"glyphs": n, "seac": s}.
+
+encoding prints, as JSON, the SID of each of the 256 codes of the standard encoding, through the CFF standard strings,
+and 0 for .notdef.
+
 Any failure is printed to stderr, and the script exits with 1.
 """
 
 import json
 import sys
 
+from fontTools.cffLib import cffStandardStrings
+from fontTools.encodings.StandardEncoding import StandardEncoding
+from fontTools.misc.psCharStrings import T2CharString, T2WidthExtractor, calcSubrBias
+from fontTools.pens.recordingPen import DecomposingRecordingPen, RecordingPen
 from fontTools.ttLib import TTFont
 
 
@@ -108,6 +124,116 @@ def check_subset(original_path, subset_path, ids_path):
         raise ValueError(f"{len(problems)} differences:\n" + "\n".join(problems[:20]))
 
     json.dump({"glyphs": len(ids)}, sys.stdout)
+
+
+WIDTH_STEMS = ("hstem", "hstemhm", "vstem", "vstemhm", "hintmask", "cntrmask")
+
+
+def has_width(operator, count):
+    """Whether a program's first operator, given count operands, carries the width (P3.24 plan, ruling 13)."""
+    if operator in WIDTH_STEMS:
+        return count % 2 == 1
+    if operator == "rmoveto":
+        return count == 3
+    if operator in ("hmoveto", "vmoveto"):
+        return count == 2
+    if operator == "endchar":
+        return count in (1, 5)
+    return False
+
+
+def without_width(tokens):
+    """The tokens with the width taken off: the first operand, when the first operator has one more than its form."""
+    for index, token in enumerate(tokens):
+        if isinstance(token, str):
+            return tokens[1:] if has_width(token, index) else tokens
+    return tokens
+
+
+def written_in(program, local_subrs, global_subrs, out):
+    """Appends the tokens of a decompiled program to out, with its subroutines written in and return and dotsection
+    dropped. Returns True at endchar, which ends the glyph."""
+    for token in program:
+        if isinstance(token, str) and token in ("callsubr", "callgsubr"):
+            subrs = local_subrs if token == "callsubr" else global_subrs
+            index = out.pop() + calcSubrBias(subrs)
+            if written_in(subrs[index].program, local_subrs, global_subrs, out):
+                return True
+        elif isinstance(token, str) and token == "return":
+            return False
+        elif isinstance(token, str) and token == "dotsection":
+            continue
+        else:
+            out.append(token)
+            if isinstance(token, str) and token == "endchar":
+                return True
+    return False
+
+
+def endchar_operands(tokens):
+    """How many operands the last endchar is given: four for an accented glyph (seac)."""
+    count = 0
+    for token in reversed(tokens[:-1]):
+        if isinstance(token, (str, bytes)):
+            break
+        count += 1
+    return count
+
+
+def check_programs(font_path, programs_path):
+    with open(programs_path, encoding="ascii") as programs_file:
+        ours_hex = programs_file.read().split()
+
+    font = TTFont(font_path)
+    cff = font["CFF "].cff
+    char_strings = cff[cff.fontNames[0]].CharStrings
+    order = font.getGlyphOrder()
+    glyph_set = font.getGlyphSet()
+    hmtx = font["hmtx"]
+    if len(ours_hex) != len(order):
+        raise ValueError(f"{len(ours_hex)} programs for {len(order)} glyphs")
+
+    problems = []
+    seac = 0
+    for glyph_id, name in enumerate(order):
+        where = f"glyph {glyph_id} ({name})"
+        source = char_strings[name]
+        source.decompile()
+        private = source.private
+        local_subrs = getattr(private, "Subrs", None) or []
+        expanded = []
+        written_in(source.program, local_subrs, source.globalSubrs, expanded)
+        expected = without_width(expanded)
+
+        ours = T2CharString(bytecode=bytes.fromhex(ours_hex[glyph_id]), private=private, globalSubrs=source.globalSubrs)
+        ours.decompile()
+        actual = without_width(list(ours.program))
+        if expected and expected[-1] == "endchar" and endchar_operands(expected) == 4:
+            seac += 1
+        elif actual != expected:
+            problems.append(f"{where}: tokens {actual[:16]}, expected {expected[:16]}")
+
+        ours_pen = RecordingPen()
+        ours.draw(ours_pen)
+        source_pen = DecomposingRecordingPen(glyph_set)
+        glyph_set[name].draw(source_pen)
+        if ours_pen.value != source_pen.value:
+            problems.append(f"{where}: outline {ours_pen.value[:6]}, expected {source_pen.value[:6]}")
+
+        extractor = T2WidthExtractor(local_subrs, source.globalSubrs, private.nominalWidthX, private.defaultWidthX)
+        extractor.execute(T2CharString(bytecode=bytes.fromhex(ours_hex[glyph_id]), private=private))
+        if extractor.width != hmtx[name][0]:
+            problems.append(f"{where}: width {extractor.width}, expected {hmtx[name][0]}")
+
+    if problems:
+        raise ValueError(f"{len(problems)} differences:\n" + "\n".join(problems[:20]))
+
+    json.dump({"glyphs": len(order), "seac": seac}, sys.stdout)
+
+
+def encoding():
+    sids = [0 if name == ".notdef" else cffStandardStrings.index(name) for name in StandardEncoding]
+    json.dump(sids, sys.stdout)
 
 
 SCRIPTS = ("DFLT", "latn", "cyrl", "grek")
@@ -280,6 +406,10 @@ def main(argv):
         command = lambda: check_subset(argv[2], argv[3], argv[4])
     elif len(argv) == 3 and argv[1] == "layout":
         command = lambda: layout(argv[2])
+    elif len(argv) == 4 and argv[1] == "programs":
+        command = lambda: check_programs(argv[2], argv[3])
+    elif len(argv) == 2 and argv[1] == "encoding":
+        command = encoding
     else:
         print(__doc__, file=sys.stderr)
         return 2

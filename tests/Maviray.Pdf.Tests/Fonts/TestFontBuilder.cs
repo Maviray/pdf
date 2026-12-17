@@ -60,6 +60,10 @@ internal sealed class TestFontBuilder
 
     public TestFontBuilder SfntVersion(uint version) => Set(() => _sfntVersion = version);
 
+    /// <summary>An OpenType font with CFF outlines: version <c>OTTO</c>, <paramref name="cff"/> as its <c>CFF </c> table,
+    /// and no <c>glyf</c> or <c>loca</c>. The other tables still describe the four glyphs.</summary>
+    public TestFontBuilder CffOutlines(byte[] cff) => SfntVersion(0x4F54544F).Table("CFF ", cff).Without("glyf").Without("loca");
+
     public TestFontBuilder UnitsPerEm(ushort value) => Set(() => _unitsPerEm = value);
 
     public TestFontBuilder IndexToLocFormat(short format) => Set(() => _indexToLocFormat = format);

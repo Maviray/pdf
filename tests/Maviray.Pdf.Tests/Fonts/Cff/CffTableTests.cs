@@ -1,0 +1,278 @@
+using Maviray.Pdf.Fonts.Cff;
+
+namespace Maviray.Pdf.Tests.Fonts.Cff;
+
+// The CFF table on loading (P3 CFF fonts spec, CF-01; P3.24 plan, rulings 6 to 8): each part of a name-keyed and a
+// CID-keyed table, each refusal, and each damaged part named.
+public sealed class CffTableTests
+{
+    public static TheoryData<string> DamagedParts => new()
+    {
+        "major version", "header size", "names", "Top DICTs", "CharStrings missing", "CharStrings at 10.5",
+        "CharStrings count", "Private missing", "Private past the end", "Subrs outside", "charset format",
+        "FDArray missing", "FDSelect missing", "no Font DICTs", "257 Font DICTs", "Font DICT without Private",
+        "FDSelect format", "FDSelect without ranges", "FDSelect first range", "FDSelect falling range",
+        "FDSelect sentinel", "FDSelect range past the glyphs", "FDSelect Font DICT in format 3",
+        "FDSelect Font DICT in format 0", "charset past SID 65535", "Private not a size and offset",
+        "width of two values",
+    };
+
+    public static TheoryData<int> CharsetFormats => new() { 0, 1, 2 };
+
+    [Fact]
+    public void ReadsANameKeyedFont()
+    {
+        var file = new TestCffBuilder().Build();
+
+        var cff = CffTable.Read(file.Data, 4);
+
+        Assert.False(cff.IsCidKeyed);
+        Assert.Equal(file.Data, cff.Data.ToArray());
+        Assert.Equal(4, cff.CharStrings.Count);
+        Assert.Equal(0, cff.GlobalSubrs.Count);
+        var fontDict = Assert.Single(cff.FontDicts);
+        Assert.Null(fontDict.Dict);
+        Assert.Null(fontDict.LocalSubrs);
+        Assert.Equal(0, fontDict.DefaultWidth);
+        Assert.Equal(0, fontDict.NominalWidth);
+        Assert.Same(fontDict, cff.FontDictOf(3));
+        Assert.NotNull(cff.Charset);
+        Assert.Equal([0, 1, 34, 35], Enumerable.Range(0, 4).Select(g => (int)cff.Charset.SidOf((ushort)g)));
+        Assert.True(cff.Charset.TryGetGlyph(34, out var glyph));
+        Assert.Equal(2, glyph);
+        Assert.False(cff.Charset.TryGetGlyph(36, out _));
+    }
+
+    [Fact]
+    public void ReadsSubroutinesAndWidths()
+    {
+        var file = new TestCffBuilder()
+            .GlobalSubrs(TestCharString.Of("return"), TestCharString.Of("return"))
+            .LocalSubrs(0, TestCharString.Of("return"), TestCharString.Of("return"), TestCharString.Of("return"))
+            .Widths(0, 500, 400.5)
+            .Build();
+
+        var cff = CffTable.Read(file.Data, 4);
+
+        Assert.Equal(2, cff.GlobalSubrs.Count);
+        var fontDict = Assert.Single(cff.FontDicts);
+        Assert.Equal(3, fontDict.LocalSubrs!.Count);
+        Assert.Equal(500, fontDict.DefaultWidth);
+        Assert.Equal(400.5, fontDict.NominalWidth);
+    }
+
+    [Theory]
+    [InlineData(3)]
+    [InlineData(0)]
+    public void ReadsACidKeyedFont(int fdSelectFormat)
+    {
+        var file = CidFont().FdSelectFormat(fdSelectFormat).Build();
+
+        var cff = CffTable.Read(file.Data, 4);
+
+        Assert.True(cff.IsCidKeyed);
+        Assert.Null(cff.Charset);
+        Assert.Equal(3, cff.FontDicts.Count);
+        Assert.All(cff.FontDicts, fontDict => Assert.NotNull(fontDict.Dict));
+        Assert.Equal([0, 2, 1, 2], Enumerable.Range(0, 4).Select(g => IndexOf(cff, cff.FontDictOf((ushort)g))));
+        Assert.Equal(1, cff.FontDicts[0].LocalSubrs!.Count);
+        Assert.Null(cff.FontDicts[1].LocalSubrs);
+        Assert.Equal(2, cff.FontDicts[2].LocalSubrs!.Count);
+        Assert.Equal([500, 1000, 300], cff.FontDicts.Select(fontDict => fontDict.DefaultWidth));
+        Assert.Equal([0, 0, 50], cff.FontDicts.Select(fontDict => fontDict.NominalWidth));
+    }
+
+    [Theory]
+    [MemberData(nameof(CharsetFormats))]
+    public void ReadsEachCharsetFormat(int format)
+    {
+        var cff = CffTable.Read(new TestCffBuilder().CharsetFormat(format).Build().Data, 4);
+
+        Assert.Equal([0, 1, 34, 35], Enumerable.Range(0, 4).Select(g => (int)cff.Charset!.SidOf((ushort)g)));
+    }
+
+    [Fact]
+    public void ACharsetRangePastTheGlyphsIsCut()
+    {
+        var cff = CffTable.Read(new TestCffBuilder().Charset([1, 0, 1, 10]).Build().Data, 4);
+
+        Assert.Equal([0, 1, 2, 3], Enumerable.Range(0, 4).Select(g => (int)cff.Charset!.SidOf((ushort)g)));
+    }
+
+    [Fact]
+    public void ThePredefinedIsoAdobeCharsetIsTheIdentity()
+    {
+        var cff = CffTable.Read(Glyphs(229).PredefinedCharset(0).Build().Data, 229);
+
+        Assert.All(Enumerable.Range(0, 229), g => Assert.Equal(g, cff.Charset!.SidOf((ushort)g)));
+
+        var error = Assert.Throws<InvalidDataException>(() => CffTable.Read(Glyphs(230).PredefinedCharset(0).Build().Data, 230));
+        Assert.Equal("The 'CFF ' table has the predefined ISOAdobe charset and 230 glyphs, more than its 229.", error.Message);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void TheExpertCharsetsFindNoGlyph(int offset)
+    {
+        var cff = CffTable.Read(new TestCffBuilder().PredefinedCharset(offset).Build().Data, 4);
+
+        Assert.False(cff.Charset!.TryGetGlyph(34, out _));
+    }
+
+    [Theory]
+    [InlineData(new double[] { 1 }, "1")]
+    [InlineData(new double[] { 2, 2 }, "with no single value")]
+    public void ACharstringTypeOtherThanTwoIsRefused(double[] values, string given)
+    {
+        var file = new TestCffBuilder().TopDict(0x0C06, TestCffBuilder.Operands(values)).Build();
+
+        var error = Assert.Throws<NotSupportedException>(() => CffTable.Read(file.Data, 4));
+
+        Assert.Equal($"The 'CFF ' table has CharstringType {given}; only Type 2 programs are supported.", error.Message);
+    }
+
+    [Fact]
+    public void ASyntheticBaseIsRefused()
+    {
+        var file = new TestCffBuilder().TopDict(0x0C14, TestCffBuilder.Operands(0)).Build();
+
+        var error = Assert.Throws<NotSupportedException>(() => CffTable.Read(file.Data, 4));
+
+        Assert.Equal("The 'CFF ' table has a SyntheticBase, which isn't supported.", error.Message);
+    }
+
+    [Theory]
+    [MemberData(nameof(DamagedParts))]
+    public void EachDamagedPartThrowsNamingIt(string part)
+    {
+        var (data, glyphs, problem) = Damaged(part);
+
+        var error = Assert.Throws<InvalidDataException>(() => CffTable.Read(data, glyphs));
+
+        Assert.Equal($"The 'CFF ' table {problem}.", error.Message);
+    }
+
+    [Fact]
+    public void OverlappingPartsRunOutTheBudget()
+    {
+        var builder = new TestCffBuilder().CidKeyed(256).SharePrivate();
+        for (var i = 0; i < 2000; i++)
+        {
+            builder.PrivateEntry(0, 10, TestCffBuilder.Operands(0));
+        }
+
+        var data = builder.Build().Data;
+
+        var error = Assert.Throws<InvalidDataException>(() => CffTable.Read(data, 4));
+
+        Assert.Equal(
+            $"The 'CFF ' table reads more than {(4L * data.Length) + 4096} entries from its {data.Length} bytes, so its parts must overlap or repeat.",
+            error.Message);
+    }
+
+    private static (byte[] Data, int Glyphs, string Problem) Damaged(string part) => part switch
+    {
+        "major version" => (new TestCffBuilder().Header(2, 4).Build().Data, 4, "has major version 2, not 1"),
+        "header size" => (new TestCffBuilder().Header(1, 3).Build().Data, 4, "has a header size of 3, less than 4"),
+        "names" => (new TestCffBuilder().Names("A", "B").Build().Data, 4, "has 2 names in its Name INDEX, not 1"),
+        "Top DICTs" => (Patch(new TestCffBuilder().Build(), "Top DICT INDEX", 0, 0, 0), 4, "has 0 DICTs in its Top DICT INDEX, not 1"),
+        "CharStrings missing" => (new TestCffBuilder().Without(17).Build().Data, 4, "has no CharStrings in its Top DICT"),
+        "CharStrings at 10.5" => (
+            new TestCffBuilder().TopDict(17, TestCffBuilder.Real(10.5)).Build().Data, 4,
+            "gives the CharStrings offset 10.5 in its Top DICT, which isn't an offset in the table"),
+        "CharStrings count" => (
+            new TestCffBuilder().ClearGlyphs().Glyph(TestCharString.Of("endchar")).Glyph(TestCharString.Of("endchar"), 1)
+                .Glyph(TestCharString.Of("endchar"), 34).Build().Data, 4,
+            "has 3 programs in its CharStrings INDEX, and 'maxp' gives 4 glyphs"),
+        "Private missing" => (new TestCffBuilder().Without(18).Build().Data, 4, "has no Private DICT in its Top DICT"),
+        "Private past the end" => (
+            new TestCffBuilder().TopDict(18, TestCffBuilder.Operands(40, 900)).Build().Data, 4,
+            "gives the Private DICT 40 bytes at 900 in its Top DICT, which run past the table's end"),
+        "Subrs outside" => (
+            new TestCffBuilder().PrivateEntry(0, 19, TestCffBuilder.Operands(5000)).Build().Data, 4,
+            "gives the Subrs offset 5000 in its Private DICT, which isn't an offset in the table"),
+        "charset format" => (new TestCffBuilder().CharsetFormat(3).Build().Data, 4, "has a charset in format 3, not 0 to 2"),
+        "FDArray missing" => (new TestCffBuilder().CidKeyed(1).Without(0x0C24).Build().Data, 4, "has no FDArray in its Top DICT"),
+        "FDSelect missing" => (new TestCffBuilder().CidKeyed(1).Without(0x0C25).Build().Data, 4, "has no FDSelect in its Top DICT"),
+        "no Font DICTs" => (Patch(new TestCffBuilder().CidKeyed(1).Build(), "FDArray", 0, 0, 0), 4, "has 0 Font DICTs in its FDArray, not 1 to 256"),
+        "257 Font DICTs" => (new TestCffBuilder().CidKeyed(257).Build().Data, 4, "has 257 Font DICTs in its FDArray, not 1 to 256"),
+        "Font DICT without Private" => (
+            new TestCffBuilder().CidKeyed(2).WithoutPrivate(1).Build().Data, 4, "has no Private DICT in its Font DICT 1"),
+        "FDSelect format" => (new TestCffBuilder().CidKeyed(1).FdSelectFormat(2).Build().Data, 4, "has an FDSelect in format 2, not 0 or 3"),
+        "FDSelect without ranges" => (
+            new TestCffBuilder().CidKeyed(1).FdSelect([3, 0, 0, 0, 4]).Build().Data, 4, "has an FDSelect with no ranges"),
+        "FDSelect first range" => (
+            new TestCffBuilder().CidKeyed(1).FdSelect([3, 0, 1, 0, 1, 0, 0, 4]).Build().Data, 4,
+            "has an FDSelect whose first range starts at glyph 1, not 0"),
+        "FDSelect falling range" => (
+            new TestCffBuilder().CidKeyed(1).FdSelect([3, 0, 3, 0, 0, 0, 0, 2, 0, 0, 1, 0, 0, 4]).Build().Data, 4,
+            "has an FDSelect whose range 3 starts at glyph 1, not after the one before"),
+        "FDSelect sentinel" => (
+            new TestCffBuilder().CidKeyed(1).FdSelect([3, 0, 1, 0, 0, 0, 0, 5]).Build().Data, 4,
+            "has an FDSelect whose sentinel is 5, not the glyph count 4"),
+        "FDSelect range past the glyphs" => (
+            new TestCffBuilder().CidKeyed(1).FdSelect([3, 0, 2, 0, 0, 0, 0, 4, 0, 0, 4]).Build().Data, 4,
+            "has an FDSelect whose range 2 starts at glyph 4, past its last glyph"),
+        "FDSelect Font DICT in format 3" => (
+            new TestCffBuilder().CidKeyed(3).FdSelect([3, 0, 2, 0, 0, 0, 0, 2, 3, 0, 4]).Build().Data, 4,
+            "has an FDSelect that gives glyph 2 Font DICT 3, and the FDArray has 3"),
+        "FDSelect Font DICT in format 0" => (
+            new TestCffBuilder().CidKeyed(3).FdSelect([0, 0, 0, 3, 0]).Build().Data, 4,
+            "has an FDSelect that gives glyph 2 Font DICT 3, and the FDArray has 3"),
+        "charset past SID 65535" => (
+            new TestCffBuilder().Charset([1, 0xFF, 0xF0, 0x20]).Build().Data, 4,
+            "has a charset range from SID 65520 that runs past SID 65535"),
+        "Private not a size and offset" => (
+            new TestCffBuilder().TopDict(18, TestCffBuilder.Operands(1.5, 100)).Build().Data, 4,
+            "gives the Private DICT 1.5 100 in its Top DICT, which aren't a size and an offset in the table"),
+        "width of two values" => (
+            new TestCffBuilder().PrivateEntry(0, 20, TestCffBuilder.Operands(1, 2)).Build().Data, 4,
+            "gives defaultWidthX 2 values in its Private DICT, not 1"),
+        _ => throw new ArgumentOutOfRangeException(nameof(part), part, "Not a damaged part."),
+    };
+
+    private static TestCffBuilder CidFont() => new TestCffBuilder()
+        .CidKeyed(3)
+        .ClearGlyphs()
+        .Glyph(TestCharString.Of("endchar"), fontDict: 0)
+        .Glyph(TestCharString.Of("endchar"), fontDict: 2)
+        .Glyph(TestCharString.Of("endchar"), fontDict: 1)
+        .Glyph(TestCharString.Of("endchar"), fontDict: 2)
+        .LocalSubrs(0, TestCharString.Of("return"))
+        .LocalSubrs(2, TestCharString.Of("return"), TestCharString.Of("return"))
+        .Widths(0, 500, 0)
+        .Widths(1, 1000, 0)
+        .Widths(2, 300, 50);
+
+    private static TestCffBuilder Glyphs(int count)
+    {
+        var builder = new TestCffBuilder().ClearGlyphs();
+        for (var g = 0; g < count; g++)
+        {
+            builder.Glyph(TestCharString.Of("endchar"), (ushort)g);
+        }
+
+        return builder;
+    }
+
+    private static int IndexOf(CffTable cff, CffFontDict fontDict)
+    {
+        for (var i = 0; i < cff.FontDicts.Count; i++)
+        {
+            if (ReferenceEquals(cff.FontDicts[i], fontDict))
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    private static byte[] Patch(TestCffFile file, string part, int delta, params byte[] bytes)
+    {
+        var data = (byte[])file.Data.Clone();
+        bytes.CopyTo(data, file.Offsets[part] + delta);
+        return data;
+    }
+}

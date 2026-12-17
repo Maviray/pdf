@@ -3,6 +3,7 @@ using Maviray.Pdf.Fonts;
 using Maviray.Pdf.Fuzz;
 using Maviray.Pdf.Imaging;
 using Maviray.Pdf.Tests.Fonts;
+using Maviray.Pdf.Tests.Fonts.Cff;
 using Maviray.Pdf.Tests.Imaging;
 
 namespace Maviray.Pdf.Tests.Fuzz;
@@ -97,6 +98,36 @@ public sealed class FuzzTargetsTests
         Assert.False(FuzzTargets.ExerciseFont(font)); // the subset reached the damaged glyph, which refused it
     }
 
+    // A CFF font's programs take the subset's place: each glyph's program builds and is checked, then all of them build
+    // in one call (P3.24 plan, ruling 19).
+    [Theory]
+    [InlineData("Noto Serif Regular")]
+    [InlineData("Noto Sans CJK SC cut")]
+    public void TheFontTargetBuildsEveryCffProgram(string name)
+    {
+        var path = name == "Noto Serif Regular" ? TestFonts.NotoSerifPath("Regular") : TestFonts.NotoSansCjkCutPath();
+
+        Assert.True(FuzzTargets.Run("font", File.ReadAllBytes(path)));
+    }
+
+    [Fact]
+    public void ACffFontWithADamagedProgramIsRefusedAtItsPrograms()
+    {
+        var font = CffFont("0 0 rmoveto 10 0 rlineto");
+
+        Assert.Throws<InvalidDataException>(() => font.GetCffPrograms([2]));
+        Assert.False(FuzzTargets.ExerciseFont(font));
+    }
+
+    [Fact]
+    public void ACffFontWithAComputingGlyphIsRefusedAtItsPrograms()
+    {
+        var font = CffFont("1 2 add 0 rmoveto endchar");
+
+        Assert.Throws<NotSupportedException>(() => font.GetCffPrograms([2]));
+        Assert.False(FuzzTargets.ExerciseFont(font));
+    }
+
     // An image is accepted when the call reads it and a document that draws it is written (IM-09), so only the read may
     // refuse it: a documented exception from the write is a finding.
     [Fact]
@@ -120,6 +151,16 @@ public sealed class FuzzTargetsTests
 
     [Fact]
     public void AnUnknownTargetThrows() => Assert.Throws<ArgumentException>(() => FuzzTargets.Run("gif", []));
+
+    // The builder's four glyphs with CFF outlines, glyph 2, mapped from A, given this program.
+    private static TrueTypeFont CffFont(string glyph2) => TrueTypeFont.Load(new TestFontBuilder()
+        .CffOutlines(new TestCffBuilder().ClearGlyphs()
+            .Glyph(TestCharString.Of("endchar"), 0)
+            .Glyph(TestCharString.Of("endchar"), 1)
+            .Glyph(TestCharString.Of(glyph2), 34)
+            .Glyph(TestCharString.Of("0 0 rmoveto 650 0 rlineto endchar"), 35)
+            .Build().Data)
+        .Build());
 
     private static byte[] Seed(string target) => target switch
     {

@@ -1,24 +1,27 @@
+using Maviray.Pdf.Fonts.Cff;
 using Maviray.Pdf.Fonts.Layout;
 
 namespace Maviray.Pdf.Fonts;
 
 /// <summary>
-/// A static TrueType font, read once and immutable, so it can be shared across documents and threads (spec F-02 to
-/// F-06). It keeps its own copy of the file. All values are in font units. Loading throws only
+/// A static TrueType or OpenType font, read once and immutable, so it can be shared across documents and threads (spec
+/// F-02 to F-06). Its outlines are in <c>glyf</c>, or in <c>CFF </c> when its sfnt version is <c>OTTO</c> (spec CF-01;
+/// P3.24 plan, ruling 9). It keeps its own copy of the file. All values are in font units. Loading throws only
 /// <see cref="NotSupportedException"/>, for a font the library can't embed correctly, and
 /// <see cref="InvalidDataException"/>, for a damaged one; once the <c>name</c> table is read, each message starts with
 /// the font's PostScript name. Its layout tables are read on first use (spec OT-01), so loading reads none of them.
 /// </summary>
 internal sealed class TrueTypeFont
 {
-    private static readonly string[] RequiredTables = ["head", "hhea", "maxp", "hmtx", "cmap", "loca", "glyf"];
+    private static readonly string[] TrueTypeTables = ["head", "hhea", "maxp", "hmtx", "cmap", "loca", "glyf"];
+    private static readonly string[] CffTables = ["head", "hhea", "maxp", "hmtx", "cmap", "CFF "];
     private static readonly string[] ColourTables = ["COLR", "CBDT", "sbix", "SVG "];
 
     private readonly byte[] _file;
     private readonly TableDirectory _directory;
     private readonly CharacterMap _characterMap;
     private readonly HorizontalMetricsTable _metrics;
-    private readonly GlyphLocationTable _locations;
+    private readonly GlyphLocationTable? _locations;
     private readonly Lazy<FontLayout> _layout;
 
     private TrueTypeFont(byte[] file, TableDirectory directory, NamingTable names)
@@ -28,10 +31,11 @@ internal sealed class TrueTypeFont
         _layout = new Lazy<FontLayout>(() => FontLayout.Read(this), LazyThreadSafetyMode.PublicationOnly);
         (PostScriptName, FamilyName, SubfamilyName) = (names.PostScriptName, names.FamilyName, names.SubfamilyName);
 
-        if (directory.SfntVersion == TableDirectory.CffVersion)
+        Outlines = directory.SfntVersion == TableDirectory.CffVersion ? FontOutlines.Cff : FontOutlines.TrueType;
+        if (Outlines == FontOutlines.Cff && directory.HasTable("CFF2") && !directory.HasTable("CFF "))
         {
             throw new NotSupportedException(
-                "The font has CFF outlines (an OpenType .otf font), which aren't supported. Use a TrueType (.ttf) version of the font.");
+                "The font has CFF2 outlines, which aren't supported. Use a version of the font with CFF or TrueType outlines.");
         }
 
         if (directory.HasTable("fvar"))
@@ -47,11 +51,12 @@ internal sealed class TrueTypeFont
             }
         }
 
-        foreach (var tag in RequiredTables)
+        var (requiredTables, kind) = Outlines == FontOutlines.Cff ? (CffTables, "CFF") : (TrueTypeTables, "TrueType");
+        foreach (var tag in requiredTables)
         {
             if (!directory.HasTable(tag))
             {
-                throw new InvalidDataException($"The font has no '{tag}' table, which every TrueType font needs.");
+                throw new InvalidDataException($"The font has no '{tag}' table, which every {kind} font needs.");
             }
         }
 
@@ -59,10 +64,18 @@ internal sealed class TrueTypeFont
         var glyphCount = MaximumProfileTable.Parse(Table("maxp")).GlyphCount;
         var horizontalHeader = HorizontalHeaderTable.Parse(Table("hhea"), glyphCount);
         _metrics = HorizontalMetricsTable.Parse(Table("hmtx"), horizontalHeader.NumberOfHMetrics, glyphCount);
-        _locations = GlyphLocationTable.Parse(Table("loca"), head.IndexToLocFormat, glyphCount, Table("glyf").Length);
+        if (Outlines == FontOutlines.TrueType)
+        {
+            _locations = GlyphLocationTable.Parse(Table("loca"), head.IndexToLocFormat, glyphCount, Table("glyf").Length);
+        }
+
         _characterMap = CharacterMap.Parse(Table("cmap"), glyphCount);
         var os2 = directory.HasTable("OS/2") ? Os2Table.Parse(Table("OS/2")) : null;
         var post = directory.HasTable("post") ? PostTable.Parse(Table("post")) : null;
+        if (Outlines == FontOutlines.Cff)
+        {
+            Cff = CffTable.Read(directory.GetTableMemory(file, "CFF "), glyphCount);
+        }
 
         UnitsPerEm = head.UnitsPerEm;
         GlyphCount = glyphCount;
@@ -89,6 +102,12 @@ internal sealed class TrueTypeFont
         UnderlinePosition = post?.UnderlinePosition ?? 0;
         UnderlineThickness = post?.UnderlineThickness ?? 0;
     }
+
+    /// <summary>Which table holds the outlines.</summary>
+    public FontOutlines Outlines { get; }
+
+    /// <summary>The <c>CFF </c> table, read and checked on loading, or null for a font with TrueType outlines.</summary>
+    public CffTable? Cff { get; }
 
     public string? PostScriptName { get; }
 
@@ -205,14 +224,21 @@ internal sealed class TrueTypeFont
     public int GetLeftSideBearing(ushort glyphId) => _metrics.LeftSideBearingOf(CheckGlyph(glyphId));
 
     /// <summary>The glyph's bytes in <c>glyf</c>; empty for a glyph with no outline, such as a space.</summary>
+    /// <exception cref="InvalidOperationException">The font has CFF outlines.</exception>
     public ReadOnlySpan<byte> GetGlyphData(ushort glyphId)
     {
+        if (_locations is null)
+        {
+            throw new InvalidOperationException("The font has CFF outlines, so it has no 'glyf' table.");
+        }
+
         var (offset, length) = _locations.RangeOf(CheckGlyph(glyphId));
         return Table("glyf").Slice(offset, length);
     }
 
     /// <summary>The glyph's header, or null for a glyph with no outline.</summary>
     /// <exception cref="InvalidDataException">The glyph's data is shorter than a header.</exception>
+    /// <exception cref="InvalidOperationException">The font has CFF outlines.</exception>
     public GlyphHeader? GetGlyphHeader(ushort glyphId)
     {
         var data = GetGlyphData(glyphId);
@@ -230,6 +256,50 @@ internal sealed class TrueTypeFont
         return new GlyphHeader(reader.Int16(0), new GlyphBounds(reader.Int16(2), reader.Int16(4), reader.Int16(6), reader.Int16(8)));
     }
 
+    /// <summary>
+    /// The Type 2 program of each glyph in <paramref name="glyphs"/>, in order, with its subroutines written in and its
+    /// <c>hmtx</c> advance as its width (spec CF-02; P3.24 plan, ruling 10). A glyph asked for twice gets two arrays. One
+    /// budget bounds the whole call. Calls may run on many threads at once.
+    /// </summary>
+    /// <exception cref="ArgumentNullException"><paramref name="glyphs"/> is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A glyph is past the font's last.</exception>
+    /// <exception cref="InvalidOperationException">The font has TrueType outlines.</exception>
+    /// <exception cref="InvalidDataException">A program is damaged.</exception>
+    /// <exception cref="NotSupportedException">A program uses an operator that computes values.</exception>
+    public IReadOnlyList<byte[]> GetCffPrograms(IReadOnlyList<ushort> glyphs)
+    {
+        ArgumentNullException.ThrowIfNull(glyphs);
+        foreach (var glyph in glyphs)
+        {
+            CheckGlyph(glyph, nameof(glyphs));
+        }
+
+        if (Cff is null)
+        {
+            throw new InvalidOperationException("The font has TrueType outlines, so it has no CFF programs.");
+        }
+
+        var budget = CharStringFlattener.BudgetFor(Cff, glyphs.Count);
+        var programs = new byte[glyphs.Count][];
+        try
+        {
+            for (var i = 0; i < programs.Length; i++)
+            {
+                programs[i] = CharStringFlattener.Flatten(Cff, glyphs[i], _metrics.AdvanceOf(glyphs[i]), budget);
+            }
+        }
+        catch (InvalidDataException error) when (PostScriptName is { } name)
+        {
+            throw new InvalidDataException($"{name}: {error.Message}", error);
+        }
+        catch (NotSupportedException error) when (PostScriptName is { } name)
+        {
+            throw new NotSupportedException($"{name}: {error.Message}", error);
+        }
+
+        return programs;
+    }
+
     public bool TryGetTable(string tag, out ReadOnlySpan<byte> table)
     {
         table = _directory.GetTable(_file, tag);
@@ -238,9 +308,9 @@ internal sealed class TrueTypeFont
 
     private ReadOnlySpan<byte> Table(string tag) => _directory.GetTable(_file, tag);
 
-    private int CheckGlyph(ushort glyphId)
+    private int CheckGlyph(ushort glyphId, string parameter = "glyphId")
     {
-        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((int)glyphId, GlyphCount, nameof(glyphId));
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((int)glyphId, GlyphCount, parameter);
         return glyphId;
     }
 }

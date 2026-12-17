@@ -132,6 +132,14 @@ public sealed class FontRegistry
 
     private FontRegistry Add(string family, TrueTypeFont font, FontWeight? weight, bool? italic)
     {
+        // A CFF font loads, but isn't embedded until P3.25 (P3.24 plan, ruling 9).
+        if (font.Outlines == FontOutlines.Cff)
+        {
+            const string message =
+                "The font has CFF outlines (an OpenType .otf font), which aren't supported. Use a TrueType (.ttf) version of the font.";
+            throw new NotSupportedException(font.PostScriptName is { } name ? $"{name}: {message}" : message);
+        }
+
         var faceWeight = weight is { } value ? (int)value : font.WeightClass is >= 1 and <= 1000 ? font.WeightClass : 400;
         var face = new FontFace(family, faceWeight, italic ?? font.IsItalic, font);
         lock (_lock)
