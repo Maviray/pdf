@@ -2,22 +2,27 @@ using System.Buffers;
 using System.Buffers.Binary;
 using System.Text;
 using Maviray.Pdf.Fonts;
+using Maviray.Pdf.Fonts.Cff;
 
 namespace Maviray.Pdf.Writer;
 
 /// <summary>
-/// A TrueType font embedded in one document (spec F-07, F-09 to F-11). It hands out one CID per glyph and text, from 1
-/// on first use, so every character copies out as itself, even one the font lacks and draws as <c>.notdef</c>, and a
-/// ligature as its letters (F-07 amended by KL-02). When the document closes, it writes its objects:
+/// A font embedded in one document, with TrueType or CFF outlines (spec F-07, F-09 to F-11, CF-03, CF-04). It hands out
+/// one CID per glyph and text, from 1 on first use, so every character copies out as itself, even one the font lacks and
+/// draws as <c>.notdef</c>, and a ligature as its letters (F-07 amended by KL-02). When the document closes, it writes its
+/// objects:
 /// <list type="number">
-/// <item><description><c>FontFile2</c>, holding the subset or, for a font that may not be subset, the whole file;</description></item>
+/// <item><description>for TrueType outlines, <c>FontFile2</c>, holding the subset or, for a font that may not be subset,
+/// the whole file; for CFF outlines, <c>FontFile3</c>, holding the CID-keyed program of the CIDs' glyphs or, for a font
+/// that may not be subset, of every glyph;</description></item>
 /// <item><description>the font descriptor;</description></item>
-/// <item><description>for a whole font, the <c>CIDToGIDMap</c> stream;</description></item>
-/// <item><description>the CIDFont;</description></item>
+/// <item><description>for a whole TrueType font, the <c>CIDToGIDMap</c> stream;</description></item>
+/// <item><description>the CIDFont, <c>CIDFontType2</c> or <c>CIDFontType0</c>;</description></item>
 /// <item><description>ToUnicode;</description></item>
 /// <item><description>the Type 0 font, at the reference pages already use.</description></item>
 /// </list>
-/// Its CIDs belong to its document and are never shared (NFR-04).
+/// A CFF program's CIDs are its glyphs, so it needs no <c>CIDToGIDMap</c>. Its CIDs belong to its document and are never
+/// shared (NFR-04).
 /// </summary>
 internal sealed class EmbeddedFont : PdfFont
 {
@@ -140,9 +145,11 @@ internal sealed class EmbeddedFont : PdfFont
     /// <summary>True for a CID from 1 to the last one assigned.</summary>
     public bool IsAssigned(ushort cid) => cid >= 1 && cid < _glyphs.Count;
 
-    /// <exception cref="InvalidOperationException">The subset would pass 65,535 glyphs (F-07).</exception>
-    /// <exception cref="InvalidDataException">A glyph the subset needs is damaged. In PDF/A, also one a whole font needs,
-    /// one whose outline is cut short, and a whole font whose tables can't be read (E-04).</exception>
+    /// <exception cref="InvalidOperationException">The subset or the CFF program would pass 65,535 glyphs (F-07).</exception>
+    /// <exception cref="InvalidDataException">A glyph the subset needs is damaged, or any glyph a CFF program holds. In
+    /// PDF/A, also one a whole TrueType font needs, one whose outline is cut short, and a whole TrueType font whose tables
+    /// can't be read (E-04).</exception>
+    /// <exception cref="NotSupportedException">A glyph a CFF program holds uses an operator that computes values.</exception>
     public override void Write(PdfFileWriter file, PdfReference reference)
     {
         ArgumentNullException.ThrowIfNull(file);
@@ -155,18 +162,24 @@ internal sealed class EmbeddedFont : PdfFont
             ConformingFont.Check(Font, _glyphs);
         }
 
+        var cff = Font.Outlines == FontOutlines.Cff;
         var whole = Font.Embedding == FontEmbedding.Whole;
-        var program = whole ? Font.FileData : FontSubsetter.Build(Font, _glyphs).Data;
         var name = whole ? EmbeddedFontName.BaseName(Font) : EmbeddedFontName.Tagged(Font, _glyphs);
+        var program = cff
+            ? CffFontProgram.Build(Font, whole ? CffFontProgram.WholeFontGlyphs(Font, _glyphs) : _glyphs, name)
+            : whole ? Font.FileData : FontSubsetter.Build(Font, _glyphs).Data;
         var fontFile = file.Reserve();
         var descriptor = FontDescriptor.Create(Font, name, fontFile);
         var widths = CidWidths.Create(Font, _glyphs);
         var toUnicode = ToUnicodeCMap.Build(_texts);
 
-        file.Write(fontFile, new PdfStream(new PdfDictionary().Set(PdfName.Length1, new PdfInteger(program.Length)), program));
+        var fontFileDictionary = cff
+            ? new PdfDictionary().Set(PdfName.Subtype, PdfName.CIDFontType0C)
+            : new PdfDictionary().Set(PdfName.Length1, new PdfInteger(program.Length));
+        file.Write(fontFile, new PdfStream(fontFileDictionary, program));
         var descriptorReference = file.Write(descriptor);
-        PdfObject cidToGid = PdfName.Identity;
-        if (whole)
+        PdfObject? cidToGid = cff ? null : PdfName.Identity;
+        if (whole && !cff)
         {
             var map = new byte[2 * _glyphs.Count];
             for (var cid = 0; cid < _glyphs.Count; cid++)
@@ -178,17 +191,22 @@ internal sealed class EmbeddedFont : PdfFont
         }
 
         var baseFont = new PdfName(name);
-        var cidFont = file.Write(new PdfDictionary()
+        var cidFontDictionary = new PdfDictionary()
             .Set(PdfName.Type, PdfName.Font)
-            .Set(PdfName.Subtype, PdfName.CIDFontType2)
+            .Set(PdfName.Subtype, cff ? PdfName.CIDFontType0 : PdfName.CIDFontType2)
             .Set(PdfName.BaseFont, baseFont)
             .Set(PdfName.CIDSystemInfo, new PdfDictionary()
                 .Set(PdfName.Registry, PdfString.FromText("Adobe"))
                 .Set(PdfName.Ordering, PdfString.FromText("Identity"))
                 .Set(PdfName.Supplement, new PdfInteger(0)))
             .Set(PdfName.FontDescriptor, descriptorReference)
-            .Set(PdfName.W, widths)
-            .Set(PdfName.CIDToGIDMap, cidToGid));
+            .Set(PdfName.W, widths);
+        if (cidToGid is not null)
+        {
+            cidFontDictionary.Set(PdfName.CIDToGIDMap, cidToGid);
+        }
+
+        var cidFont = file.Write(cidFontDictionary);
         var toUnicodeReference = file.Write(new PdfStream(new PdfDictionary(), toUnicode));
 
         file.Write(reference, new PdfDictionary()

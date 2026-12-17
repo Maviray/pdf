@@ -33,7 +33,7 @@ public sealed class FontRegistry
         }
     }
 
-    /// <summary>Registers a TrueType font as a face of <paramref name="family"/>.</summary>
+    /// <summary>Registers a TrueType or OpenType font (.ttf or .otf) as a face of <paramref name="family"/>.</summary>
     /// <param name="family">The family's name, which documents ask for. Families compare by ordinal, ignoring case.</param>
     /// <param name="data">The font file.</param>
     /// <param name="weight">The face's weight, or null for the font's own (<c>usWeightClass</c>).</param>
@@ -52,8 +52,8 @@ public sealed class FontRegistry
         return Add(family, TrueTypeFont.Load(data), weight, italic);
     }
 
-    /// <summary>Registers a TrueType font, read from <paramref name="data"/> to its end, as a face of
-    /// <paramref name="family"/>. The stream isn't disposed.</summary>
+    /// <summary>Registers a TrueType or OpenType font (.ttf or .otf), read from <paramref name="data"/> to its end, as a
+    /// face of <paramref name="family"/>. The stream isn't disposed.</summary>
     /// <param name="family">The family's name, which documents ask for. Families compare by ordinal, ignoring case.</param>
     /// <param name="data">The font file.</param>
     /// <param name="weight">The face's weight, or null for the font's own (<c>usWeightClass</c>).</param>
@@ -74,7 +74,8 @@ public sealed class FontRegistry
         return Add(family, TrueTypeFont.Load(copy.GetBuffer().AsSpan(0, (int)copy.Length)), weight, italic);
     }
 
-    /// <summary>Registers the TrueType font file at <paramref name="path"/> as a face of <paramref name="family"/>.</summary>
+    /// <summary>Registers the TrueType or OpenType font file (.ttf or .otf) at <paramref name="path"/> as a face of
+    /// <paramref name="family"/>.</summary>
     /// <param name="family">The family's name, which documents ask for. Families compare by ordinal, ignoring case.</param>
     /// <param name="path">The font file's path.</param>
     /// <param name="weight">The face's weight, or null for the font's own (<c>usWeightClass</c>).</param>
@@ -132,14 +133,6 @@ public sealed class FontRegistry
 
     private FontRegistry Add(string family, TrueTypeFont font, FontWeight? weight, bool? italic)
     {
-        // A CFF font loads, but isn't embedded until P3.25 (P3.24 plan, ruling 9).
-        if (font.Outlines == FontOutlines.Cff)
-        {
-            const string message =
-                "The font has CFF outlines (an OpenType .otf font), which aren't supported. Use a TrueType (.ttf) version of the font.";
-            throw new NotSupportedException(font.PostScriptName is { } name ? $"{name}: {message}" : message);
-        }
-
         var faceWeight = weight is { } value ? (int)value : font.WeightClass is >= 1 and <= 1000 ? font.WeightClass : 400;
         var face = new FontFace(family, faceWeight, italic ?? font.IsItalic, font);
         lock (_lock)
