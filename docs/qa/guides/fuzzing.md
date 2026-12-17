@@ -1,8 +1,8 @@
 # Fuzzing the parsers
 
-Status: 2026-12-03
+Status: 2026-12-17
 
-The library reads three kinds of file that come from its users: TrueType fonts, JPEGs and PNGs. Their parsers are fuzzed, coverage-guided, by [SharpFuzz](https://github.com/Metalnem/sharpfuzz) and libFuzzer, through the driver [libfuzzer-dotnet](https://github.com/Metalnem/libfuzzer-dotnet). This guide describes how that runs and what to do with a finding. The decision behind it is IM-09 in the [P2 Images spec](../../releases/0.4.0/specs/2026-12-03-p2-images-design.md).
+The library reads three kinds of file that come from its users: TrueType and CFF fonts, JPEGs and PNGs. Their parsers are fuzzed, coverage-guided, by [SharpFuzz](https://github.com/Metalnem/sharpfuzz) and libFuzzer, through the driver [libfuzzer-dotnet](https://github.com/Metalnem/libfuzzer-dotnet). This guide describes how that runs and what to do with a finding. The decision behind it is IM-09 in the [P2 Images spec](../../releases/0.4.0/specs/2026-12-03-p2-images-design.md).
 
 ## The contract
 
@@ -10,6 +10,7 @@ A file is accepted, or refused with `InvalidDataException` or `NotSupportedExcep
 
 - **An image** is accepted when the call reads it and a one-page document that draws it is written. Only the read may refuse it.
 - **A font** is accepted when it loads, its layout tables shape a fixed text, every lookup works, and a subset of all its glyphs builds. A damaged glyph may refuse the subset. A damaged layout table is ignored, not refused, so it can't refuse the font; what its lookups give is checked instead.
+  - **A font with CFF outlines** builds its glyphs' programs in place of the subset: each glyph's alone, then all of them in one call. A damaged glyph, or one whose program computes values, may refuse them. A program that builds must be at most 65,535 bytes, call and return from no subroutine, and end with its one `endchar`, read token by token; a program that breaks that is a finding.
 
 ## Where it lives
 
@@ -97,11 +98,12 @@ The two-dash options, `--target_path` and `--target_arg`, are the driver's. The 
 
 ## The seeds
 
-- The damage tests' files, from their builders;
+- The damage tests' files, from their builders, two of them CFF fonts, one name-keyed and one CID-keyed;
 - three real JPEGs from the test images;
 - a PNG whose zlib header asks for a preset dictionary;
 - the four Noto Sans test fonts;
-- DejaVu Sans, for its legacy `kern` table, which no Noto Sans face has.
+- DejaVu Sans, for its legacy `kern` table, which no Noto Sans face has;
+- Noto Serif Regular, a name-keyed CFF font, and the cut Noto Sans CJK SC, a CID-keyed one.
 
 `TheSeedsAreTheBuildersFiles` checks each seed byte for byte against its source. When a builder changes, write the seeds again with:
 

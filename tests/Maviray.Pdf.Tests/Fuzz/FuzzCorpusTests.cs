@@ -84,7 +84,7 @@ public sealed class FuzzCorpusTests
         // A zlib header that asks for a preset dictionary, which escaped as zlib's own exception before (P2.12 review).
         yield return ("png", "seed-preset-dictionary", new TestPngBuilder(4, 3, 0, 8).ImageData([0x78, 0xBB, 0, 0, 0, 1, 1, 2, 3]).Build());
 
-        foreach (var kind in new[] { "format 4", "format 12", "layout", "legacy kern" })
+        foreach (var kind in new[] { "format 4", "format 12", "layout", "legacy kern", "cff name-keyed", "cff cid-keyed" })
         {
             yield return ("font", Slug(kind), DamagedFontTests.FontOf(kind));
         }
@@ -97,5 +97,9 @@ public sealed class FuzzCorpusTests
 
         // DejaVu Sans, for its legacy kern table, which no Noto Sans face has (P3.2 plan, ruling 16).
         yield return ("font", "seed-dejavu-sans.ttf", File.ReadAllBytes(TestFonts.DejaVuSansPath("Regular")));
+
+        // Two real CFF fonts, one name-keyed and one CID-keyed (P3.24 plan, ruling 19).
+        yield return ("font", "seed-noto-serif-regular.otf", File.ReadAllBytes(TestFonts.NotoSerifPath("Regular")));
+        yield return ("font", "seed-noto-sans-cjk-sc-cut.otf", File.ReadAllBytes(TestFonts.NotoSansCjkCutPath()));
     }
 }

@@ -11,7 +11,8 @@ namespace Maviray.Pdf.Fuzz;
 /// The fuzz targets and their contract (spec IM-09): a file is accepted, or refused with
 /// <see cref="InvalidDataException"/> or <see cref="NotSupportedException"/>, and anything else escapes as a finding.
 /// For an image, accepted means that the call reads it and a one-page document that draws it is written. For a font,
-/// that it loads, the text engine shapes a fixed text with it, every lookup works, and a subset of its glyphs builds.
+/// that it loads, the text engine shapes a fixed text with it, every lookup works, and a subset of its glyphs builds,
+/// or, for a font with CFF outlines, its glyphs' programs.
 /// A target tells whether its file was accepted, so the tests can tell an accepted file from a refused one. The test
 /// project compiles this file too, so its corpus replay applies the same contract.
 /// </summary>
@@ -63,13 +64,16 @@ internal static class FuzzTargets
     }
 
     /// <summary>
-    /// Every lookup of a font that loaded, then a subset of all its glyphs (F-02). A glyph whose data is damaged may throw
-    /// <see cref="InvalidDataException"/>, which is documented, per glyph and once for the subset. A broken promise of
-    /// the mapping or the subset throws <see cref="InvalidOperationException"/>, which is a finding.
+    /// Every lookup of a font that loaded, then a subset of all its glyphs (F-02), or, for a font with CFF outlines, each
+    /// glyph's program alone and then all of them in one call (P3.24 plan, ruling 19). A glyph whose data is damaged may
+    /// throw <see cref="InvalidDataException"/>, which is documented, per glyph and once for the subset or the programs; a
+    /// CFF glyph that computes may throw <see cref="NotSupportedException"/> the same way. A broken promise of the
+    /// mapping, the subset or a program throws <see cref="InvalidOperationException"/>, which is a finding: a program that
+    /// builds is at most 65,535 bytes, calls and returns from no subroutine, and ends with its one <c>endchar</c>.
     /// </summary>
     /// <returns>
-    /// Whether the font was accepted: <see langword="false"/> when a damaged glyph refused the subset. A font whose
-    /// licence forbids a subset has none to build.
+    /// Whether the font was accepted: <see langword="false"/> when a damaged glyph refused the subset, or a glyph refused
+    /// the programs. A font whose licence forbids a subset has none to build.
     /// </returns>
     public static bool ExerciseFont(TrueTypeFont font)
     {
@@ -96,6 +100,12 @@ internal static class FuzzTargets
         for (var glyph = 0; glyph < font.GlyphCount; glyph++)
         {
             _ = font.GetAdvanceWidth((ushort)glyph);
+            if (font.Outlines == FontOutlines.Cff)
+            {
+                ExerciseProgram(font, (ushort)glyph);
+                continue;
+            }
+
             try
             {
                 _ = font.GetGlyphHeader((ushort)glyph);
@@ -107,7 +117,7 @@ internal static class FuzzTargets
             }
         }
 
-        return font.Embedding != FontEmbedding.Subset || ExerciseSubset(font);
+        return font.Outlines == FontOutlines.Cff ? ExercisePrograms(font) : font.Embedding != FontEmbedding.Subset || ExerciseSubset(font);
     }
 
     /// <summary>
@@ -271,6 +281,85 @@ internal static class FuzzTargets
     private static bool Image(byte[] file) => Accepted(
         () => RasterImage.Read(file),
         () => Document.Create(document => document.Page(page => page.Content().Width(100).Height(100).Image(file, ImageFit.Contain))).ToBytes());
+
+    // One glyph's program alone (P3.24 plan, ruling 19). A damaged glyph, or one that computes, may refuse it; a program
+    // that builds must keep the flattener's promise.
+    private static void ExerciseProgram(TrueTypeFont font, ushort glyph)
+    {
+        byte[] program;
+        try
+        {
+            program = font.GetCffPrograms([glyph])[0];
+        }
+        catch (Exception error) when (error is InvalidDataException or NotSupportedException)
+        {
+            return; // documented for a damaged glyph and for one that computes; the next glyph is still read
+        }
+
+        if (Broken(program) is { } broken)
+        {
+            throw new InvalidOperationException($"glyph {glyph}'s program {broken}");
+        }
+    }
+
+    // How a built program breaks the flattener's promise, or null if it keeps it: at most 65,535 bytes, read token by
+    // token, with no subroutine call or return, to one endchar at its end. A mask is (stems + 7) / 8 bytes long, and the
+    // operands before it count as vstems (P3.24 plan, ruling 14).
+    private static string? Broken(ReadOnlySpan<byte> program)
+    {
+        if (program.Length > ushort.MaxValue)
+        {
+            return $"is {program.Length} bytes, more than 65,535";
+        }
+
+        var (position, operands, stems) = (0, 0, 0);
+        while (position < program.Length)
+        {
+            var b0 = program[position];
+            if (b0 >= 32 || b0 == 28)
+            {
+                position += b0 switch { 28 => 3, <= 246 => 1, <= 254 => 2, _ => 5 };
+                operands++;
+                continue;
+            }
+
+            var at = position;
+            position += b0 == 12 ? 2 : 1;
+            switch (b0)
+            {
+                case 1 or 3 or 18 or 23:
+                    stems += operands / 2;
+                    break;
+                case 19 or 20:
+                    stems += operands / 2;
+                    position += (stems + 7) / 8;
+                    break;
+                case 10 or 11 or 29:
+                    return $"holds {(b0 == 10 ? "callsubr" : b0 == 11 ? "return" : "callgsubr")} at byte {at}";
+                case 14:
+                    return position == program.Length ? null : $"has endchar at byte {at} of {program.Length}";
+            }
+
+            operands = 0;
+        }
+
+        return "doesn't end with endchar";
+    }
+
+    // Every glyph's program in one call, in place of the TrueType subset (P3.24 plan, ruling 19).
+    private static bool ExercisePrograms(TrueTypeFont font)
+    {
+        try
+        {
+            _ = font.GetCffPrograms([.. Enumerable.Range(0, font.GlyphCount).Select(g => (ushort)g)]);
+        }
+        catch (Exception error) when (error is InvalidDataException or NotSupportedException)
+        {
+            return false; // documented for a damaged glyph, and for one that computes
+        }
+
+        return true;
+    }
 
     private static bool ExerciseSubset(TrueTypeFont font)
     {
