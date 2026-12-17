@@ -4,8 +4,10 @@ namespace Maviray.Pdf.Fonts.Cff;
 /// A font's <c>CFF </c> table, read and checked on loading (spec CF-01; P3.24 plan, ruling 6): the header at major
 /// version 1; one name and one Top DICT; the String and Global Subr INDEXes; the CharStrings, one per glyph; and, for a
 /// name-keyed font, its Private DICT, local Subrs and charset, or, for a CID-keyed font, its FDArray of Font DICTs with
-/// theirs and its FDSelect. Every count is spent from one read budget, so parts that overlap can't make a small table
-/// cost much. The glyph programs themselves are read when they are built (CF-02).
+/// theirs and its FDSelect. The values an embedded program copies are checked as the CFF specification gives them: a
+/// FontMatrix of six values that can be inverted, a FontBBox of four, and one value for each Private DICT entry that
+/// takes one. Every count is spent from one read budget, so parts that overlap can't make a small table cost much. The
+/// glyph programs themselves are read when they are built (CF-02).
 /// </summary>
 internal sealed class CffTable
 {
@@ -20,7 +22,18 @@ internal sealed class CffTable
     private const int RosOperator = 0x0C1E;
     private const int FdArrayOperator = 0x0C24;
     private const int FdSelectOperator = 0x0C25;
+    private const int FontBBoxOperator = 5;
+    private const int FontMatrixOperator = 0x0C07;
     private const int MaxFontDicts = 256;
+
+    // The Private DICT's operators that take one value, as the CFF specification gives them, by their names. Subrs, an
+    // offset, is checked as one.
+    private static readonly Dictionary<int, string> OneValueOperators = new()
+    {
+        [10] = "StdHW", [11] = "StdVW", [0x0C09] = "BlueScale", [0x0C0A] = "BlueShift", [0x0C0B] = "BlueFuzz",
+        [0x0C0E] = "ForceBold", [0x0C11] = "LanguageGroup", [0x0C12] = "ExpansionFactor", [0x0C13] = "initialRandomSeed",
+        [DefaultWidthOperator] = "defaultWidthX", [NominalWidthOperator] = "nominalWidthX",
+    };
 
     private readonly CffFdSelect? _fdSelect;
 
@@ -115,6 +128,12 @@ internal sealed class CffTable
             throw new NotSupportedException("The 'CFF ' table has a SyntheticBase, which isn't supported.");
         }
 
+        CheckMatrix(table, top, "Top DICT");
+        if (top.TryGet(FontBBoxOperator, out var bbox) && bbox.Values.Length != 4)
+        {
+            throw table.Error($"gives FontBBox {Count(bbox)} in its Top DICT, not 4");
+        }
+
         if (!top.TryGet(CharStringsOperator, out var charStringsEntry))
         {
             throw table.Error("has no CharStrings in its Top DICT");
@@ -158,6 +177,7 @@ internal sealed class CffTable
             var name = $"Font DICT {i}";
             var (start, length) = fdArray.RangeOf(i);
             var dict = CffDict.Read(table, start, length, name);
+            CheckMatrix(table, dict, name);
             fontDicts[i] = ReadFontDict(table, dict, dict, name, $"{name}'s Private DICT", $"{name}'s local Subr");
         }
 
@@ -192,6 +212,14 @@ internal sealed class CffTable
         }
 
         var privateDict = CffDict.Read(table, (int)offset, (int)size, privateName);
+        foreach (var privateEntry in privateDict.Entries)
+        {
+            if (OneValueOperators.TryGetValue(privateEntry.Operator, out var what) && privateEntry.Values.Length != 1)
+            {
+                throw table.Error($"gives {what} {Count(privateEntry)} in its {privateName}, not 1");
+            }
+        }
+
         CffIndex? subrs = null;
         if (privateDict.TryGet(SubrsOperator, out var subrsEntry))
         {
@@ -199,20 +227,30 @@ internal sealed class CffTable
         }
 
         return new CffFontDict(
-            dict, privateDict, subrs, Width(table, privateDict, DefaultWidthOperator, "defaultWidthX", privateName),
-            Width(table, privateDict, NominalWidthOperator, "nominalWidthX", privateName));
+            dict, privateDict, subrs, Width(privateDict, DefaultWidthOperator), Width(privateDict, NominalWidthOperator));
     }
 
-    private static double Width(FontTableReader table, CffDict privateDict, int op, string what, string privateName)
+    // A width the Private DICT gives, whose one value ReadFontDict has checked, or 0.
+    private static double Width(CffDict privateDict, int op) => privateDict.TryGet(op, out var entry) ? entry.Values[0] : 0;
+
+    // A FontMatrix, if the DICT gives one, of six values whose determinant isn't 0, so a reader can draw with it.
+    private static void CheckMatrix(FontTableReader table, CffDict dict, string dictName)
     {
-        if (!privateDict.TryGet(op, out var entry))
+        if (!dict.TryGet(FontMatrixOperator, out var matrix))
         {
-            return 0;
+            return;
         }
 
-        return entry.Values.Length == 1
-            ? entry.Values[0]
-            : throw table.Error($"gives {what} {entry.Values.Length} values in its {privateName}, not 1");
+        if (matrix.Values.Length != 6)
+        {
+            throw table.Error($"gives FontMatrix {Count(matrix)} in its {dictName}, not 6");
+        }
+
+        var values = matrix.Values;
+        if ((values[0] * values[3]) - (values[1] * values[2]) == 0)
+        {
+            throw table.Error($"gives the FontMatrix {Values(matrix)} in its {dictName}, which can't be inverted");
+        }
     }
 
     // An entry's one operand, a whole number that, counted from origin, lies inside the table.
@@ -229,6 +267,8 @@ internal sealed class CffTable
     private static bool IsWhole(double value) => value >= 0 && value <= int.MaxValue && value == Math.Floor(value);
 
     private static string Values(CffDictEntry entry) => string.Join(" ", entry.Values.Select(Format));
+
+    private static string Count(CffDictEntry entry) => entry.Values.Length == 1 ? "1 value" : $"{entry.Values.Length} values";
 
     private static string Format(double value) => value.ToString(System.Globalization.CultureInfo.InvariantCulture);
 }
