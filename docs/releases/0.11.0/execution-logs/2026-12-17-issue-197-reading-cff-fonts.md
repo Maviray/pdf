@@ -157,3 +157,9 @@ Issue [#197](https://github.com/Maviray/pdf/issues/197). Plan: [2026-12-17-issue
     3. **When a call's budget runs out, the message names the font but not the glyph,** against CF-01's "naming the font and the glyph". Ruling 12 chose the reader's message, and `ACallsGlyphsShareABudget` pins it.
     4. **Task 1's code was written before its tests,** and moved aside for the red run, as this log records.
     5. **Nits:** `CffTable.TopDict` and `GlobalSubrs` have no XML summary; the comment on `CffTable.Offset` says "base" for the parameter `origin`; `CffDict.ReadReal` allocates an array of two for each byte; and "has CharstringType with no single value" reads awkwardly.
+- **CI** on pull request [#202](https://github.com/Maviray/pdf/pull/202). It changes `src/Maviray.Pdf/Fonts/**`, the fuzz harness and its corpus, so Fuzz runs beside Build:
+
+  | Run | Commit | Result |
+  | --- | --- | --- |
+  | [49964513222](https://github.com/Maviray/pdf/actions/runs/49964513222) | `a36238d` | Build passed, restoring veraPDF and Mustang from the cache: 4,085 of 4,085, 555 of 555 without ICU, and the allocation guard within its ceilings: invoice 1,226,184 bytes, report 141,818,400, table 322,540,064, catalogue 617,836,128. The thirteen gate files in its `generated-pdfs` artifact keep 0.10.0's hashes |
+  | [49964513228](https://github.com/Maviray/pdf/actions/runs/49964513228) | `a36238d` | Fuzz passed: `font`, `jpeg` and `png` each an hour, from 03:04 to 04:05 UTC, with no finding. The `font` target started from its thirteen seeds, the four CFF seeds among them, and ran 1,684,176 inputs |
