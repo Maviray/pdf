@@ -17,7 +17,7 @@ public sealed class SeacTests
     public static TheoryData<string> BrokenAccents => new()
     {
         "CID-keyed", "code 300", "code 0", "code 66 without B", "code 65.5", "A accented", "A draws first",
-        "A's rlineto", "Expert charset",
+        "A's rlineto", "Expert charset", "its own rlineto", "A placed too far",
     };
 
     [Fact]
@@ -89,6 +89,12 @@ public sealed class SeacTests
             "A accented" => (Font(a: "0 0 65 194 endchar"), 5, "builds an accented glyph from glyph 1, which is accented itself"),
             "A draws first" => (Font(a: "10 10 rlineto endchar"), 5, "builds an accented glyph from glyph 1, which draws before its first moveto"),
             "A's rlineto" => (Font(a: "0 0 rmoveto 1 2 3 rlineto endchar"), 5, "builds an accented glyph from glyph 1, whose rlineto has 3 operands, which isn't its form"),
+            "its own rlineto" => (Font(aacute: "0 0 rmoveto 1 2 3 rlineto 20 30 65 194 endchar"), 5, "builds an accented glyph, and its own rlineto has 3 operands, which isn't its form"),
+
+            // The base's first point, (32000, 0), is 64,000 units from the glyph's own last point, more than a 16.16 operand holds.
+            "A placed too far" => (
+                Font(a: "32000 0 rmoveto 1 1 rlineto endchar", aacute: "-32000 0 rmoveto 20 30 65 194 endchar"), 5,
+                "builds an accented glyph from glyph 1, whose first move is outside a Type 2 operand's range"),
             _ => (Font().PredefinedCharset(1), 5, "builds an accented glyph from code 65, whose glyph isn't in the font"),
         };
 

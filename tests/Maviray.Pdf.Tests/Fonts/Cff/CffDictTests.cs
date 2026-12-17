@@ -120,6 +120,18 @@ public sealed class CffDictTests
     }
 
     [Fact]
+    public void AnEscapedOperatorCutShortIsDamage()
+    {
+        // The table holds the escape's second byte past the DICT, which the operator must not read.
+        byte[] table = [139, 12, 6];
+
+        var error = Assert.Throws<InvalidDataException>(
+            () => CffDict.Read(new FontTableReader(table, "CFF ", new ReadBudget(1_000)), 0, 2, "Top DICT"));
+
+        Assert.Equal("The 'CFF ' table has an operator that runs past the end of its Top DICT.", error.Message);
+    }
+
+    [Fact]
     public void TheBytesAreSpent()
     {
         byte[] dict = [139, 17, 140, 18];

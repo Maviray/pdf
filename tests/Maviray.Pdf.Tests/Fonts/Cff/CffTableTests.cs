@@ -13,7 +13,8 @@ public sealed class CffTableTests
         "FDArray missing", "FDSelect missing", "no Font DICTs", "257 Font DICTs", "Font DICT without Private",
         "FDSelect format", "FDSelect without ranges", "FDSelect first range", "FDSelect falling range",
         "FDSelect sentinel", "FDSelect range past the glyphs", "FDSelect Font DICT in format 3",
-        "FDSelect Font DICT in format 0",
+        "FDSelect Font DICT in format 0", "charset past SID 65535", "Private not a size and offset",
+        "width of two values",
     };
 
     public static TheoryData<int> CharsetFormats => new() { 0, 1, 2 };
@@ -119,14 +120,16 @@ public sealed class CffTableTests
         Assert.False(cff.Charset!.TryGetGlyph(34, out _));
     }
 
-    [Fact]
-    public void ACharstringTypeOtherThanTwoIsRefused()
+    [Theory]
+    [InlineData(new double[] { 1 }, "1")]
+    [InlineData(new double[] { 2, 2 }, "with no single value")]
+    public void ACharstringTypeOtherThanTwoIsRefused(double[] values, string given)
     {
-        var file = new TestCffBuilder().TopDict(0x0C06, TestCffBuilder.Operands(1)).Build();
+        var file = new TestCffBuilder().TopDict(0x0C06, TestCffBuilder.Operands(values)).Build();
 
         var error = Assert.Throws<NotSupportedException>(() => CffTable.Read(file.Data, 4));
 
-        Assert.Equal("The 'CFF ' table has CharstringType 1; only Type 2 programs are supported.", error.Message);
+        Assert.Equal($"The 'CFF ' table has CharstringType {given}; only Type 2 programs are supported.", error.Message);
     }
 
     [Fact]
@@ -217,6 +220,15 @@ public sealed class CffTableTests
         "FDSelect Font DICT in format 0" => (
             new TestCffBuilder().CidKeyed(3).FdSelect([0, 0, 0, 3, 0]).Build().Data, 4,
             "has an FDSelect that gives glyph 2 Font DICT 3, and the FDArray has 3"),
+        "charset past SID 65535" => (
+            new TestCffBuilder().Charset([1, 0xFF, 0xF0, 0x20]).Build().Data, 4,
+            "has a charset range from SID 65520 that runs past SID 65535"),
+        "Private not a size and offset" => (
+            new TestCffBuilder().TopDict(18, TestCffBuilder.Operands(1.5, 100)).Build().Data, 4,
+            "gives the Private DICT 1.5 100 in its Top DICT, which aren't a size and an offset in the table"),
+        "width of two values" => (
+            new TestCffBuilder().PrivateEntry(0, 20, TestCffBuilder.Operands(1, 2)).Build().Data, 4,
+            "gives defaultWidthX 2 values in its Private DICT, not 1"),
         _ => throw new ArgumentOutOfRangeException(nameof(part), part, "Not a damaged part."),
     };
 
