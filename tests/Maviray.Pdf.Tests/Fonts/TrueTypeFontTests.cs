@@ -148,15 +148,6 @@ public sealed class TrueTypeFontTests
     }
 
     [Fact]
-    public void RefusesCff()
-    {
-        var error = Assert.Throws<NotSupportedException>(() => TrueTypeFont.Load(new TestFontBuilder().SfntVersion(0x4F54544F).Build()));
-
-        Assert.StartsWith(Prefix, error.Message, StringComparison.Ordinal);
-        Assert.Contains("CFF", error.Message, StringComparison.Ordinal);
-    }
-
-    [Fact]
     public void RefusesVariableFonts()
     {
         var error = Assert.Throws<NotSupportedException>(() => TrueTypeFont.Load(new TestFontBuilder().Table("fvar", new byte[16]).Build()));

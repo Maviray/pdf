@@ -47,6 +47,11 @@ src/Maviray.Pdf.Hyphenation/Patterns/*.tex text eol=lf
 # its checksum is pinned in a test.
 tests/Maviray.Pdf.Tests/Fonts/DejaVu/LICENSE text eol=lf
 
+# The licences beside the CFF test fonts (P3.24 plan, ruling 1) are kept as the Noto projects distribute them, and
+# their checksums are pinned in a test.
+tests/Maviray.Pdf.Tests/Fonts/NotoSerif/OFL.txt text eol=lf
+tests/Maviray.Pdf.Tests/Fonts/NotoSansCJK/LICENSE text eol=lf
+
 # The Unicode licence is kept exactly as unicode.org distributes it, and its checksum is pinned in a test.
 tests/Maviray.Pdf.Tests/Text/Unicode/Data/16.0.0/license.txt text eol=lf
 

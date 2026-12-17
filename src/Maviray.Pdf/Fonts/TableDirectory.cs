@@ -98,4 +98,12 @@ internal sealed class TableDirectory
     /// <summary>The bytes of <paramref name="tag"/> within <paramref name="file"/>, or an empty span when it's absent.</summary>
     public ReadOnlySpan<byte> GetTable(ReadOnlySpan<byte> file, string tag) =>
         _tables.TryGetValue(tag, out var table) ? file.Slice(table.Offset, table.Length) : default;
+
+    /// <summary>
+    /// The bytes of <paramref name="tag"/> within <paramref name="file"/> as memory, which a reader may keep, or empty
+    /// memory when it's absent. It isn't an overload of <see cref="GetTable"/>, because a <c>byte[]</c> converts to both a
+    /// span and a memory, and every existing call would become ambiguous.
+    /// </summary>
+    public ReadOnlyMemory<byte> GetTableMemory(ReadOnlyMemory<byte> file, string tag) =>
+        _tables.TryGetValue(tag, out var table) ? file.Slice(table.Offset, table.Length) : default;
 }
