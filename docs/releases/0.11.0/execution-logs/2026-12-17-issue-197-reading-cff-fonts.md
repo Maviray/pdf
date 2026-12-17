@@ -163,3 +163,52 @@ Issue [#197](https://github.com/Maviray/pdf/issues/197). Plan: [2026-12-17-issue
   | --- | --- | --- |
   | [49964513222](https://github.com/Maviray/pdf/actions/runs/49964513222) | `a36238d` | Build passed, restoring veraPDF and Mustang from the cache: 4,085 of 4,085, 555 of 555 without ICU, and the allocation guard within its ceilings: invoice 1,226,184 bytes, report 141,818,400, table 322,540,064, catalogue 617,836,128. The thirteen gate files in its `generated-pdfs` artifact keep 0.10.0's hashes |
   | [49964513228](https://github.com/Maviray/pdf/actions/runs/49964513228) | `a36238d` | Fuzz passed: `font`, `jpeg` and `png` each an hour, from 03:04 to 04:05 UTC, with no finding. The `font` target started from its thirteen seeds, the four CFF seeds among them, and ran 1,684,176 inputs |
+  | [49972933235](https://github.com/Maviray/pdf/actions/runs/49972933235) | `a7060fe` | Build passed, on the CI record: 4,085 of 4,085, 555 of 555 without ICU, and the allocation guard within its ceilings: invoice 1,226,184 bytes, report 141,814,432, table 322,448,392, catalogue 617,827,312 |
+  | [49972933497](https://github.com/Maviray/pdf/actions/runs/49972933497) | `a7060fe` | Fuzz passed, on the CI record: `font`, `jpeg` and `png` each an hour, from 04:06 to 05:07 UTC, with no finding. The `font` target ran 1,237,001 inputs from its thirteen seeds |
+- **The review's minors, fixed** at the maintainer's request ("merged. fix these five minors in a follow-up pull request"), after #202 merged as `03efb62`, on `feature/197-review-minors`, cut from that merge. The baseline on `03efb62`, in Release: 4,059 of 4,059, and the thirteen gate files keep their hashes.
+  - **An accented glyph's own hints and width** (minor 1, `e20908c`). `TheSeacGlyphsOwnHintsGo` gives the accented glyph hints of its own, in each stem form, with a mask before its path and one in the middle of it, and wants them gone. `TheSeacGlyphsOwnWidthGoes` gives a width before the four operands, and wants the advance in its place.
+    - **Red:** the code was right, so each ran against a mutant. `DropHints` doing nothing failed the four hint rows. An `endchar` that takes a width only with one operand failed the width test. Removing one span, from the first hint to the last, failed only the row with a mask in the middle of the path.
+    - **Green:** `SeacTests`, 24 of 24.
+  - **The font target's glyphs share one budget** (minor 2, `e340ab1`). `ExerciseEachProgram` builds each glyph's program alone from one budget, the one a call for all the glyphs has, and says how many built. The fuzzing guide says so.
+    - **Red:** `TheFontTargetsGlyphsShareOneBudget` gives two glyphs that each build alone, and together run out the four glyphs' budget. With the pass extracted unchanged, a budget for each glyph, it failed: 4 built, not 3.
+    - **Green:** `FuzzTargetsTests`, `FuzzCorpusTests` and `DamagedFontTests`, 56 of 56, and the fuzz project builds.
+    - **The timing,** on a font of 65,535 glyphs, each reading about 260,000 bytes through two subroutines, with a table of 657,689 bytes. A scratch probe, deleted after, measured:
+      - 12,542 ms for a budget per glyph, all of them building;
+      - 258 ms for one budget, 300 of them building;
+      - 408 ms for the whole font target, which refuses the font.
+    - **Ruling:** the pass builds each glyph through `CharStringFlattener`, not `GetCffPrograms`, since only the flattener takes a budget, and the library's API stays as it is. The call for all the glyphs still goes through `GetCffPrograms`. Cost if wrong: a fault in `GetCffPrograms`' handling of a one-glyph call escapes the target; `CffProgramTests` still covers that call.
+  - **Running out a call's budget names the glyph** (minor 3, `d5a437a`), as CF-01 asks. The flattener spends the call's budget itself, beside the glyph's own limit: "has glyph 2, whose program reads past its call's budget of N bytes, which it shares with the call's other glyphs".
+    - **Red:** `ACallsGlyphsShareABudget`, wanting that message, failed with the reader's.
+    - **Green:** the CFF program, damage and fuzz tests, 211 of 211.
+  - **Task 1's tests, each seen failing** (minor 4, `f74bec3`). Task 1's code was written before its tests, so its red run showed only that the tests didn't build. To show what a test-first red run would have, 55 mutants of Task 1's code ran against its three test classes, 77 cases, in a worktree of their own, each restored and touched after:
+    - five mutants each turned off every guard of one reader: `CffIndex`, `CffDict`, `CffCharset`, `CffFdSelect` and `CffTable`. The other 50 changed one value or step each;
+    - every one of the 77 cases failed against at least one mutant;
+    - 13 mutants failed no case, and the INDEX that reads only each offset's low byte was caught only by two tests about something else, whose fonts have large INDEXes.
+
+    Each of those 14 now fails a new test, and only that test:
+
+    | Mutant | Fails |
+    | --- | --- |
+    | An INDEX offset's low byte only is read | `EachByteOfAnOffsetCounts`, for offset sizes 2, 3 and 4 |
+    | Form 29 reads past the DICT unchecked | `ANumberCutShortIsDamage`, now a theory, its form 29 row |
+    | Forms 247 to 250 read past the DICT unchecked | its form 247 row |
+    | Forms 251 to 254 read past the DICT unchecked | its form 251 row |
+    | A format 1 charset range's count is read as two bytes | `AFormat1RangesCountIsOneByte` |
+    | The charset spends nothing | `EachPartsCountIsSpent`, its charset row |
+    | The expert charsets are the identity | `TheExpertCharsetsFindNoGlyph`, which also wants no glyph by its own number |
+    | An expert charset's SIDs are 1 | `TheExpertCharsetsFindNoGlyph`, which also wants a SID of 0 |
+    | A format 3 FDSelect range gives only its first glyph | `AnFdSelectRangeCoversItsGlyphs` |
+    | The FDSelect in format 0 spends nothing | `EachPartsCountIsSpent`, its format 0 row |
+    | The FDSelect in format 3 spends nothing | `EachPartsCountIsSpent`, its format 3 row |
+    | A font without a charset entry gets an expert charset | `ACharsetLeftOutIsIsoAdobe` |
+    | A width left out of the Private DICT is 1 | `WidthsLeftOutAreZero`, through `TestCffBuilder.WithoutWidths` |
+    | The Name INDEX is read at byte 4, whatever the header's size | `ALongerHeaderIsSkipped` |
+
+    - **Green:** the three classes, 91 of 91.
+  - **The nits** (minor 5, `51b846b`):
+    - a `CharstringType` of other than one value throws `InvalidDataException`, "gives CharstringType 2 values in its Top DICT, not 1", as a `defaultWidthX` of two values does. Its row moved to `EachDamagedPartThrowsNamingIt`, where it failed with the old `NotSupportedException`;
+    - `CffTable.TopDict` and `GlobalSubrs` have XML summaries, and the comment on `Offset` names its parameter, `origin`;
+    - `CffDict.ReadReal` reads each byte's two nibbles in a loop, with no array for each byte. With the nibbles swapped, `ReadsARealNumber` fails three rows;
+    - **Green:** the CFF table, DICT, INDEX, font and agreement tests, 106 of 106.
+    - **Ruling:** a `CharstringType` of two values is damage, not unsupported. CF-01's table refuses a `CharstringType` that isn't 2 with `NotSupportedException`, and a single value other than 2 still gets it. Two values break the CFF specification's form for the entry, which CF-01 calls damage, and Task 1's rulings already listed it among the damage messages. Cost if wrong: such a font throws `InvalidDataException` in place of `NotSupportedException`; both are documented, and both refuse it.
+  - **The suite:** 4,079 of 4,079 in Release, with no warnings: the baseline's 4,059, and 20 new cases. The thirteen gate files keep their hashes.
