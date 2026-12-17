@@ -52,6 +52,31 @@ internal static class FontTools
         return result.RootElement.GetProperty("glyphs").GetInt32();
     }
 
+    /// <summary>
+    /// Checks our programs for every glyph of the CFF font at <paramref name="fontPath"/> (P3.24 plan, ruling 18): each
+    /// one's tokens against the source's with its subroutines written in, its outline against the source's with an
+    /// accented glyph's components placed as fontTools places them, and its width against <c>hmtx</c>. The test fails on
+    /// any difference.
+    /// </summary>
+    /// <param name="fontPath">The font's path.</param>
+    /// <param name="programs">A program for every glyph, in glyph order.</param>
+    /// <returns>How many glyphs fontTools compared, and how many of them are accented (seac).</returns>
+    public static (int Glyphs, int Seac) CheckPrograms(string fontPath, IReadOnlyList<byte[]> programs)
+    {
+        var directory = Directory.CreateTempSubdirectory("maviray-cff-");
+        try
+        {
+            var file = Path.Combine(directory.FullName, "programs.txt");
+            File.WriteAllLines(file, programs.Select(p => Convert.ToHexStringLower(p)), Encoding.ASCII);
+            using var result = JsonDocument.Parse(Run("programs", fontPath, file).StandardOutput);
+            return (result.RootElement.GetProperty("glyphs").GetInt32(), result.RootElement.GetProperty("seac").GetInt32());
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
     private static ToolResult Run(params string[] arguments)
     {
         var script = Path.Combine(AppContext.BaseDirectory, "Validation", "fonttools_check.py");

@@ -256,6 +256,50 @@ internal sealed class TrueTypeFont
         return new GlyphHeader(reader.Int16(0), new GlyphBounds(reader.Int16(2), reader.Int16(4), reader.Int16(6), reader.Int16(8)));
     }
 
+    /// <summary>
+    /// The Type 2 program of each glyph in <paramref name="glyphs"/>, in order, with its subroutines written in and its
+    /// <c>hmtx</c> advance as its width (spec CF-02; P3.24 plan, ruling 10). A glyph asked for twice gets two arrays. One
+    /// budget bounds the whole call. Calls may run on many threads at once.
+    /// </summary>
+    /// <exception cref="ArgumentNullException"><paramref name="glyphs"/> is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A glyph is past the font's last.</exception>
+    /// <exception cref="InvalidOperationException">The font has TrueType outlines.</exception>
+    /// <exception cref="InvalidDataException">A program is damaged.</exception>
+    /// <exception cref="NotSupportedException">A program uses an operator that computes values.</exception>
+    public IReadOnlyList<byte[]> GetCffPrograms(IReadOnlyList<ushort> glyphs)
+    {
+        ArgumentNullException.ThrowIfNull(glyphs);
+        foreach (var glyph in glyphs)
+        {
+            CheckGlyph(glyph, nameof(glyphs));
+        }
+
+        if (Cff is null)
+        {
+            throw new InvalidOperationException("The font has TrueType outlines, so it has no CFF programs.");
+        }
+
+        var budget = CharStringFlattener.BudgetFor(Cff, glyphs.Count);
+        var programs = new byte[glyphs.Count][];
+        try
+        {
+            for (var i = 0; i < programs.Length; i++)
+            {
+                programs[i] = CharStringFlattener.Flatten(Cff, glyphs[i], _metrics.AdvanceOf(glyphs[i]), budget);
+            }
+        }
+        catch (InvalidDataException error) when (PostScriptName is { } name)
+        {
+            throw new InvalidDataException($"{name}: {error.Message}", error);
+        }
+        catch (NotSupportedException error) when (PostScriptName is { } name)
+        {
+            throw new NotSupportedException($"{name}: {error.Message}", error);
+        }
+
+        return programs;
+    }
+
     public bool TryGetTable(string tag, out ReadOnlySpan<byte> table)
     {
         table = _directory.GetTable(_file, tag);
@@ -264,9 +308,9 @@ internal sealed class TrueTypeFont
 
     private ReadOnlySpan<byte> Table(string tag) => _directory.GetTable(_file, tag);
 
-    private int CheckGlyph(ushort glyphId)
+    private int CheckGlyph(ushort glyphId, string parameter = "glyphId")
     {
-        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((int)glyphId, GlyphCount, nameof(glyphId));
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((int)glyphId, GlyphCount, parameter);
         return glyphId;
     }
 }
