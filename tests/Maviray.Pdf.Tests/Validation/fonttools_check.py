@@ -5,6 +5,7 @@ Usage:
     fonttools_check.py subset <original font> <subset> <glyph ids file>
     fonttools_check.py layout <font>
     fonttools_check.py programs <font> <programs file>
+    fonttools_check.py encoding
 
 dump prints, as JSON, the font's unitsPerEm, numGlyphs, hhea ascender and descender, OS/2 fsType, yStrikeoutSize,
 yStrikeoutPosition and USE_TYPO_METRICS (fsSelection bit 7), and the glyph ID
@@ -27,12 +28,17 @@ the width taken off. For every glyph, our program's outline must equal the sourc
 fontTools places them, and T2WidthExtractor's width of our program must equal the hmtx advance. It prints
 {"glyphs": n, "seac": s}.
 
+encoding prints, as JSON, the SID of each of the 256 codes of the standard encoding, through the CFF standard strings,
+and 0 for .notdef.
+
 Any failure is printed to stderr, and the script exits with 1.
 """
 
 import json
 import sys
 
+from fontTools.cffLib import cffStandardStrings
+from fontTools.encodings.StandardEncoding import StandardEncoding
 from fontTools.misc.psCharStrings import T2CharString, T2WidthExtractor, calcSubrBias
 from fontTools.pens.recordingPen import DecomposingRecordingPen, RecordingPen
 from fontTools.ttLib import TTFont
@@ -225,6 +231,11 @@ def check_programs(font_path, programs_path):
     json.dump({"glyphs": len(order), "seac": seac}, sys.stdout)
 
 
+def encoding():
+    sids = [0 if name == ".notdef" else cffStandardStrings.index(name) for name in StandardEncoding]
+    json.dump(sids, sys.stdout)
+
+
 SCRIPTS = ("DFLT", "latn", "cyrl", "grek")
 
 
@@ -397,6 +408,8 @@ def main(argv):
         command = lambda: layout(argv[2])
     elif len(argv) == 4 and argv[1] == "programs":
         command = lambda: check_programs(argv[2], argv[3])
+    elif len(argv) == 2 and argv[1] == "encoding":
+        command = encoding
     else:
         print(__doc__, file=sys.stderr)
         return 2

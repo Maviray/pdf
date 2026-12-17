@@ -77,6 +77,16 @@ internal static class FontTools
         }
     }
 
+    /// <summary>
+    /// The SID fontTools gives each of the 256 codes of the standard encoding, through its standard strings, and 0 for
+    /// <c>.notdef</c> (P3.24 plan, ruling 18).
+    /// </summary>
+    public static IReadOnlyList<int> StandardEncodingSids()
+    {
+        using var result = JsonDocument.Parse(Run("encoding").StandardOutput);
+        return [.. result.RootElement.EnumerateArray().Select(sid => sid.GetInt32())];
+    }
+
     private static ToolResult Run(params string[] arguments)
     {
         var script = Path.Combine(AppContext.BaseDirectory, "Validation", "fonttools_check.py");

@@ -8,9 +8,10 @@ namespace Maviray.Pdf.Fonts.Cff;
 /// Builds a glyph's Type 2 program with its subroutines written in, so it stands alone in an embedded font (spec CF-02;
 /// P3.24 plan, rulings 11 to 14 and 16). It walks the program's bytes once: each operator is written with its operands
 /// as the source has them, calls, returns and <c>dotsection</c> are dropped, and the glyph's <c>hmtx</c> advance is
-/// written first as its width. A damaged program throws <see cref="InvalidDataException"/>, and one that computes
-/// values <see cref="NotSupportedException"/>, each naming the glyph. Its state lives in the call, so programs may be
-/// built on many threads at once.
+/// written first as its width. An accented glyph, <c>endchar</c> with four operands, is written as its own path, then
+/// its base's and its accent's, without hints (ruling 15). A damaged program throws <see cref="InvalidDataException"/>,
+/// and one that computes values <see cref="NotSupportedException"/>, each naming the glyph. Its state lives in the call,
+/// so programs may be built on many threads at once.
 /// </summary>
 internal sealed class CharStringFlattener
 {
@@ -59,6 +60,10 @@ internal sealed class CharStringFlattener
     private readonly CffFontDict _fontDict;
     private readonly ArrayBufferWriter<byte> _output = new();
     private readonly CharStringOperand[] _stack = new CharStringOperand[MaxOperands];
+    private readonly Type2PathTracker _tracker = new();
+    private readonly List<(int Start, int Length)> _hints = [];
+    private (ushort Glyph, long X, long Y)? _component;
+    private bool _moved;
     private int _count;
     private int _stems;
     private int _maskLength = -1;
@@ -297,12 +302,107 @@ internal sealed class CharStringFlattener
     private void EndChar(FontTableReader table)
     {
         SettleWidth(Endchar);
+        if (_count == 4)
+        {
+            if (_component is { } component)
+            {
+                throw Damage(table, $"builds an accented glyph from glyph {component.Glyph}, which is accented itself");
+            }
+
+            Seac(table);
+            return;
+        }
+
         if (_count != 0)
         {
             throw Damage(table, $"gives endchar {_count} operands, not 0 or 4");
         }
 
+        // A component's endchar ends the component; the accented glyph writes its own.
+        if (_component is null)
+        {
+            Write(table, Endchar);
+        }
+    }
+
+    // adx ady bchar achar endchar: the glyph's own path, written already, then its base at (0, 0) and its accent at
+    // (adx, ady), each placed by rewriting its first move. No hints are written (ruling 15).
+    private void Seac(FontTableReader table)
+    {
+        if (_cff.IsCidKeyed)
+        {
+            throw Damage(table, $"builds an accented glyph, which a CID-keyed font can't have");
+        }
+
+        var (adx, ady) = (_stack[0].Units, _stack[1].Units);
+        var baseGlyph = ComponentOf(table, _stack[2]);
+        var accent = ComponentOf(table, _stack[3]);
+        _count = 0;
+        if (_tracker.Problem is { } problem)
+        {
+            throw Damage(table, $"builds an accented glyph, and its own {problem}, which isn't its form");
+        }
+
+        DropHints();
+        WriteComponent(table, baseGlyph, 0, 0);
+        WriteComponent(table, accent, adx, ady);
         Write(table, Endchar);
+    }
+
+    // The glyph a seac code names: its SID in the standard encoding, found in the charset.
+    private ushort ComponentOf(FontTableReader table, CharStringOperand code)
+    {
+        if (code.Units % One != 0)
+        {
+            throw Damage(table, $"builds an accented glyph from a code that isn't a whole number");
+        }
+
+        var value = code.Units / One;
+        var sid = value is >= 0 and <= 255 ? StandardEncoding.Sid((int)value) : (ushort)0;
+        if (sid == 0)
+        {
+            throw Damage(table, $"builds an accented glyph from code {value}, which the standard encoding doesn't map");
+        }
+
+        if (_cff.Charset is not { } charset || !charset.TryGetGlyph(sid, out var glyph))
+        {
+            throw Damage(table, $"builds an accented glyph from code {value}, whose glyph isn't in the font");
+        }
+
+        return glyph;
+    }
+
+    // Writes a component's path, placed at (x, y), in its own count of stems and without its width or hints.
+    private void WriteComponent(FontTableReader table, ushort glyph, long x, long y)
+    {
+        _component = (glyph, x, y);
+        (_moved, _widthSettled, _stems, _maskLength, _count, _ended) = (false, false, 0, -1, 0, false);
+        var (start, length) = _cff.CharStrings.RangeOf(glyph);
+        Read(table, length);
+        Run(table, start, length, 0);
+        _component = null;
+        _ended = false;
+    }
+
+    // Removes the hints written so far, the accented glyph's own.
+    private void DropHints()
+    {
+        if (_hints.Count == 0)
+        {
+            return;
+        }
+
+        var written = _output.WrittenSpan.ToArray();
+        _output.ResetWrittenCount();
+        var at = 0;
+        foreach (var (start, length) in _hints)
+        {
+            _output.Write(written.AsSpan(at, start - at));
+            at = start + length;
+        }
+
+        _output.Write(written.AsSpan(at));
+        _hints.Clear();
     }
 
     private void Stems(FontTableReader table, int op)
@@ -314,7 +414,7 @@ internal sealed class CharStringFlattener
         }
 
         AddStems(table, StemName(op));
-        Write(table, op);
+        WriteHint(table, op, []);
     }
 
     // Writes a mask with its bytes, and returns the position after them.
@@ -336,9 +436,7 @@ internal sealed class CharStringFlattener
             throw Damage(table, $"runs past its end");
         }
 
-        Write(table, op);
-        _output.Write(program.Slice(position, _maskLength));
-        CheckLength(table);
+        WriteHint(table, op, program.Slice(position, _maskLength));
         return position + _maskLength;
     }
 
@@ -356,7 +454,80 @@ internal sealed class CharStringFlattener
         }
 
         SettleWidth(op);
+        if (_component is not { } component)
+        {
+            Follow(op);
+        }
+        else if (!_moved)
+        {
+            Place(table, op, component);
+            return;
+        }
+        else if (!Follow(op))
+        {
+            throw Damage(table, $"builds an accented glyph from glyph {component.Glyph}, whose {_tracker.Problem}, which isn't its form");
+        }
+
         Write(table, op);
+    }
+
+    // Rewrites a component's first move as an rmoveto from the current point to the move's point, placed at the
+    // component's place.
+    private void Place(FontTableReader table, int op, (ushort Glyph, long X, long Y) component)
+    {
+        if (!Type2PathTracker.IsMove(op))
+        {
+            throw Damage(table, $"builds an accented glyph from glyph {component.Glyph}, which draws before its first moveto");
+        }
+
+        var (fromX, fromY) = (_tracker.X, _tracker.Y);
+        if (!Follow(op))
+        {
+            throw Damage(table, $"builds an accented glyph from glyph {component.Glyph}, whose {_tracker.Problem}, which isn't its form");
+        }
+
+        var (x, y) = (component.X + _tracker.X - fromX, component.Y + _tracker.Y - fromY);
+        var (dx, dy) = (x - fromX, y - fromY);
+        if (dx is < int.MinValue or > int.MaxValue || dy is < int.MinValue or > int.MaxValue)
+        {
+            throw Damage(table, $"builds an accented glyph from glyph {component.Glyph}, whose first move is outside a Type 2 operand's range");
+        }
+
+        Type2Number.Write(_output, dx);
+        Type2Number.Write(_output, dy);
+        _count = 0;
+        Write(table, Rmoveto);
+        _tracker.MoveTo(x, y);
+        _moved = true;
+    }
+
+    // Follows a path operator with the stacked operands.
+    private bool Follow(int op)
+    {
+        Span<long> values = stackalloc long[MaxOperands];
+        for (var i = 0; i < _count; i++)
+        {
+            values[i] = _stack[i].Units;
+        }
+
+        return _tracker.Follow(op, values[.._count]);
+    }
+
+    // Writes a hint operator with its operands and mask. A component's hints aren't written, and the accented glyph's
+    // own are kept track of, so they can be removed.
+    private void WriteHint(FontTableReader table, int op, ReadOnlySpan<byte> mask)
+    {
+        if (_component is not null)
+        {
+            _count = 0;
+            return;
+        }
+
+        var start = _output.WrittenCount;
+        Write(table, op);
+        _output.Write(mask);
+        CheckLength(table);
+        _hints.Add((start, _output.WrittenCount - start));
     }
 
     private void AddStems(FontTableReader table, string name)
