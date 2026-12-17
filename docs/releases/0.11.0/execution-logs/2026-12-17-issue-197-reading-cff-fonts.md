@@ -212,3 +212,9 @@ Issue [#197](https://github.com/Maviray/pdf/issues/197). Plan: [2026-12-17-issue
     - **Green:** the CFF table, DICT, INDEX, font and agreement tests, 106 of 106.
     - **Ruling:** a `CharstringType` of two values is damage, not unsupported. CF-01's table refuses a `CharstringType` that isn't 2 with `NotSupportedException`, and a single value other than 2 still gets it. Two values break the CFF specification's form for the entry, which CF-01 calls damage, and Task 1's rulings already listed it among the damage messages. Cost if wrong: such a font throws `InvalidDataException` in place of `NotSupportedException`; both are documented, and both refuse it.
   - **The suite:** 4,079 of 4,079 in Release, with no warnings: the baseline's 4,059, and 20 new cases. The thirteen gate files keep their hashes.
+- **CI** on pull request [#203](https://github.com/Maviray/pdf/pull/203), for the fixed minors. It changes the fuzz harness, so Fuzz runs beside Build:
+
+  | Run | Commit | Result |
+  | --- | --- | --- |
+  | [50011785594](https://github.com/Maviray/pdf/actions/runs/50011785594) | `89b355c` | Build passed, restoring veraPDF and Mustang from the cache: 4,105 of 4,105, 555 of 555 without ICU, and the allocation guard within its ceilings: invoice 1,226,184 bytes, report 141,809,736, table 322,451,648, catalogue 617,844,232. The thirteen gate files in its `generated-pdfs` artifact keep 0.10.0's hashes |
+  | [50011785685](https://github.com/Maviray/pdf/actions/runs/50011785685) | `89b355c` | Fuzz passed: `font`, `jpeg` and `png` each an hour, from 08:36 to 09:37 UTC, with no finding. The `font` target started from its thirteen seeds and ran 2,050,353 inputs |
