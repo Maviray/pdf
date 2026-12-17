@@ -142,3 +142,9 @@ Issue [#198](https://github.com/Maviray/pdf/issues/198). Plan: [2026-12-17-issue
     3. **`EmbeddedCffFontValidationTests.cs` has an unused `using System.Text`.**
     4. **The XML docs of `FontResources` and `PdfFont`,** both internal, still say TrueType only.
     5. **`CffFontProgram` writes the CharStrings INDEX, then copies it** into the program: one extra copy, 17.5 MB for the full CJK font as a whole font.
+- **CI** on pull request [#204](https://github.com/Maviray/pdf/pull/204). It changes `src/Maviray.Pdf/Fonts/**` and the fuzz harness, so Fuzz runs beside Build:
+
+  | Run | Commit | Result |
+  | --- | --- | --- |
+  | [50138900069](https://github.com/Maviray/pdf/actions/runs/50138900069) | `8afde09` | Build passed, restoring veraPDF and Mustang from the cache: 4,200 of 4,200, 555 of 555 without ICU, and the allocation guard within its ceilings: invoice 1,226,184 bytes, report 141,861,064, table 322,564,472, catalogue 617,839,616. The thirteen gate files in its `generated-pdfs` artifact keep 0.10.0's hashes |
+  | [50138900143](https://github.com/Maviray/pdf/actions/runs/50138900143) | `8afde09` | Fuzz passed: `font`, `jpeg` and `png` each an hour, from 19:31 to 20:31 UTC, with no finding. The `font` target started from its thirteen seeds and ran 861,527 inputs |
