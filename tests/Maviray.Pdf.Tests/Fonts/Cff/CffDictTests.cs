@@ -107,14 +107,19 @@ public sealed class CffDictTests
         Assert.Equal("The 'CFF ' table has operands without an operator at the end of its Top DICT.", error.Message);
     }
 
-    [Fact]
-    public void ANumberCutShortIsDamage()
+    // The table holds the number's last byte past the DICT, which the number must not read, in each form that has more
+    // bytes than its first: 28, 29, 247 to 250 and 251 to 254.
+    [Theory]
+    [InlineData(new byte[] { 28, 1, 0 })]
+    [InlineData(new byte[] { 29, 0, 0, 1, 0 })]
+    [InlineData(new byte[] { 247, 0 })]
+    [InlineData(new byte[] { 251, 0 })]
+    public void ANumberCutShortIsDamage(byte[] number)
     {
-        // The table holds a byte past the DICT, which the number must not read.
-        byte[] table = [139, 17, 28, 1, 0];
+        byte[] table = [139, 17, .. number];
 
         var error = Assert.Throws<InvalidDataException>(
-            () => CffDict.Read(new FontTableReader(table, "CFF ", new ReadBudget(1_000)), 0, 4, "Top DICT"));
+            () => CffDict.Read(new FontTableReader(table, "CFF ", new ReadBudget(1_000)), 0, table.Length - 1, "Top DICT"));
 
         Assert.Equal("The 'CFF ' table has a number that runs past the end of its Top DICT.", error.Message);
     }

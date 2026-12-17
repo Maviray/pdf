@@ -126,8 +126,10 @@ internal sealed class CffDict
         var text = new StringBuilder();
         for (var i = at; i < data.Length; i++)
         {
-            foreach (var nibble in new[] { data[i] >> 4, data[i] & 0xF })
+            // Each byte's high nibble, then its low one.
+            for (var shift = 4; shift >= 0; shift -= 4)
             {
+                var nibble = (data[i] >> shift) & 0xF;
                 switch (nibble)
                 {
                     case <= 9:

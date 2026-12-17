@@ -115,6 +115,9 @@ internal sealed class TestCffBuilder
     /// <summary>Leaves a Font DICT's Private DICT entry out.</summary>
     public TestCffBuilder WithoutPrivate(int fontDict) => Set(() => _fontDicts[fontDict].HasPrivate = false);
 
+    /// <summary>Leaves a Font DICT's defaultWidthX and nominalWidthX out of its Private DICT.</summary>
+    public TestCffBuilder WithoutWidths(int fontDict) => Set(() => _fontDicts[fontDict].HasWidths = false);
+
     /// <summary>Adds an entry to the end of a Private DICT.</summary>
     public TestCffBuilder PrivateEntry(int fontDict, int op, byte[] operands)
     {
@@ -241,10 +244,14 @@ internal sealed class TestCffBuilder
         {
             var spec = _fontDicts[i];
             var entries = new List<byte>();
-            entries.AddRange(Operands(spec.DefaultWidth));
-            entries.Add(20);
-            entries.AddRange(Operands(spec.NominalWidth));
-            entries.Add(21);
+            if (spec.HasWidths)
+            {
+                entries.AddRange(Operands(spec.DefaultWidth));
+                entries.Add(20);
+                entries.AddRange(Operands(spec.NominalWidth));
+                entries.Add(21);
+            }
+
             foreach (var (op, operands) in spec.Extras)
             {
                 AddEntry(entries, op, operands);
@@ -464,6 +471,8 @@ internal sealed class TestCffBuilder
         public double NominalWidth { get; set; }
 
         public bool HasPrivate { get; set; } = true;
+
+        public bool HasWidths { get; set; } = true;
 
         public List<(int Op, byte[] Operands)> Extras { get; } = [];
     }

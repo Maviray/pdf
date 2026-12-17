@@ -60,9 +60,11 @@ public sealed class CffProgramTests
         Assert.Single(font.GetCffPrograms([2]));
         var error = Assert.Throws<InvalidDataException>(() => font.GetCffPrograms([2, 2]));
 
+        // The glyph that runs it out is named, as every program's error names its glyph (CF-01).
         var allowance = (16L * length) + 2048 + 262144;
         Assert.Equal(
-            $"Cff-Test: The 'CFF ' table reads more than {allowance} entries from its {length} bytes, so its parts must overlap or repeat.",
+            FormattableString.Invariant(
+                $"Cff-Test: The 'CFF ' table has glyph 2, whose program reads past its call's budget of {allowance:N0} bytes, which it shares with the call's other glyphs."),
             error.Message);
     }
 

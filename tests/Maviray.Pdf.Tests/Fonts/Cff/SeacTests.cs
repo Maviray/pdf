@@ -14,6 +14,10 @@ public sealed class SeacTests
     // The base at (0, 0), then the accent: its first point (70, 230) is (-30, 130) from the base's last, (100, 100).
     private const string BothOutlines = "0 0 rmoveto 100 0 rlineto 0 100 rlineto -30 130 rmoveto 10 0 rlineto endchar";
 
+    // The glyph's own path, a line to (5, 0), then both outlines, the base's first move made from (5, 0).
+    private const string OwnPathThenBoth =
+        "0 0 rmoveto 5 0 rlineto -5 0 rmoveto 100 0 rlineto 0 100 rlineto -30 130 rmoveto 10 0 rlineto endchar";
+
     public static TheoryData<string> BrokenAccents => new()
     {
         "CID-keyed", "code 300", "code 0", "code 66 without B", "code 65.5", "A accented", "A draws first",
@@ -49,9 +53,20 @@ public sealed class SeacTests
 
     [Fact]
     public void TheSeacGlyphsOwnPathComesFirst() =>
-        AssertProgram(
-            "0 0 rmoveto 5 0 rlineto -5 0 rmoveto 100 0 rlineto 0 100 rlineto -30 130 rmoveto 10 0 rlineto endchar",
-            Flatten(Font(aacute: "0 0 rmoveto 5 0 rlineto 20 30 65 194 endchar")));
+        AssertProgram(OwnPathThenBoth, Flatten(Font(aacute: "0 0 rmoveto 5 0 rlineto 20 30 65 194 endchar")));
+
+    // The accented glyph's own hints are written before it is known to be accented, then removed: each stem form, a mask
+    // before its path, and a mask in the middle of it.
+    [Theory]
+    [InlineData("0 10 hstem 0 5 vstem 20 30 65 194 endchar", BothOutlines)]
+    [InlineData("0 10 hstemhm 0 5 vstemhm hintmask 0xC0 20 30 65 194 endchar", BothOutlines)]
+    [InlineData("0 10 hstemhm 0 5 cntrmask 0xC0 0 0 rmoveto 5 0 rlineto 20 30 65 194 endchar", OwnPathThenBoth)]
+    [InlineData("0 10 hstemhm 0 5 hintmask 0xC0 0 0 rmoveto hintmask 0x40 5 0 rlineto 20 30 65 194 endchar", OwnPathThenBoth)]
+    public void TheSeacGlyphsOwnHintsGo(string aacute, string expected) => AssertProgram(expected, Flatten(Font(aacute: aacute)));
+
+    // A width before the four operands makes five; it goes, and the advance is written in its place.
+    [Fact]
+    public void TheSeacGlyphsOwnWidthGoes() => AssertProgram("700 " + BothOutlines, Flatten(Font(aacute: "300 20 30 65 194 endchar"), advance: 700));
 
     [Fact]
     public void FixedOperandsKeepTheirPlace()
