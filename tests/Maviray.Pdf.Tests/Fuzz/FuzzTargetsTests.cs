@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using Maviray.Pdf.Fonts;
+using Maviray.Pdf.Fonts.Cff;
 using Maviray.Pdf.Fuzz;
 using Maviray.Pdf.Imaging;
 using Maviray.Pdf.Tests.Fonts;
@@ -98,8 +99,8 @@ public sealed class FuzzTargetsTests
         Assert.False(FuzzTargets.ExerciseFont(font)); // the subset reached the damaged glyph, which refused it
     }
 
-    // A CFF font's programs take the subset's place: each glyph's program builds and is checked, then all of them build
-    // in one call (P3.24 plan, ruling 19).
+    // A CFF font's programs take the subset's place: each glyph's program builds and is checked, then the program a
+    // document embeds, of every glyph, builds and reads back (P3.24 plan, ruling 19; P3.25 plan, ruling 17).
     [Theory]
     [InlineData("Noto Serif Regular")]
     [InlineData("Noto Sans CJK SC cut")]
@@ -108,6 +109,31 @@ public sealed class FuzzTargetsTests
         var path = name == "Noto Serif Regular" ? TestFonts.NotoSerifPath("Regular") : TestFonts.NotoSansCjkCutPath();
 
         Assert.True(FuzzTargets.Run("font", File.ReadAllBytes(path)));
+    }
+
+    [Fact]
+    public void AnEmbeddedProgramThatReadsBackPasses() =>
+        FuzzTargets.CheckEmbeddedProgram(EveryGlyph(TestFonts.NotoSerif("Regular")), 3830, 1);
+
+    [Fact]
+    public void AnEmbeddedProgramThatDoesntReadBackIsAFinding()
+    {
+        var program = EveryGlyph(TestFonts.NotoSerif("Regular"));
+
+        var error = Assert.Throws<InvalidOperationException>(() => FuzzTargets.CheckEmbeddedProgram(program[..^1], 3830, 1));
+
+        Assert.StartsWith("the embedded program", error.Message, StringComparison.Ordinal);
+    }
+
+    // The cut CJK font's program keeps all 8 of its Font DICTs, more than the 7 it is checked against.
+    [Fact]
+    public void AnEmbeddedProgramWithMoreFontDictsIsAFinding()
+    {
+        var font = TestFonts.NotoSansCjkCut();
+
+        var error = Assert.Throws<InvalidOperationException>(() => FuzzTargets.CheckEmbeddedProgram(EveryGlyph(font), font.GlyphCount, 7));
+
+        Assert.StartsWith("the embedded program", error.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -173,6 +199,10 @@ public sealed class FuzzTargetsTests
 
     [Fact]
     public void AnUnknownTargetThrows() => Assert.Throws<ArgumentException>(() => FuzzTargets.Run("gif", []));
+
+    // The program a document embeds for a font that may not be subset, of every glyph in glyph order.
+    private static byte[] EveryGlyph(TrueTypeFont font) =>
+        CffFontProgram.Build(font, [.. Enumerable.Range(0, font.GlyphCount).Select(g => (ushort)g)], "Fuzz");
 
     // The builder's four glyphs with CFF outlines, glyph 2, mapped from A, given this program.
     private static TrueTypeFont CffFont(string glyph2) => TrueTypeFont.Load(new TestFontBuilder()
