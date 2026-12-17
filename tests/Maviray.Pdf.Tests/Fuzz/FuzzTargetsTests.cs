@@ -128,6 +128,28 @@ public sealed class FuzzTargetsTests
         Assert.False(FuzzTargets.ExerciseFont(font));
     }
 
+    // The glyphs built one by one spend one budget, the one a call for all of them has, so a font whose every glyph reads
+    // the most takes no longer than that call; with a budget each, 65,535 such glyphs took 10.5 seconds (the P3.24
+    // review's minor 2). Glyphs 2 and 3 each read 200,304 bytes: under one glyph's limit, so each builds alone, and
+    // together more than the four glyphs' budget, so glyph 3 is refused.
+    [Fact]
+    public void TheFontTargetsGlyphsShareOneBudget()
+    {
+        var heavy = TestCharString.Of($"0 0 rmoveto {string.Join(' ', Enumerable.Repeat("-107 callsubr", 100))} endchar");
+        var font = TrueTypeFont.Load(new TestFontBuilder()
+            .CffOutlines(new TestCffBuilder().ClearGlyphs()
+                .Glyph(TestCharString.Of("endchar"), 0)
+                .Glyph(TestCharString.Of("endchar"), 1)
+                .Glyph(heavy, 34)
+                .Glyph(heavy, 35)
+                .LocalSubrs(0, TestCharString.Of($"{string.Join(' ', Enumerable.Repeat("dotsection", 1000))} return"))
+                .Build().Data)
+            .Build());
+
+        Assert.Single(font.GetCffPrograms([3]));
+        Assert.Equal(3, FuzzTargets.ExerciseEachProgram(font));
+    }
+
     // An image is accepted when the call reads it and a document that draws it is written (IM-09), so only the read may
     // refuse it: a documented exception from the write is a finding.
     [Fact]

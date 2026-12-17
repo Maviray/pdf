@@ -10,7 +10,7 @@ A file is accepted, or refused with `InvalidDataException` or `NotSupportedExcep
 
 - **An image** is accepted when the call reads it and a one-page document that draws it is written. Only the read may refuse it.
 - **A font** is accepted when it loads, its layout tables shape a fixed text, every lookup works, and a subset of all its glyphs builds. A damaged glyph may refuse the subset. A damaged layout table is ignored, not refused, so it can't refuse the font; what its lookups give is checked instead.
-  - **A font with CFF outlines** builds its glyphs' programs in place of the subset: each glyph's alone, then all of them in one call. A damaged glyph, or one whose program computes values, may refuse them. A program that builds must be at most 65,535 bytes, call and return from no subroutine, and end with its one `endchar`, read token by token; a program that breaks that is a finding.
+  - **A font with CFF outlines** builds its glyphs' programs in place of the subset: each glyph's alone, then all of them in one call. The glyphs built alone spend one budget, the one the call for all of them has, so a font crafted for every glyph to read the most takes no longer than that call, not a call's time for each glyph. A damaged glyph, or one whose program computes values, may refuse them. A program that builds must be at most 65,535 bytes, call and return from no subroutine, and end with its one `endchar`, read token by token; a program that breaks that is a finding.
 
 ## Where it lives
 

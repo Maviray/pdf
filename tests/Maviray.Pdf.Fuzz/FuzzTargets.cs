@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Text;
 using Maviray.Pdf.Fonts;
+using Maviray.Pdf.Fonts.Cff;
 using Maviray.Pdf.Fonts.Layout;
 using Maviray.Pdf.Imaging;
 using Maviray.Pdf.Text;
@@ -65,11 +66,12 @@ internal static class FuzzTargets
 
     /// <summary>
     /// Every lookup of a font that loaded, then a subset of all its glyphs (F-02), or, for a font with CFF outlines, each
-    /// glyph's program alone and then all of them in one call (P3.24 plan, ruling 19). A glyph whose data is damaged may
-    /// throw <see cref="InvalidDataException"/>, which is documented, per glyph and once for the subset or the programs; a
-    /// CFF glyph that computes may throw <see cref="NotSupportedException"/> the same way. A broken promise of the
-    /// mapping, the subset or a program throws <see cref="InvalidOperationException"/>, which is a finding: a program that
-    /// builds is at most 65,535 bytes, calls and returns from no subroutine, and ends with its one <c>endchar</c>.
+    /// glyph's program alone, from one budget, and then all of them in one call (P3.24 plan, ruling 19; see
+    /// <see cref="ExerciseEachProgram"/>). A glyph whose data is damaged may throw <see cref="InvalidDataException"/>,
+    /// which is documented, per glyph and once for the subset or the programs; a CFF glyph that computes may throw
+    /// <see cref="NotSupportedException"/> the same way. A broken promise of the mapping, the subset or a program throws
+    /// <see cref="InvalidOperationException"/>, which is a finding: a program that builds is at most 65,535 bytes, calls
+    /// and returns from no subroutine, and ends with its one <c>endchar</c>.
     /// </summary>
     /// <returns>
     /// Whether the font was accepted: <see langword="false"/> when a damaged glyph refused the subset, or a glyph refused
@@ -97,15 +99,15 @@ internal static class FuzzTargets
             previous = codePoint;
         }
 
+        if (font.Outlines == FontOutlines.Cff)
+        {
+            _ = ExerciseEachProgram(font);
+            return ExercisePrograms(font);
+        }
+
         for (var glyph = 0; glyph < font.GlyphCount; glyph++)
         {
             _ = font.GetAdvanceWidth((ushort)glyph);
-            if (font.Outlines == FontOutlines.Cff)
-            {
-                ExerciseProgram(font, (ushort)glyph);
-                continue;
-            }
-
             try
             {
                 _ = font.GetGlyphHeader((ushort)glyph);
@@ -117,7 +119,44 @@ internal static class FuzzTargets
             }
         }
 
-        return font.Outlines == FontOutlines.Cff ? ExercisePrograms(font) : font.Embedding != FontEmbedding.Subset || ExerciseSubset(font);
+        return font.Embedding != FontEmbedding.Subset || ExerciseSubset(font);
+    }
+
+    /// <summary>
+    /// Each glyph's program of a font with CFF outlines, built alone and checked (P3.24 plan, ruling 19). The glyphs
+    /// spend one budget, the one a call for all of them has, so a font whose every glyph reads the most takes no longer
+    /// than that call (the P3.24 review's minor 2). A damaged glyph, one that computes, and each glyph after the budget
+    /// runs out refuse only themselves. A program that builds must keep the flattener's promise, or
+    /// <see cref="InvalidOperationException"/> is thrown as a finding.
+    /// </summary>
+    /// <returns>How many glyphs' programs built.</returns>
+    internal static int ExerciseEachProgram(TrueTypeFont font)
+    {
+        ArgumentNullException.ThrowIfNull(font);
+        var cff = font.Cff ?? throw new ArgumentException("The font has TrueType outlines.", nameof(font));
+        var budget = CharStringFlattener.BudgetFor(cff, font.GlyphCount);
+        var built = 0;
+        for (var glyph = 0; glyph < font.GlyphCount; glyph++)
+        {
+            byte[] program;
+            try
+            {
+                program = CharStringFlattener.Flatten(cff, (ushort)glyph, font.GetAdvanceWidth((ushort)glyph), budget);
+            }
+            catch (Exception error) when (error is InvalidDataException or NotSupportedException)
+            {
+                continue; // documented for a damaged glyph, one that computes and one past the budget; the next is read
+            }
+
+            if (Broken(program) is { } broken)
+            {
+                throw new InvalidOperationException($"glyph {glyph}'s program {broken}");
+            }
+
+            built++;
+        }
+
+        return built;
     }
 
     /// <summary>
@@ -281,26 +320,6 @@ internal static class FuzzTargets
     private static bool Image(byte[] file) => Accepted(
         () => RasterImage.Read(file),
         () => Document.Create(document => document.Page(page => page.Content().Width(100).Height(100).Image(file, ImageFit.Contain))).ToBytes());
-
-    // One glyph's program alone (P3.24 plan, ruling 19). A damaged glyph, or one that computes, may refuse it; a program
-    // that builds must keep the flattener's promise.
-    private static void ExerciseProgram(TrueTypeFont font, ushort glyph)
-    {
-        byte[] program;
-        try
-        {
-            program = font.GetCffPrograms([glyph])[0];
-        }
-        catch (Exception error) when (error is InvalidDataException or NotSupportedException)
-        {
-            return; // documented for a damaged glyph and for one that computes; the next glyph is still read
-        }
-
-        if (Broken(program) is { } broken)
-        {
-            throw new InvalidOperationException($"glyph {glyph}'s program {broken}");
-        }
-    }
 
     // How a built program breaks the flattener's promise, or null if it keeps it: at most 65,535 bytes, read token by
     // token, with no subroutine call or return, to one endchar at its end. A mask is (stems + 7) / 8 bytes long, and the
