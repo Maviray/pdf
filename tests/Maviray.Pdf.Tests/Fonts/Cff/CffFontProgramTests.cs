@@ -335,7 +335,8 @@ public sealed class CffFontProgramTests
         Assert.StartsWith(NotdefFirst, Assert.Throws<ArgumentException>(() => CffFontProgram.Build(font, [2, 0], Name)).Message);
         Assert.Equal("name", Assert.Throws<ArgumentException>(() => CffFontProgram.Build(font, Glyphs, "")).ParamName);
         Assert.Equal(
-            "The font's program would hold more than 65,535 glyphs, the most a CFF font can have.",
+            "Cff-Test: The font's program would hold 65,536 glyphs, more than the 65,535 a CFF font can have. A font that may "
+            + "not be subset holds all its glyphs, and a glyph drawn for two texts, such as a space and a no-break space, twice.",
             Assert.Throws<InvalidOperationException>(() => CffFontProgram.Build(font, new ushort[65_536], Name)).Message);
         Assert.Equal(
             "The font has TrueType outlines, so it has no CFF programs.",

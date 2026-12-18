@@ -61,6 +61,34 @@ public sealed class EmbeddedCffFontObjectsTests
         Assert.DoesNotContain("/CIDToGIDMap", cidFont, StringComparison.Ordinal);
     }
 
+    // A whole font holds the CIDs' glyphs, then the glyphs they don't use: a font of 65,535 glyphs passes the most a CFF
+    // program can hold as soon as one glyph has two CIDs, as a space and a no-break space may (the P3.25 review's minor 1).
+    [Fact]
+    public void AWholeCffFontOfTheMostGlyphsFailsNamingItOnceAGlyphHasTwoCids()
+    {
+        var builder = new TestFontBuilder().FsType(0x0100);
+        var cff = new TestCffBuilder().CidKeyed(1).ClearGlyphs();
+        for (var glyph = 0; glyph < 65_535; glyph++)
+        {
+            if (glyph >= 4)
+            {
+                builder.EmptyGlyph(250);
+            }
+
+            cff.Glyph(TestCharString.Of("endchar"));
+        }
+
+        var bytes = CffFont(builder, cff);
+
+        Assert.Equal(6, WriteFont(bytes, PdfConformance.None, (1, ' ')).Offsets.Count);
+        var error = Assert.Throws<InvalidOperationException>(() => WriteFont(bytes, PdfConformance.None, (1, ' '), (1, 0xA0)));
+        Assert.Equal(
+            "TestFont-Regular: The font's program would hold 65,536 glyphs, more than the 65,535 a CFF font can have. A font "
+            + "that may not be subset holds all its glyphs, and a glyph drawn for two texts, such as a space and a no-break "
+            + "space, twice.",
+            error.Message);
+    }
+
     [Theory]
     [InlineData(PdfConformance.None)]
     [InlineData(PdfConformance.PdfA2b)]

@@ -63,7 +63,12 @@ internal static class CffFontProgram
 
         if (glyphs.Count > MaxGlyphs)
         {
-            throw new InvalidOperationException("The font's program would hold more than 65,535 glyphs, the most a CFF font can have.");
+            // Only a font that may not be subset gets here: a document gives a font at most 65,534 CIDs.
+            var fontName = font.PostScriptName is { } postScriptName ? $"{postScriptName}: " : string.Empty;
+            throw new InvalidOperationException(
+                $"{fontName}The font's program would hold {glyphs.Count.ToString("N0", CultureInfo.InvariantCulture)} glyphs, "
+                + "more than the 65,535 a CFF font can have. A font that may not be subset holds all its glyphs, and a glyph "
+                + "drawn for two texts, such as a space and a no-break space, twice.");
         }
 
         var programs = font.GetCffPrograms(glyphs);
