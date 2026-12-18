@@ -110,18 +110,46 @@ public sealed class FontFaceReaderTests
         Assert.Empty(stream.Reads);
     }
 
-    // A collection that lists one face many times reads its parts again for each, until the budget runs out (ruling 7).
+    // A collection that lists one face many times reads its parts again for each, until the budget runs out (ruling 7):
+    // here a 'name' table of 60 KB, read for each of ten faces, which cost 10,240 bytes of the budget besides.
     [Fact]
     public void RepeatedFacesRunOutOfTheBudget()
     {
-        var file = new TestCollectionBuilder().Face(new TestFontBuilder().Build(), times: 5000).Build();
+        var font = new TestFontBuilder().Names("TestFont-Regular", "TestFont", new string('a', 30_000)).Build();
+        var file = new TestCollectionBuilder().Face(font, times: 10).Build();
+        var stream = new RecordingStream(file);
 
-        var error = Assert.Throws<InvalidDataException>(() => FontFaceReader.Read(new MemoryStream(file)));
+        var error = Assert.Throws<InvalidDataException>(() => FontFaceReader.Read(stream));
 
-        var allowance = (4L * file.Length) + 65_536;
-        Assert.Equal(
-            string.Create(CultureInfo.InvariantCulture, $"Listing the faces reads more than {allowance:N0} bytes from a file of {file.Length:N0}, so its faces must repeat their parts."),
-            error.Message);
+        Assert.Equal(Exhausted(file.Length), error.Message);
+        Assert.True(stream.Reads.Count > 2, "The budget ran out before a face was read.");
+    }
+
+    // Each face costs the budget 1,024 bytes besides its reads, before its offset is read, so a file lists no more
+    // faces than its size allows: here 262,000 faces, each at one empty directory, in 1 MB (the review's finding).
+    [Fact]
+    public void AFileOfMoreFacesThanItsSizeAllowsIsRefusedFirst()
+    {
+        const int count = 262_000;
+        var file = new byte[24 + (4 * count)];
+        BinaryPrimitives.WriteUInt32BigEndian(file, 0x74746366);
+        BinaryPrimitives.WriteUInt32BigEndian(file.AsSpan(4), 0x00010000);
+        BinaryPrimitives.WriteUInt32BigEndian(file.AsSpan(8), count);
+        for (var i = 0; i < count; i++)
+        {
+            BinaryPrimitives.WriteUInt32BigEndian(file.AsSpan(12 + (4 * i)), 12 + (4 * count));
+        }
+
+        BinaryPrimitives.WriteUInt32BigEndian(file.AsSpan(12 + (4 * count)), 0x00010000);
+        var stream = new RecordingStream(file);
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var error = Assert.Throws<InvalidDataException>(() => FontFaceReader.Read(stream));
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Equal(Exhausted(1_048_024), error.Message);
+        Assert.Equal([(0L, 4), (0L, 12)], stream.Reads);
+        Assert.True(allocated < 65_536, $"Listing allocated {allocated} bytes.");
     }
 
     // Damage in a part the listing reads throws loading's message, after the face in a collection (ruling 6).
@@ -139,6 +167,11 @@ public sealed class FontFaceReaderTests
         Assert.Equal("Face 1: The 'OS/2' table is version 4, which needs 96 bytes, and it has 80.", inCollection.Message);
         Assert.Equal("The 'OS/2' table is version 4, which needs 96 bytes, and it has 80.", alone.Message);
     }
+
+    // Ruling 7's message, for a file of `length` bytes.
+    private static string Exhausted(long length) => string.Create(
+        CultureInfo.InvariantCulture,
+        $"Listing the faces reads more than {(4 * length) + 65_536:N0} bytes from a file of {length:N0}, counting 1,024 for each face, so the file lists more faces, or repeats more parts, than its size holds.");
 
     private static (int, string?, FontWeight, bool, int, string?, string?) Fields(FontFaceInfo face) =>
         (face.Index, face.Family, face.Weight, face.Italic, face.WidthClass, face.PostScriptName, face.NotSupportedReason);

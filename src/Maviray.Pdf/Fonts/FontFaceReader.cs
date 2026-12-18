@@ -8,7 +8,8 @@ namespace Maviray.Pdf.Fonts;
 /// file's header, each face's table directory, its <c>name</c> table, the first 100 bytes of <c>OS/2</c>, the first 54
 /// of <c>head</c>, and of <c>cmap</c> its encoding records and the format of each subtable its search reaches. They are
 /// parsed as loading parses them, so damage in them throws loading's message, after the face in a collection; damage
-/// elsewhere is found only when the face loads. Listing may read four bytes for each byte of the file, and 65,536 more.
+/// elsewhere is found only when the face loads. Listing may read four bytes for each byte of the file, and 65,536 more,
+/// counting 1,024 for each face of a collection.
 /// </summary>
 internal static class FontFaceReader
 {

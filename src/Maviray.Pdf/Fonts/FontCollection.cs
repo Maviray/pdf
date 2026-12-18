@@ -18,7 +18,8 @@ internal static class FontCollection
     /// each with room for a directory's header.
     /// </summary>
     /// <exception cref="NotSupportedException">The file is a web font.</exception>
-    /// <exception cref="InvalidDataException">The file isn't a font, or the collection's header is damaged.</exception>
+    /// <exception cref="InvalidDataException">The file isn't a font, the collection's header is damaged, or its faces
+    /// cost more than the reader's allowance.</exception>
     public static IReadOnlyList<long> FaceOffsets(FontFileReader file)
     {
         if (file.Length < 4)
@@ -68,6 +69,8 @@ internal static class FontCollection
                 $"The collection lists {count} faces, whose offsets need {offsetsEnd} bytes; the file has {file.Length}.");
         }
 
+        // Each face costs a listing before its offset is read; loading's reader has no allowance to run out of.
+        file.Spend(count * (long)FontFileReader.FaceCost);
         var entries = file.Read(12, (int)(4 * count));
         var offsets = new long[count];
         for (var i = 0; i < offsets.Length; i++)

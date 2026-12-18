@@ -8,6 +8,12 @@ namespace Maviray.Pdf.Fonts;
 /// </summary>
 internal sealed class FontFileReader
 {
+    /// <summary>
+    /// What each face of a collection costs the allowance besides its reads, so that a file lists no more faces than
+    /// its size allows (the P3.26 review's finding).
+    /// </summary>
+    public const int FaceCost = 1_024;
+
     private readonly Stream _stream;
     private readonly long _allowance;
     private long _spent;
@@ -19,7 +25,7 @@ internal sealed class FontFileReader
 
     /// <summary>
     /// A reader that may read <paramref name="allowance"/> bytes in all, as listing a file's faces may (P3.26 plan,
-    /// ruling 7). Each read spends its length first.
+    /// ruling 7). Each read spends its length first, and each face of a collection <see cref="FaceCost"/>.
     /// </summary>
     public FontFileReader(Stream stream, long allowance)
     {
@@ -46,18 +52,24 @@ internal sealed class FontFileReader
                 nameof(offset), offset, $"The {count} bytes at {offset} lie outside the file's {Length} bytes.");
         }
 
+        Spend(count);
+        var bytes = new byte[count];
+        _stream.Position = offset;
+        _stream.ReadExactly(bytes);
+        return bytes;
+    }
+
+    /// <summary>Spends <paramref name="count"/> bytes of the allowance.</summary>
+    /// <exception cref="InvalidDataException">The allowance runs out.</exception>
+    public void Spend(long count)
+    {
         _spent += count;
         if (_spent > _allowance)
         {
             Exhausted = true;
             throw new InvalidDataException(string.Create(
                 CultureInfo.InvariantCulture,
-                $"Listing the faces reads more than {_allowance:N0} bytes from a file of {Length:N0}, so its faces must repeat their parts."));
+                $"Listing the faces reads more than {_allowance:N0} bytes from a file of {Length:N0}, counting {FaceCost:N0} for each face, so the file lists more faces, or repeats more parts, than its size holds."));
         }
-
-        var bytes = new byte[count];
-        _stream.Position = offset;
-        _stream.ReadExactly(bytes);
-        return bytes;
     }
 }
