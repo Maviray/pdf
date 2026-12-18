@@ -122,20 +122,26 @@ internal static class CffFontProgram
             privateAt += privates[k].Length;
         }
 
-        byte[][] parts =
-        [
-            Header, nameIndex, CffIndexWriter.Write([TopDict(cff, scale, glyphs.Count, charsetAt, fdSelectAt, charStringsAt, (int)fdArrayAt)]),
-            strings, globalSubrs, charset, fdSelect, CffIndexWriter.Write(programs), CffIndexWriter.Write(fontDicts), .. privates,
-        ];
+        var topIndex = CffIndexWriter.Write([TopDict(cff, scale, glyphs.Count, charsetAt, fdSelectAt, charStringsAt, (int)fdArrayAt)]);
         var program = new byte[length];
-        var at = 0;
+        var at = Append(program, 0, [Header, nameIndex, topIndex, strings, globalSubrs, charset, fdSelect]);
+
+        // The CharStrings INDEX, most of the program, is written in place, not built apart and copied in.
+        at += CffIndexWriter.Write(programs, program.AsSpan(at));
+        Append(program, at, [CffIndexWriter.Write(fontDicts), .. privates]);
+        return program;
+    }
+
+    // Copies the parts into the program from at, and returns where they end.
+    private static int Append(byte[] program, int at, byte[][] parts)
+    {
         foreach (var part in parts)
         {
             part.CopyTo(program, at);
             at += part.Length;
         }
 
-        return program;
+        return at;
     }
 
     /// <summary>

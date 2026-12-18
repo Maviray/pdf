@@ -317,6 +317,34 @@ public sealed class CffFontProgramTests
         Assert.Equal(CffFontProgram.Build(font, [0, 3, 2, 1], Name), CffFontProgram.Build(font, [0, 3, 2, 1], Name));
     }
 
+    // The CharStrings INDEX is written into the program, not built apart and copied in (the P3.25 review's minor 5): past
+    // the glyphs' programs, building allocates the program and little more. Four glyphs of about 30 KB make the copy
+    // stand out from the rest.
+    [Fact]
+    public void BuildingCopiesTheGlyphsOnce()
+    {
+        var lines = string.Join(" ", Enumerable.Repeat("1 0 rlineto", 10_000));
+        var cff = new TestCffBuilder().ClearGlyphs();
+        foreach (var sid in new ushort[] { 0, 1, 34, 35 })
+        {
+            cff.Glyph(TestCharString.Of($"0 0 rmoveto {lines} endchar"), sid);
+        }
+
+        var font = Font(cff);
+        ushort[] glyphs = [0, 1, 2, 3];
+        CffFontProgram.Build(font, glyphs, Name);
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        font.GetCffPrograms(glyphs);
+        var programs = GC.GetAllocatedBytesForCurrentThread() - before;
+        before = GC.GetAllocatedBytesForCurrentThread();
+        var program = CffFontProgram.Build(font, glyphs, Name);
+        var building = GC.GetAllocatedBytesForCurrentThread() - before - programs;
+
+        Assert.True(program.Length > 100_000, $"The program is {program.Length} bytes.");
+        Assert.InRange(building, program.Length, program.Length * 5L / 4);
+    }
+
     [Fact]
     public void WholeFontGlyphsFollowTheCids()
     {

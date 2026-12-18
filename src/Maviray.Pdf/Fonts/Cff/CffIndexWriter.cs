@@ -9,23 +9,33 @@ internal static class CffIndexWriter
     /// <summary>The INDEX of <paramref name="items"/>, at most 65,535 of them, in order.</summary>
     public static byte[] Write(IReadOnlyList<byte[]> items)
     {
+        var bytes = new byte[LengthOf(items)];
+        Write(items, bytes);
+        return bytes;
+    }
+
+    /// <summary>
+    /// Writes the INDEX of <paramref name="items"/> at the start of <paramref name="destination"/>, which holds at least
+    /// <see cref="LengthOf"/> bytes, and returns its length.
+    /// </summary>
+    public static int Write(IReadOnlyList<byte[]> items, Span<byte> destination)
+    {
+        destination[0] = (byte)(items.Count >> 8);
+        destination[1] = (byte)items.Count;
         if (items.Count == 0)
         {
-            return [0, 0];
+            return 2;
         }
 
         var offSize = OffSizeOf(items);
-        var bytes = new byte[LengthOf(items)];
-        bytes[0] = (byte)(items.Count >> 8);
-        bytes[1] = (byte)items.Count;
-        bytes[2] = (byte)offSize;
+        destination[2] = (byte)offSize;
         var at = 3;
         var offset = 1;
         for (var i = 0; i <= items.Count; i++)
         {
             for (var b = offSize - 1; b >= 0; b--)
             {
-                bytes[at++] = (byte)(offset >> (8 * b));
+                destination[at++] = (byte)(offset >> (8 * b));
             }
 
             if (i < items.Count)
@@ -36,14 +46,14 @@ internal static class CffIndexWriter
 
         foreach (var item in items)
         {
-            item.CopyTo(bytes, at);
+            item.CopyTo(destination[at..]);
             at += item.Length;
         }
 
-        return bytes;
+        return at;
     }
 
-    /// <summary>The length <see cref="Write"/> gives the INDEX of <paramref name="items"/>, counted before it is written.</summary>
+    /// <summary>The length the INDEX of <paramref name="items"/> is written in, counted before it is written.</summary>
     public static long LengthOf(IReadOnlyList<byte[]> items) =>
         items.Count == 0 ? 2 : 3 + ((items.Count + 1L) * OffSizeOf(items)) + DataLength(items);
 
