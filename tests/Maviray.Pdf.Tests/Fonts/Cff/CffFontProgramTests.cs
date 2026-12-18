@@ -177,6 +177,30 @@ public sealed class CffFontProgramTests
         Assert.Null(fontDict.LocalSubrs);
     }
 
+    // Font DICTs of the source that share one Private DICT get a copy each (P3.25 plan, ruling 6; the review's minor 2).
+    [Fact]
+    public void FontDictsThatShareAPrivateDictGetACopyEach()
+    {
+        var font = Font(ThreeFontDicts().PrivateEntry(0, 6, TestCffBuilder.Operands(-15, 15, 500, 15)).SharePrivate());
+
+        var program = CffFontProgram.Build(font, Glyphs, Name);
+
+        var table = Read(program, 4);
+        var fdArray = Index(program, Offset(table.TopDict.Entries, FdArray));
+        Assert.Equal(3, fdArray.Count);
+        var privates = Enumerable.Range(0, 3)
+            .Select(k => Entry(FontDictEntries(program, fdArray, k), Private).Values.Select(value => (int)value).ToArray())
+            .ToList();
+        var (size, first) = (privates[0][0], privates[0][1]);
+        Assert.Equal([(size, first), (size, first + size), (size, first + (2 * size))], privates.Select(p => (p[0], p[1])));
+        Assert.Equal(program.Length, first + (3 * size));
+        var copy = program[first..(first + size)];
+        Assert.Equal(copy, program[(first + size)..(first + (2 * size))]);
+        Assert.Equal(copy, program[(first + (2 * size))..]);
+        Assert.All(table.FontDicts, fd => Assert.Equal([20, 21, 6], fd.Private.Entries.Select(entry => entry.Operator)));
+        Assert.All(table.FontDicts, fd => Assert.Equal((500.0, 0.0), (fd.DefaultWidth, fd.NominalWidth)));
+    }
+
     [Fact]
     public void UsedFontDictsKeepTheOrderOfTheirFirstGlyph()
     {
@@ -293,6 +317,34 @@ public sealed class CffFontProgramTests
         Assert.Equal(CffFontProgram.Build(font, [0, 3, 2, 1], Name), CffFontProgram.Build(font, [0, 3, 2, 1], Name));
     }
 
+    // The CharStrings INDEX is written into the program, not built apart and copied in (the P3.25 review's minor 5): past
+    // the glyphs' programs, building allocates the program and little more. Four glyphs of about 30 KB make the copy
+    // stand out from the rest.
+    [Fact]
+    public void BuildingCopiesTheGlyphsOnce()
+    {
+        var lines = string.Join(" ", Enumerable.Repeat("1 0 rlineto", 10_000));
+        var cff = new TestCffBuilder().ClearGlyphs();
+        foreach (var sid in new ushort[] { 0, 1, 34, 35 })
+        {
+            cff.Glyph(TestCharString.Of($"0 0 rmoveto {lines} endchar"), sid);
+        }
+
+        var font = Font(cff);
+        ushort[] glyphs = [0, 1, 2, 3];
+        CffFontProgram.Build(font, glyphs, Name);
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        font.GetCffPrograms(glyphs);
+        var programs = GC.GetAllocatedBytesForCurrentThread() - before;
+        before = GC.GetAllocatedBytesForCurrentThread();
+        var program = CffFontProgram.Build(font, glyphs, Name);
+        var building = GC.GetAllocatedBytesForCurrentThread() - before - programs;
+
+        Assert.True(program.Length > 100_000, $"The program is {program.Length} bytes.");
+        Assert.InRange(building, program.Length, program.Length * 5L / 4);
+    }
+
     [Fact]
     public void WholeFontGlyphsFollowTheCids()
     {
@@ -335,7 +387,8 @@ public sealed class CffFontProgramTests
         Assert.StartsWith(NotdefFirst, Assert.Throws<ArgumentException>(() => CffFontProgram.Build(font, [2, 0], Name)).Message);
         Assert.Equal("name", Assert.Throws<ArgumentException>(() => CffFontProgram.Build(font, Glyphs, "")).ParamName);
         Assert.Equal(
-            "The font's program would hold more than 65,535 glyphs, the most a CFF font can have.",
+            "Cff-Test: The font's program would hold 65,536 glyphs, more than the 65,535 a CFF font can have. A font that may "
+            + "not be subset holds all its glyphs, and a glyph drawn for two texts, such as a space and a no-break space, twice.",
             Assert.Throws<InvalidOperationException>(() => CffFontProgram.Build(font, new ushort[65_536], Name)).Message);
         Assert.Equal(
             "The font has TrueType outlines, so it has no CFF programs.",

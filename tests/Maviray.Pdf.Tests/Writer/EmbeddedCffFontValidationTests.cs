@@ -1,4 +1,3 @@
-using System.Text;
 using Maviray.Pdf.Fonts;
 using Maviray.Pdf.Tests.Fonts;
 using Maviray.Pdf.Tests.Fonts.Cff;

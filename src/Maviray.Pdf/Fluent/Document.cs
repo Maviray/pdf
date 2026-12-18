@@ -28,8 +28,10 @@ public sealed class Document
     /// <summary>Writes the document to <paramref name="output"/>, which stays open.</summary>
     /// <param name="output">A writable stream; it needn't seek.</param>
     /// <exception cref="ArgumentNullException"><paramref name="output"/> is null.</exception>
-    /// <exception cref="InvalidOperationException">The document has no page sets, a builder was misused, or the document
-    /// holds what the standard it conforms to forbids: see <see cref="SettingsBuilder.Conformance"/>.</exception>
+    /// <exception cref="InvalidOperationException">The document has no page sets, a builder was misused, a font is drawn
+    /// for more than 65,534 pairs of glyph and text, a CFF font that may not be subset would embed more than 65,535 glyphs
+    /// (all its glyphs, and a glyph drawn for two texts twice), or the document holds what the standard it conforms to
+    /// forbids: see <see cref="SettingsBuilder.Conformance"/>.</exception>
     /// <exception cref="ArgumentException">Two sections have one name.</exception>
     /// <exception cref="LayoutException">Content can't be laid out, a character isn't in its font and the document
     /// conforms to PDF/A, a link is drawn to a name no drawn section has, or a page component's section takes a name another
@@ -51,8 +53,10 @@ public sealed class Document
     /// </summary>
     /// <param name="path">The file's path.</param>
     /// <exception cref="ArgumentException"><paramref name="path"/> is null or empty, or two sections have one name.</exception>
-    /// <exception cref="InvalidOperationException">The document has no page sets, a builder was misused, or the document
-    /// holds what the standard it conforms to forbids: see <see cref="SettingsBuilder.Conformance"/>.</exception>
+    /// <exception cref="InvalidOperationException">The document has no page sets, a builder was misused, a font is drawn
+    /// for more than 65,534 pairs of glyph and text, a CFF font that may not be subset would embed more than 65,535 glyphs
+    /// (all its glyphs, and a glyph drawn for two texts twice), or the document holds what the standard it conforms to
+    /// forbids: see <see cref="SettingsBuilder.Conformance"/>.</exception>
     /// <exception cref="LayoutException">Content can't be laid out, a character isn't in its font and the document
     /// conforms to PDF/A, a link is drawn to a name no drawn section has, or a page component's section takes a name another
     /// section has.</exception>
@@ -82,8 +86,10 @@ public sealed class Document
     }
 
     /// <summary>The document as the bytes of a PDF file.</summary>
-    /// <exception cref="InvalidOperationException">The document has no page sets, a builder was misused, or the document
-    /// holds what the standard it conforms to forbids: see <see cref="SettingsBuilder.Conformance"/>.</exception>
+    /// <exception cref="InvalidOperationException">The document has no page sets, a builder was misused, a font is drawn
+    /// for more than 65,534 pairs of glyph and text, a CFF font that may not be subset would embed more than 65,535 glyphs
+    /// (all its glyphs, and a glyph drawn for two texts twice), or the document holds what the standard it conforms to
+    /// forbids: see <see cref="SettingsBuilder.Conformance"/>.</exception>
     /// <exception cref="ArgumentException">Two sections have one name.</exception>
     /// <exception cref="LayoutException">Content can't be laid out, a character isn't in its font and the document
     /// conforms to PDF/A, a link is drawn to a name no drawn section has, or a page component's section takes a name another

@@ -7,7 +7,7 @@ namespace Maviray.Pdf.Writer;
 /// The fonts of one document. A font gets its resource name (<c>/F1</c>, <c>/F2</c>, …) and its object number the first
 /// time a page uses it, so pages can refer to it before it is written; <see cref="WriteAll"/> writes each used font's
 /// objects once, at the end of the document (spec D-06, D-10). Standard and embedded fonts share one sequence of names,
-/// and each TrueType font is embedded once per document (F-10).
+/// and each font, with TrueType or CFF outlines, is embedded once per document (F-10, CF-04).
 /// </summary>
 internal sealed class FontResources
 {

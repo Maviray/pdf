@@ -148,3 +148,30 @@ Issue [#198](https://github.com/Maviray/pdf/issues/198). Plan: [2026-12-17-issue
   | --- | --- | --- |
   | [50138900069](https://github.com/Maviray/pdf/actions/runs/50138900069) | `8afde09` | Build passed, restoring veraPDF and Mustang from the cache: 4,200 of 4,200, 555 of 555 without ICU, and the allocation guard within its ceilings: invoice 1,226,184 bytes, report 141,861,064, table 322,564,472, catalogue 617,839,616. The thirteen gate files in its `generated-pdfs` artifact keep 0.10.0's hashes |
   | [50138900143](https://github.com/Maviray/pdf/actions/runs/50138900143) | `8afde09` | Fuzz passed: `font`, `jpeg` and `png` each an hour, from 19:31 to 20:31 UTC, with no finding. The `font` target started from its thirteen seeds and ran 861,527 inputs |
+  | [50151621857](https://github.com/Maviray/pdf/actions/runs/50151621857) | `0248ae3` | Build passed, on the CI record: 4,200 of 4,200, 555 of 555 without ICU, and the allocation guard within its ceilings: invoice 1,226,184 bytes, report 141,963,016, table 322,563,984, catalogue 617,836,128 |
+  | [50151622027](https://github.com/Maviray/pdf/actions/runs/50151622027) | `0248ae3` | Fuzz passed, on the CI record: `font`, `jpeg` and `png` each an hour, from 20:35 to 21:35 UTC, with no finding. The `font` target started from its thirteen seeds and ran 1,297,653 inputs |
+
+## 2026-12-18
+
+- **The review's minors, fixed** at the maintainer's request ("merged. yes fix the minors"), after #204 merged as `821a192`, on `feature/198-review-minors`, cut from that merge. The baseline on `821a192`, in Release: 4,174 of 4,174, and the thirteen gate files keep their hashes.
+  - **A whole font of too many glyphs is named** (minor 1, `a08de9c`). The message starts with the font's PostScript name, gives the count, and says why: "TestFont-Regular: The font's program would hold 65,536 glyphs, more than the 65,535 a CFF font can have. A font that may not be subset holds all its glyphs, and a glyph drawn for two texts, such as a space and a no-break space, twice." `Document`'s docs name both limits: 65,534 pairs of glyph and text for any font, and 65,535 glyphs for a CFF font that may not be subset.
+    - **Red:** `AWholeCffFontOfTheMostGlyphsFailsNamingItOnceAGlyphHasTwoCids` writes a whole CID-keyed font of 65,535 glyphs with one CID for glyph 1, then fails it with two, a space and a no-break space. It and `TheArgumentsAreChecked` failed with the old message, which gave neither the font nor the count.
+    - **Green:** the CFF program and object tests, 33 of 33.
+    - **Ruling:** such a font still fails. A CID-keyed program's charset gives each glyph one CID, so CF-03 writes a glyph once for each CID, and only the message and the docs change, as the minor asked. Cost if wrong: a font of 65,535 glyphs that may not be subset can't draw one glyph for two texts; no test font comes near that size.
+  - **A Private DICT that Font DICTs share** (minor 2, `5833619`). `FontDictsThatShareAPrivateDictGetACopyEach` gives three Font DICTs one Private DICT, and wants three copies of its bytes, one after another, each at its own offset, each with the shared widths.
+    - **Red:** the code was right, so the test ran against two mutants. Every Font DICT pointing at the first copy failed it and two older tests. Font DICTs whose Private DICTs are the same bytes sharing the first copy, the layout ruling 6 set aside, failed it alone.
+    - **Green:** `CffFontProgramTests`, 27 of 27.
+  - **The CharStrings INDEX is written in place** (minor 5, `edca026`). `CffIndexWriter.Write(items, destination)` writes an INDEX into a span and returns its length, and `Write(items)` allocates the array and calls it. The program writes its CharStrings INDEX that way, between the parts it copies.
+    - **Red:** `BuildingCopiesTheGlyphsOnce` builds a program of four glyphs of about 30 KB, and measures what building allocates past the glyphs' programs: 245,344 bytes for a program of 120,177, two copies. `WritesIntoASpanAsIntoAnArray` didn't build.
+    - **Green:** 124,896 bytes, the program and 4,719 more. The CFF program, INDEX, object and fontTools tests, 60 of 60.
+    - **Ruling:** the test bounds the allocation at five quarters of the program, as nine test classes already measure allocations with `GC.GetAllocatedBytesForCurrentThread`. Cost if wrong: a runtime that counts allocations differently fails the test, not the library.
+  - **The nits** (minors 3 and 4, `cb3d35b`): `EmbeddedCffFontValidationTests` drops its unused `using System.Text`, and the docs of `FontResources` and `PdfFont` name CFF outlines beside TrueType.
+  - **The spec** (`f7a7521`): the same-bytes constraint allows a real written from integers, and CF-03 gives a source without a `FontMatrix` its em's scale, as `76fad21` writes it. Each is an amendment dated 2026-12-18.
+    - **Ruling:** the maintainer's "yes" answered both of #204's questions, the minors and the spec's line, so the spec is amended here, in a commit of its own. Cost if wrong: the commit is dropped, and the spec keeps its letter while the program writes 1/u.
+  - **The suite:** 4,178 of 4,178 in Release, with no warnings: the baseline's 4,174, and 4 new cases. The thirteen gate files keep their hashes, and the fuzz project builds without warnings.
+- **CI** on pull request [#205](https://github.com/Maviray/pdf/pull/205), for the fixed minors. It changes `src/Maviray.Pdf/Fonts/**`, so Fuzz runs beside Build:
+
+  | Run | Commit | Result |
+  | --- | --- | --- |
+  | [50253406404](https://github.com/Maviray/pdf/actions/runs/50253406404) | `a9bb787` | Build passed, restoring veraPDF and Mustang from the cache: 4,204 of 4,204, 555 of 555 without ICU, and the allocation guard within its ceilings: invoice 1,226,184 bytes, report 141,859,528, table 322,561,248, catalogue 617,823,344. The thirteen gate files in its `generated-pdfs` artifact keep 0.10.0's hashes |
+  | [50253406347](https://github.com/Maviray/pdf/actions/runs/50253406347) | `a9bb787` | Fuzz passed: `font`, `jpeg` and `png` each an hour, from 08:04 to 09:05 UTC, with no finding. The `font` target started from its thirteen seeds and ran 1,261,329 inputs |

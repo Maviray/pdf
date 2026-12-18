@@ -16,6 +16,22 @@ public sealed class CffIndexWriterTests
             [0x00, 0x03, 0x01, 0x01, 0x02, 0x04, 0x04, 0x61, 0x62, 0x63],
             CffIndexWriter.Write([[(byte)'a'], [(byte)'b', (byte)'c'], []]));
 
+    [Fact]
+    public void WritesIntoASpanAsIntoAnArray()
+    {
+        byte[][] items = [[(byte)'a'], [(byte)'b', (byte)'c'], []];
+        var buffer = new byte[20];
+        buffer.AsSpan().Fill(0xEE);
+
+        var length = CffIndexWriter.Write(items, buffer.AsSpan(4));
+
+        Assert.Equal(10, length);
+        Assert.Equal(CffIndexWriter.Write(items), buffer[4..14]);
+        Assert.All(buffer[..4].Concat(buffer[14..]), value => Assert.Equal(0xEE, value));
+        Assert.Equal(2, CffIndexWriter.Write([], buffer.AsSpan(18)));
+        Assert.Equal([0x00, 0x00], buffer[18..]);
+    }
+
     [Theory]
     [InlineData(255, 1)]
     [InlineData(256, 2)]

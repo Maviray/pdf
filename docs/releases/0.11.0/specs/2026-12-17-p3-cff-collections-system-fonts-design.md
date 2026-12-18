@@ -80,6 +80,8 @@ The invoice, the library's driving document, uses none of it, and doesn't change
   - every glyph a document draws is in the program, and no `.notdef` is drawn, which the library already checks for each font (F-09);
   - with `Identity-H`, a CIDFont may have any `/CIDSystemInfo`, so `Adobe-Identity-0` serves both outline kinds.
 - **The same bytes on every platform:** an embedded program follows from the font and the document's CIDs alone. Every number it writes is an integer, or a real copied from the source font's bytes, so no number is formatted on one platform and parsed on another.
+
+  *Amended on 2026-12-18, after P3.25's review, by the maintainer's decision: a real may also be written from integers, digit by digit, as CF-03's scale for a font's em is. No floating-point number is formatted, so the reason holds.*
 - **Test fonts** are kept in the repository under their licences, with the licence files beside them (F-12). A font the repository changes, such as a CJK font cut down to a few hundred glyphs, is one whose licence declares no Reserved Font Name.
 - **The element protocol,** the layout and the benchmarks don't change. The benchmarks use no CFF font, so the allocation guard's ceilings stay.
 
@@ -223,6 +225,8 @@ The library writes a CID-keyed CFF program, whatever the source's kind. It holds
   each with its Private DICT: the source's entries, copied, without `Subrs`;
 - **the FDSelect,** in format 3;
 - **an empty Global Subr INDEX,** and no local Subrs: each glyph's program is CF-02's, with its subroutines written in.
+
+*Amended on 2026-12-18, after P3.25's review, by the maintainer's decision: a source without a `FontMatrix` in its Top DICT gets [1/u 0 0 1/u 0 0] there, for an em of u units, when it is name-keyed, or when it is CID-keyed with an em other than 1,000 and no matrix in its Font DICTs. A reader takes a matrix left out as the default, 0.001, which draws a font of another em at the wrong size, while `/W` gives its widths at 1,000/u. 1/u is written from integers: exactly where a power of ten up to 10^14 is a multiple of u, as for 1,000, which gives the default's bytes, and for 2,048; otherwise to ten digits.*
 
 The same font and CIDs give the same bytes, on every platform and in every run.
 
