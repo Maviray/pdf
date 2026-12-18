@@ -87,3 +87,49 @@ Issue [#199](https://github.com/Maviray/pdf/issues/199). Plan: [2026-12-18-issue
 - **The spec's risk of large collections:** `ReadFaces` read 32,349 bytes of `DejaVuSans.ttc`'s 1,462,740, 2.2%, and 3,572 of `NotoSerif.otc`'s 680,900, 0.5%, as the stream of `ReadFacesReadsOnlyItsParts` recorded its reads. The test allows a twentieth of each file. A path is read through an unbuffered `FileStream`, so only those parts leave the disk. `Register` reads the whole file, by ruling 5, and a loaded face keeps only its own tables.
 - **Task 5, the records:** this log; the plan; #205's two CI runs on its CI record, in the #198 log; and the 0.11.0 index's rows for #198 and #199.
   - **The suite:** 4,271 of 4,271 in Release. The thirteen gate files keep their hashes.
+- **The review:** one fresh reviewer, on Opus, read the whole branch, `0b43754..3a17673`.
+  - **What it verified,** in a worktree of its own:
+    - the suite, 4,271 of 4,271 in Release, and the thirteen gate files' hashes. `make_test_fonts.py --collections` gave both collections' SHA-256s, and the fuzz project builds without warnings;
+    - fontTools 4.68.0 on the four cut faces: every table decompiles, and the directories' fields and the tables' checksums are right;
+    - 38 faces of 15 Windows `.ttc` files: each lists, from 0.02% to 0.68% of its file, loads, and agrees with its listing and with fontTools;
+    - 60,000 random changes of `DamagedCollectionTests.Collection`, and 3,000 of the `.otc`'s header and directories, through the listing, each face's load and `CheckListing`: no escape, no face listed as usable and refused as unsupported, and no other reason;
+    - a mutant and three probes, which found the two findings below and minors 1 and 3.
+  - **Critical:** none.
+  - **Important:**
+    1. **Ruling 7's budget counted the bytes a listing reads, not its faces.** A collection of N faces, each at one empty table directory, costs 12 bytes a face against 16 of allowance, so it never runs out: 1 MB listed 262,000 faces, allocating 97 MB and keeping 17 MB, and 32 MB listed 8,000,000 in 17 seconds. P3.27's listing of installed fonts will read user-writable folders with it.
+       - **Fixed** (`84e9c16`): each face of a collection costs the allowance 1,024 bytes besides its reads, charged in `FaceOffsets` before its offset is read. A file lists no more than about four faces a KiB, and 64 more. The message is now "Listing the faces reads more than {allowance:N0} bytes from a file of {length:N0}, counting 1,024 for each face, so the file lists more faces, or repeats more parts, than its size holds."
+       - **Tests:** `AFileOfMoreFacesThanItsSizeAllowsIsRefusedFirst`, the reviewer's file of 262,000 faces: refused after reading the 12-byte header, with less than 64 KiB allocated. `RepeatedFacesRunOutOfTheBudget` now repeats a `name` table of 60 KB over ten faces, so it runs out on the reads, not on the faces.
+    2. **Nothing tested that loading refuses a face as unsupported only as its listing says.** The reviewer's mutant, which counts a `cmap` subtable of any format, survived 157 tests: the reasons test had only a (1, 0) subtable, which the search never reaches, and the fuzz target skipped a face whose load threw `NotSupportedException`. Review Focus 5 names that case.
+       - **Fixed** (`3d3c132`): `EachReasonIsTheMessageRegisterThrows` gains a (3, 1) subtable in format 6. The font target checks a face that loading refuses as unsupported with `CheckLoadRefusal`: the listing must give that message as its reason, save the `CFF ` table's own refusals, which it doesn't read (ruling 6). The fuzzing guide says so.
+       - **Tests:** the new row, and `ALoadRefusalTheListingDidNotGiveIsAFinding`, which checks `CheckLoadRefusal` and that `ExerciseFaces` calls it.
+  - **Red:** the two budget tests failed, one with the old message and one with no exception, as the 262,000 faces listed. The build failed without `CheckLoadRefusal`. The new `cmap` row passes on the code, which is right, and failed under the reviewer's mutant.
+  - **Green:** `FontFaceReaderTests`, `FontCollectionTests`, `FontRegistryTests`, `FuzzTargetsTests` and `DamagedCollectionTests`, 121 of 121; then `FuzzTargetsTests`, `FontFaceReaderTests`, `DamagedCollectionTests`, `DamagedFontTests` and `FuzzCorpusTests`, 93 of 93, so the new check finds no disagreement in the damage tests or the corpus. The fuzz project builds without warnings.
+  - **The mutants,** each restored from a copy before the next:
+
+    | Mutant | Failed |
+    | --- | --- |
+    | A face costs nothing | `AFileOfMoreFacesThanItsSizeAllowsIsRefusedFirst` |
+    | A read spends nothing | `RepeatedFacesRunOutOfTheBudget` |
+    | A `cmap` subtable of any format counts | `EachReasonIsTheMessageRegisterThrows(cmap 3 1 format 6)` |
+    | `ExerciseFaces` doesn't call `CheckLoadRefusal` | `ALoadRefusalTheListingDidNotGiveIsAFinding` |
+  - **The suite:** 4,274 of 4,274 in Release, with no warnings. The thirteen gate files keep their hashes.
+  - **Rulings on the fixes:**
+    - **A face costs 1,024 bytes,** the reviewer's figure. A file lists at most about four faces a KiB, and 64 more, so the reviewer's file stops at its header, while real collections, of tens of faces at most, stay far inside. Cost if wrong: a collection of more than 64 faces of under 256 bytes each is refused, and none exists.
+    - **The charge sits in `FaceOffsets`,** which loading shares. Loading's reader has no allowance, so it never runs out there, and one place charges each face before its offset is read. Cost if wrong: none.
+    - **`CheckLoadRefusal` knows the `CFF ` table's two refusals by their start,** "The 'CFF ' table has ". They are the only refusals on loading that the listing can't give, and both start so. Cost if wrong: a new refusal worded otherwise becomes a fuzz finding, which a test run shows at once.
+  - **Rulings on what the reviewer set aside:**
+    - **A whole face's `FontFile2` keeps the collection's `head.checkSumAdjustment`,** which fontTools reports as wrong for the cut face. Ruling 4 copies tables unchanged, no PDF reader checks the field, and veraPDF passes.
+    - **`Register` reads a whole collection and copies it before cutting a face.** Ruling 5 and the spec's risk of large collections accept that; the loaded face keeps only its own tables.
+    - **`ReadFaces(Stream)` reads the whole stream** (ruling 7), as `Register(Stream)` does. Its summary's wording is minor 2.
+    - **The listing doesn't predict the `CFF ` table's `CharstringType` and `SyntheticBase` refusals** (ruling 6). OpenType allows neither.
+    - **A FIFO or a device passed as a path** throws the framework's `NotSupportedException` from `FileStream.Length`. No font is one.
+    - **A file truncated while it is listed** throws `EndOfStreamException`, an `IOException`, which the path overloads document.
+    - **The allocation guard's ceilings** run only in CI. A load's new overhead, a `MemoryStream`, a reader, a 4-byte array and a one-element list, is constant.
+    - **Which language's `name` record gives the family** is F-03's, unchanged.
+    - **The hour of fuzzing** runs in CI on the pull request, as Task 5 says.
+  - **Minors, for the maintainer:**
+    1. **Damage in a part the listing reads refuses the whole file.** Damage in one face's `name`, `OS/2`, `head` or `cmap` records hides its siblings, and turns a face that `Register` refuses as unsupported into `InvalidDataException`. Ruling 6 chose this; FC-02 names only header and directory damage. It matters for the listing of installed fonts.
+    2. **`ReadFaces(Stream)`'s summary says only the parts that describe the faces are read,** but the stream is copied to its end. A stream over 2 GB throws `IOException` from the `MemoryStream`, as `Register(Stream)` does.
+    3. **The new overloads change two odd calls.** `Register("F", data, 0)`, whose literal 0 was a weight and threw, now registers face 0, and `Register("F", data, default)` is now ambiguous.
+    4. **A negative face index is checked only after the file is read** and its header parsed.
+    5. **The three `ReadFaces` summaries** each have one unwrapped line of 158 to 176 characters.
