@@ -33,23 +33,9 @@ internal sealed class TrueTypeFont
         (PostScriptName, FamilyName, SubfamilyName) = (names.PostScriptName, names.FamilyName, names.SubfamilyName);
 
         Outlines = directory.SfntVersion == TableDirectory.CffVersion ? FontOutlines.Cff : FontOutlines.TrueType;
-        if (Outlines == FontOutlines.Cff && directory.HasTable("CFF2") && !directory.HasTable("CFF "))
+        if (RefusalOf(directory) is { } refusal)
         {
-            throw new NotSupportedException(
-                "The font has CFF2 outlines, which aren't supported. Use a version of the font with CFF or TrueType outlines.");
-        }
-
-        if (directory.HasTable("fvar"))
-        {
-            throw new NotSupportedException("The font is a variable font, which isn't supported. Use a static instance of it.");
-        }
-
-        foreach (var tag in ColourTables)
-        {
-            if (directory.HasTable(tag))
-            {
-                throw new NotSupportedException($"The font is a colour font (it has a '{tag}' table), which isn't supported.");
-            }
+            throw new NotSupportedException(refusal);
         }
 
         var (requiredTables, kind) = Outlines == FontOutlines.Cff ? (CffTables, "CFF") : (TrueTypeTables, "TrueType");
@@ -87,8 +73,8 @@ internal sealed class TrueTypeFont
         WindowsMetrics = os2?.Windows;
         FsType = os2?.FsType ?? 0;
         Embedding = EmbeddingPermissions.Resolve(FsType);
-        WeightClass = os2?.WeightClass ?? ((MacStyle & 0x0001) != 0 ? 700 : 400);
-        IsItalic = ((os2?.FsSelection ?? 0) & 0x0001) != 0 || (MacStyle & 0x0002) != 0;
+        WeightClass = WeightClassOf(os2, MacStyle);
+        IsItalic = ItalicOf(os2, MacStyle);
         CapHeight = os2?.CapHeight;
         XHeight = os2?.XHeight;
         StrikeoutSize = os2?.StrikeoutSize;
@@ -224,6 +210,44 @@ internal sealed class TrueTypeFont
             throw new NotSupportedException($"{name}: {error.Message}", error);
         }
     }
+
+    /// <summary>
+    /// Why the library can't use a font with this directory, as loading throws it: CFF2 outlines, a variable font, or a
+    /// colour font, in that order; or null. Listing a file's faces gives it as a face's reason (P3.26 plan, ruling 6).
+    /// </summary>
+    public static string? RefusalOf(TableDirectory directory)
+    {
+        if (directory.SfntVersion == TableDirectory.CffVersion && directory.HasTable("CFF2") && !directory.HasTable("CFF "))
+        {
+            return "The font has CFF2 outlines, which aren't supported. Use a version of the font with CFF or TrueType outlines.";
+        }
+
+        if (directory.HasTable("fvar"))
+        {
+            return "The font is a variable font, which isn't supported. Use a static instance of it.";
+        }
+
+        foreach (var tag in ColourTables)
+        {
+            if (directory.HasTable(tag))
+            {
+                return $"The font is a colour font (it has a '{tag}' table), which isn't supported.";
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>A font's weight class: <c>OS/2.usWeightClass</c>, or without <c>OS/2</c>, 700 when <c>head.macStyle</c>
+    /// is bold and 400 otherwise.</summary>
+    public static int WeightClassOf(Os2Table? os2, ushort macStyle) => os2?.WeightClass ?? ((macStyle & 0x0001) != 0 ? 700 : 400);
+
+    /// <summary>Whether a font is italic, by <c>OS/2.fsSelection</c> or <c>head.macStyle</c>.</summary>
+    public static bool ItalicOf(Os2Table? os2, ushort macStyle) => ((os2?.FsSelection ?? 0) & 0x0001) != 0 || (macStyle & 0x0002) != 0;
+
+    /// <summary>The weight a face registers with when it isn't given one (spec FC-02): its weight class, from 1 to
+    /// 1,000, else 400.</summary>
+    public static int RegisteredWeight(int weightClass) => weightClass is >= 1 and <= 1000 ? weightClass : 400;
 
     /// <summary>The glyph for a code point, or 0 (<c>.notdef</c>) when the font doesn't map it (spec F-04).</summary>
     public ushort GetGlyphId(int codePoint) => _characterMap.GetGlyphId(codePoint);

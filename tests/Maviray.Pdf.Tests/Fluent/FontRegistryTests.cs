@@ -156,4 +156,202 @@ public sealed class FontRegistryTests
 
     [Fact]
     public void RefusesNullData() => Assert.Throws<ArgumentNullException>(() => new FontRegistry().Register("A", (byte[])null!));
+
+    // Each face of a collection registers by its index, from each source (spec FC-01; P3.26 plan, ruling 8).
+    [Theory]
+    [InlineData("bytes", "ttc")]
+    [InlineData("stream", "ttc")]
+    [InlineData("path", "ttc")]
+    [InlineData("bytes", "otc")]
+    [InlineData("stream", "otc")]
+    [InlineData("path", "otc")]
+    public void EachFaceOfACollectionRegisters(string source, string collection)
+    {
+        var (path, regular, bold) = collection == "ttc"
+            ? (TestFonts.DejaVuSansCollectionPath(), "DejaVuSans", "DejaVuSans-Bold")
+            : (TestFonts.NotoSerifCollectionPath(), "NotoSerif-Regular", "NotoSerif-Bold");
+        var registry = new FontRegistry();
+
+        RegisterFace(registry, source, path, 0);
+        RegisterFace(registry, source, path, 1);
+
+        var first = registry.Match("F", 400, italic: false)!;
+        var second = registry.Match("F", 700, italic: false)!;
+        Assert.Equal((regular, false), (first.Face.Font.PostScriptName, first.Substituted));
+        Assert.Equal((bold, false), (second.Face.Font.PostScriptName, second.Substituted));
+    }
+
+    // A collection given to the overloads without an index registers its face 0, where it was refused (P3.26 plan,
+    // Review Focus 3).
+    [Theory]
+    [InlineData("bytes")]
+    [InlineData("stream")]
+    [InlineData("path")]
+    public void TheOldOverloadsRegisterFaceZero(string source)
+    {
+        var registry = new FontRegistry();
+
+        RegisterFace(registry, source, TestFonts.DejaVuSansCollectionPath(), faceIndex: null);
+
+        var match = registry.Match("F", 400, italic: false)!;
+        Assert.Equal(("DejaVuSans", false), (match.Face.Font.PostScriptName, match.Substituted));
+    }
+
+    // A face index the file doesn't have throws at the call, and registers nothing (P3.26 plan, ruling 5).
+    [Theory]
+    [InlineData("bytes", "ttc", -1)]
+    [InlineData("stream", "ttc", -1)]
+    [InlineData("path", "ttc", -1)]
+    [InlineData("bytes", "ttc", 2)]
+    [InlineData("stream", "ttc", 2)]
+    [InlineData("path", "ttc", 2)]
+    [InlineData("bytes", "ttf", 1)]
+    [InlineData("stream", "ttf", 1)]
+    [InlineData("path", "ttf", 1)]
+    public void TheFaceIndexIsCheckedAtTheCall(string source, string file, int faceIndex)
+    {
+        var (path, text) = file == "ttc"
+            ? (TestFonts.DejaVuSansCollectionPath(), "The file has 2 faces, so the face index must be from 0 to 1.")
+            : (TestFonts.DejaVuSansPath("Regular"), "The file has 1 face, so the face index must be 0.");
+        var registry = new FontRegistry();
+
+        var error = Assert.Throws<ArgumentOutOfRangeException>(() => RegisterFace(registry, source, path, faceIndex));
+
+        Assert.Equal("faceIndex", error.ParamName);
+        Assert.Equal(faceIndex, error.ActualValue);
+        Assert.StartsWith(text, error.Message, StringComparison.Ordinal);
+        Assert.Empty(registry.Families);
+    }
+
+    // A stream not at its start, as a font inside an archive is, is read from its position, and kept open (P3.26
+    // plan, Review Focus 2).
+    [Fact]
+    public void AStreamIsReadFromItsPosition()
+    {
+        using var stream = new MemoryStream([1, 2, 3, 4, 5, 6, 7, .. File.ReadAllBytes(TestFonts.NotoSerifCollectionPath())]);
+
+        stream.Position = 7;
+        var match = new FontRegistry().Register("F", stream, 1).Match("F", 700, italic: false)!;
+        stream.Position = 7;
+        var faces = FontRegistry.ReadFaces(stream);
+
+        Assert.Equal(("NotoSerif-Bold", false), (match.Face.Font.PostScriptName, match.Substituted));
+        Assert.Equal(["NotoSerif-Regular", "NotoSerif-Bold"], faces.Select(face => face.PostScriptName));
+        Assert.True(stream.CanRead, "A call disposed the caller's stream.");
+    }
+
+    // Each face's fields, from each source (spec FC-02; P3.26 plan, rulings 6 and 8).
+    [Theory]
+    [InlineData("bytes")]
+    [InlineData("stream")]
+    [InlineData("path")]
+    public void ReadFacesListsEachFace(string source)
+    {
+        (int, string?, FontWeight, bool, int, string?, string?)[] dejaVu =
+        [
+            (0, "DejaVu Sans", FontWeight.Normal, false, 5, "DejaVuSans", null),
+            (1, "DejaVu Sans", FontWeight.Bold, false, 5, "DejaVuSans-Bold", null),
+        ];
+        (int, string?, FontWeight, bool, int, string?, string?)[] notoSerif =
+        [
+            (0, "Noto Serif", FontWeight.Normal, false, 5, "NotoSerif-Regular", null),
+            (1, "Noto Serif", FontWeight.Bold, false, 5, "NotoSerif-Bold", null),
+        ];
+        (int, string?, FontWeight, bool, int, string?, string?)[] single =
+        [
+            (0, "DejaVu Sans", FontWeight.Normal, false, 5, "DejaVuSans", null),
+        ];
+
+        Assert.Equal(dejaVu, ReadFaces(source, TestFonts.DejaVuSansCollectionPath()).Select(Fields));
+        Assert.Equal(notoSerif, ReadFaces(source, TestFonts.NotoSerifCollectionPath()).Select(Fields));
+        Assert.Equal(single, ReadFaces(source, TestFonts.DejaVuSansPath("Regular")).Select(Fields));
+    }
+
+    [Fact]
+    public void ReadFacesChecksItsArguments()
+    {
+        Assert.Throws<ArgumentNullException>(() => FontRegistry.ReadFaces((string)null!));
+        Assert.Throws<ArgumentNullException>(() => FontRegistry.ReadFaces((byte[])null!));
+        Assert.Throws<ArgumentNullException>(() => FontRegistry.ReadFaces((Stream)null!));
+        Assert.Throws<ArgumentException>(() => FontRegistry.ReadFaces(string.Empty));
+        Assert.Throws<FileNotFoundException>(() => FontRegistry.ReadFaces(Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.ttc")));
+    }
+
+    [Fact]
+    public void ReadFacesRefusesWhatIsntAFont()
+    {
+        var web = Assert.Throws<NotSupportedException>(() => FontRegistry.ReadFaces("wOFF\0\0\0\0\0\0\0\0"u8.ToArray()));
+        var other = Assert.Throws<InvalidDataException>(() => FontRegistry.ReadFaces(new byte[] { 0x12, 0x34, 0x56, 0x78, 0, 0, 0, 0, 0, 0, 0, 0 }));
+        var empty = Assert.Throws<InvalidDataException>(() => FontRegistry.ReadFaces(new TestCollectionBuilder().Build()));
+
+        Assert.Equal("The file is a web font (WOFF or WOFF2), which isn't supported. Use the font's .ttf file.", web.Message);
+        Assert.Equal("The file isn't a TrueType or OpenType font: its version is 0x12345678.", other.Message);
+        Assert.Equal("The collection has no faces.", empty.Message);
+    }
+
+    private static (int, string?, FontWeight, bool, int, string?, string?) Fields(FontFaceInfo face) =>
+        (face.Index, face.Family, face.Weight, face.Italic, face.WidthClass, face.PostScriptName, face.NotSupportedReason);
+
+    // Registers face faceIndex of the file at path, or the file through the overload without an index when it is null,
+    // as family "F", from the source named.
+    private static void RegisterFace(FontRegistry registry, string source, string path, int? faceIndex)
+    {
+        switch (source)
+        {
+            case "bytes":
+                var data = File.ReadAllBytes(path);
+                if (faceIndex is { } dataIndex)
+                {
+                    registry.Register("F", data, dataIndex);
+                }
+                else
+                {
+                    registry.Register("F", data);
+                }
+
+                break;
+            case "stream":
+                using (var stream = File.OpenRead(path))
+                {
+                    if (faceIndex is { } streamIndex)
+                    {
+                        registry.Register("F", stream, streamIndex);
+                    }
+                    else
+                    {
+                        registry.Register("F", stream);
+                    }
+                }
+
+                break;
+            default:
+                if (faceIndex is { } pathIndex)
+                {
+                    registry.Register("F", path, pathIndex);
+                }
+                else
+                {
+                    registry.Register("F", path);
+                }
+
+                break;
+        }
+    }
+
+    private static IReadOnlyList<FontFaceInfo> ReadFaces(string source, string path)
+    {
+        switch (source)
+        {
+            case "bytes":
+                return FontRegistry.ReadFaces(File.ReadAllBytes(path));
+            case "stream":
+                using (var stream = File.OpenRead(path))
+                {
+                    return FontRegistry.ReadFaces(stream);
+                }
+
+            default:
+                return FontRegistry.ReadFaces(path);
+        }
+    }
 }

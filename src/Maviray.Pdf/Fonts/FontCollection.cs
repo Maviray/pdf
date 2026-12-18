@@ -104,11 +104,15 @@ internal static class FontCollection
 
             return directory;
         }
-        catch (InvalidDataException error)
+        catch (InvalidDataException error) when (!file.Exhausted)
         {
-            throw new InvalidDataException($"Face {faceIndex}: {error.Message}", error);
+            throw InFace(faceIndex, error);
         }
     }
+
+    /// <summary>Damage in face <paramref name="faceIndex"/> of a collection, with the face in front of its message.</summary>
+    public static InvalidDataException InFace(int faceIndex, InvalidDataException error) =>
+        new($"Face {faceIndex}: {error.Message}", error);
 
     /// <summary>
     /// The file of face <paramref name="faceIndex"/>: <paramref name="file"/> itself for a single font, untouched, and
