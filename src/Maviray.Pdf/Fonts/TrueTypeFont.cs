@@ -6,10 +6,11 @@ namespace Maviray.Pdf.Fonts;
 /// <summary>
 /// A static TrueType or OpenType font, read once and immutable, so it can be shared across documents and threads (spec
 /// F-02 to F-06). Its outlines are in <c>glyf</c>, or in <c>CFF </c> when its sfnt version is <c>OTTO</c> (spec CF-01;
-/// P3.24 plan, ruling 9). It keeps its own copy of the file. All values are in font units. Loading throws only
-/// <see cref="NotSupportedException"/>, for a font the library can't embed correctly, and
-/// <see cref="InvalidDataException"/>, for a damaged one; once the <c>name</c> table is read, each message starts with
-/// the font's PostScript name. Its layout tables are read on first use (spec OT-01), so loading reads none of them.
+/// P3.24 plan, ruling 9). It keeps its own copy of the file, or of its own file when it is a face of a collection (spec
+/// FC-01). All values are in font units. Loading throws only <see cref="NotSupportedException"/>, for a font the
+/// library can't embed correctly, and <see cref="InvalidDataException"/>, for a damaged one, besides
+/// <see cref="ArgumentOutOfRangeException"/> for a face the file doesn't have; once the <c>name</c> table is read, each
+/// message starts with the font's PostScript name. Its layout tables are read on first use (spec OT-01), so loading reads none of them.
 /// </summary>
 internal sealed class TrueTypeFont
 {
@@ -187,11 +188,22 @@ internal sealed class TrueTypeFont
     /// <summary>The font's own copy of its file, for embedding a font that may not be subset whole (F-11).</summary>
     public ReadOnlyMemory<byte> FileData => _file;
 
+    /// <summary>The font, or face 0 of a collection.</summary>
     /// <exception cref="NotSupportedException">The font is one the library can't embed correctly.</exception>
     /// <exception cref="InvalidDataException">The font is damaged.</exception>
-    public static TrueTypeFont Load(ReadOnlySpan<byte> file)
+    public static TrueTypeFont Load(ReadOnlySpan<byte> file) => Load(file, 0);
+
+    /// <summary>
+    /// Face <paramref name="faceIndex"/> of a collection, or of a single font, whose only face is 0 (spec FC-01). The file
+    /// is copied, and a collection's face is cut out of the copy into a file of its own, which the font keeps (P3.26
+    /// plan, ruling 5).
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The file has no face <paramref name="faceIndex"/>.</exception>
+    /// <exception cref="NotSupportedException">The font is one the library can't embed correctly.</exception>
+    /// <exception cref="InvalidDataException">The font is damaged.</exception>
+    public static TrueTypeFont Load(ReadOnlySpan<byte> file, int faceIndex)
     {
-        var bytes = file.ToArray();
+        var bytes = FontCollection.FaceFile(file.ToArray(), faceIndex);
         var directory = TableDirectory.Read(bytes);
         var names = directory.HasTable("name") ? NamingTable.Parse(directory.GetTable(bytes, "name")) : NamingTable.Empty;
         if (names.PostScriptName is not { } name)

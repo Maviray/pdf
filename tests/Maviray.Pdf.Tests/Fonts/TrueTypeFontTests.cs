@@ -400,6 +400,39 @@ public sealed class TrueTypeFontTests
         return bytes;
     }
 
+    [Fact]
+    public void AFaceOfACollectionLoadsAsItsFileDoes()
+    {
+        var ttc = File.ReadAllBytes(TestFonts.DejaVuSansCollectionPath());
+        var otc = File.ReadAllBytes(TestFonts.NotoSerifCollectionPath());
+
+        var bold = TrueTypeFont.Load(ttc, 1);
+        var serifBold = TrueTypeFont.Load(otc, 1);
+
+        Assert.Equal("DejaVuSans-Bold", bold.PostScriptName);
+        Assert.Equal(700, bold.WeightClass);
+        Assert.Equal(TestFonts.DejaVuSans("Bold").GlyphCount, bold.GlyphCount);
+        Assert.True(bold.FileData.Span.SequenceEqual(FontCollection.FaceFile(ttc, 1)));
+        Assert.Equal(FontOutlines.Cff, serifBold.Outlines);
+        Assert.Equal("NotoSerif-Bold", serifBold.PostScriptName);
+        Assert.Equal("DejaVuSans", TrueTypeFont.Load(ttc).PostScriptName);
+    }
+
+    [Fact]
+    public void AMixedCollectionLoadsEachFaceWithItsOutlines()
+    {
+        var collection = new TestCollectionBuilder()
+            .Face(new TestFontBuilder().Names("Face-A", "Face A", "Regular").Build())
+            .Face(new TestFontBuilder().Names("Face-B", "Face B", "Regular").CffOutlines(new Cff.TestCffBuilder().Build().Data).Build())
+            .Build();
+
+        var trueType = TrueTypeFont.Load(collection, 0);
+        var cff = TrueTypeFont.Load(collection, 1);
+
+        Assert.Equal((FontOutlines.TrueType, "Face-A", 4), (trueType.Outlines, trueType.PostScriptName, trueType.GlyphCount));
+        Assert.Equal((FontOutlines.Cff, "Face-B", 4), (cff.Outlines, cff.PostScriptName, cff.GlyphCount));
+    }
+
     private static byte[] NameTable(params (ushort Platform, ushort Encoding, ushort Language, ushort NameId, byte[] Text)[] records)
     {
         var header = new List<byte>();

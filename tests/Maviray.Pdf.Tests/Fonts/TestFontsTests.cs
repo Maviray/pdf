@@ -55,4 +55,16 @@ public sealed class TestFontsTests
 
         Assert.Equal(sha256, Convert.ToHexStringLower(SHA256.HashData(bytes)));
     }
+
+    // The collections that make_test_fonts.py --collections makes with fontTools 4.68.0, recorded in the P3.26 plan,
+    // ruling 1.
+    [Theory]
+    [InlineData("DejaVu", "d8b79cba1fb6b372730291147d8425307e5ad7bc2a3de193778c15fef6b4f828")]
+    [InlineData("NotoSerif", "d3fc97fa002fcb44e35aa830680240a77e61f149709f39cb63566c4214229595")]
+    public void CollectionsAreTheRecordedBuild(string collection, string sha256)
+    {
+        var path = collection == "DejaVu" ? TestFonts.DejaVuSansCollectionPath() : TestFonts.NotoSerifCollectionPath();
+
+        Assert.Equal(sha256, Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(path))));
+    }
 }
