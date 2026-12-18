@@ -177,6 +177,30 @@ public sealed class CffFontProgramTests
         Assert.Null(fontDict.LocalSubrs);
     }
 
+    // Font DICTs of the source that share one Private DICT get a copy each (P3.25 plan, ruling 6; the review's minor 2).
+    [Fact]
+    public void FontDictsThatShareAPrivateDictGetACopyEach()
+    {
+        var font = Font(ThreeFontDicts().PrivateEntry(0, 6, TestCffBuilder.Operands(-15, 15, 500, 15)).SharePrivate());
+
+        var program = CffFontProgram.Build(font, Glyphs, Name);
+
+        var table = Read(program, 4);
+        var fdArray = Index(program, Offset(table.TopDict.Entries, FdArray));
+        Assert.Equal(3, fdArray.Count);
+        var privates = Enumerable.Range(0, 3)
+            .Select(k => Entry(FontDictEntries(program, fdArray, k), Private).Values.Select(value => (int)value).ToArray())
+            .ToList();
+        var (size, first) = (privates[0][0], privates[0][1]);
+        Assert.Equal([(size, first), (size, first + size), (size, first + (2 * size))], privates.Select(p => (p[0], p[1])));
+        Assert.Equal(program.Length, first + (3 * size));
+        var copy = program[first..(first + size)];
+        Assert.Equal(copy, program[(first + size)..(first + (2 * size))]);
+        Assert.Equal(copy, program[(first + (2 * size))..]);
+        Assert.All(table.FontDicts, fd => Assert.Equal([20, 21, 6], fd.Private.Entries.Select(entry => entry.Operator)));
+        Assert.All(table.FontDicts, fd => Assert.Equal((500.0, 0.0), (fd.DefaultWidth, fd.NominalWidth)));
+    }
+
     [Fact]
     public void UsedFontDictsKeepTheOrderOfTheirFirstGlyph()
     {
