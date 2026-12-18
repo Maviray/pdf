@@ -1,6 +1,6 @@
 # Release 0.11.0: CFF fonts, collections and system fonts
 
-**Status:** in progress, updated 2026-12-17.
+**Status:** in progress, updated 2026-12-18.
 
 Release 0.11.0 is the fifth and last part of phase P3 of the [design document](../../design/Maviray.Pdf-Design-Document.md). It reads OpenType fonts with CFF outlines, and embeds them as subsets of the glyphs a document uses. It registers a face of a font collection by its index, and lists a file's faces. Its new package, `Maviray.Pdf.Fonts.System`, finds the fonts installed on Windows, macOS and Linux, and registers a family by its name. It checks P3's gate: the four benchmark scenarios meet their targets. Work items are GitHub issues in the milestone v0.11.0, created once the spec is approved.
 
@@ -8,7 +8,8 @@ Release 0.11.0 is the fifth and last part of phase P3 of the [design document](.
 | --- | --- | --- |
 | P3 CFF fonts, collections and system fonts spec | Design of 0.11.0 and its five work items | Approved, 2026-12-17, in [#196](https://github.com/Maviray/pdf/pull/196), merged as `46b4bef`. Its CI run [49944012451](https://github.com/Maviray/pdf/actions/runs/49944012451) passed, and the run on its CI record, [49944967280](https://github.com/Maviray/pdf/actions/runs/49944967280), on `1766882`, passed too. Design: [P3 CFF fonts, collections and system fonts](specs/2026-12-17-p3-cff-collections-system-fonts-design.md) |
 | [#197](https://github.com/Maviray/pdf/issues/197) P3.24 | Reading CFF fonts | Merged, 2026-12-17, in [#202](https://github.com/Maviray/pdf/pull/202) as `03efb62`. The review's minors merged, 2026-12-17, in [#203](https://github.com/Maviray/pdf/pull/203) as `45e0b1d`. Plan: [issue 197](plans/2026-12-17-issue-197-reading-cff-fonts.md). Log: [issue 197](execution-logs/2026-12-17-issue-197-reading-cff-fonts.md) |
-| [#198](https://github.com/Maviray/pdf/issues/198) P3.25 | Embedding CFF fonts | Merged, 2026-12-18, in [#204](https://github.com/Maviray/pdf/pull/204) as `821a192`. The review's minors are in review, 2026-12-18, in [#205](https://github.com/Maviray/pdf/pull/205). Plan: [issue 198](plans/2026-12-17-issue-198-embedding-cff-fonts.md). Log: [issue 198](execution-logs/2026-12-17-issue-198-embedding-cff-fonts.md) |
+| [#198](https://github.com/Maviray/pdf/issues/198) P3.25 | Embedding CFF fonts | Merged, 2026-12-18, in [#204](https://github.com/Maviray/pdf/pull/204) as `821a192`. The review's minors merged, 2026-12-18, in [#205](https://github.com/Maviray/pdf/pull/205) as `0b43754`. Plan: [issue 198](plans/2026-12-17-issue-198-embedding-cff-fonts.md). Log: [issue 198](execution-logs/2026-12-17-issue-198-embedding-cff-fonts.md) |
+| [#199](https://github.com/Maviray/pdf/issues/199) P3.26 | Collections | In review, 2026-12-18. Plan: [issue 199](plans/2026-12-18-issue-199-collections.md). Log: [issue 199](execution-logs/2026-12-18-issue-199-collections.md) |
 
 ## Layout
 
