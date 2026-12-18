@@ -169,3 +169,9 @@ Issue [#198](https://github.com/Maviray/pdf/issues/198). Plan: [2026-12-17-issue
   - **The spec** (`f7a7521`): the same-bytes constraint allows a real written from integers, and CF-03 gives a source without a `FontMatrix` its em's scale, as `76fad21` writes it. Each is an amendment dated 2026-12-18.
     - **Ruling:** the maintainer's "yes" answered both of #204's questions, the minors and the spec's line, so the spec is amended here, in a commit of its own. Cost if wrong: the commit is dropped, and the spec keeps its letter while the program writes 1/u.
   - **The suite:** 4,178 of 4,178 in Release, with no warnings: the baseline's 4,174, and 4 new cases. The thirteen gate files keep their hashes, and the fuzz project builds without warnings.
+- **CI** on pull request [#205](https://github.com/Maviray/pdf/pull/205), for the fixed minors. It changes `src/Maviray.Pdf/Fonts/**`, so Fuzz runs beside Build:
+
+  | Run | Commit | Result |
+  | --- | --- | --- |
+  | [50253406404](https://github.com/Maviray/pdf/actions/runs/50253406404) | `a9bb787` | Build passed, restoring veraPDF and Mustang from the cache: 4,204 of 4,204, 555 of 555 without ICU, and the allocation guard within its ceilings: invoice 1,226,184 bytes, report 141,859,528, table 322,561,248, catalogue 617,823,344. The thirteen gate files in its `generated-pdfs` artifact keep 0.10.0's hashes |
+  | [50253406347](https://github.com/Maviray/pdf/actions/runs/50253406347) | `a9bb787` | Fuzz passed: `font`, `jpeg` and `png` each an hour, from 08:04 to 09:05 UTC, with no finding. The `font` target started from its thirteen seeds and ran 1,261,329 inputs |
