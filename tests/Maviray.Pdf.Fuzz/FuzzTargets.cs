@@ -12,8 +12,9 @@ namespace Maviray.Pdf.Fuzz;
 /// The fuzz targets and their contract (spec IM-09): a file is accepted, or refused with
 /// <see cref="InvalidDataException"/> or <see cref="NotSupportedException"/>, and anything else escapes as a finding.
 /// For an image, accepted means that the call reads it and a one-page document that draws it is written. For a font,
-/// that it loads, the text engine shapes a fixed text with it, every lookup works, and a subset of its glyphs builds,
-/// or, for a font with CFF outlines, its glyphs' programs and the program a document embeds.
+/// that its faces are listed, and each of the first four loads as its listing says, the text engine shapes a fixed text
+/// with it, every lookup works, and a subset of its glyphs builds, or, for a font with CFF outlines, its glyphs'
+/// programs and the program a document embeds (P3.26 plan, ruling 11).
 /// A target tells whether its file was accepted, so the tests can tell an accepted file from a refused one. The test
 /// project compiles this file too, so its corpus replay applies the same contract.
 /// </summary>
@@ -21,6 +22,12 @@ internal static class FuzzTargets
 {
     // Kerned pairs, ligatures and three scripts, for the font target's layout (P3.2 plan, ruling 15).
     private const string ShapingText = "AVATAR Toffee Waffle office affluent fjord Ту ТА Τά";
+
+    /// <summary>
+    /// The most faces of one file the font target loads (P3.26 plan, ruling 11). A collection may list one face many
+    /// times, and each face's exercise is a whole font's.
+    /// </summary>
+    internal const int MostFaces = 4;
 
     /// <summary>The targets, as the harness and the corpus folders name them.</summary>
     public static IReadOnlyList<string> Names { get; } = ["font", "jpeg", "png"];
@@ -301,19 +308,103 @@ internal static class FuzzTargets
         return file;
     }
 
-    private static bool Font(ReadOnlySpan<byte> data)
+    /// <summary>
+    /// Loads the first <see cref="MostFaces"/> of <paramref name="faces"/>, the listing of <paramref name="file"/>, and
+    /// exercises each that loads, after checking it against its listing (see <see cref="CheckListing"/>). A face whose
+    /// load throws a documented exception is refused.
+    /// </summary>
+    /// <returns>How many faces loaded, and whether each that loaded was accepted.</returns>
+    internal static (int Loaded, bool Accepted) ExerciseFaces(byte[] file, IReadOnlyList<FontFaceInfo> faces)
     {
-        TrueTypeFont font;
+        var loaded = 0;
+        var accepted = true;
+        foreach (var face in faces.Take(MostFaces))
+        {
+            TrueTypeFont font;
+            try
+            {
+                font = TrueTypeFont.Load(file, face.Index);
+            }
+            catch (Exception error) when (error is InvalidDataException or NotSupportedException)
+            {
+                continue;
+            }
+
+            loaded++;
+            CheckListing(face, font);
+            accepted &= ExerciseFont(font);
+        }
+
+        return (loaded, accepted);
+    }
+
+    /// <summary>
+    /// Checks that a face that loaded is what its listing says (spec FC-02): no reason to refuse it, and the font's
+    /// family, PostScript name, registered weight and style.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The listing disagrees with the face, which is a finding.</exception>
+    internal static void CheckListing(FontFaceInfo face, TrueTypeFont font)
+    {
+        ArgumentNullException.ThrowIfNull(face);
+        ArgumentNullException.ThrowIfNull(font);
+        var weight = TrueTypeFont.RegisteredWeight(font.WeightClass);
+        var problem = face.NotSupportedReason is { } reason ? $"gives a reason, \"{reason}\", and the face loads"
+            : face.Family != font.FamilyName ? $"gives the family {face.Family ?? "null"}, and the face's is {font.FamilyName ?? "null"}"
+            : face.PostScriptName != font.PostScriptName ? $"gives the PostScript name {face.PostScriptName ?? "null"}, and the face's is {font.PostScriptName ?? "null"}"
+            : (int)face.Weight != weight ? $"gives the weight {(int)face.Weight}, and the face registers at {weight}"
+            : face.Italic != font.IsItalic ? $"gives italic {face.Italic}, and the face's is {font.IsItalic}"
+            : null;
+        if (problem is not null)
+        {
+            throw new InvalidOperationException($"the listing of face {face.Index} {problem}");
+        }
+    }
+
+    /// <summary>
+    /// Checks a refusal by the listing (P3.26 plan, ruling 11): a single font it refuses must not load. A collection's
+    /// refusal isn't checked, as the listing refuses one for any face's damage, and a face loads without reading the
+    /// others.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The file is a single font that loads, which is a finding.</exception>
+    internal static void CheckRefusal(byte[] file, Exception refusal)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        ArgumentNullException.ThrowIfNull(refusal);
+        if (file.Length >= 4 && FontCollection.IsCollection(file))
+        {
+            return;
+        }
+
         try
         {
-            font = TrueTypeFont.Load(data.ToArray());
+            TrueTypeFont.Load(file);
         }
         catch (Exception error) when (error is InvalidDataException or NotSupportedException)
         {
+            return;
+        }
+
+        throw new InvalidOperationException($"the listing refused the file ({refusal.Message}), and it loads");
+    }
+
+    // The file's faces are listed first, and a documented exception from the listing refuses the file; then the first
+    // faces load (P3.26 plan, ruling 11). The file is accepted when one face loaded at least, and each that loaded was.
+    private static bool Font(ReadOnlySpan<byte> data)
+    {
+        var file = data.ToArray();
+        IReadOnlyList<FontFaceInfo> faces;
+        try
+        {
+            faces = FontRegistry.ReadFaces(file);
+        }
+        catch (Exception error) when (error is InvalidDataException or NotSupportedException)
+        {
+            CheckRefusal(file, error);
             return false;
         }
 
-        return ExerciseFont(font);
+        var (loaded, accepted) = ExerciseFaces(file, faces);
+        return loaded > 0 && accepted;
     }
 
     // The call reads the file as RasterImage.Read does, so the read is that call, and the call in the document reads it

@@ -197,6 +197,49 @@ public sealed class FuzzTargetsTests
         Assert.False(written);
     }
 
+    // The font target lists a file's faces, then loads each (P3.26 plan, ruling 11).
+    [Fact]
+    public void TheFontTargetLoadsEachFaceOfACollection()
+    {
+        var otc = File.ReadAllBytes(TestFonts.NotoSerifCollectionPath());
+
+        Assert.Equal((2, true), FuzzTargets.ExerciseFaces(otc, FontRegistry.ReadFaces(otc)));
+        Assert.True(FuzzTargets.Run("font", otc), "The font target refused the collection.");
+    }
+
+    [Fact]
+    public void OnlyTheFirstFourFacesAreLoaded()
+    {
+        var file = new TestCollectionBuilder().Face(new TestFontBuilder().Build(), times: 6).Build();
+
+        Assert.Equal(4, FuzzTargets.ExerciseFaces(file, FontRegistry.ReadFaces(file)).Loaded);
+    }
+
+    [Fact]
+    public void AListingThatDisagreesWithItsFaceIsAFinding()
+    {
+        var ttc = File.ReadAllBytes(TestFonts.DejaVuSansCollectionPath());
+        var faces = FontRegistry.ReadFaces(ttc);
+
+        var finding = Assert.Throws<InvalidOperationException>(() => FuzzTargets.CheckListing(faces[0], TrueTypeFont.Load(ttc, 1)));
+
+        Assert.StartsWith("the listing of face 0", finding.Message, StringComparison.Ordinal);
+    }
+
+    // A single font the listing refuses must not load. A collection's refusal isn't checked: the listing refuses it for
+    // any face's damage, and one face loads without reading the others.
+    [Fact]
+    public void ARefusalOfAFontThatLoadsIsAFinding()
+    {
+        var refusal = new InvalidDataException("A refusal.");
+
+        var finding = Assert.Throws<InvalidOperationException>(
+            () => FuzzTargets.CheckRefusal(File.ReadAllBytes(TestFonts.NotoSansPath("Regular")), refusal));
+
+        Assert.StartsWith("the listing refused the file", finding.Message, StringComparison.Ordinal);
+        FuzzTargets.CheckRefusal(File.ReadAllBytes(TestFonts.DejaVuSansCollectionPath()), refusal);
+    }
+
     [Fact]
     public void AnUnknownTargetThrows() => Assert.Throws<ArgumentException>(() => FuzzTargets.Run("gif", []));
 
