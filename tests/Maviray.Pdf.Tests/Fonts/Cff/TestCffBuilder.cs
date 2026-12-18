@@ -27,6 +27,7 @@ internal sealed class TestCffBuilder
     private List<byte[]> _globalSubrs = [];
     private List<string> _names = ["TestFont-Regular"];
     private bool _cid;
+    private bool _cidCharset;
     private int _charsetFormat;
     private int? _predefinedCharset;
     private byte[]? _charset;
@@ -55,6 +56,9 @@ internal sealed class TestCffBuilder
 
         return this;
     }
+
+    /// <summary>Gives a CID-keyed table a charset, of the glyphs' SIDs taken as CIDs, which fontTools needs to read it.</summary>
+    public TestCffBuilder CidCharset() => Set(() => _cidCharset = true);
 
     public TestCffBuilder ClearGlyphs()
     {
@@ -122,6 +126,13 @@ internal sealed class TestCffBuilder
     public TestCffBuilder PrivateEntry(int fontDict, int op, byte[] operands)
     {
         _fontDicts[fontDict].Extras.Add((op, operands));
+        return this;
+    }
+
+    /// <summary>Adds an entry to a CID-keyed table's Font DICT, before its Private entry.</summary>
+    public TestCffBuilder FontDictEntry(int fontDict, int op, byte[] operands)
+    {
+        _fontDicts[fontDict].DictExtras.Add((op, operands));
         return this;
     }
 
@@ -277,7 +288,7 @@ internal sealed class TestCffBuilder
             AddEntry(top, RosOperator, Operands(391, 392, 0));
         }
 
-        if (!_topWithout.Contains(CharsetOperator) && !_cid)
+        if (!_topWithout.Contains(CharsetOperator) && (!_cid || _cidCharset))
         {
             AddEntry(top, CharsetOperator, _predefinedCharset is { } predefined ? Operands(predefined) : LongInteger(At("charset")));
         }
@@ -329,11 +340,21 @@ internal sealed class TestCffBuilder
         Place("CharStrings INDEX", Index([.. _glyphs.Select(glyph => glyph.Program)]));
         if (_cid)
         {
+            if (_cidCharset)
+            {
+                Place("charset", _charset ?? CharsetBytes());
+            }
+
             Place("FDSelect", _fdSelect ?? FdSelectBytes());
             var fontDicts = new List<byte[]>();
             for (var i = 0; i < _fontDicts.Count; i++)
             {
                 var entries = new List<byte>();
+                foreach (var (op, operands) in _fontDicts[i].DictExtras)
+                {
+                    AddEntry(entries, op, operands);
+                }
+
                 if (_fontDicts[i].HasPrivate)
                 {
                     var shared = _sharePrivate ? 0 : i;
@@ -475,5 +496,7 @@ internal sealed class TestCffBuilder
         public bool HasWidths { get; set; } = true;
 
         public List<(int Op, byte[] Operands)> Extras { get; } = [];
+
+        public List<(int Op, byte[] Operands)> DictExtras { get; } = [];
     }
 }

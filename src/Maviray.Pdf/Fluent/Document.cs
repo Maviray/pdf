@@ -36,7 +36,8 @@ public sealed class Document
     /// section has. Whatever was written before stays in the stream.</exception>
     /// <exception cref="InvalidDataException">A font is damaged, or an image the compose callback reads. Whatever was
     /// written before stays in the stream.</exception>
-    /// <exception cref="NotSupportedException">The compose callback reads an image the library can't draw.</exception>
+    /// <exception cref="NotSupportedException">The compose callback reads an image the library can't draw, or a CFF font has
+    /// a glyph that computes values.</exception>
     public void Save(Stream output)
     {
         ArgumentNullException.ThrowIfNull(output);
@@ -56,7 +57,8 @@ public sealed class Document
     /// conforms to PDF/A, a link is drawn to a name no drawn section has, or a page component's section takes a name another
     /// section has.</exception>
     /// <exception cref="InvalidDataException">A font is damaged, or an image the compose callback reads.</exception>
-    /// <exception cref="NotSupportedException">The compose callback reads an image the library can't draw.</exception>
+    /// <exception cref="NotSupportedException">The compose callback reads an image the library can't draw, or a CFF font has
+    /// a glyph that computes values.</exception>
     /// <exception cref="IOException">The file can't be written or moved.</exception>
     public void Save(string path)
     {
@@ -87,7 +89,8 @@ public sealed class Document
     /// conforms to PDF/A, a link is drawn to a name no drawn section has, or a page component's section takes a name another
     /// section has.</exception>
     /// <exception cref="InvalidDataException">A font is damaged, or an image the compose callback reads.</exception>
-    /// <exception cref="NotSupportedException">The compose callback reads an image the library can't draw.</exception>
+    /// <exception cref="NotSupportedException">The compose callback reads an image the library can't draw, or a CFF font has
+    /// a glyph that computes values.</exception>
     public byte[] ToBytes()
     {
         using var stream = new MemoryStream();

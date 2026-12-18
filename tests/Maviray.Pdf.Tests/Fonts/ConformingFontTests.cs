@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using Maviray.Pdf.Fonts;
+using Maviray.Pdf.Tests.Fonts.Cff;
 
 namespace Maviray.Pdf.Tests.Fonts;
 
@@ -18,6 +19,12 @@ public sealed class ConformingFontTests
 
         ConformingFont.Check(font, [.. Enumerable.Range(0, font.GlyphCount).Select(glyph => (ushort)glyph)]);
     }
+
+    // A CFF font's glyphs are checked when its program is built, in every document, so PDF/A adds nothing to check, and
+    // it has no glyf to read (P3.25 plan, ruling 12).
+    [Fact]
+    public void ACffFontPassesAtOnce() =>
+        ConformingFont.Check(TrueTypeFont.Load(new TestFontBuilder().CffOutlines(new TestCffBuilder().Build().Data).Build()), [0, 2]);
 
     [Theory]
     [InlineData(Subset)]

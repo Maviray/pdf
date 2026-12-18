@@ -52,7 +52,8 @@ public sealed class EmbeddedFontValidationTests
         Assert.Equal("AB A", Poppler.ExtractText(path));
     }
 
-    private static byte[] OneLine(TrueTypeFont font, string text) => PdfDocumentWriterTests.Write(
+    /// <summary>An A4 page with one line of <paramref name="text"/> at 24 points in <paramref name="font"/>.</summary>
+    internal static byte[] OneLine(TrueTypeFont font, string text) => PdfDocumentWriterTests.Write(
         document =>
         {
             var embedded = document.EmbedFont(font);

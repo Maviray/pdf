@@ -15,7 +15,9 @@ public sealed class CffTableTests
         "FDSelect format", "FDSelect without ranges", "FDSelect first range", "FDSelect falling range",
         "FDSelect sentinel", "FDSelect range past the glyphs", "FDSelect Font DICT in format 3",
         "FDSelect Font DICT in format 0", "charset past SID 65535", "Private not a size and offset",
-        "width of two values", "CharstringType of two values",
+        "width of two values", "CharstringType of two values", "FontMatrix of five values",
+        "FontMatrix that can't be inverted", "FontBBox of three values", "Font DICT's FontMatrix of one value",
+        "StdHW without a value", "BlueScale of two values in a Font DICT",
     };
 
     public static TheoryData<int> CharsetFormats => new() { 0, 1, 2 };
@@ -301,6 +303,24 @@ public sealed class CffTableTests
         "CharstringType of two values" => (
             new TestCffBuilder().TopDict(0x0C06, TestCffBuilder.Operands(2, 2)).Build().Data, 4,
             "gives CharstringType 2 values in its Top DICT, not 1"),
+        "FontMatrix of five values" => (
+            new TestCffBuilder().TopDict(0x0C07, TestCffBuilder.Operands(0.001, 0, 0, 0.001, 0)).Build().Data, 4,
+            "gives FontMatrix 5 values in its Top DICT, not 6"),
+        "FontMatrix that can't be inverted" => (
+            new TestCffBuilder().TopDict(0x0C07, TestCffBuilder.Operands(0.5, 1, 1, 2, 0, 0)).Build().Data, 4,
+            "gives the FontMatrix 0.5 1 1 2 0 0 in its Top DICT, which can't be inverted"),
+        "FontBBox of three values" => (
+            new TestCffBuilder().TopDict(5, TestCffBuilder.Operands(1, 2, 3)).Build().Data, 4,
+            "gives FontBBox 3 values in its Top DICT, not 4"),
+        "Font DICT's FontMatrix of one value" => (
+            new TestCffBuilder().CidKeyed(2).FontDictEntry(1, 0x0C07, TestCffBuilder.Operands(0.001)).Build().Data, 4,
+            "gives FontMatrix 1 value in its Font DICT 1, not 6"),
+        "StdHW without a value" => (
+            new TestCffBuilder().PrivateEntry(0, 10, []).Build().Data, 4,
+            "gives StdHW 0 values in its Private DICT, not 1"),
+        "BlueScale of two values in a Font DICT" => (
+            new TestCffBuilder().CidKeyed(2).PrivateEntry(1, 0x0C09, TestCffBuilder.Operands(0.039625, 1)).Build().Data, 4,
+            "gives BlueScale 2 values in its Font DICT 1's Private DICT, not 1"),
         _ => throw new ArgumentOutOfRangeException(nameof(part), part, "Not a damaged part."),
     };
 

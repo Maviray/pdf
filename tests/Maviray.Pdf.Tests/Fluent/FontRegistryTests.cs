@@ -77,18 +77,18 @@ public sealed class FontRegistryTests
     public void AFontThatCantBeLoadedThrowsAtRegistration() =>
         Assert.Throws<InvalidDataException>(() => new FontRegistry().Register("Broken", new byte[] { 1, 2, 3 }));
 
-    // A CFF font loads (P3.24), but isn't embedded until P3.25, so registering one throws as before.
+    // A CFF font registers as a TrueType font does, its weight and style its own (P3.25 plan, ruling 13).
     [Theory]
     [InlineData("bytes")]
     [InlineData("stream")]
     [InlineData("path")]
-    public void RegisteringACffFontStillThrows(string source)
+    public void ACffFontRegistersAsATrueTypeFontDoes(string source)
     {
-        var path = TestFonts.NotoSerifPath("Regular");
         var registry = new FontRegistry();
 
-        var error = Assert.Throws<NotSupportedException>(() =>
+        foreach (var style in new[] { "Regular", "Bold" })
         {
+            var path = TestFonts.NotoSerifPath(style);
             switch (source)
             {
                 case "bytes":
@@ -105,12 +105,13 @@ public sealed class FontRegistryTests
                     registry.Register("Noto Serif", path);
                     break;
             }
-        });
+        }
 
-        Assert.Equal(
-            "NotoSerif-Regular: The font has CFF outlines (an OpenType .otf font), which aren't supported. Use a TrueType (.ttf) version of the font.",
-            error.Message);
-        Assert.Empty(registry.Families);
+        var regular = registry.Match("Noto Serif", 400, italic: false)!;
+        var bold = registry.Match("Noto Serif", 700, italic: false)!;
+        Assert.Equal((400, false, "NotoSerif-Regular"), (regular.Face.Weight, regular.Substituted, regular.Face.Font.PostScriptName));
+        Assert.Equal((700, false, "NotoSerif-Bold"), (bold.Face.Weight, bold.Substituted, bold.Face.Font.PostScriptName));
+        Assert.Equal(["Noto Serif"], registry.Families);
     }
 
     [Fact]

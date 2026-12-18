@@ -78,6 +78,33 @@ internal static class FontTools
     }
 
     /// <summary>
+    /// Checks an embedded CID-keyed program against the CFF font at <paramref name="fontPath"/> it was built from (P3.25
+    /// plan, ruling 14): its ROS, CIDCount, charset and matrices, no subroutines, each Font DICT's Private entries, and
+    /// each glyph's outline and width against its original glyph's. The test fails on any difference.
+    /// </summary>
+    /// <param name="fontPath">The source font's path.</param>
+    /// <param name="program">The embedded program.</param>
+    /// <param name="glyphs">The original glyph of each of the program's glyphs.</param>
+    /// <returns>How many glyphs fontTools compared, and how many Font DICTs the program has.</returns>
+    public static (int Glyphs, int FontDicts) CheckCidProgram(string fontPath, byte[] program, IReadOnlyList<ushort> glyphs)
+    {
+        var directory = Directory.CreateTempSubdirectory("maviray-cid-");
+        try
+        {
+            var programPath = Path.Combine(directory.FullName, "program.cff");
+            var ids = Path.Combine(directory.FullName, "glyphs.txt");
+            File.WriteAllBytes(programPath, program);
+            File.WriteAllText(ids, string.Join(' ', glyphs.Select(g => g.ToString(CultureInfo.InvariantCulture))), Encoding.ASCII);
+            using var result = JsonDocument.Parse(Run("cid", fontPath, programPath, ids).StandardOutput);
+            return (result.RootElement.GetProperty("glyphs").GetInt32(), result.RootElement.GetProperty("fontDicts").GetInt32());
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    /// <summary>
     /// The SID fontTools gives each of the 256 codes of the standard encoding, through its standard strings, and 0 for
     /// <c>.notdef</c> (P3.24 plan, ruling 18).
     /// </summary>

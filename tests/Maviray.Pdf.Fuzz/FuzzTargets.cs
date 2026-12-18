@@ -13,7 +13,7 @@ namespace Maviray.Pdf.Fuzz;
 /// <see cref="InvalidDataException"/> or <see cref="NotSupportedException"/>, and anything else escapes as a finding.
 /// For an image, accepted means that the call reads it and a one-page document that draws it is written. For a font,
 /// that it loads, the text engine shapes a fixed text with it, every lookup works, and a subset of its glyphs builds,
-/// or, for a font with CFF outlines, its glyphs' programs.
+/// or, for a font with CFF outlines, its glyphs' programs and the program a document embeds.
 /// A target tells whether its file was accepted, so the tests can tell an accepted file from a refused one. The test
 /// project compiles this file too, so its corpus replay applies the same contract.
 /// </summary>
@@ -66,16 +66,17 @@ internal static class FuzzTargets
 
     /// <summary>
     /// Every lookup of a font that loaded, then a subset of all its glyphs (F-02), or, for a font with CFF outlines, each
-    /// glyph's program alone, from one budget, and then all of them in one call (P3.24 plan, ruling 19; see
-    /// <see cref="ExerciseEachProgram"/>). A glyph whose data is damaged may throw <see cref="InvalidDataException"/>,
-    /// which is documented, per glyph and once for the subset or the programs; a CFF glyph that computes may throw
-    /// <see cref="NotSupportedException"/> the same way. A broken promise of the mapping, the subset or a program throws
-    /// <see cref="InvalidOperationException"/>, which is a finding: a program that builds is at most 65,535 bytes, calls
-    /// and returns from no subroutine, and ends with its one <c>endchar</c>.
+    /// glyph's program alone, from one budget (P3.24 plan, ruling 19; see <see cref="ExerciseEachProgram"/>), and then
+    /// the program a document embeds, of every glyph in glyph order, read back (P3.25 plan, ruling 17; see
+    /// <see cref="CheckEmbeddedProgram"/>). A glyph whose data is damaged may throw <see cref="InvalidDataException"/>,
+    /// which is documented, per glyph and once for the subset or the embedded program; a CFF glyph that computes may
+    /// throw <see cref="NotSupportedException"/> the same way. A broken promise of the mapping, the subset or a program
+    /// throws <see cref="InvalidOperationException"/>, which is a finding: a glyph's program that builds is at most
+    /// 65,535 bytes, calls and returns from no subroutine, and ends with its one <c>endchar</c>.
     /// </summary>
     /// <returns>
     /// Whether the font was accepted: <see langword="false"/> when a damaged glyph refused the subset, or a glyph refused
-    /// the programs. A font whose licence forbids a subset has none to build.
+    /// the embedded program. A TrueType font whose licence forbids a subset has none to build.
     /// </returns>
     public static bool ExerciseFont(TrueTypeFont font)
     {
@@ -102,7 +103,7 @@ internal static class FuzzTargets
         if (font.Outlines == FontOutlines.Cff)
         {
             _ = ExerciseEachProgram(font);
-            return ExercisePrograms(font);
+            return ExerciseEmbeddedProgram(font);
         }
 
         for (var glyph = 0; glyph < font.GlyphCount; glyph++)
@@ -365,18 +366,49 @@ internal static class FuzzTargets
         return "doesn't end with endchar";
     }
 
-    // Every glyph's program in one call, in place of the TrueType subset (P3.24 plan, ruling 19).
-    private static bool ExercisePrograms(TrueTypeFont font)
+    /// <summary>
+    /// Reads back a program <see cref="CffFontProgram.Build"/> wrote of <paramref name="glyphCount"/> glyphs (P3.25 plan,
+    /// ruling 17): it must read as a CID-keyed CFF table of that many glyphs, with no global or local subroutines, and
+    /// with 1 to <paramref name="sourceFontDicts"/> Font DICTs, as many as its source has at most. A read that throws, or
+    /// a part that breaks this, throws <see cref="InvalidOperationException"/> as a finding.
+    /// </summary>
+    internal static void CheckEmbeddedProgram(byte[] program, int glyphCount, int sourceFontDicts)
     {
+        CffTable table;
         try
         {
-            _ = font.GetCffPrograms([.. Enumerable.Range(0, font.GlyphCount).Select(g => (ushort)g)]);
+            table = CffTable.Read(program, glyphCount);
+        }
+        catch (Exception error) when (error is InvalidDataException or NotSupportedException)
+        {
+            throw new InvalidOperationException($"the embedded program doesn't read back: {error.Message}", error);
+        }
+
+        var problem = !table.IsCidKeyed ? "isn't CID-keyed"
+            : table.GlobalSubrs.Count != 0 ? $"has {table.GlobalSubrs.Count} global subroutines"
+            : table.FontDicts.Any(fontDict => fontDict.LocalSubrs is not null) ? "has local subroutines"
+            : table.FontDicts.Count > sourceFontDicts ? $"has {table.FontDicts.Count} Font DICTs, and its source {sourceFontDicts}"
+            : null;
+        if (problem is not null)
+        {
+            throw new InvalidOperationException($"the embedded program {problem}");
+        }
+    }
+
+    // The program a document embeds, of every glyph, in place of the TrueType subset (P3.25 plan, ruling 17).
+    private static bool ExerciseEmbeddedProgram(TrueTypeFont font)
+    {
+        byte[] program;
+        try
+        {
+            program = CffFontProgram.Build(font, [.. Enumerable.Range(0, font.GlyphCount).Select(g => (ushort)g)], "Fuzz");
         }
         catch (Exception error) when (error is InvalidDataException or NotSupportedException)
         {
             return false; // documented for a damaged glyph, and for one that computes
         }
 
+        CheckEmbeddedProgram(program, font.GlyphCount, font.Cff!.FontDicts.Count);
         return true;
     }
 
