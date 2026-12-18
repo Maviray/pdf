@@ -56,6 +56,7 @@ public sealed class FontFaceReaderTests
     [InlineData("fvar COLR", "a variable font")]
     [InlineData("CFF2", "CFF2 outlines")]
     [InlineData("cmap", "no Unicode 'cmap' subtable")]
+    [InlineData("cmap 3 1 format 6", "no Unicode 'cmap' subtable")]
     [InlineData("fsType 0200", "Bitmap embedding only")]
     [InlineData("fsType 0002", "Restricted License embedding")]
     public void EachReasonIsTheMessageRegisterThrows(string variant, string reason)
@@ -65,6 +66,7 @@ public sealed class FontFaceReaderTests
             "fvar COLR" => new TestFontBuilder().Table("fvar", new byte[16]).Table("COLR", new byte[16]).Build(),
             "CFF2" => new TestFontBuilder().SfntVersion(0x4F54544F).Table("CFF2", new byte[16]).Without("glyf").Without("loca").Build(),
             "cmap" => new TestFontBuilder().Cmap(TestCmap.Table((1, 0, TestCmap.Format(6)))).Build(),
+            "cmap 3 1 format 6" => new TestFontBuilder().Cmap(TestCmap.Table((3, 1, TestCmap.Format(6)))).Build(),
             "fsType 0200" => new TestFontBuilder().FsType(0x0200).Build(),
             "fsType 0002" => new TestFontBuilder().FsType(0x0002).Build(),
             _ => new TestFontBuilder().Table(variant, new byte[16]).Build(),

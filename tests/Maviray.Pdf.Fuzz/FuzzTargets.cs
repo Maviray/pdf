@@ -12,9 +12,9 @@ namespace Maviray.Pdf.Fuzz;
 /// The fuzz targets and their contract (spec IM-09): a file is accepted, or refused with
 /// <see cref="InvalidDataException"/> or <see cref="NotSupportedException"/>, and anything else escapes as a finding.
 /// For an image, accepted means that the call reads it and a one-page document that draws it is written. For a font,
-/// that its faces are listed, and each of the first four loads as its listing says, the text engine shapes a fixed text
-/// with it, every lookup works, and a subset of its glyphs builds, or, for a font with CFF outlines, its glyphs'
-/// programs and the program a document embeds (P3.26 plan, ruling 11).
+/// that its faces are listed, and each of the first four loads, or is refused, as its listing says, the text engine
+/// shapes a fixed text with it, every lookup works, and a subset of its glyphs builds, or, for a font with CFF outlines,
+/// its glyphs' programs and the program a document embeds (P3.26 plan, ruling 11).
 /// A target tells whether its file was accepted, so the tests can tell an accepted file from a refused one. The test
 /// project compiles this file too, so its corpus replay applies the same contract.
 /// </summary>
@@ -311,7 +311,8 @@ internal static class FuzzTargets
     /// <summary>
     /// Loads the first <see cref="MostFaces"/> of <paramref name="faces"/>, the listing of <paramref name="file"/>, and
     /// exercises each that loads, after checking it against its listing (see <see cref="CheckListing"/>). A face whose
-    /// load throws a documented exception is refused.
+    /// load throws a documented exception is refused, and one refused as unsupported is checked against its listing too
+    /// (see <see cref="CheckLoadRefusal"/>).
     /// </summary>
     /// <returns>How many faces loaded, and whether each that loaded was accepted.</returns>
     internal static (int Loaded, bool Accepted) ExerciseFaces(byte[] file, IReadOnlyList<FontFaceInfo> faces)
@@ -325,8 +326,13 @@ internal static class FuzzTargets
             {
                 font = TrueTypeFont.Load(file, face.Index);
             }
-            catch (Exception error) when (error is InvalidDataException or NotSupportedException)
+            catch (InvalidDataException)
             {
+                continue;
+            }
+            catch (NotSupportedException error)
+            {
+                CheckLoadRefusal(face, error);
                 continue;
             }
 
@@ -358,6 +364,24 @@ internal static class FuzzTargets
         {
             throw new InvalidOperationException($"the listing of face {face.Index} {problem}");
         }
+    }
+
+    /// <summary>
+    /// Checks that loading refuses a face as unsupported only as its listing says (spec FC-02): with the reason the
+    /// listing gives, save the <c>CFF </c> table's own refusals, which the listing doesn't read (P3.26 plan, ruling 6).
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The listing gives no reason, or another, which is a finding.</exception>
+    internal static void CheckLoadRefusal(FontFaceInfo face, NotSupportedException refusal)
+    {
+        ArgumentNullException.ThrowIfNull(face);
+        ArgumentNullException.ThrowIfNull(refusal);
+        if (refusal.Message == face.NotSupportedReason || refusal.Message.Contains("The 'CFF ' table has ", StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        var listed = face.NotSupportedReason is { } reason ? $"gives the reason \"{reason}\"" : "gives no reason";
+        throw new InvalidOperationException($"the listing of face {face.Index} {listed}, and loading refuses it: {refusal.Message}");
     }
 
     /// <summary>
