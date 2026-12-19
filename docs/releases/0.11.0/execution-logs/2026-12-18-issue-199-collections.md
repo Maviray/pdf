@@ -133,3 +133,12 @@ Issue [#199](https://github.com/Maviray/pdf/issues/199). Plan: [2026-12-18-issue
     3. **The new overloads change two odd calls.** `Register("F", data, 0)`, whose literal 0 was a weight and threw, now registers face 0, and `Register("F", data, default)` is now ambiguous.
     4. **A negative face index is checked only after the file is read** and its header parsed.
     5. **The three `ReadFaces` summaries** each have one unwrapped line of 158 to 176 characters.
+
+## 2026-12-19
+
+- **CI** on pull request [#206](https://github.com/Maviray/pdf/pull/206). It changes `src/Maviray.Pdf/Fonts/**` and the fuzz harness, so Fuzz runs beside Build:
+
+  | Run | Commit | Result |
+  | --- | --- | --- |
+  | [50452671409](https://github.com/Maviray/pdf/actions/runs/50452671409) | `b4461eb` | Build passed, restoring veraPDF and Mustang from the cache: 4,300 of 4,300, 555 of 555 without ICU, and the allocation guard within its ceilings: invoice 1,226,184 bytes, report 141,892,408, table 322,536,320, catalogue 617,823,136. The thirteen gate files in its `generated-pdfs` artifact keep 0.10.0's hashes |
+  | [50452671480](https://github.com/Maviray/pdf/actions/runs/50452671480) | `b4461eb` | Fuzz passed: `font`, `jpeg` and `png` each an hour, from 06:09 to 07:10 UTC, with no finding. The `font` target started from its fifteen seeds and ran 1,154,333 inputs |
