@@ -138,6 +138,8 @@ The decisions have ids, so plans and tests can refer to them. NA is the public n
 
 `FontRegistry`'s three `Register` methods stay as they are, and register face 0. The three new ones take the face's index third, so `Register("Noto Sans CJK JP", path, faceIndex: 2)` reads as the playback had it. *The author's call, after the playback, which added `faceIndex` as a last optional parameter: that would have changed the three methods' signatures, and every 0.x release has the `AssemblyVersion` 0.0.0.0, so a library compiled against 0.10.0 would have loaded 0.11.0 and failed with `MissingMethodException`. New overloads change nothing that exists.*
 
+*Amended on 2026-12-19, after P3.26's review, by the maintainer's decision: `FontFaceInfo` also has `string? DamageReason` (FC-02).*
+
 The package's types are in the `Maviray.Pdf` namespace, as `DefaultFonts` is. No type is called `SystemFonts`, the name of a type in `System.Drawing` that Windows Forms code imports: a program that uses both would no longer compile. *The author's call, after the playback, which named the catalog `SystemFonts.Installed`.*
 
 ```csharp
@@ -163,6 +165,8 @@ var families = FontCatalog.Installed.Families;
 
 **Arguments** are checked at the call:
 - `faceIndex` must be from 0 to the file's face count less 1, and only 0 for a file that is one font. Another throws `ArgumentOutOfRangeException`, with the face count in its message.
+
+  *Amended on 2026-12-19, after P3.26's review, fixing its minor 4: a negative `faceIndex`, which no file has, throws before the file is read, so its message says that faces are counted from 0, without the count.*
 - `ReadFaces` throws `ArgumentNullException` for a null path, data or stream, `ArgumentException` for an empty path, and, for a path, what `File` throws for a file it can't read.
 - `Scan` throws `ArgumentNullException` for null folders or a null folder, and `ArgumentException` for an empty one.
 - `RegisterSystemFamily` and `TryRegisterSystemFamily` throw `ArgumentNullException` for a null registry or catalog, and `ArgumentException` for a null or blank family, as `Register` does.
@@ -267,6 +271,8 @@ It reads the file's header, each face's directory, and the tables it needs for t
 
 It throws `NotSupportedException` for a web font, as `Register` does, and `InvalidDataException` for a file that isn't a font, or whose header or a directory is damaged.
 
+*Amended on 2026-12-19, after P3.26's review, by the maintainer's decision: a face damaged in a part the listing reads, or missing a table every font needs, no longer makes `ReadFaces` throw. It is listed with **`DamageReason`**, the message of the `InvalidDataException` that registering it throws, and the file's other faces are listed as usual. A face has at most one of `NotSupportedReason` and `DamageReason`: the one `Register` meets first, in its order, which is `name`; the directory's refusals, then its missing tables; `head`; `cmap`; `OS/2`; embedding. A damaged table counts as missing for the face's other fields. `ReadFaces` still throws `InvalidDataException` for a file that isn't a font, or whose header or a directory is damaged.*
+
 ### SF-01 The package
 
 - **The project** is `src/Maviray.Pdf.Fonts.System`, with the package ID `Maviray.Pdf.Fonts.System`. It joins the solution, so CI builds, checks, packs and publishes it with the other three. Its package depends on `Maviray.Pdf` of exactly its own version, as L-15 has it.
@@ -302,6 +308,8 @@ It throws `NotSupportedException` for a web font, as `Register` does, and `Inval
   - a face with a `NotSupportedReason`, which is the reason;
   - a face whose font names no family;
   - a face whose family, weight and style a listed face has already. Of the two, the one whose `WidthClass` is nearer 5, normal, is listed; between equals, the one found first. The reason names the listed face's path and index. *The author's call: the registry has no width, and a reader asking for "Noto Sans" expects the normal width, not a condensed face that sorts first.*
+
+  *Amended on 2026-12-19, after P3.26's review, by the maintainer's decision: a face with a `DamageReason` (FC-02) is skipped too, with it as the reason, and the file's other faces are read as usual.*
 - **`Families`** are the listed faces' families, each once, as the first face found spells it, sorted by ordinal order ignoring case. Families compare by ordinal, ignoring case, as the registry's do.
 - **`Installed`** is searched on its first use, once in the process, and is safe to use from many threads. *The author's call: an application registering fonts for each request shouldn't read hundreds of files each time. `Scan` reads again.*
 - **The time:** P3.27's log records how long `Installed` takes on the maintainer's machine, whose Windows fonts folder holds 353 font files.
