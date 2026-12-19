@@ -87,6 +87,9 @@ public sealed class FontRegistry
     /// <summary>Registers face <paramref name="faceIndex"/> of a TrueType or OpenType collection (.ttc or .otc), or of
     /// a single font, whose only face is 0, as a face of <paramref name="family"/> (spec FC-01).
     /// <see cref="ReadFaces(byte[])"/> tells which index is which.</summary>
+    /// <remarks>These overloads take the face's index third, where those without it take the weight: a third argument
+    /// of <c>0</c> is face 0, and one of <c>default</c> doesn't compile, as it fits both. Pass the weight as
+    /// <c>null</c>, or by name, as in <c>weight: default</c>.</remarks>
     /// <param name="family">The family's name, which documents ask for. Families compare by ordinal, ignoring case.</param>
     /// <param name="data">The font file.</param>
     /// <param name="faceIndex">The face's index in the file, from 0.</param>
@@ -112,6 +115,9 @@ public sealed class FontRegistry
     /// a single font, whose only face is 0, read from <paramref name="data"/> to its end, as a face of
     /// <paramref name="family"/> (spec FC-01). The stream isn't disposed. <see cref="ReadFaces(Stream)"/> tells which
     /// index is which.</summary>
+    /// <remarks>These overloads take the face's index third, where those without it take the weight: a third argument
+    /// of <c>0</c> is face 0, and one of <c>default</c> doesn't compile, as it fits both. Pass the weight as
+    /// <c>null</c>, or by name, as in <c>weight: default</c>.</remarks>
     /// <param name="family">The family's name, which documents ask for. Families compare by ordinal, ignoring case.</param>
     /// <param name="data">The font file.</param>
     /// <param name="faceIndex">The face's index in the file, from 0.</param>
@@ -138,6 +144,9 @@ public sealed class FontRegistry
     /// <summary>Registers face <paramref name="faceIndex"/> of the TrueType or OpenType collection (.ttc or .otc) at
     /// <paramref name="path"/>, or of a single font, whose only face is 0, as a face of <paramref name="family"/>
     /// (spec FC-01). <see cref="ReadFaces(string)"/> tells which index is which.</summary>
+    /// <remarks>These overloads take the face's index third, where those without it take the weight: a third argument
+    /// of <c>0</c> is face 0, and one of <c>default</c> doesn't compile, as it fits both. Pass the weight as
+    /// <c>null</c>, or by name, as in <c>weight: default</c>.</remarks>
     /// <param name="family">The family's name, which documents ask for. Families compare by ordinal, ignoring case.</param>
     /// <param name="path">The font file's path.</param>
     /// <param name="faceIndex">The face's index in the file, from 0.</param>
@@ -163,15 +172,18 @@ public sealed class FontRegistry
 
     /// <summary>
     /// The faces of the TrueType or OpenType font file at <paramref name="path"/>, in index order: a single font's one
-    /// face, or every face of a collection (.ttc or .otc), none registered (spec FC-02). Only the parts that describe the faces are read: the file's header,
-    /// each face's table directory, and parts of its <c>name</c>, <c>OS/2</c>, <c>head</c> and <c>cmap</c> tables, so
-    /// a face listed as usable can still be refused by <c>Register</c>, for damage elsewhere.
+    /// face, or every face of a collection (.ttc or .otc), none registered (spec FC-02). Only the parts that describe
+    /// the faces are read from the file: its header, each face's table directory, and parts of its <c>name</c>,
+    /// <c>OS/2</c>, <c>head</c> and <c>cmap</c> tables.
+    /// A face damaged in those tables, or missing a table every font needs, has a
+    /// <see cref="FontFaceInfo.DamageReason"/>; damage elsewhere is found only by <c>Register</c>, which can refuse a
+    /// face listed as usable.
     /// </summary>
     /// <param name="path">The font file's path.</param>
     /// <returns>Each face, with the index <c>Register</c> takes.</returns>
     /// <exception cref="NotSupportedException">The file is a web font.</exception>
-    /// <exception cref="InvalidDataException">The file isn't a font, or its header, a face's directory or a part the
-    /// listing reads is damaged.</exception>
+    /// <exception cref="InvalidDataException">The file isn't a font, its header or a face's directory is damaged, or it
+    /// lists more faces, or repeats more parts, than its size holds.</exception>
     /// <exception cref="ArgumentNullException"><paramref name="path"/> is null.</exception>
     /// <exception cref="ArgumentException"><paramref name="path"/> is empty.</exception>
     /// <exception cref="IOException">The file can't be read, such as when it doesn't exist.</exception>
@@ -187,15 +199,18 @@ public sealed class FontRegistry
 
     /// <summary>
     /// The faces of the TrueType or OpenType font file in <paramref name="data"/>, in index order: a single font's one
-    /// face, or every face of a collection (.ttc or .otc), none registered (spec FC-02). Only the parts that describe the faces are read: the file's header,
-    /// each face's table directory, and parts of its <c>name</c>, <c>OS/2</c>, <c>head</c> and <c>cmap</c> tables, so
-    /// a face listed as usable can still be refused by <c>Register</c>, for damage elsewhere.
+    /// face, or every face of a collection (.ttc or .otc), none registered (spec FC-02). Only the parts that describe
+    /// the faces are read: the file's header, each face's table directory, and parts of its <c>name</c>, <c>OS/2</c>,
+    /// <c>head</c> and <c>cmap</c> tables.
+    /// A face damaged in those tables, or missing a table every font needs, has a
+    /// <see cref="FontFaceInfo.DamageReason"/>; damage elsewhere is found only by <c>Register</c>, which can refuse a
+    /// face listed as usable.
     /// </summary>
     /// <param name="data">The font file.</param>
     /// <returns>Each face, with the index <c>Register</c> takes.</returns>
     /// <exception cref="NotSupportedException">The file is a web font.</exception>
-    /// <exception cref="InvalidDataException">The file isn't a font, or its header, a face's directory or a part the
-    /// listing reads is damaged.</exception>
+    /// <exception cref="InvalidDataException">The file isn't a font, its header or a face's directory is damaged, or it
+    /// lists more faces, or repeats more parts, than its size holds.</exception>
     /// <exception cref="ArgumentNullException"><paramref name="data"/> is null.</exception>
     public static IReadOnlyList<FontFaceInfo> ReadFaces(byte[] data)
     {
@@ -204,17 +219,23 @@ public sealed class FontRegistry
     }
 
     /// <summary>
-    /// The faces of the TrueType or OpenType font file read from <paramref name="data"/> to its end, in index order: a
-    /// single font's one face, or every face of a collection (.ttc or .otc), none registered (spec FC-02). Only the parts that describe the faces are read: the file's header,
-    /// each face's table directory, and parts of its <c>name</c>, <c>OS/2</c>, <c>head</c> and <c>cmap</c> tables, so
-    /// a face listed as usable can still be refused by <c>Register</c>, for damage elsewhere.
+    /// The faces of the TrueType or OpenType font file in <paramref name="data"/>, in index order: a single font's one
+    /// face, or every face of a collection (.ttc or .otc), none registered (spec FC-02). The stream is copied from its
+    /// position to its end, as <c>Register</c> reads it, and the faces are listed from only the parts of the copy that
+    /// describe them: its header, each face's table directory, and parts of its <c>name</c>, <c>OS/2</c>, <c>head</c>
+    /// and <c>cmap</c> tables.
+    /// A face damaged in those tables, or missing a table every font needs, has a
+    /// <see cref="FontFaceInfo.DamageReason"/>; damage elsewhere is found only by <c>Register</c>, which can refuse a
+    /// face listed as usable.
     /// </summary>
     /// <param name="data">The font file. The stream is read from its position to its end, and isn't disposed.</param>
     /// <returns>Each face, with the index <c>Register</c> takes.</returns>
     /// <exception cref="NotSupportedException">The file is a web font.</exception>
-    /// <exception cref="InvalidDataException">The file isn't a font, or its header, a face's directory or a part the
-    /// listing reads is damaged.</exception>
+    /// <exception cref="InvalidDataException">The file isn't a font, its header or a face's directory is damaged, or it
+    /// lists more faces, or repeats more parts, than its size holds.</exception>
     /// <exception cref="ArgumentNullException"><paramref name="data"/> is null.</exception>
+    /// <exception cref="IOException">The stream can't be read, or holds more than a <see cref="MemoryStream"/> can,
+    /// about 2 GB.</exception>
     public static IReadOnlyList<FontFaceInfo> ReadFaces(Stream data)
     {
         ArgumentNullException.ThrowIfNull(data);
