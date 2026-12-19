@@ -345,8 +345,8 @@ internal static class FuzzTargets
     }
 
     /// <summary>
-    /// Checks that a face that loaded is what its listing says (spec FC-02): no reason to refuse it, and the font's
-    /// family, PostScript name, registered weight and style.
+    /// Checks that a face that loaded is what its listing says (spec FC-02): no reason to refuse it, no damage, and the
+    /// font's family, PostScript name, registered weight and style.
     /// </summary>
     /// <exception cref="InvalidOperationException">The listing disagrees with the face, which is a finding.</exception>
     internal static void CheckListing(FontFaceInfo face, TrueTypeFont font)
@@ -355,6 +355,7 @@ internal static class FuzzTargets
         ArgumentNullException.ThrowIfNull(font);
         var weight = TrueTypeFont.RegisteredWeight(font.WeightClass);
         var problem = face.NotSupportedReason is { } reason ? $"gives a reason, \"{reason}\", and the face loads"
+            : face.DamageReason is { } damage ? $"gives damage, \"{damage}\", and the face loads"
             : face.Family != font.FamilyName ? $"gives the family {face.Family ?? "null"}, and the face's is {font.FamilyName ?? "null"}"
             : face.PostScriptName != font.PostScriptName ? $"gives the PostScript name {face.PostScriptName ?? "null"}, and the face's is {font.PostScriptName ?? "null"}"
             : (int)face.Weight != weight ? $"gives the weight {(int)face.Weight}, and the face registers at {weight}"
@@ -386,7 +387,7 @@ internal static class FuzzTargets
 
     /// <summary>
     /// Checks a refusal by the listing (P3.26 plan, ruling 11): a single font it refuses must not load. A collection's
-    /// refusal isn't checked, as the listing refuses one for any face's damage, and a face loads without reading the
+    /// refusal isn't checked, as the listing refuses one for any face's directory, and a face loads without reading the
     /// others.
     /// </summary>
     /// <exception cref="InvalidOperationException">The file is a single font that loads, which is a finding.</exception>

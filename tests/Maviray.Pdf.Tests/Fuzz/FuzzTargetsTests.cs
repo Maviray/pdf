@@ -226,8 +226,23 @@ public sealed class FuzzTargetsTests
         Assert.StartsWith("the listing of face 0", finding.Message, StringComparison.Ordinal);
     }
 
+    // A face listed as damaged must not load (the review's minor 1).
+    [Fact]
+    public void AFaceListedAsDamagedThatLoadsIsAFinding()
+    {
+        var os2 = new byte[80];
+        os2[1] = 4;
+        var damaged = Assert.Single(FontRegistry.ReadFaces(new TestFontBuilder().Table("OS/2", os2).Build()));
+        var sound = new TestFontBuilder().Build();
+
+        var finding = Assert.Throws<InvalidOperationException>(() => FuzzTargets.CheckListing(damaged, TrueTypeFont.Load(sound)));
+
+        Assert.StartsWith("the listing of face 0 gives damage, \"TestFont-Regular: The 'OS/2' table ", finding.Message, StringComparison.Ordinal);
+        Assert.Throws<InvalidOperationException>(() => FuzzTargets.ExerciseFaces(sound, [damaged]));
+    }
+
     // A single font the listing refuses must not load. A collection's refusal isn't checked: the listing refuses it for
-    // any face's damage, and one face loads without reading the others.
+    // any face's directory, and one face loads without reading the others.
     [Fact]
     public void ARefusalOfAFontThatLoadsIsAFinding()
     {

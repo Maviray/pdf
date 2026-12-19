@@ -38,13 +38,9 @@ internal sealed class TrueTypeFont
             throw new NotSupportedException(refusal);
         }
 
-        var (requiredTables, kind) = Outlines == FontOutlines.Cff ? (CffTables, "CFF") : (TrueTypeTables, "TrueType");
-        foreach (var tag in requiredTables)
+        if (MissingTableOf(directory) is { } missing)
         {
-            if (!directory.HasTable(tag))
-            {
-                throw new InvalidDataException($"The font has no '{tag}' table, which every {kind} font needs.");
-            }
+            throw new InvalidDataException(missing);
         }
 
         var head = HeaderTable.Parse(Table("head"));
@@ -232,6 +228,24 @@ internal sealed class TrueTypeFont
             if (directory.HasTable(tag))
             {
                 return $"The font is a colour font (it has a '{tag}' table), which isn't supported.";
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The first table a font with this directory lacks of those every font of its outlines needs, as loading throws it,
+    /// or null. Listing a file's faces gives it as a face's damage (the review's minor 1 of P3.26).
+    /// </summary>
+    public static string? MissingTableOf(TableDirectory directory)
+    {
+        var (requiredTables, kind) = directory.SfntVersion == TableDirectory.CffVersion ? (CffTables, "CFF") : (TrueTypeTables, "TrueType");
+        foreach (var tag in requiredTables)
+        {
+            if (!directory.HasTable(tag))
+            {
+                return $"The font has no '{tag}' table, which every {kind} font needs.";
             }
         }
 
