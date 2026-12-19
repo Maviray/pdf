@@ -175,3 +175,10 @@ Issue [#199](https://github.com/Maviray/pdf/issues/199). Plan: [2026-12-18-issue
     - The overloads with a face index say that a third argument of `0` is face 0, and that one of `default` fits both overloads and doesn't compile, so a weight is passed as `null` or by name.
   - **The spec** (`6497522`): FC-02 gains `DamageReason`, NA-01 names it and refuses a negative face index before the file is read, and SF-03 skips a face with a `DamageReason`. Each is an amendment dated 2026-12-19.
   - **The suite:** 4,285 of 4,285 in Release, with no warnings: the baseline's 4,274, and 11 new cases. The thirteen gate files keep their hashes.
+
+- **CI** on pull request [#207](https://github.com/Maviray/pdf/pull/207), for the fixed minors. It changes `src/Maviray.Pdf/Fonts/**` and the fuzz harness, so Fuzz runs beside Build:
+
+  | Run | Commit | Result |
+  | --- | --- | --- |
+  | [50470850786](https://github.com/Maviray/pdf/actions/runs/50470850786) | `eb0dfc0` | Build passed, restoring veraPDF and Mustang from the cache: 4,311 of 4,311, 555 of 555 without ICU, and the allocation guard within its ceilings: invoice 1,226,184 bytes, report 141,954,480, table 322,346,872, catalogue 617,831,776. The thirteen gate files in its `generated-pdfs` artifact keep 0.10.0's hashes |
+  | [50470850664](https://github.com/Maviray/pdf/actions/runs/50470850664) | `eb0dfc0` | Fuzz passed: `font`, `jpeg` and `png` each an hour, from 09:28 to 10:29 UTC, with no finding. The `font` target started from its fifteen seeds and ran 1,229,267 inputs |
