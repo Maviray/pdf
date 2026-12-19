@@ -104,6 +104,7 @@ public sealed class FontRegistry
     {
         ArgumentNullException.ThrowIfNull(data);
         Check(family, weight);
+        FontCollection.CheckIndex(faceIndex);
         return Add(family, TrueTypeFont.Load(data, faceIndex), weight, italic);
     }
 
@@ -128,6 +129,7 @@ public sealed class FontRegistry
     {
         ArgumentNullException.ThrowIfNull(data);
         Check(family, weight);
+        FontCollection.CheckIndex(faceIndex);
         using var copy = new MemoryStream();
         data.CopyTo(copy);
         return Add(family, TrueTypeFont.Load(copy.GetBuffer().AsSpan(0, (int)copy.Length), faceIndex), weight, italic);
@@ -155,6 +157,7 @@ public sealed class FontRegistry
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
         Check(family, weight);
+        FontCollection.CheckIndex(faceIndex);
         return Add(family, TrueTypeFont.Load(File.ReadAllBytes(path), faceIndex), weight, italic);
     }
 

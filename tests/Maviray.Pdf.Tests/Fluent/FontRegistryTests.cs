@@ -197,7 +197,8 @@ public sealed class FontRegistryTests
         Assert.Equal(("DejaVuSans", false), (match.Face.Font.PostScriptName, match.Substituted));
     }
 
-    // A face index the file doesn't have throws at the call, and registers nothing (P3.26 plan, ruling 5).
+    // A face index the file doesn't have throws at the call, and registers nothing (P3.26 plan, ruling 5). A negative
+    // one is refused before the file is read, so its message can't give the face count (the review's minor 4).
     [Theory]
     [InlineData("bytes", "ttc", -1)]
     [InlineData("stream", "ttc", -1)]
@@ -210,9 +211,10 @@ public sealed class FontRegistryTests
     [InlineData("path", "ttf", 1)]
     public void TheFaceIndexIsCheckedAtTheCall(string source, string file, int faceIndex)
     {
-        var (path, text) = file == "ttc"
+        var (path, count) = file == "ttc"
             ? (TestFonts.DejaVuSansCollectionPath(), "The file has 2 faces, so the face index must be from 0 to 1.")
             : (TestFonts.DejaVuSansPath("Regular"), "The file has 1 face, so the face index must be 0.");
+        var text = faceIndex < 0 ? "A file's faces are counted from 0, so the face index can't be negative." : count;
         var registry = new FontRegistry();
 
         var error = Assert.Throws<ArgumentOutOfRangeException>(() => RegisterFace(registry, source, path, faceIndex));
@@ -221,6 +223,20 @@ public sealed class FontRegistryTests
         Assert.Equal(faceIndex, error.ActualValue);
         Assert.StartsWith(text, error.Message, StringComparison.Ordinal);
         Assert.Empty(registry.Families);
+    }
+
+    // A negative face index, which no file has, is refused before the file is read (the review's minor 4): a path that
+    // doesn't exist isn't opened, and a stream isn't read.
+    [Fact]
+    public void ANegativeFaceIndexIsRefusedBeforeTheFileIsRead()
+    {
+        var missing = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.ttc");
+        using var stream = new MemoryStream(File.ReadAllBytes(TestFonts.DejaVuSansCollectionPath()));
+        var registry = new FontRegistry();
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => registry.Register("F", missing, -1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => registry.Register("F", stream, -1));
+        Assert.Equal(0, stream.Position);
     }
 
     // A stream not at its start, as a font inside an archive is, is read from its position, and kept open (P3.26

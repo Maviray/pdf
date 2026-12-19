@@ -169,6 +169,18 @@ internal static class FontCollection
         return face;
     }
 
+    /// <summary>Refuses a negative face index, which no file has, before the file is read (the review's minor 4 of
+    /// P3.26). Its message can't give the face count, which only the file holds.</summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="faceIndex"/> is negative.</exception>
+    public static void CheckIndex(int faceIndex)
+    {
+        if (faceIndex < 0)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(faceIndex), faceIndex, "A file's faces are counted from 0, so the face index can't be negative.");
+        }
+    }
+
     /// <exception cref="ArgumentOutOfRangeException">The file has no face <paramref name="faceIndex"/>.</exception>
     public static void CheckIndex(int faceIndex, int count)
     {
