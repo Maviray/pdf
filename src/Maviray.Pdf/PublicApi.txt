@@ -160,6 +160,7 @@ sealed class Maviray.Pdf.FontFaceInfo
   bool Italic { get; }
   int Index { get; }
   int WidthClass { get; }
+  string? DamageReason { get; }
   string? Family { get; }
   string? NotSupportedReason { get; }
   string? PostScriptName { get; }

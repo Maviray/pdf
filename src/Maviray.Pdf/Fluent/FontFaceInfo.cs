@@ -6,7 +6,8 @@ namespace Maviray.Pdf;
 /// </summary>
 public sealed class FontFaceInfo
 {
-    internal FontFaceInfo(int index, string? family, FontWeight weight, bool italic, int widthClass, string? postScriptName, string? notSupportedReason)
+    internal FontFaceInfo(
+        int index, string? family, FontWeight weight, bool italic, int widthClass, string? postScriptName, string? notSupportedReason, string? damageReason)
     {
         Index = index;
         Family = family;
@@ -15,6 +16,7 @@ public sealed class FontFaceInfo
         WidthClass = widthClass;
         PostScriptName = postScriptName;
         NotSupportedReason = notSupportedReason;
+        DamageReason = damageReason;
     }
 
     /// <summary>The face's index in the file, from 0, which <c>Register</c> takes as its face index.</summary>
@@ -43,8 +45,16 @@ public sealed class FontFaceInfo
     /// <summary>
     /// Null when the face can be registered, and otherwise the message of the <see cref="NotSupportedException"/> that
     /// registering it throws: CFF2 outlines, a variable or colour font, no Unicode <c>cmap</c>, or embedding that
-    /// <c>fsType</c> forbids. Damage in parts the listing doesn't read is found only by <c>Register</c>, as an
-    /// <see cref="InvalidDataException"/>.
+    /// <c>fsType</c> forbids. Of this and <see cref="DamageReason"/>, at most one is set: the one <c>Register</c> meets
+    /// first.
     /// </summary>
     public string? NotSupportedReason { get; }
+
+    /// <summary>
+    /// Null unless the face is damaged in a part the listing reads, and then the message of the
+    /// <see cref="InvalidDataException"/> that registering it throws: a table every font needs is missing, or its
+    /// <c>name</c>, <c>head</c> or <c>OS/2</c> table or <c>cmap</c>'s encoding records are damaged. Damage in parts the
+    /// listing doesn't read is found only by <c>Register</c>, which may meet it first and name it instead.
+    /// </summary>
+    public string? DamageReason { get; }
 }
