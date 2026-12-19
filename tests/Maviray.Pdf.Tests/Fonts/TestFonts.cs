@@ -34,6 +34,10 @@ internal static class TestFonts
     /// <summary>The path of <c>DejaVuSans.ttf</c> or <c>DejaVuSans-Bold.ttf</c>.</summary>
     public static string DejaVuSansPath(string style) => DejaVuFilePath(style == "Regular" ? "DejaVuSans.ttf" : $"DejaVuSans-{style}.ttf");
 
+    /// <summary>The path of <c>DejaVuSans.ttc</c>, a collection of DejaVu Sans and DejaVu Sans Bold, which
+    /// <c>make_test_fonts.py --collections</c> makes (P3.26 plan, ruling 1).</summary>
+    public static string DejaVuSansCollectionPath() => DejaVuFilePath("DejaVuSans.ttc");
+
     /// <summary>The path of a file in the DejaVu folder, such as <c>LICENSE</c>.</summary>
     public static string DejaVuFilePath(string fileName) => Find(Path.Combine(DejaVuFolder, fileName));
 
@@ -47,6 +51,10 @@ internal static class TestFonts
 
     /// <summary>The path of <c>NotoSerif-&lt;style&gt;.otf</c>.</summary>
     public static string NotoSerifPath(string style) => NotoSerifFilePath($"NotoSerif-{style}.otf");
+
+    /// <summary>The path of <c>NotoSerif.otc</c>, a collection of Noto Serif Regular and Bold, which
+    /// <c>make_test_fonts.py --collections</c> makes (P3.26 plan, ruling 1).</summary>
+    public static string NotoSerifCollectionPath() => NotoSerifFilePath("NotoSerif.otc");
 
     /// <summary>The path of a file in the Noto Serif folder, such as <c>OFL.txt</c>.</summary>
     public static string NotoSerifFilePath(string fileName) => Find(Path.Combine(NotoSerifFolder, fileName));

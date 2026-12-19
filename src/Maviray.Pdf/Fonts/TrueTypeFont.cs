@@ -6,10 +6,11 @@ namespace Maviray.Pdf.Fonts;
 /// <summary>
 /// A static TrueType or OpenType font, read once and immutable, so it can be shared across documents and threads (spec
 /// F-02 to F-06). Its outlines are in <c>glyf</c>, or in <c>CFF </c> when its sfnt version is <c>OTTO</c> (spec CF-01;
-/// P3.24 plan, ruling 9). It keeps its own copy of the file. All values are in font units. Loading throws only
-/// <see cref="NotSupportedException"/>, for a font the library can't embed correctly, and
-/// <see cref="InvalidDataException"/>, for a damaged one; once the <c>name</c> table is read, each message starts with
-/// the font's PostScript name. Its layout tables are read on first use (spec OT-01), so loading reads none of them.
+/// P3.24 plan, ruling 9). It keeps its own copy of the file, or of its own file when it is a face of a collection (spec
+/// FC-01). All values are in font units. Loading throws only <see cref="NotSupportedException"/>, for a font the
+/// library can't embed correctly, and <see cref="InvalidDataException"/>, for a damaged one, besides
+/// <see cref="ArgumentOutOfRangeException"/> for a face the file doesn't have; once the <c>name</c> table is read, each
+/// message starts with the font's PostScript name. Its layout tables are read on first use (spec OT-01), so loading reads none of them.
 /// </summary>
 internal sealed class TrueTypeFont
 {
@@ -32,23 +33,9 @@ internal sealed class TrueTypeFont
         (PostScriptName, FamilyName, SubfamilyName) = (names.PostScriptName, names.FamilyName, names.SubfamilyName);
 
         Outlines = directory.SfntVersion == TableDirectory.CffVersion ? FontOutlines.Cff : FontOutlines.TrueType;
-        if (Outlines == FontOutlines.Cff && directory.HasTable("CFF2") && !directory.HasTable("CFF "))
+        if (RefusalOf(directory) is { } refusal)
         {
-            throw new NotSupportedException(
-                "The font has CFF2 outlines, which aren't supported. Use a version of the font with CFF or TrueType outlines.");
-        }
-
-        if (directory.HasTable("fvar"))
-        {
-            throw new NotSupportedException("The font is a variable font, which isn't supported. Use a static instance of it.");
-        }
-
-        foreach (var tag in ColourTables)
-        {
-            if (directory.HasTable(tag))
-            {
-                throw new NotSupportedException($"The font is a colour font (it has a '{tag}' table), which isn't supported.");
-            }
+            throw new NotSupportedException(refusal);
         }
 
         var (requiredTables, kind) = Outlines == FontOutlines.Cff ? (CffTables, "CFF") : (TrueTypeTables, "TrueType");
@@ -86,8 +73,8 @@ internal sealed class TrueTypeFont
         WindowsMetrics = os2?.Windows;
         FsType = os2?.FsType ?? 0;
         Embedding = EmbeddingPermissions.Resolve(FsType);
-        WeightClass = os2?.WeightClass ?? ((MacStyle & 0x0001) != 0 ? 700 : 400);
-        IsItalic = ((os2?.FsSelection ?? 0) & 0x0001) != 0 || (MacStyle & 0x0002) != 0;
+        WeightClass = WeightClassOf(os2, MacStyle);
+        IsItalic = ItalicOf(os2, MacStyle);
         CapHeight = os2?.CapHeight;
         XHeight = os2?.XHeight;
         StrikeoutSize = os2?.StrikeoutSize;
@@ -187,11 +174,22 @@ internal sealed class TrueTypeFont
     /// <summary>The font's own copy of its file, for embedding a font that may not be subset whole (F-11).</summary>
     public ReadOnlyMemory<byte> FileData => _file;
 
+    /// <summary>The font, or face 0 of a collection.</summary>
     /// <exception cref="NotSupportedException">The font is one the library can't embed correctly.</exception>
     /// <exception cref="InvalidDataException">The font is damaged.</exception>
-    public static TrueTypeFont Load(ReadOnlySpan<byte> file)
+    public static TrueTypeFont Load(ReadOnlySpan<byte> file) => Load(file, 0);
+
+    /// <summary>
+    /// Face <paramref name="faceIndex"/> of a collection, or of a single font, whose only face is 0 (spec FC-01). The file
+    /// is copied, and a collection's face is cut out of the copy into a file of its own, which the font keeps (P3.26
+    /// plan, ruling 5).
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The file has no face <paramref name="faceIndex"/>.</exception>
+    /// <exception cref="NotSupportedException">The font is one the library can't embed correctly.</exception>
+    /// <exception cref="InvalidDataException">The font is damaged.</exception>
+    public static TrueTypeFont Load(ReadOnlySpan<byte> file, int faceIndex)
     {
-        var bytes = file.ToArray();
+        var bytes = FontCollection.FaceFile(file.ToArray(), faceIndex);
         var directory = TableDirectory.Read(bytes);
         var names = directory.HasTable("name") ? NamingTable.Parse(directory.GetTable(bytes, "name")) : NamingTable.Empty;
         if (names.PostScriptName is not { } name)
@@ -212,6 +210,44 @@ internal sealed class TrueTypeFont
             throw new NotSupportedException($"{name}: {error.Message}", error);
         }
     }
+
+    /// <summary>
+    /// Why the library can't use a font with this directory, as loading throws it: CFF2 outlines, a variable font, or a
+    /// colour font, in that order; or null. Listing a file's faces gives it as a face's reason (P3.26 plan, ruling 6).
+    /// </summary>
+    public static string? RefusalOf(TableDirectory directory)
+    {
+        if (directory.SfntVersion == TableDirectory.CffVersion && directory.HasTable("CFF2") && !directory.HasTable("CFF "))
+        {
+            return "The font has CFF2 outlines, which aren't supported. Use a version of the font with CFF or TrueType outlines.";
+        }
+
+        if (directory.HasTable("fvar"))
+        {
+            return "The font is a variable font, which isn't supported. Use a static instance of it.";
+        }
+
+        foreach (var tag in ColourTables)
+        {
+            if (directory.HasTable(tag))
+            {
+                return $"The font is a colour font (it has a '{tag}' table), which isn't supported.";
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>A font's weight class: <c>OS/2.usWeightClass</c>, or without <c>OS/2</c>, 700 when <c>head.macStyle</c>
+    /// is bold and 400 otherwise.</summary>
+    public static int WeightClassOf(Os2Table? os2, ushort macStyle) => os2?.WeightClass ?? ((macStyle & 0x0001) != 0 ? 700 : 400);
+
+    /// <summary>Whether a font is italic, by <c>OS/2.fsSelection</c> or <c>head.macStyle</c>.</summary>
+    public static bool ItalicOf(Os2Table? os2, ushort macStyle) => ((os2?.FsSelection ?? 0) & 0x0001) != 0 || (macStyle & 0x0002) != 0;
+
+    /// <summary>The weight a face registers with when it isn't given one (spec FC-02): its weight class, from 1 to
+    /// 1,000, else 400.</summary>
+    public static int RegisteredWeight(int weightClass) => weightClass is >= 1 and <= 1000 ? weightClass : 400;
 
     /// <summary>The glyph for a code point, or 0 (<c>.notdef</c>) when the font doesn't map it (spec F-04).</summary>
     public ushort GetGlyphId(int codePoint) => _characterMap.GetGlyphId(codePoint);

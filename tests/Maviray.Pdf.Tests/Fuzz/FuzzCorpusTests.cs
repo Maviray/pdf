@@ -101,5 +101,10 @@ public sealed class FuzzCorpusTests
         // Two real CFF fonts, one name-keyed and one CID-keyed (P3.24 plan, ruling 19).
         yield return ("font", "seed-noto-serif-regular.otf", File.ReadAllBytes(TestFonts.NotoSerifPath("Regular")));
         yield return ("font", "seed-noto-sans-cjk-sc-cut.otf", File.ReadAllBytes(TestFonts.NotoSansCjkCutPath()));
+
+        // Two collections: a TrueType face and a CFF face of the damage tests, and Noto Serif's. DejaVuSans.ttc is larger
+        // than the driver's 1 MiB (P3.26 plan, ruling 11).
+        yield return ("font", "seed-collection", DamagedCollectionTests.Collection);
+        yield return ("font", "seed-noto-serif.otc", File.ReadAllBytes(TestFonts.NotoSerifCollectionPath()));
     }
 }

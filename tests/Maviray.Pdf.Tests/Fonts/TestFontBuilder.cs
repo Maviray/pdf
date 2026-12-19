@@ -30,6 +30,7 @@ internal sealed class TestFontBuilder
     private ushort _os2Version = 4;
     private short _xHeight = 500;
     private ushort _weightClass = 400;
+    private ushort _widthClass = 5;
     private ushort _fsSelection = 0x40;
     private ushort _macStyle;
     private int _italicAngle;
@@ -186,6 +187,9 @@ internal sealed class TestFontBuilder
     public TestFontBuilder XHeight(short value) => Set(() => _xHeight = value);
 
     public TestFontBuilder MacStyle(ushort value) => Set(() => _macStyle = value);
+
+    /// <summary>OS/2 usWidthClass; 5, medium, by default.</summary>
+    public TestFontBuilder WidthClass(ushort value) => Set(() => _widthClass = value);
 
     /// <summary>OS/2 sTypoAscender, sTypoDescender and sTypoLineGap; 800, -200 and 0 by default.</summary>
     public TestFontBuilder TypographicMetrics(short ascender, short descender, short lineGap) =>
@@ -407,7 +411,7 @@ internal sealed class TestFontBuilder
         BinaryPrimitives.WriteUInt16BigEndian(span, _os2Version);
         BinaryPrimitives.WriteInt16BigEndian(span[2..], 500); // xAvgCharWidth
         BinaryPrimitives.WriteUInt16BigEndian(span[4..], _weightClass);
-        BinaryPrimitives.WriteUInt16BigEndian(span[6..], 5); // usWidthClass: medium
+        BinaryPrimitives.WriteUInt16BigEndian(span[6..], _widthClass); // usWidthClass
         BinaryPrimitives.WriteUInt16BigEndian(span[8..], _fsType);
         BinaryPrimitives.WriteInt16BigEndian(span[12..], _subscriptSize); // ySubscriptYSize
         BinaryPrimitives.WriteInt16BigEndian(span[16..], _subscriptOffset); // ySubscriptYOffset

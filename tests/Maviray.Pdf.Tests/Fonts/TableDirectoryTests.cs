@@ -22,13 +22,14 @@ public sealed class TableDirectoryTests
     }
 
     [Fact]
-    public void RefusesACollection()
+    public void ACollectionIsntOneFontsDirectory()
     {
+        // A collection's face is cut out before its directory is read (P3.26 plan, ruling 3).
         var file = new TestFontBuilder().SfntVersion(0x74746366).Build(); // 'ttcf'
 
-        var error = Assert.Throws<NotSupportedException>(() => TableDirectory.Read(file));
+        var error = Assert.Throws<InvalidDataException>(() => TableDirectory.Read(file));
 
-        Assert.Contains("collection", error.Message, StringComparison.Ordinal);
+        Assert.Equal("The file isn't a TrueType or OpenType font: its version is 0x74746366.", error.Message);
     }
 
     [Theory]

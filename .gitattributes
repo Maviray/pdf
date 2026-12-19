@@ -22,6 +22,7 @@ tests/Maviray.Pdf.Tests/Fuzz/Corpus/** binary
 *.ttf   binary
 *.otf   binary
 *.ttc   binary
+*.otc   binary
 
 # Images
 *.png   binary

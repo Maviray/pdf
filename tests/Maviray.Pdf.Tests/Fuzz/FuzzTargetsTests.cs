@@ -197,6 +197,70 @@ public sealed class FuzzTargetsTests
         Assert.False(written);
     }
 
+    // The font target lists a file's faces, then loads each (P3.26 plan, ruling 11).
+    [Fact]
+    public void TheFontTargetLoadsEachFaceOfACollection()
+    {
+        var otc = File.ReadAllBytes(TestFonts.NotoSerifCollectionPath());
+
+        Assert.Equal((2, true), FuzzTargets.ExerciseFaces(otc, FontRegistry.ReadFaces(otc)));
+        Assert.True(FuzzTargets.Run("font", otc), "The font target refused the collection.");
+    }
+
+    [Fact]
+    public void OnlyTheFirstFourFacesAreLoaded()
+    {
+        var file = new TestCollectionBuilder().Face(new TestFontBuilder().Build(), times: 6).Build();
+
+        Assert.Equal(4, FuzzTargets.ExerciseFaces(file, FontRegistry.ReadFaces(file)).Loaded);
+    }
+
+    [Fact]
+    public void AListingThatDisagreesWithItsFaceIsAFinding()
+    {
+        var ttc = File.ReadAllBytes(TestFonts.DejaVuSansCollectionPath());
+        var faces = FontRegistry.ReadFaces(ttc);
+
+        var finding = Assert.Throws<InvalidOperationException>(() => FuzzTargets.CheckListing(faces[0], TrueTypeFont.Load(ttc, 1)));
+
+        Assert.StartsWith("the listing of face 0", finding.Message, StringComparison.Ordinal);
+    }
+
+    // A single font the listing refuses must not load. A collection's refusal isn't checked: the listing refuses it for
+    // any face's damage, and one face loads without reading the others.
+    [Fact]
+    public void ARefusalOfAFontThatLoadsIsAFinding()
+    {
+        var refusal = new InvalidDataException("A refusal.");
+
+        var finding = Assert.Throws<InvalidOperationException>(
+            () => FuzzTargets.CheckRefusal(File.ReadAllBytes(TestFonts.NotoSansPath("Regular")), refusal));
+
+        Assert.StartsWith("the listing refused the file", finding.Message, StringComparison.Ordinal);
+        FuzzTargets.CheckRefusal(File.ReadAllBytes(TestFonts.DejaVuSansCollectionPath()), refusal);
+    }
+
+    // A face that loading refuses as unsupported must be listed with that reason, save the CFF table's own refusals,
+    // which the listing doesn't read (ruling 6; the review's finding).
+    [Fact]
+    public void ALoadRefusalTheListingDidNotGiveIsAFinding()
+    {
+        var restricted = new TestFontBuilder().FsType(0x0002).Build();
+        var usable = Assert.Single(FontRegistry.ReadFaces(new TestFontBuilder().Build()));
+        var listed = Assert.Single(FontRegistry.ReadFaces(restricted));
+        var refusal = Assert.Throws<NotSupportedException>(() => TrueTypeFont.Load(restricted));
+
+        var unlisted = Assert.Throws<InvalidOperationException>(() => FuzzTargets.CheckLoadRefusal(usable, refusal));
+        var another = Assert.Throws<InvalidOperationException>(
+            () => FuzzTargets.CheckLoadRefusal(listed, new NotSupportedException("TestFont-Regular: A variable font.")));
+
+        Assert.StartsWith("the listing of face 0 gives no reason, and loading refuses it: ", unlisted.Message, StringComparison.Ordinal);
+        Assert.StartsWith("the listing of face 0 gives the reason \"", another.Message, StringComparison.Ordinal);
+        Assert.Throws<InvalidOperationException>(() => FuzzTargets.ExerciseFaces(restricted, [usable]));
+        FuzzTargets.CheckLoadRefusal(listed, refusal);
+        FuzzTargets.CheckLoadRefusal(usable, new NotSupportedException("TestFont-Regular: The 'CFF ' table has a SyntheticBase, which isn't supported."));
+    }
+
     [Fact]
     public void AnUnknownTargetThrows() => Assert.Throws<ArgumentException>(() => FuzzTargets.Run("gif", []));
 

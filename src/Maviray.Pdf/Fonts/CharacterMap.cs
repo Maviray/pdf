@@ -7,8 +7,15 @@ namespace Maviray.Pdf.Fonts;
 /// </summary>
 internal abstract class CharacterMap
 {
-    // The first subtable present in this order, and in this format, wins.
-    private static readonly (ushort Platform, ushort Encoding, ushort Format)[] Preference =
+    /// <summary>The refusal of a font with no subtable in <see cref="Preference"/>.</summary>
+    public const string NoUnicodeSubtable =
+        "The font has no Unicode 'cmap' subtable in format 4 or 12, so its characters can't be mapped to glyphs.";
+
+    /// <summary>
+    /// The subtables a map is read from: the first present in this order, and in this format, wins. Listing a file's
+    /// faces runs the same search (P3.26 plan, ruling 6).
+    /// </summary>
+    public static readonly (ushort Platform, ushort Encoding, ushort Format)[] Preference =
     [
         (3, 10, 12),
         (0, 4, 12),
@@ -26,27 +33,56 @@ internal abstract class CharacterMap
         var reader = new FontTableReader(cmapTable, "cmap");
         foreach (var (platform, encoding, format) in Preference)
         {
-            if (FindSubtable(reader, platform, encoding) is { } offset && reader.UInt16(offset) == format)
+            if (FindSubtable(reader, reader.Length, platform, encoding) is { } offset && reader.UInt16(offset) == format)
             {
                 return ParseAt(cmapTable, offset, format, glyphCount);
             }
         }
 
-        throw new NotSupportedException(
-            "The font has no Unicode 'cmap' subtable in format 4 or 12, so its characters can't be mapped to glyphs.");
+        throw new NotSupportedException(NoUnicodeSubtable);
     }
 
     /// <summary>The subtable for one platform and encoding, in format 4 or 12, or null when there is none.</summary>
     public static CharacterMap? ParseSubtable(ReadOnlySpan<byte> cmapTable, ushort platformId, ushort encodingId, int glyphCount)
     {
         var reader = new FontTableReader(cmapTable, "cmap");
-        if (FindSubtable(reader, platformId, encodingId) is not { } offset)
+        if (FindSubtable(reader, reader.Length, platformId, encodingId) is not { } offset)
         {
             return null;
         }
 
         var format = reader.UInt16(offset);
         return format is 4 or 12 ? ParseAt(cmapTable, offset, format, glyphCount) : null;
+    }
+
+    /// <summary>
+    /// Where the subtable for one platform and encoding starts, from the table's start, or null when there is none.
+    /// <paramref name="records"/> holds the table's start, through its encoding records, and the subtable must start
+    /// within the table's <paramref name="tableLength"/> bytes.
+    /// </summary>
+    /// <exception cref="InvalidDataException">The records run past <paramref name="records"/>, or the subtable lies
+    /// outside the table.</exception>
+    public static int? FindSubtable(FontTableReader records, int tableLength, ushort platformId, ushort encodingId)
+    {
+        var count = records.UInt16(2);
+        for (var i = 0; i < count; i++)
+        {
+            var record = 4 + (8 * i);
+            if (records.UInt16(record) != platformId || records.UInt16(record + 2) != encodingId)
+            {
+                continue;
+            }
+
+            var offset = records.UInt32(record + 4);
+            if (tableLength < 2 || offset > (uint)tableLength - 2)
+            {
+                throw records.Error($"places the ({platformId}, {encodingId}) subtable at {offset}, outside its {tableLength} bytes");
+            }
+
+            return (int)offset;
+        }
+
+        return null;
     }
 
     public ushort GetGlyphId(int codePoint) =>
@@ -63,28 +99,5 @@ internal abstract class CharacterMap
         // A subtable runs from its offset to the end of the table: the format 4 length field isn't trusted.
         var subtable = cmapTable[offset..];
         return format == 4 ? Format4CharacterMap.ParseSubtableBytes(subtable, glyphCount) : Format12CharacterMap.ParseSubtableBytes(subtable, glyphCount);
-    }
-
-    private static int? FindSubtable(FontTableReader reader, ushort platformId, ushort encodingId)
-    {
-        var count = reader.UInt16(2);
-        for (var i = 0; i < count; i++)
-        {
-            var record = 4 + (8 * i);
-            if (reader.UInt16(record) != platformId || reader.UInt16(record + 2) != encodingId)
-            {
-                continue;
-            }
-
-            var offset = reader.UInt32(record + 4);
-            if (reader.Length < 2 || offset > (uint)reader.Length - 2)
-            {
-                throw reader.Error($"places the ({platformId}, {encodingId}) subtable at {offset}, outside its {reader.Length} bytes");
-            }
-
-            return (int)offset;
-        }
-
-        return null;
     }
 }
