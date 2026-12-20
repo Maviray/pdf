@@ -13,8 +13,10 @@ internal static class Qpdf
     private static readonly Regex ShownText = new(@"^(?:\[(?:<[0-9A-Fa-f]*>|-?[0-9.]+| )*\] TJ|<[0-9A-Fa-f]*> Tj)$", RegexOptions.CultureInvariant);
     private static readonly Regex HexString = new("<([0-9A-Fa-f]*)>", RegexOptions.CultureInvariant);
 
-    // Any line that sets a font or shows text, read or not.
-    private static readonly Regex AnyText = new(@"(?:^|\s)(?:Tf|TJ|Tj|'|"")$", RegexOptions.CultureInvariant);
+    // Any line with an operator that sets a font, shows text, or saves or restores the graphics state, read or not: the
+    // operator as a token, after the line's start, white space or a delimiter, and before white space, a delimiter or the
+    // line's end (P3.28 review, minor 1).
+    private static readonly Regex AnyText = new(@"(?<![^\s)>\]])(?:Tf|TJ|Tj|'|""|q|Q)(?![^\s(<\[/%])", RegexOptions.CultureInvariant);
 
     private static readonly Regex BfChar = new(@"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]*)>", RegexOptions.CultureInvariant);
 
@@ -82,14 +84,7 @@ internal static class Qpdf
     /// </summary>
     public static IReadOnlyList<(string FontName, string Key, string? Subtype, byte[] Data)> FontFiles(string path)
     {
-        var result = ExternalTool.Run(
-            "qpdf", "--json=2", "--json-key=qpdf", "--json-stream-data=inline", "--decode-level=generalized", path);
-        if (result.ExitCode != 0)
-        {
-            Assert.Fail($"qpdf --json exited with {result.ExitCode} for {path}:\n{result.StandardError}");
-        }
-
-        using var json = JsonDocument.Parse(result.StandardOutput);
+        using var json = DecodedObjects(path);
         var objects = json.RootElement.GetProperty("qpdf")[1];
         var files = new List<(string, string, string?, byte[])>();
         foreach (var entry in objects.EnumerateObject())
@@ -123,30 +118,26 @@ internal static class Qpdf
     /// <summary>
     /// Each embedded font, in the order the pages' content first draws it, as the file alone gives it (P3.28 plan, ruling
     /// 3): its names, its program, the CIDs its text draws, and its ToUnicode texts, through qpdf's JSON. It reads the
-    /// page tree from <c>/Root /Pages</c>, and each page's content, its <c>/Contents</c> streams joined with a line feed,
-    /// one operator to a line, as the library writes it. Fails unless qpdf finds no errors and no warnings, on a line
-    /// that sets a font or shows text in another form, on text before any font, on a font that isn't a Type 0 font with
-    /// one descendant, and on a ToUnicode map with a <c>bfrange</c>.
+    /// page tree from <c>/Root /Pages</c>, each page's fonts from its resources or the nearest ancestor's, and each page's
+    /// content, its <c>/Contents</c> streams joined with a line feed, one operator to a line, as the library writes it, a
+    /// line ending in a line feed, a carriage return or both. Fails unless qpdf finds no errors and no warnings, on a line
+    /// that sets a font, shows text, or saves or restores the graphics state in another form, on a <c>Q</c> with no
+    /// <c>q</c> before it, on text before any font, on a font that isn't a Type 0 font with one descendant, and on a
+    /// ToUnicode map with a <c>bfrange</c>.
     /// </summary>
     public static IReadOnlyList<PdfEmbeddedFont> EmbeddedFonts(string path)
     {
-        var result = ExternalTool.Run(
-            "qpdf", "--json=2", "--json-key=qpdf", "--json-stream-data=inline", "--decode-level=generalized", path);
-        if (result.ExitCode != 0)
-        {
-            Assert.Fail($"qpdf --json exited with {result.ExitCode} for {path}:\n{result.StandardError}");
-        }
-
-        using var json = JsonDocument.Parse(result.StandardOutput);
+        using var json = DecodedObjects(path);
         var objects = json.RootElement.GetProperty("qpdf")[1];
         var root = Resolve(objects, objects.GetProperty("trailer").GetProperty("value").GetProperty("/Root"));
         var drawn = new Dictionary<string, SortedSet<int>>(StringComparer.Ordinal);
         var order = new List<string>();
-        foreach (var page in Pages(objects, root.GetProperty("/Pages")))
+        foreach (var (page, resources) in Pages(objects, root.GetProperty("/Pages"), default))
         {
-            var resources = Resolve(objects, page.GetProperty("/Resources"));
-            var fonts = Resolve(objects, resources.GetProperty("/Font")).EnumerateObject()
-                .ToDictionary(font => font.Name[1..], font => font.Value.GetString()!, StringComparer.Ordinal);
+            var fonts = resources.ValueKind == JsonValueKind.Object && resources.TryGetProperty("/Font", out var fontNames)
+                ? Resolve(objects, fontNames).EnumerateObject()
+                    .ToDictionary(font => font.Name[1..], font => font.Value.GetString()!, StringComparer.Ordinal)
+                : [];
             var contents = page.GetProperty("/Contents");
             JsonElement[] streams = contents.ValueKind == JsonValueKind.Array ? [.. contents.EnumerateArray()] : [contents];
             var content = string.Join('\n', streams.Select(stream => Encoding.Latin1.GetString(StreamData(objects, stream))));
@@ -174,6 +165,20 @@ internal static class Qpdf
             .Select(attachment => attachment.Value.GetProperty("names").GetProperty("/UF").GetString()!)];
     }
 
+    // The file's objects in qpdf's JSON, each stream's data decoded where qpdf can and given inline. Fails unless qpdf
+    // finds no errors and no warnings.
+    private static JsonDocument DecodedObjects(string path)
+    {
+        var result = ExternalTool.Run(
+            "qpdf", "--json=2", "--json-key=qpdf", "--json-stream-data=inline", "--decode-level=generalized", path);
+        if (result.ExitCode != 0)
+        {
+            Assert.Fail($"qpdf --json exited with {result.ExitCode} for {path}:\n{result.StandardError}");
+        }
+
+        return JsonDocument.Parse(result.StandardOutput);
+    }
+
     // Each font's CIDs as the content's text draws them, the fonts in the order of their first text. The font set is part
     // of the graphics state, so q saves it and Q restores it.
     private static void ReadText(
@@ -181,7 +186,7 @@ internal static class Qpdf
     {
         string? current = null;
         var saved = new Stack<string?>();
-        foreach (var line in content.Split('\n'))
+        foreach (var line in content.Split(["\r\n", "\r", "\n"], StringSplitOptions.None))
         {
             if (line == "q")
             {
@@ -189,6 +194,11 @@ internal static class Qpdf
             }
             else if (line == "Q")
             {
+                if (saved.Count == 0)
+                {
+                    Assert.Fail("A Q has no q before it to restore the graphics state it saved.");
+                }
+
                 current = saved.Pop();
             }
             else if (FontSet.Match(line) is { Success: true } set)
@@ -235,8 +245,10 @@ internal static class Qpdf
     private static PdfEmbeddedFont Font(JsonElement objects, string reference, SortedSet<int> cids)
     {
         var font = Value(objects, reference);
-        var descendants = Resolve(objects, font.GetProperty("/DescendantFonts"));
-        if (font.GetProperty("/Subtype").GetString() != "/Type0" || descendants.GetArrayLength() != 1)
+        var descendants = font.GetProperty("/Subtype").GetString() == "/Type0" && font.TryGetProperty("/DescendantFonts", out var array)
+            ? Resolve(objects, array)
+            : default;
+        if (descendants.ValueKind != JsonValueKind.Array || descendants.GetArrayLength() != 1)
         {
             Assert.Fail($"Font {reference} isn't a Type 0 font with one descendant.");
         }
@@ -273,19 +285,21 @@ internal static class Qpdf
             texts);
     }
 
-    // The pages under a node of the page tree, in order.
-    private static IEnumerable<JsonElement> Pages(JsonElement objects, JsonElement node)
+    // The pages under a node of the page tree, in order, each with its resources: its own, or else the nearest
+    // ancestor's, which a page inherits.
+    private static IEnumerable<(JsonElement Page, JsonElement Resources)> Pages(JsonElement objects, JsonElement node, JsonElement inherited)
     {
         var value = Resolve(objects, node);
+        var resources = value.TryGetProperty("/Resources", out var own) ? Resolve(objects, own) : inherited;
         if (value.GetProperty("/Type").GetString() != "/Pages")
         {
-            yield return value;
+            yield return (value, resources);
             yield break;
         }
 
         foreach (var kid in Resolve(objects, value.GetProperty("/Kids")).EnumerateArray())
         {
-            foreach (var page in Pages(objects, kid))
+            foreach (var page in Pages(objects, kid, resources))
             {
                 yield return page;
             }
