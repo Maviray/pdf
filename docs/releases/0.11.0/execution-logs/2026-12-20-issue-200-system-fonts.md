@@ -153,3 +153,11 @@ Issue [#200](https://github.com/Maviray/pdf/issues/200). Plan: [2026-12-20-issue
     - `FontCatalog`'s summary says it lists each usable face, not each face "that registers", which `Register` can still refuse.
   - **The spec** (`20d5600`): NA-01 refuses a folder that isn't a valid path; SF-03 skips a file of length 0 unopened, and a file for any failure but running out of memory; SF-04 says a family whose every face was skipped is installed, and names a face gone since the search. Each is an amendment dated 2026-12-20.
   - **The suite:** 4,331 in Release, 4,329 passed and 2 skipped on Windows, with no warnings: the baseline's 4,325, and 6 new cases. The thirteen gate files keep their hashes. The spec points S1 and S2 stay the maintainer's to decide.
+
+- **CI** on pull request [#209](https://github.com/Maviray/pdf/pull/209). It changes nothing under the parsers, the fuzz harness or its corpus, so Fuzz doesn't run and Build is the only check:
+
+  | Run | Commit | Result |
+  | --- | --- | --- |
+  | [50632610488](https://github.com/Maviray/pdf/actions/runs/50632610488) | `18c5695` | Build passed, restoring veraPDF and Mustang from the cache: 4,357 of 4,357, none skipped, so `ANamedPipeDoesntHoldUpTheSearch` and `LinksToFilesAreRead` ran and passed; 555 of 555 without ICU; and the allocation guard within its ceilings: invoice 1,226,184 bytes, report 141,817,032, table 322,540,288, catalogue 617,836,128. The thirteen gate files in its `generated-pdfs` artifact keep 0.10.0's hashes |
+
+- **The real folders on Linux,** from that artifact's `EveryInstalledFamilyRegisters.txt`: the same 53 files, 44 faces, 8 families and 9 faces skipped as on #208's run, the search in 5 ms, and 8 of 8 families registered, in 118 ms.
