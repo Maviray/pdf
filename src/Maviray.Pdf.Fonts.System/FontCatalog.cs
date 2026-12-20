@@ -101,7 +101,7 @@ public sealed class FontCatalog
     /// <param name="folders">The folders, as full paths or relative to the current folder.</param>
     /// <returns>The catalog of the fonts in the folders.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="folders"/> or one of them is null.</exception>
-    /// <exception cref="ArgumentException">A folder is empty.</exception>
+    /// <exception cref="ArgumentException">A folder is empty, or isn't a valid path.</exception>
     public static FontCatalog Scan(IEnumerable<string> folders)
     {
         ArgumentNullException.ThrowIfNull(folders);
@@ -118,6 +118,15 @@ public sealed class FontCatalog
             if (folder.Length == 0)
             {
                 throw new ArgumentException("A folder is empty.", nameof(folders));
+            }
+
+            try
+            {
+                Path.GetFullPath(folder);
+            }
+            catch (ArgumentException exception)
+            {
+                throw new ArgumentException("A folder isn't a valid path.", nameof(folders), exception);
             }
         }
 

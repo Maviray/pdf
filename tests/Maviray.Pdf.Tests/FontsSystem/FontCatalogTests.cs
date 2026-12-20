@@ -286,6 +286,22 @@ public sealed class FontCatalogTests
             Assert.StartsWith("A folder is empty.", exception.Message, StringComparison.Ordinal);
         }
 
+        // A folder that is no path is refused by the argument's name, before any folder is read (the review's minor 5).
+        // Windows also refuses a path of spaces.
+        List<string> notPaths = ["a\0b"];
+        if (OperatingSystem.IsWindows())
+        {
+            notPaths.Add("   ");
+        }
+
+        foreach (var notPath in notPaths)
+        {
+            var exception = Assert.Throws<ArgumentException>(() => FontCatalog.Scan([folder.Path, notPath]));
+            Assert.Equal("folders", exception.ParamName);
+            Assert.StartsWith("A folder isn't a valid path.", exception.Message, StringComparison.Ordinal);
+            Assert.IsType<ArgumentException>(exception.InnerException);
+        }
+
         // The folders are read once, so a sequence that can be read only once works.
         var reads = 0;
         IEnumerable<string> Once()
