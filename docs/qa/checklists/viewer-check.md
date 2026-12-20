@@ -1,6 +1,6 @@
 # Viewer check
 
-Status: 2026-12-17
+Status: 2026-12-20
 
 A check by hand that the gate files open cleanly and read correctly in the viewers CI can't run. It is repeated for each release (design document, Testing and validation).
 - **The hello-world file** is the P0 gate.
@@ -16,6 +16,7 @@ A check by hand that the gate files open cleanly and read correctly in the viewe
 - **The navigation sampler**, a test document with links, bookmarks, a contents page and page labels (P3 links, bookmarks, contents and page numbering spec, RG-02), joins the 0.8.0 release check.
 - **The paragraph sampler**, a test document with hyphenation in five sets of patterns, paragraphs, a line limit, inline elements and styled spans (P3 hyphenation, paragraphs and spans spec, RG-02), joins the 0.9.0 release check.
 - **The layout sampler**, a test document with transformations, rounded corners and shadows, page layers, pages as tall as their content, columns and wraps (P3 transformations and layouts spec, RG-02), joins the 0.10.0 release check.
+- **The font sampler**, a test document with OpenType fonts with CFF outlines, a CJK font with Latin words by fallback, faces from collections, and the same text in CFF and TrueType (P3 CFF fonts, collections and system fonts spec, RG-02), joins the 0.11.0 release check.
 - **Since 0.8.0, which ships 0.7.0's work, text is kerned and ligated by default** (0.7.0's RG-01), so every file but hello world, the fonts file and the image sampler sets its letters a little differently from 0.6.0's.
 - **Since 0.4.0, the invoice and e-invoice files carry a logo** with transparency (images spec IM-11), the image viewers differ most on.
 - **Since 0.5.0, they carry their subtotal from page to page** (composition spec CO-11): a `Zwischensumme` row at the end of every page but the last, and an `Übertrag` row at the start of every page but the first.
@@ -40,6 +41,7 @@ This checklist is never ticked. For each run, copy the report template at the en
    - The navigation sampler: `NavigationSamplerTests/TheNavigationSamplerPassesItsChecks.pdf`.
    - The paragraph sampler: `ParagraphSamplerTests/TheParagraphSamplerPassesItsChecks.pdf`. Its 25 hyphenated words, each after the word before it and split at `|` where its line ends, one to a line, `TheParagraphSamplerPassesItsChecks.txt`, are beside it.
    - The layout sampler: `LayoutSamplerTests/TheLayoutSamplerPassesItsChecks.pdf`.
+   - The font sampler: `FontSamplerTests/TheFontSamplerPassesItsChecks.pdf`. Its source strings, one to a line, page 1's and then, after a blank line, page 2's, `TheFontSamplerPassesItsChecks.txt`, are beside it.
 4. Note each PDF's SHA-256 for the report: `Get-FileHash <path> -Algorithm SHA256` in PowerShell. The writer's output is deterministic, so a later commit that produces the same hash is covered by the same verdicts.
 
 The other files in the artifact belong to other tests. Some are broken on purpose, to prove that the validators catch errors, so don't use them for this check.
@@ -368,6 +370,24 @@ Twelve pages, white, in Noto Sans, dark grey. Headings and labels are bold, and 
   Each page ends just below its last line.
 - **What to look out for:** no character shows as an empty box or a question mark, no text runs out of its box, and no shadow shows steps or bands at its edges.
 
+## What the font sampler should look like
+
+Two A5 pages in portrait, white, inside a margin of 36 pt, about 1.3 cm. The text is dark grey, in Noto Serif at 10 pt, a serif, and the headings are bold and dark blue. Each page has `Font sampler, page n` centred at its foot.
+- **Page 1:**
+  - `Font sampler`, large and bold, and a sentence under it;
+  - under `Noto Serif, a name-keyed CFF font`:
+    - a German paragraph about a shipping company's timetable, its lines reaching both edges but for its last, one of them ending in `ei-`;
+    - a bold German paragraph, set the same way, its first line ending in `Fahrradstell-`;
+    - four lines: `AVATAR Tafel Vorwort Wasser Yacht office affluent flach finden`, its first five words again, and then both lines in bold. Each second line is set without kerning, so its words are a little wider than the line above's, `AVATAR` the most;
+  - under `Noto Sans CJK SC, a CID-keyed CFF font`, three lines of Chinese, with Chinese punctuation, the Latin words `Maviray.Pdf`, `Noto Sans CJK SC`, `Noto Serif` and `PDF` in Noto Serif, and the wide letters `ＰＤＦ` and digits `２０２６`.
+- **Page 2:**
+  - under `Faces from collections`, two bold texts, each ending in `Grüße aus Köln: office, affluent, AVATAR.`:
+    - `DejaVu Sans Bold, face 1 of DejaVuSans.ttc.`, in DejaVu Sans Bold, a sans;
+    - `Noto Serif Bold, face 1 of NotoSerif.otc.`, in Noto Serif Bold, its first line ending in `afflu-`;
+  - under `The same text in CFF and TrueType`, two columns side by side, each under a small bold dark blue label, `Noto Serif, CFF outlines` and `Noto Sans, TrueType outlines`. Each holds the same justified German paragraph, the left in Noto Serif and the right in Noto Sans. The left one splits `Liefer-`, and the right one `An-` and `Ar-`.
+- **The ligatures:** in Noto Serif, in both weights, each of `ff`, `ffi`, `ffl`, `fl` and `fi` is one joined shape: in `Schifffahrtsgesellschaft`, `office`, `affluent`, `flach` and `finden`.
+- **What to look out for:** no character shows as an empty box or a question mark, no letter is clipped, and the regular and bold weights are distinct.
+
 ## Viewers
 
 | Viewer | Engine | Make sure that |
@@ -381,14 +401,14 @@ Twelve pages, white, in Noto Sans, dark grey. Headings and labels are bold, and 
 
 1. **Opens cleanly.** The file opens with no error, warning or "repaired" message. Acrobat's PDF/A bar on the e-invoice file is neither.
 2. **Looks right.**
-   - The page matches its description above. For the hello-world file, that's the four elements, their sizes, positions and colours, and nothing else. For the fonts file, it's the 24 lines in their styles, with every character and accent drawn. For the text file, it's the six paragraphs, their alignment and their decorations. For the invoice, it's the ten pages, with the header, its logo and the footer on each and the totals on the last. For the e-invoice, it's the same ten pages. For the image sampler, it's the five pages: each image at its size and place, upright, in its colours, the CMYK ones not inverted, and white where a PNG is transparent. For the composition sampler, it's the four pages: the header's, the footer's and the content's lines on each as listed, the blue-grey area under the text, and `SAMPLE` over it at the same place on every page. For the typography sampler, it's the seven pages: page 1's lines flush at both edges but for those that end short, its spaces, page 2's symbols on their baselines, and each case's lines on the pages listed. For the canvas sampler, it's the two pages: each row's drawings as listed, the caps, joins and overlaps as described, and the framed drawing at the top of page 2. For the shaping sampler, it's the two pages: the unkerned lines a little wider than their kerned twins, the ligatures joined where listed and apart where not, and the justified paragraph flush at both edges. For the navigation sampler, it's the eleven pages as listed, the contents' entries with their dots and numbers, and no border round any link. For the paragraph sampler, it's the four pages: the specimens' lines flush at both edges but for each paragraph's last, the hyphens where listed, page 3's indents and address lines, the inline elements where described, and each line style in red. For the layout sampler, it's the twelve pages as listed: the block turned across its upright frame, its corners outside it, the mirrored texts reversed, the turned headings reading upward, the rounded corners and the shadows as described, `SAMPLE` over every A5 page, the columns side by side, and the tags in their lines.
+   - The page matches its description above. For the hello-world file, that's the four elements, their sizes, positions and colours, and nothing else. For the fonts file, it's the 24 lines in their styles, with every character and accent drawn. For the text file, it's the six paragraphs, their alignment and their decorations. For the invoice, it's the ten pages, with the header, its logo and the footer on each and the totals on the last. For the e-invoice, it's the same ten pages. For the image sampler, it's the five pages: each image at its size and place, upright, in its colours, the CMYK ones not inverted, and white where a PNG is transparent. For the composition sampler, it's the four pages: the header's, the footer's and the content's lines on each as listed, the blue-grey area under the text, and `SAMPLE` over it at the same place on every page. For the typography sampler, it's the seven pages: page 1's lines flush at both edges but for those that end short, its spaces, page 2's symbols on their baselines, and each case's lines on the pages listed. For the canvas sampler, it's the two pages: each row's drawings as listed, the caps, joins and overlaps as described, and the framed drawing at the top of page 2. For the shaping sampler, it's the two pages: the unkerned lines a little wider than their kerned twins, the ligatures joined where listed and apart where not, and the justified paragraph flush at both edges. For the navigation sampler, it's the eleven pages as listed, the contents' entries with their dots and numbers, and no border round any link. For the paragraph sampler, it's the four pages: the specimens' lines flush at both edges but for each paragraph's last, the hyphens where listed, page 3's indents and address lines, the inline elements where described, and each line style in red. For the layout sampler, it's the twelve pages as listed: the block turned across its upright frame, its corners outside it, the mirrored texts reversed, the turned headings reading upward, the rounded corners and the shadows as described, `SAMPLE` over every A5 page, the columns side by side, and the tags in their lines. For the font sampler, it's the two pages as listed: the text in serifs, in two weights, the ligatures joined, the Chinese drawn with none of it as boxes, the collection lines bold, and the two columns, serif and sans, with the same words.
    - Check the page size in the viewer's document properties:
      - Acrobat: *File › Properties › Page Size*;
      - Chrome: *⋮ › Document properties*;
      - Firefox: *» › Document Properties*.
 
-     The size is A4, 210 × 297 mm (8.27 × 11.69 in), portrait. The image sampler's 595 × 842 pt may show as 209.9 × 297 mm. The composition sampler isn't A4: its 420 × 600 pt show as 148.2 × 211.7 mm (5.83 × 8.33 in), portrait. The typography, canvas, shaping, navigation and paragraph samplers are A5: 148 × 210 mm (5.83 × 8.27 in), 419.5 × 595.3 pt, portrait. So are the layout sampler's first nine pages. Its last three, the receipts, are 80 mm wide and 57.2, 124.2 and 78.3 mm tall: 226.8 pt by 162, 352 and 222 pt.
-3. **Text copies out exactly.** The image sampler has no text, the composition and canvas samplers are checked by their look, the navigation sampler by its look and check 6, the paragraph sampler by its look and check 7, and the layout sampler by its look and check 8, so this check applies to none of them. For the typography and shaping samplers, it applies to page 1 only.
+     The size is A4, 210 × 297 mm (8.27 × 11.69 in), portrait. The image sampler's 595 × 842 pt may show as 209.9 × 297 mm. The composition sampler isn't A4: its 420 × 600 pt show as 148.2 × 211.7 mm (5.83 × 8.33 in), portrait. The typography, canvas, shaping, navigation, paragraph and font samplers are A5: 148 × 210 mm (5.83 × 8.27 in), 419.5 × 595.3 pt, portrait. So are the layout sampler's first nine pages. Its last three, the receipts, are 80 mm wide and 57.2, 124.2 and 78.3 mm tall: 226.8 pt by 162, 352 and 222 pt.
+3. **Text copies out exactly.** The image sampler has no text, the composition and canvas samplers are checked by their look, the navigation sampler by its look and check 6, the paragraph sampler by its look and check 7, the layout sampler by its look and check 8, and the font sampler by its look and check 9, so this check applies to none of them. For the typography and shaping samplers, it applies to page 1 only.
    - Select all the text on the page, copy it, then run the file's snippet below in PowerShell. Both compare character by character (ordinal), so a lookalike or a decomposed accent, such as `o` followed by U+0308 instead of `ö`, counts as a difference. PowerShell's own `-ceq` and `Compare-Object` treat those as equal.
    - For the hello-world file, the snippet holds the two lines:
 
@@ -511,6 +531,42 @@ Twelve pages, white, in Noto Sans, dark grey. Headings and labels are bold, and 
    - **The rotated link.** On page 1, point at `example.com/rotated`. Then point at each corner of the upright box that would just hold the tilted link, outside the link itself. Record where the pointer becomes a hand. A viewer that reads the link's `/QuadPoints` makes only the tilted link clickable. One that doesn't makes the whole upright box clickable (the spec's risks).
    - **Mirrored text.** On page 1, select `Mirrored left to right` and `Mirrored top to bottom`, copy them, and paste them into a plain-text editor such as Notepad. Record what each viewer copies: the words, their letters reversed, or nothing.
    - **What passes:** the shadows and clips look as described. Where the rotated link is clickable and what the mirrored text copies as are recorded only, and pass either way (spec TR-04, and the spec's risks).
+9. **The font sampler only: CFF and CJK text.**
+   - **The look.** Zoom in to 200% or more:
+     - `ff`, `ffi`, `ffl`, `fl` and `fi` are joined in both weights;
+     - the umlauts and the `ß` are drawn;
+     - every Chinese character is drawn, none of them a box or a blank;
+     - the wide letters `ＰＤＦ` and digits `２０２６` are wider than Noto Serif's `PDF`;
+     - the two columns on page 2 hold the same words.
+   - **What it copies.** Select the text of page 1, copy it, then run this in PowerShell, with the path of `TheFontSamplerPassesItsChecks.txt` in its second line. Then select and copy the text of page 2, and run it again with `$page = 2`:
+
+     ```powershell
+     $page = 1
+     $blocks = ((Get-Content -Raw -Encoding UTF8 -LiteralPath '<path>\TheFontSamplerPassesItsChecks.txt') -replace "`r", '') -split "`n`n"
+     function Get-Normal([string]$text) {
+         $text = $text -replace "[\xAD\uFFFE-]\r?\n", '' -replace "[\xAD\uFFFE]", '' -replace '\s+', ' '
+         $text.Trim() -replace ' (?=[\u3000-\u9FFF\uFF00-\uFFEF])', '' -replace '(?<=[\u3000-\u9FFF\uFF00-\uFFEF]) ', ''
+     }
+     $copied = Get-Normal ((Get-Clipboard) -join "`n")
+     $at = 0
+     $missing = 0
+     foreach ($line in @($blocks[$page - 1] -split "`n" | Where-Object { $_ })) {
+         $want = Get-Normal $line
+         $start = $copied.IndexOf($want.Substring(0, [Math]::Min(8, $want.Length)), $at, [StringComparison]::Ordinal)
+         if ($start -ge 0 -and [string]::CompareOrdinal($copied, $start, $want, 0, $want.Length) -eq 0) { $at = $start + $want.Length; continue }
+         $missing++
+         "Missing: $want"
+         if ($start -lt 0) { '  Its first eight characters aren''t in the copy after the strings before it.'; continue }
+         $i = 0
+         while ($i -lt $want.Length -and $start + $i -lt $copied.Length -and [int]$want[$i] -eq [int]$copied[$start + $i]) { $i++ }
+         "  The copy differs after '$($want.Substring(0, $i))': " + (($copied.Substring($start + $i, [Math]::Min(4, $copied.Length - $start - $i)).ToCharArray() | ForEach-Object { 'U+{0:X4}' -f [int]$_ }) -join ' ')
+         $at = $start + $i
+     }
+     if ($missing -eq 0) { 'Exact' }
+     ```
+
+     The snippet joins a word split at a line's end: it removes a U+00AD, a U+FFFE (PDFium's mark for a soft hyphen) or a hyphen with the line break straight after it. No source string has a hyphen at a line's end, so such a hyphen is the line's. It removes any other U+00AD and U+FFFE, makes each run of spaces and line breaks one space, and removes a space next to a character from U+3000 to U+9FFF or from U+FF00 to U+FFEF, since a line break between two Chinese characters copies as white space that the source doesn't have. It does this to the source strings and to the copy alike. It looks for each of the page's source strings, in order, where the copy next has the string's first eight characters, and prints `Exact` when each is there whole. Otherwise it prints each that isn't, with the codes of the four characters the copy has where it differs: a ligature copied as one character, such as U+FB03 for `ffi`, shows up there.
+   - **What passes:** the look in Acrobat, Chrome and Firefox, and `Exact` from Acrobat for both pages. What the other viewers copy is recorded.
 
 A viewer passes when all its checks pass. A viewer that can't be checked, such as Preview without a Mac, is recorded as "not checked", with the reason.
 
@@ -659,6 +715,17 @@ Checklist: [viewer-check.md](../checklists/viewer-check.md). Files from the `gen
 `LayoutSamplerTests/TheLayoutSamplerPassesItsChecks.pdf`, SHA-256 `<hash>`.
 
 | Viewer | Version | Opens cleanly | Looks right | Shadows and clips | Rotated link: where it's clickable | Mirrored text: what it copies | No repair (Acrobat) | Verdict |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Adobe Acrobat Reader | | | | | | | | |
+| Google Chrome | | | | | | | n/a | |
+| Mozilla Firefox | | | | | | | n/a | |
+| macOS Preview | | | | | | | n/a | |
+
+## Font sampler
+
+`FontSamplerTests/TheFontSamplerPassesItsChecks.pdf`, SHA-256 `<hash>`.
+
+| Viewer | Version | Opens cleanly | Looks right | CFF and CJK text | Page 1's copy: `Exact`, or what the snippet printed | Page 2's copy | No repair (Acrobat) | Verdict |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Adobe Acrobat Reader | | | | | | | | |
 | Google Chrome | | | | | | | n/a | |
