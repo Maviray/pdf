@@ -1,6 +1,6 @@
 # Maviray.Pdf — Fully Managed .NET PDF Generation Library
 
-**Design Document · Draft v0.18** · Dec 17, 2026 · Yan Doldonov
+**Design Document · Draft v0.19** · Dec 20, 2026 · Yan Doldonov
 
 ## Summary
 
@@ -15,7 +15,7 @@ Why fully managed:
 
 The trade-off is that we own the hard parts that Skia and HarfBuzz would otherwise provide: font subsetting, text shaping and line breaking. Scope control is therefore the main risk, and the roadmap is built around it.
 
-This is draft v0.18. Draft v0.2 recorded four decisions: the name Maviray.Pdf, a revenue-gated licence, a public source repository, and net10.0 as the only target framework. Draft v0.3 settled the questions that were still open:
+This is draft v0.19. Draft v0.2 recorded four decisions: the name Maviray.Pdf, a revenue-gated licence, a public source repository, and net10.0 as the only target framework. Draft v0.3 settled the questions that were still open:
 
 - the one document that defines v1;
 - API naming, the default unit and a default font;
@@ -51,6 +51,8 @@ Draft v0.16 takes in the [P3 hyphenation, paragraphs and spans spec](../releases
 Draft v0.17 takes in the [P3 transformations and layouts spec](../releases/0.10.0/specs/2026-12-14-p3-transformations-layouts-design.md). Release 0.10.0 rotates content by any angle as it is drawn, and turns, scales, flips, moves, shrinks it to fit, or holds it to an aspect ratio, with its links and bookmarks following. `CornerRadius` rounds borders and backgrounds and clips what they hold, and `Shadow` casts a blurred shadow through a greyscale mask. A page set gains a background and a foreground over the whole page, and pages as tall as their content. Content flows through columns, which fill in turn, and items wrap from line to line. A document that uses none of it doesn't change.
 
 Draft v0.18 takes in the [P3 CFF fonts, collections and system fonts spec](../releases/0.11.0/specs/2026-12-17-p3-cff-collections-system-fonts-design.md). Release 0.11.0 reads OpenType fonts with CFF outlines, and embeds them as CID-keyed subsets, each glyph with the subroutines it calls written into it. A face of a TrueType or OpenType collection registers by its index, and `FontRegistry.ReadFaces` lists a file's faces. The `Maviray.Pdf.Fonts.System` package reads the standard font folders of Windows, macOS and Linux, in managed code, and registers an installed family by its name. Release 0.11.0 also checks P3's gate. A document that uses none of it doesn't change.
+
+Draft v0.19 records P3's gate as met, by release 0.11.0's [benchmark run](../qa/reports/2026-12-20-benchmark-run.md) of 2026-12-20 on the maintainer's development machine (P3 CFF fonts, collections and system fonts spec, RG-03). Each of the four scenarios meets its three targets: its mean time and file size in the run, and its allocations in CI's guard on the same code. The table's time is the closest, 9% under its target.
 
 It is the input for the functional specification and, later, the implementation plan. Open questions records every answer, and the questions deferred to the phase that needs them.
 
@@ -502,7 +504,7 @@ One document is generated on one thread, and many documents can be generated in 
 
 PDFsharp/MigraDoc on the same scenarios is the reference point, measuring time, allocations and file size. QuestPDF isn't one, at the maintainer's decision of 2026-12-06. The scenarios live in `benchmarks/Maviray.Pdf.Benchmarks`, and run on demand on one machine, because shared CI runners are too noisy for timings. CI guards each scenario's allocations against a ceiling instead. Release 0.7.0 measured the baseline and proposed the targets, which the maintainer approved (P3 kerning, ligatures and benchmarks spec, BM-01 to BM-04).
 
-**P3's targets.** P3's gate is met when each scenario meets its three, on the maintainer's development machine for the time, and in CI's allocation guard for the allocations. They come from release 0.7.0's [run after shaping](../qa/reports/2026-12-06-benchmark-run-after-shaping.md): its time plus 25%, its allocation ceiling, CI's figure plus 10%, and its file size plus 10%.
+**P3's targets.** P3's gate is met when each scenario meets its three, on the maintainer's development machine for the time, and in CI's allocation guard for the allocations. They come from release 0.7.0's [run after shaping](../qa/reports/2026-12-06-benchmark-run-after-shaping.md): its time plus 25%, its allocation ceiling, CI's figure plus 10%, and its file size plus 10%. P3's gate was met on 2026-12-20, in release 0.11.0's [benchmark run](../qa/reports/2026-12-20-benchmark-run.md).
 
 | Scenario | Mean time | Allocated in one run | File size |
 | --- | --- | --- | --- |
