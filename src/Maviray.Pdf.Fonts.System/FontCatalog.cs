@@ -1,8 +1,8 @@
 namespace Maviray.Pdf;
 
 /// <summary>
-/// The fonts in folders: each face of their font files that registers, by family, weight and style, and what was left
-/// out and why (spec SF-02, SF-03). <see cref="Installed"/> lists the fonts installed on this machine, and
+/// The fonts in folders: each usable face of their font files, by family, weight and style, and what was left out and
+/// why (spec SF-02, SF-03). <see cref="Installed"/> lists the fonts installed on this machine, and
 /// <see cref="Scan(IEnumerable{string})"/> the fonts in folders of the caller's.
 /// </summary>
 /// <remarks>
