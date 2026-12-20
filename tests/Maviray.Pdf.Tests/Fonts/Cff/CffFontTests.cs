@@ -110,7 +110,14 @@ public sealed class CffFontTests
         "The font has CFF2 outlines, which aren't supported. Use a version of the font with CFF or TrueType outlines.")]
     [InlineData("no CFF", typeof(InvalidDataException), "The font has no 'CFF ' table, which every CFF font needs.")]
     [InlineData("no hmtx", typeof(InvalidDataException), "The font has no 'hmtx' table, which every CFF font needs.")]
+    [InlineData("no head", typeof(InvalidDataException), "The font has no 'head' table, which every CFF font needs.")]
+    [InlineData("no hhea", typeof(InvalidDataException), "The font has no 'hhea' table, which every CFF font needs.")]
+    [InlineData("no maxp", typeof(InvalidDataException), "The font has no 'maxp' table, which every CFF font needs.")]
+    [InlineData("no cmap", typeof(InvalidDataException), "The font has no 'cmap' table, which every CFF font needs.")]
     [InlineData("fvar", typeof(NotSupportedException), "The font is a variable font, which isn't supported. Use a static instance of it.")]
+    [InlineData("COLR", typeof(NotSupportedException), "The font is a colour font (it has a 'COLR' table), which isn't supported.")]
+    [InlineData("no Unicode cmap", typeof(NotSupportedException),
+        "The font has no Unicode 'cmap' subtable in format 4 or 12, so its characters can't be mapped to glyphs.")]
     [InlineData("CharstringType 1", typeof(NotSupportedException), "The 'CFF ' table has CharstringType 1; only Type 2 programs are supported.")]
     [InlineData("SyntheticBase", typeof(NotSupportedException), "The 'CFF ' table has a SyntheticBase, which isn't supported.")]
     [InlineData("major version 2", typeof(InvalidDataException), "The 'CFF ' table has major version 2, not 1.")]
@@ -139,7 +146,10 @@ public sealed class CffFontTests
         "CFF2" => CffFont().Without("CFF ").Table("CFF2", new byte[16]).Build(),
         "no CFF" => CffFont().Without("CFF ").Build(),
         "no hmtx" => CffFont().Without("hmtx").Build(),
+        "no head" or "no hhea" or "no maxp" or "no cmap" => CffFont().Without(refusal[3..]).Build(),
         "fvar" => CffFont().Table("fvar", new byte[16]).Build(),
+        "COLR" => CffFont().Table("COLR", new byte[16]).Build(),
+        "no Unicode cmap" => CffFont().Cmap(TestCmap.Table((1, 0, TestCmap.Format(6)))).Build(),
         "CharstringType 1" => CffFont(new TestCffBuilder().TopDict(0x0C06, TestCffBuilder.Operands(1))).Build(),
         "SyntheticBase" => CffFont(new TestCffBuilder().TopDict(0x0C14, TestCffBuilder.Operands(0))).Build(),
         "major version 2" => CffFont(new TestCffBuilder().Header(2, 4)).Build(),
