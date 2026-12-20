@@ -142,3 +142,43 @@ Issue [#199](https://github.com/Maviray/pdf/issues/199). Plan: [2026-12-18-issue
   | --- | --- | --- |
   | [50452671409](https://github.com/Maviray/pdf/actions/runs/50452671409) | `b4461eb` | Build passed, restoring veraPDF and Mustang from the cache: 4,300 of 4,300, 555 of 555 without ICU, and the allocation guard within its ceilings: invoice 1,226,184 bytes, report 141,892,408, table 322,536,320, catalogue 617,823,136. The thirteen gate files in its `generated-pdfs` artifact keep 0.10.0's hashes |
   | [50452671480](https://github.com/Maviray/pdf/actions/runs/50452671480) | `b4461eb` | Fuzz passed: `font`, `jpeg` and `png` each an hour, from 06:09 to 07:10 UTC, with no finding. The `font` target started from its fifteen seeds and ran 1,154,333 inputs |
+  | [50458567088](https://github.com/Maviray/pdf/actions/runs/50458567088) | `3268707` | Build passed, on the CI record: 4,300 of 4,300, 555 of 555 without ICU, and the allocation guard within its ceilings: invoice 1,226,184 bytes, report 141,812,272, table 322,485,024, catalogue 617,832,136 |
+  | [50458566951](https://github.com/Maviray/pdf/actions/runs/50458566951) | `3268707` | Fuzz passed, on the CI record: `font`, `jpeg` and `png` each an hour, from 07:13 to 08:13 UTC, with no finding. The `font` target started from its fifteen seeds and ran 864,931 inputs |
+
+- **The review's minors, fixed** at the maintainer's request ("merged. lets fix the minors"), after #206 merged as `bd8bc48`, on `feature/199-review-minors`, cut from that merge. The maintainer chose minor 1's fix, a reason for each damaged face, and minor 3's, a note in the docs. The baseline on `bd8bc48`, in Release: 4,274 of 4,274, and the thirteen gate files keep their hashes.
+  - **A damaged face is listed with its damage** (minor 1, `233faa5`). `FontFaceInfo` gains `DamageReason`: the message of the `InvalidDataException` that registering the face throws, when a table every font needs is missing, or its `name`, `head` or `OS/2` table or `cmap`'s encoding records are damaged. The file's other faces are listed as usual, so damage in one face of a collection no longer hides the others.
+    - **The order:** a face gets the first verdict `Register` meets, in its order: `name`; the directory's refusals, then its missing tables; `head`; `cmap`; `OS/2`; embedding. So a variable font with a damaged `OS/2` keeps its `NotSupportedReason`, and a face has at most one of the two. Damage gets the PostScript name in front, as `Register`'s message does.
+    - **What still throws:** `ReadFaces` throws `InvalidDataException` only for a file that isn't a font, damage in its header or a face's directory, or a file that runs past the read budget.
+    - **Shared code:** `TrueTypeFont.MissingTableOf`, the constructor's check of the tables every font needs, is shared with the listing, as `RefusalOf` is. The font fuzz target's `CheckListing` finds a face that loads with damage listed, and the fuzzing guide says so.
+    - **Red:** the build failed, because `FontFaceInfo` has no `DamageReason`.
+    - **Green:** `EachFaceGetsWhatRegisterMeetsFirst`, ten combinations of damage and refusal, each alone and as a collection's second face beside a usable one, and `AFaceListedAsDamagedThatLoadsIsAFinding`. The theory replaces `DamageInAPartItReadsNamesTheFace`, which wanted the whole file refused. The font, collection, damage, fuzz and public API tests, 189 of 189, and the fuzz project builds without warnings.
+    - **Rulings:**
+      - **A face missing a table every font needs gets that damage.** The listing reads the directory, and `Register` checks those tables right after its refusals, so the listing can give its message. This replaces Task 2's ruling that a face without `cmap` gets no reason. Cost if wrong: none; the face was listed as usable and refused by `Register`.
+      - **A damaged table counts as missing for the face's other fields:** a damaged `name` gives no family, and a damaged `OS/2` the weight from `head.macStyle`. Cost if wrong: a wrong field on a face that can't be registered anyway.
+    - **The mutants,** each restored from a copy before the next:
+
+      | Mutant | Failed |
+      | --- | --- |
+      | `RefusalOf` comes before the `name` table's damage | `EachFaceGetsWhatRegisterMeetsFirst(name fvar)` |
+      | The missing tables aren't checked | `EachFaceGetsWhatRegisterMeetsFirst(no maxp)` |
+      | `cmap` comes before `head` | `EachFaceGetsWhatRegisterMeetsFirst(head cmap)` |
+      | `OS/2`'s damage comes before `cmap` | `EachFaceGetsWhatRegisterMeetsFirst(cmap OS/2)` |
+      | Damage has no PostScript name in front | five damage cases of `EachFaceGetsWhatRegisterMeetsFirst`, and `AFaceListedAsDamagedThatLoadsIsAFinding` |
+      | `CheckListing` ignores `DamageReason` | `AFaceListedAsDamagedThatLoadsIsAFinding` |
+  - **A negative face index is refused before the file is read** (minor 4, `8998e8c`). The three `Register` overloads with a face index check it after their other arguments, so a path isn't opened and a stream isn't read. The message, "A file's faces are counted from 0, so the face index can't be negative.", can't give the face count, which only the file holds.
+    - **Red:** `ANegativeFaceIndexIsRefusedBeforeTheFileIsRead` failed with `FileNotFoundException`, and the three cases of -1 in `TheFaceIndexIsCheckedAtTheCall` with the old message.
+    - **Green:** `FontRegistryTests` and `FontCollectionTests`, 71 of 71.
+    - **The mutants:** without the check in the overload for bytes, `TheFaceIndexIsCheckedAtTheCall(bytes, ttc, -1)` failed. Without it in the overload for a stream, that test's stream case and `ANegativeFaceIndexIsRefusedBeforeTheFileIsRead` failed, and without it in the overload for a path, its path case and the same test.
+  - **The docs** (minors 2, 3 and 5, `4abcae9`):
+    - `ReadFaces(Stream)` says the stream is copied from its position to its end, as `Register` reads it, and documents the `IOException` of a stream larger than a `MemoryStream` holds.
+    - The three `ReadFaces` summaries are wrapped and name `DamageReason`, and their `InvalidDataException` no longer names damage in a part the listing reads.
+    - The overloads with a face index say that a third argument of `0` is face 0, and that one of `default` fits both overloads and doesn't compile, so a weight is passed as `null` or by name.
+  - **The spec** (`6497522`): FC-02 gains `DamageReason`, NA-01 names it and refuses a negative face index before the file is read, and SF-03 skips a face with a `DamageReason`. Each is an amendment dated 2026-12-19.
+  - **The suite:** 4,285 of 4,285 in Release, with no warnings: the baseline's 4,274, and 11 new cases. The thirteen gate files keep their hashes.
+
+- **CI** on pull request [#207](https://github.com/Maviray/pdf/pull/207), for the fixed minors. It changes `src/Maviray.Pdf/Fonts/**` and the fuzz harness, so Fuzz runs beside Build:
+
+  | Run | Commit | Result |
+  | --- | --- | --- |
+  | [50470850786](https://github.com/Maviray/pdf/actions/runs/50470850786) | `eb0dfc0` | Build passed, restoring veraPDF and Mustang from the cache: 4,311 of 4,311, 555 of 555 without ICU, and the allocation guard within its ceilings: invoice 1,226,184 bytes, report 141,954,480, table 322,346,872, catalogue 617,831,776. The thirteen gate files in its `generated-pdfs` artifact keep 0.10.0's hashes |
+  | [50470850664](https://github.com/Maviray/pdf/actions/runs/50470850664) | `eb0dfc0` | Fuzz passed: `font`, `jpeg` and `png` each an hour, from 09:28 to 10:29 UTC, with no finding. The `font` target started from its fifteen seeds and ran 1,229,267 inputs |

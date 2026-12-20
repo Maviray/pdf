@@ -154,20 +154,53 @@ public sealed class FontFaceReaderTests
         Assert.True(allocated < 65_536, $"Listing allocated {allocated} bytes.");
     }
 
-    // Damage in a part the listing reads throws loading's message, after the face in a collection (ruling 6).
-    [Fact]
-    public void DamageInAPartItReadsNamesTheFace()
+    // A face damaged in a part the listing reads, or missing a table every font needs, is listed with the message
+    // Register throws, and a collection's other faces as usual (the review's minor 1). Of damage and a refusal, a face
+    // gets the one Register meets first, in its order: name; the directory's refusals, then its missing tables; head;
+    // cmap; OS/2; embedding.
+    [Theory]
+    [InlineData("name", "damage")]
+    [InlineData("name fvar", "damage")]
+    [InlineData("fvar no maxp", "refusal")]
+    [InlineData("no maxp", "damage")]
+    [InlineData("fvar head", "refusal")]
+    [InlineData("head", "damage")]
+    [InlineData("head cmap", "damage")]
+    [InlineData("cmap records", "damage")]
+    [InlineData("cmap OS/2", "refusal")]
+    [InlineData("OS/2", "damage")]
+    public void EachFaceGetsWhatRegisterMeetsFirst(string variant, string verdict)
     {
+        var name = new byte[3];
+        var head = new byte[20];
         var os2 = new byte[80];
         os2[1] = 4;
-        var damaged = new TestFontBuilder().Table("OS/2", os2).Build();
-        var collection = new TestCollectionBuilder().Face(new TestFontBuilder().Build()).Face(damaged).Build();
+        var noUnicode = TestCmap.Table((1, 0, TestCmap.Format(6)));
+        byte[] missingRecords = [0, 0, 0, 50, 0, 9, 0, 9, 0, 0, 0, 0];
+        var file = variant switch
+        {
+            "name" => new TestFontBuilder().Table("name", name).Build(),
+            "name fvar" => new TestFontBuilder().Table("name", name).Table("fvar", new byte[16]).Build(),
+            "fvar no maxp" => new TestFontBuilder().Table("fvar", new byte[16]).Without("maxp").Build(),
+            "no maxp" => new TestFontBuilder().Without("maxp").Build(),
+            "fvar head" => new TestFontBuilder().Table("fvar", new byte[16]).Table("head", head).Build(),
+            "head" => new TestFontBuilder().Table("head", head).Build(),
+            "head cmap" => new TestFontBuilder().Table("head", head).Cmap(noUnicode).Build(),
+            "cmap records" => new TestFontBuilder().Cmap(missingRecords).Build(),
+            "cmap OS/2" => new TestFontBuilder().Cmap(noUnicode).Table("OS/2", os2).Build(),
+            _ => new TestFontBuilder().Table("OS/2", os2).Build(),
+        };
+        var thrown = Record.Exception(() => new FontRegistry().Register("F", file));
+        var collection = new TestCollectionBuilder().Face(new TestFontBuilder().Build()).Face(file).Build();
 
-        var inCollection = Assert.Throws<InvalidDataException>(() => FontFaceReader.Read(new MemoryStream(collection)));
-        var alone = Assert.Throws<InvalidDataException>(() => FontFaceReader.Read(new MemoryStream(damaged)));
+        var alone = Assert.Single(FontFaceReader.Read(new MemoryStream(file)));
+        var faces = FontFaceReader.Read(new MemoryStream(collection));
 
-        Assert.Equal("Face 1: The 'OS/2' table is version 4, which needs 96 bytes, and it has 80.", inCollection.Message);
-        Assert.Equal("The 'OS/2' table is version 4, which needs 96 bytes, and it has 80.", alone.Message);
+        Assert.NotNull(thrown);
+        Assert.IsType(verdict == "damage" ? typeof(InvalidDataException) : typeof(NotSupportedException), thrown);
+        (string?, string?) expected = verdict == "damage" ? (null, thrown.Message) : (thrown.Message, null);
+        Assert.Equal(expected, (alone.NotSupportedReason, alone.DamageReason));
+        Assert.Equal(new (string?, string?)[] { (null, null), expected }, faces.Select(face => (face.NotSupportedReason, face.DamageReason)));
     }
 
     // Ruling 7's message, for a file of `length` bytes.
@@ -175,8 +208,8 @@ public sealed class FontFaceReaderTests
         CultureInfo.InvariantCulture,
         $"Listing the faces reads more than {(4 * length) + 65_536:N0} bytes from a file of {length:N0}, counting 1,024 for each face, so the file lists more faces, or repeats more parts, than its size holds.");
 
-    private static (int, string?, FontWeight, bool, int, string?, string?) Fields(FontFaceInfo face) =>
-        (face.Index, face.Family, face.Weight, face.Italic, face.WidthClass, face.PostScriptName, face.NotSupportedReason);
+    private static (int, string?, FontWeight, bool, int, string?, string?, string?) Fields(FontFaceInfo face) =>
+        (face.Index, face.Family, face.Weight, face.Italic, face.WidthClass, face.PostScriptName, face.NotSupportedReason, face.DamageReason);
 
     // The parts ruling 6 names, as ranges of a collection: the header, each face's directory, its whole 'name', the
     // first 100 bytes of 'OS/2', the first 54 of 'head', the first 4 + 8n of 'cmap', and each 'cmap' subtable's format.
