@@ -107,3 +107,11 @@ Issue [#200](https://github.com/Maviray/pdf/issues/200). Plan: [2026-12-20-issue
   - **For a later spec amendment, the maintainer's to decide:**
     - **Links to folders aren't followed** (SF-02). A Linux user who links a folder of fonts into `~/.local/share/fonts` gets none of them, nor do NixOS and Guix, whose font folders are links; fontconfig follows such links. Following them, with a set of the folders reached, would still end loops.
     - **Some faces can't be registered by name.** The narrow Arial and condensed Bodoni faces lose to the normal width under their typographic family, and Candara Light's `OS/2` declares the weight 400, so it loses to Candara. Listing such faces under their legacy family too would need the core's `FontFaceInfo` to give it.
+
+- **CI** on pull request [#208](https://github.com/Maviray/pdf/pull/208). It changes nothing under the parsers, the fuzz harness or its corpus, so Fuzz doesn't run and Build is the only check:
+
+  | Run | Commit | Result |
+  | --- | --- | --- |
+  | [50628650398](https://github.com/Maviray/pdf/actions/runs/50628650398) | `2159b55` | Build passed, restoring veraPDF and Mustang from the cache: 4,351 of 4,351, none skipped, 555 of 555 without ICU, and the allocation guard within its ceilings: invoice 1,226,184 bytes, report 141,807,584, table 322,536,368, catalogue 617,827,064. The thirteen gate files in its `generated-pdfs` artifact keep 0.10.0's hashes |
+
+- **The real folders on Linux,** from that artifact's summary: the search looked in `/usr/local/share/fonts` and `/usr/share/fonts`, read 53 files in 13 ms, and listed 44 faces from 44 files, in 8 families: DejaVu Math TeX Gyre, DejaVu Sans, DejaVu Sans Mono, DejaVu Serif, Lato, Liberation Mono, Liberation Sans and Liberation Serif. It skipped no folder, no file and 9 faces: the 8 condensed faces of DejaVu Sans and DejaVu Serif, alike to their normal widths, and Noto Color Emoji, a colour font. `LinksToFilesAreRead`, skipped on Windows, ran and passed there.
