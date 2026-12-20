@@ -157,6 +157,23 @@ public sealed class FontSamplerTests
         Renders.Check(path, "font-sampler", Renderer.Poppler, Renderer.Pdfium);
     }
 
+    // Check 3's normal form keeps a space, or a line break, between a wide character and a Latin one, so a space lost
+    // there fails the copy-out (P3.28 review, minor 2).
+    [Fact]
+    public void CheckThreeKeepsASpaceBetweenAWideCharacterAndALatinOne()
+    {
+        Assert.Equal("PDF \u4E4B\u4E66", Normalised("PDF \u4E4B\u4E66"));
+        Assert.Equal("\u4E66\uFF0C PDF", Normalised("\u4E66\uFF0C\r\nPDF"));
+        Assert.NotEqual(Normalised("Noto Serif \u4E3A"), Normalised("Noto Serif\u4E3A"));
+    }
+
+    // Between two wide characters, white space is a line break's, which the source doesn't have.
+    [Fact]
+    public void CheckThreeDropsWhiteSpaceBetweenTwoWideCharacters()
+    {
+        Assert.Equal("\u4E00\u4E8C\uFF0C\u4E09", Normalised("\u4E00\n\u4E8C\uFF0C \u4E09"));
+    }
+
     // 2. Six fonts in ruling 1's order, each named after a tag, of its type, embedded, a subset and Unicode-mapped. The
     // two subsets of Noto Serif Bold have tags of their own.
     private static void CheckFontList(IReadOnlyList<PdfFontReport> reports)
@@ -257,15 +274,17 @@ public sealed class FontSamplerTests
         }
     }
 
-    // Check 3's normal form: each run of white space one space, the ends trimmed, and no space next to a wide character,
-    // since a line break between two ideographs copies as white space that the source doesn't have.
+    // Check 3's normal form: each run of white space one space, the ends trimmed, and no space between two wide
+    // characters, since a line break between two ideographs copies as white space that the source doesn't have. A space
+    // between a wide character and a Latin one stays, so a space lost there fails (P3.28 review, minor 2): poppler and
+    // PDFium copy the source's spaces there, and no line of the sampler breaks between the two where the source has none.
     private static string Normalised(string text)
     {
         var squeezed = Regex.Replace(text, @"\s+", " ").Trim();
         var kept = new StringBuilder(squeezed.Length);
         for (var i = 0; i < squeezed.Length; i++)
         {
-            if (squeezed[i] != ' ' || !(IsWide(squeezed[i - 1]) || IsWide(squeezed[i + 1])))
+            if (squeezed[i] != ' ' || !(IsWide(squeezed[i - 1]) && IsWide(squeezed[i + 1])))
             {
                 kept.Append(squeezed[i]);
             }
