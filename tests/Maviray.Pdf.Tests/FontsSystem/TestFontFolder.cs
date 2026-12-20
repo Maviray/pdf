@@ -83,6 +83,23 @@ internal sealed class TestFontFolder : IDisposable
     }
 
     /// <summary>
+    /// Makes a named pipe with <c>mkfifo</c> and gives its full path. Windows keeps named pipes out of folders, so there
+    /// the test is skipped, and CI's Linux run covers the case.
+    /// </summary>
+    public string Pipe(string relativePath)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Skip("Windows keeps named pipes out of folders. CI's Linux run covers this case.");
+        }
+
+        var path = FullPath(relativePath);
+        var result = ExternalTool.RunFile("mkfifo", path);
+        Assert.True(result.ExitCode == 0, $"mkfifo failed:\n{result.StandardOutput}\n{result.StandardError}");
+        return path;
+    }
+
+    /// <summary>
     /// Makes a file or folder unreadable until the result is disposed. On Linux and macOS it gets no permissions. On
     /// Windows a folder's access rules deny the current user its listing, and a file is held open with no sharing.
     /// </summary>

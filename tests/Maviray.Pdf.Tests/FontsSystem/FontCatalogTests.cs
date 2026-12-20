@@ -8,6 +8,7 @@ public sealed class FontCatalogTests
 {
     private const string NoFolder = "No folder exists at this path.";
     private const string NoFamily = "The font names no family.";
+    private const string Empty = "The file is empty.";
 
     [Fact]
     public void FacesAreListedInTheOrderFound()
@@ -137,6 +138,76 @@ public sealed class FontCatalogTests
         Assert.Equal(expected, catalog.Skipped.Select(Describe));
         Assert.Empty(catalog.Faces);
         Assert.Equal([folder.Path], catalog.Folders);
+    }
+
+    // An empty file is skipped before it is opened, as the lock on it shows, so a named pipe, which has no length
+    // either, can't hold up the search (the review's minor 2).
+    [Fact]
+    public void AnEmptyFileIsSkippedUnopened()
+    {
+        using var folder = new TestFontFolder();
+        var empty = folder.Write("empty.ttf", []);
+        folder.Write("regular.ttf", TestFontFolder.Face("Regular"));
+        using var locked = folder.Unreadable("empty.ttf");
+
+        var catalog = FontCatalog.Scan([folder.Path]);
+
+        Assert.Equal([(empty, (int?)null, Empty)], catalog.Skipped.Select(Describe));
+        Assert.Equal(["Regular"], catalog.Families);
+    }
+
+    // Opening a named pipe waits for a writer, so a search that opened one would wait until the test gave it one.
+    [Fact]
+    public async Task ANamedPipeDoesntHoldUpTheSearch()
+    {
+        using var folder = new TestFontFolder();
+        var pipe = folder.Pipe("pipe.ttf");
+        folder.Write("regular.ttf", TestFontFolder.Face("Regular"));
+        var token = TestContext.Current.CancellationToken;
+
+        var search = Task.Run(() => FontCatalog.Scan([folder.Path]), token);
+        try
+        {
+            var catalog = await search.WaitAsync(TimeSpan.FromSeconds(30), token);
+            Assert.Equal([(pipe, (int?)null, Empty)], catalog.Skipped.Select(Describe));
+            Assert.Equal(["Regular"], catalog.Families);
+        }
+        catch (TimeoutException)
+        {
+            // A writer lets the search's open return, so the search ends before the folder is deleted.
+            await using (new FileStream(pipe, FileMode.Open, FileAccess.Write))
+            {
+            }
+
+            await search;
+            Assert.Fail("The search waited for a writer to the named pipe.");
+        }
+    }
+
+    // A failure ReadFaces doesn't document, which only a bug could cause, skips its file with the exception's type and
+    // message, and the search goes on, so the installed catalog can't keep a thrown search (the review's minor 1).
+    [Fact]
+    public void AnyFailureReadingAFileSkipsIt()
+    {
+        using var folder = new TestFontFolder();
+        var faulty = folder.Write("faulty.ttf", TestFontFolder.Face("Faulty"));
+        folder.Write("regular.ttf", TestFontFolder.Face("Regular"));
+
+        var catalog = FontCatalog.Search([folder.Path], standard: false, path =>
+            path == faulty ? throw new IndexOutOfRangeException("A bug.") : FontRegistry.ReadFaces(path));
+
+        Assert.Equal([(faulty, (int?)null, "System.IndexOutOfRangeException: A bug.")], catalog.Skipped.Select(Describe));
+        Assert.Equal(["Regular"], catalog.Families);
+    }
+
+    [Fact]
+    public void RunningOutOfMemoryStopsTheSearch()
+    {
+        using var folder = new TestFontFolder();
+        folder.Write("regular.ttf", TestFontFolder.Face("Regular"));
+
+        Assert.Throws<OutOfMemoryException>(
+            () => FontCatalog.Search([folder.Path], standard: false, _ => throw new OutOfMemoryException()));
     }
 
     // A link to a folder isn't followed, so a loop can't search a folder twice; a folder given that is a link is

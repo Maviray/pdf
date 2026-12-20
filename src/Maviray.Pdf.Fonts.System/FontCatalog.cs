@@ -18,7 +18,9 @@ namespace Maviray.Pdf;
 /// Every folder is searched with its subfolders, each folder's entries in ordinal order of their names, hidden ones
 /// included. Links to files are read; links to folders aren't followed, so no loop searches a folder twice. Files with
 /// the extensions .ttf, .otf, .ttc and .otc, in any case, are read with <see cref="FontRegistry.ReadFaces(string)"/>,
-/// each once; other files are passed over.
+/// each once; other files are passed over. A file of length 0 is skipped without being opened, so a named pipe, which
+/// has no length either, can't hold up the search. Any failure to read a file but running out of memory skips the
+/// file, so one file can't stop the search.
 /// </para>
 /// <para>
 /// A face is listed when <c>ReadFaces</c> reports it usable and it names a family. Of the faces with the same family,
@@ -34,6 +36,7 @@ public sealed class FontCatalog
 {
     private const string NoFolder = "No folder exists at this path.";
     private const string NoFamily = "The font names no family.";
+    private const string EmptyFile = "The file is empty.";
 
     private static readonly string[] FontExtensions = [".ttf", ".otf", ".ttc", ".otc"];
 
@@ -115,7 +118,15 @@ public sealed class FontCatalog
     /// <summary>
     /// Searches the folders. A standard folder that doesn't exist is left out; another is skipped.
     /// </summary>
-    internal static FontCatalog Search(IReadOnlyList<string> folders, bool standard)
+    internal static FontCatalog Search(IReadOnlyList<string> folders, bool standard) =>
+        Search(folders, standard, FontRegistry.ReadFaces);
+
+    /// <summary>
+    /// Searches the folders, reading each font file with <paramref name="readFaces"/>, which a test gives to fail as
+    /// only a bug could.
+    /// </summary>
+    internal static FontCatalog Search(
+        IReadOnlyList<string> folders, bool standard, Func<string, IReadOnlyList<FontFaceInfo>> readFaces)
     {
         var roots = folders.Select(folder => Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder))).ToArray();
         var searched = new HashSet<string>(PathComparer);
@@ -140,7 +151,7 @@ public sealed class FontCatalog
             }
 
             listedFolders.Add(root);
-            Walk(new DirectoryInfo(root), read, found);
+            Walk(new DirectoryInfo(root), read, found, readFaces);
         }
 
         return Build(found, listedFolders);
@@ -149,7 +160,8 @@ public sealed class FontCatalog
     // Depth first, with a stack of each open folder's entries still to visit, so a deep tree can't overflow the call
     // stack. A folder's entries are visited in order, and a subfolder's at its place among them. The folder given is
     // searched even when it is a link.
-    private static void Walk(DirectoryInfo root, HashSet<string> read, List<Found> found)
+    private static void Walk(
+        DirectoryInfo root, HashSet<string> read, List<Found> found, Func<string, IReadOnlyList<FontFaceInfo>> readFaces)
     {
         var open = new Stack<Queue<FileSystemInfo>>();
         if (Entries(root, followLink: true, found) is { } rootEntries)
@@ -174,7 +186,7 @@ public sealed class FontCatalog
                 && read.Add(entry.FullName))
             {
                 // A link to a file is read as the file, under the link's path.
-                Read(entry.FullName, found);
+                Read(entry, found, readFaces);
             }
         }
     }
@@ -201,17 +213,27 @@ public sealed class FontCatalog
         }
     }
 
-    private static void Read(string path, List<Found> found)
+    // Opening a named pipe waits for a writer, so a file of length 0 isn't opened: it would be no font anyway. A
+    // failure that ReadFaces documents gives its message as the reason; another, which only a bug could cause, is named
+    // by its type too.
+    private static void Read(FileSystemInfo entry, List<Found> found, Func<string, IReadOnlyList<FontFaceInfo>> readFaces)
     {
+        var path = entry.FullName;
         IReadOnlyList<FontFaceInfo> faces;
         try
         {
-            faces = FontRegistry.ReadFaces(path);
+            if (IsEmpty(entry))
+            {
+                found.Add(new Found(path, null, EmptyFile));
+                return;
+            }
+
+            faces = readFaces(path);
         }
-        catch (Exception exception) when (
-            exception is InvalidDataException or NotSupportedException or IOException or UnauthorizedAccessException)
+        catch (Exception exception) when (exception is not OutOfMemoryException)
         {
-            found.Add(new Found(path, null, exception.Message));
+            var documented = exception is InvalidDataException or NotSupportedException or IOException or UnauthorizedAccessException;
+            found.Add(new Found(path, null, documented ? exception.Message : $"{exception.GetType().FullName}: {exception.Message}"));
             return;
         }
 
@@ -278,6 +300,15 @@ public sealed class FontCatalog
 
         return new FontCatalog(
             [.. spellings.Values.Order(StringComparer.OrdinalIgnoreCase)], [.. faces], [.. skipped], [.. folders]);
+    }
+
+    // A link's length is its last target's. A link that leads to no file isn't empty, so reading it gives the reason.
+    private static bool IsEmpty(FileSystemInfo entry)
+    {
+        var file = entry.Attributes.HasFlag(FileAttributes.ReparsePoint) && entry.LinkTarget is not null
+            ? entry.ResolveLinkTarget(returnFinalTarget: true)
+            : entry;
+        return file is FileInfo { Exists: true, Length: 0 };
     }
 
     // How far a face's width is from the normal width, 5.
