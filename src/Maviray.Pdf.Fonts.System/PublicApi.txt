@@ -15,3 +15,8 @@ sealed class Maviray.Pdf.SkippedFontFile
   int? Index { get; }
   string Path { get; }
   string Reason { get; }
+static class Maviray.Pdf.SystemFontRegistration
+  static Maviray.Pdf.FontRegistry RegisterSystemFamily(this Maviray.Pdf.FontRegistry registry, string family)
+  static Maviray.Pdf.FontRegistry RegisterSystemFamily(this Maviray.Pdf.FontRegistry registry, string family, Maviray.Pdf.FontCatalog catalog)
+  static bool TryRegisterSystemFamily(this Maviray.Pdf.FontRegistry registry, string family)
+  static bool TryRegisterSystemFamily(this Maviray.Pdf.FontRegistry registry, string family, Maviray.Pdf.FontCatalog catalog)
