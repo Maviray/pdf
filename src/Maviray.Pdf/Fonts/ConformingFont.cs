@@ -3,7 +3,9 @@ namespace Maviray.Pdf.Fonts;
 /// <summary>
 /// What PDF/A needs of a font that is embedded (spec E-04). Outside PDF/A a damaged glyph is the font's own problem, and
 /// a font that may not be subset goes in as it is (F-11). In PDF/A a glyph that can't be drawn is a character lost from
-/// the archive, and a validator that can't read the font rejects the file.
+/// the archive, and a validator that can't read the font rejects the file. A font with CFF outlines passes at once:
+/// building its program checks every glyph the program holds, in every document, and the program carries none of the
+/// tables a whole TrueType font does (P3.25 plan, ruling 12).
 /// </summary>
 internal static class ConformingFont
 {
@@ -19,6 +21,11 @@ internal static class ConformingFont
     {
         ArgumentNullException.ThrowIfNull(font);
         ArgumentNullException.ThrowIfNull(glyphs);
+        if (font.Outlines == FontOutlines.Cff)
+        {
+            return;
+        }
+
         try
         {
             foreach (var glyph in GlyphClosure.Resolve(font, glyphs))

@@ -115,14 +115,16 @@ public sealed class EmbeddedFontObjectsTests
         return PdfFileStructure.Parse(destination.ToArray());
     }
 
-    private static string DictionaryOf(string objectText)
+    /// <summary>An object's dictionary, without its stream.</summary>
+    internal static string DictionaryOf(string objectText)
     {
         var start = objectText.IndexOf(" obj\n", StringComparison.Ordinal) + " obj\n".Length;
         var end = objectText.IndexOf("\nstream\n", start, StringComparison.Ordinal);
         return objectText[start..(end >= 0 ? end : objectText.IndexOf("\nendobj\n", start, StringComparison.Ordinal))];
     }
 
-    private static byte[] DataOf(string objectText)
+    /// <summary>A stream object's data.</summary>
+    internal static byte[] DataOf(string objectText)
     {
         var start = objectText.IndexOf("\nstream\n", StringComparison.Ordinal) + "\nstream\n".Length;
         var end = objectText.LastIndexOf("\nendstream", StringComparison.Ordinal);

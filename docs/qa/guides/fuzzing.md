@@ -1,8 +1,8 @@
 # Fuzzing the parsers
 
-Status: 2026-12-03
+Status: 2026-12-19
 
-The library reads three kinds of file that come from its users: TrueType fonts, JPEGs and PNGs. Their parsers are fuzzed, coverage-guided, by [SharpFuzz](https://github.com/Metalnem/sharpfuzz) and libFuzzer, through the driver [libfuzzer-dotnet](https://github.com/Metalnem/libfuzzer-dotnet). This guide describes how that runs and what to do with a finding. The decision behind it is IM-09 in the [P2 Images spec](../../releases/0.4.0/specs/2026-12-03-p2-images-design.md).
+The library reads three kinds of file that come from its users: TrueType and CFF fonts, JPEGs and PNGs. Their parsers are fuzzed, coverage-guided, by [SharpFuzz](https://github.com/Metalnem/sharpfuzz) and libFuzzer, through the driver [libfuzzer-dotnet](https://github.com/Metalnem/libfuzzer-dotnet). This guide describes how that runs and what to do with a finding. The decision behind it is IM-09 in the [P2 Images spec](../../releases/0.4.0/specs/2026-12-03-p2-images-design.md).
 
 ## The contract
 
@@ -10,6 +10,8 @@ A file is accepted, or refused with `InvalidDataException` or `NotSupportedExcep
 
 - **An image** is accepted when the call reads it and a one-page document that draws it is written. Only the read may refuse it.
 - **A font** is accepted when it loads, its layout tables shape a fixed text, every lookup works, and a subset of all its glyphs builds. A damaged glyph may refuse the subset. A damaged layout table is ignored, not refused, so it can't refuse the font; what its lookups give is checked instead.
+  - **A file's faces** are listed first, as `FontRegistry.ReadFaces` lists them, and the listing may refuse the file. A single font it refuses must not load. A collection's refusal isn't checked, since the listing refuses a collection for any face's directory, and a face loads without reading the others. Then the first four faces load, each as a font: a collection may list one face many times. A face that loads must be what its listing says: no reason to refuse it, no damage, and the font's family, PostScript name, registered weight and style. A face that loading refuses as unsupported must be listed with that reason, save the `CFF ` table's own refusals, which the listing doesn't read. The file is accepted when one face loaded at least, and each that loaded was. A listing that breaks this is a finding.
+  - **A font with CFF outlines** builds its glyphs' programs in place of the subset: each glyph's alone, then the CID-keyed program a document embeds, of every glyph in glyph order. The glyphs built alone spend one budget, the one the embedded program's call has, so a font crafted for every glyph to read the most takes no longer than that call, not a call's time for each glyph. A damaged glyph, or one whose program computes values, may refuse them. A glyph's program that builds must be at most 65,535 bytes, call and return from no subroutine, and end with its one `endchar`, read token by token. The embedded program that builds must read back as a CID-keyed CFF table of every glyph, with no global or local subroutines and no more Font DICTs than its source. A program that breaks either is a finding.
 
 ## Where it lives
 
@@ -97,11 +99,13 @@ The two-dash options, `--target_path` and `--target_arg`, are the driver's. The 
 
 ## The seeds
 
-- The damage tests' files, from their builders;
+- The damage tests' files, from their builders, two of them CFF fonts, one name-keyed and one CID-keyed;
 - three real JPEGs from the test images;
 - a PNG whose zlib header asks for a preset dictionary;
 - the four Noto Sans test fonts;
-- DejaVu Sans, for its legacy `kern` table, which no Noto Sans face has.
+- DejaVu Sans, for its legacy `kern` table, which no Noto Sans face has;
+- Noto Serif Regular, a name-keyed CFF font, and the cut Noto Sans CJK SC, a CID-keyed one;
+- two collections: one of the damage tests' fonts, a TrueType face and a CFF face, and `NotoSerif.otc`, the test collection of Noto Serif Regular and Bold. The other test collection, `DejaVuSans.ttc`, is larger than the driver's 1 MiB, so it isn't a seed.
 
 `TheSeedsAreTheBuildersFiles` checks each seed byte for byte against its source. When a builder changes, write the seeds again with:
 

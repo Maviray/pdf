@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using Maviray.Pdf.Fonts;
 using Maviray.Pdf.Fuzz;
+using Maviray.Pdf.Tests.Fonts.Cff;
 using Maviray.Pdf.Tests.Fonts.Layout;
 
 namespace Maviray.Pdf.Tests.Fonts;
@@ -11,7 +12,8 @@ namespace Maviray.Pdf.Tests.Fonts;
 /// mapping contract, and a subset that builds is a readable file. These tests damage two small built fonts, one per
 /// <c>cmap</c> format, in every way one truncation or one changed byte can, which is cheap and deterministic; fuzzing
 /// follows in P2. Two more carry the layout tables (P3.2 plan, Task 8): GDEF, GSUB and GPOS with plain and extended
-/// lookups, and a legacy <c>kern</c> table of two subtables.
+/// lookups, and a legacy <c>kern</c> table of two subtables. Two more have CFF outlines (P3.24 plan, Task 5), one
+/// name-keyed and one CID-keyed, whose glyphs' programs are built too.
 /// </summary>
 public sealed class DamagedFontTests
 {
@@ -44,7 +46,35 @@ public sealed class DamagedFontTests
         .Table("kern", new TestKernBuilder().Subtable(0x0001, (2, 3, -50)).Subtable(0x0001, (2, 2, -20), (3, 2, -10)).Build())
         .Build();
 
-    public static TheoryData<string> Fonts => new() { "format 4", "format 12", "layout", "legacy kern" };
+    // Two global and two local subroutines, the second of each calling on; a hintmask after an implied vstem; a width;
+    // and A, acute and Aacute, accented (P3.24 plan, Task 5).
+    private static readonly byte[] CffNameKeyedFont = CffFont(
+        new TestCffBuilder().ClearGlyphs()
+            .Glyph(TestCharString.Of("0 0 rmoveto 500 0 rlineto 0 700 rlineto -500 0 rlineto endchar"), 0)
+            .Glyph(TestCharString.Of("0 0 rmoveto -107 callsubr endchar"), 34)
+            .Glyph(TestCharString.Of("50 200 rmoveto -107 callgsubr endchar"), 125)
+            .Glyph(TestCharString.Of("20 30 65 194 endchar"), 300)
+            .Glyph(TestCharString.Of("0 50 hstemhm 0 10 hintmask 0xC0 0 0 rmoveto -106 callgsubr endchar"), 35)
+            .Glyph(TestCharString.Of("200 0 0 rmoveto 50 0 rlineto endchar"), 36)
+            .GlobalSubrs(TestCharString.Of("10 0 rlineto return"), TestCharString.Of("50 0 rlineto -106 callsubr return"))
+            .LocalSubrs(0, TestCharString.Of("100 0 rlineto 0 100 rlineto return"), TestCharString.Of("0 50 rlineto return"))
+            .Widths(0, 500, 500),
+        [500, 600, 300, 600, 650, 700],
+        ('A', 1), ('B', 4), ('C', 5), (0xC1, 3));
+
+    // Two Font DICTs, chosen by an FDSelect in format 3; a local subroutine in each; and a hintmask in a subroutine.
+    private static readonly byte[] CffCidKeyedFont = CffFont(
+        new TestCffBuilder().CidKeyed(2).ClearGlyphs()
+            .Glyph(TestCharString.Of("endchar"), fontDict: 0)
+            .Glyph(TestCharString.Of("0 0 rmoveto -107 callsubr endchar"), fontDict: 0)
+            .Glyph(TestCharString.Of("0 10 hstem 0 10 vstem -107 callsubr 0 0 rmoveto 20 0 rlineto endchar"), fontDict: 1)
+            .Glyph(TestCharString.Of("0 0 rmoveto 30 0 rlineto endchar"), fontDict: 1)
+            .LocalSubrs(0, TestCharString.Of("100 0 rlineto 0 100 rlineto return"))
+            .LocalSubrs(1, TestCharString.Of("hintmask 0xC0 return")),
+        [500, 600, 650, 700],
+        ('A', 1), ('B', 2), ('C', 3));
+
+    public static TheoryData<string> Fonts => new() { "format 4", "format 12", "layout", "legacy kern", "cff name-keyed", "cff cid-keyed" };
 
     [Theory]
     [MemberData(nameof(Fonts))]
@@ -114,8 +144,27 @@ public sealed class DamagedFontTests
         "format 12" => Format12Font,
         "layout" => LayoutFont,
         "legacy kern" => LegacyKernFont,
+        "cff name-keyed" => CffNameKeyedFont,
+        "cff cid-keyed" => CffCidKeyedFont,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Not a damaged font's kind."),
     };
+
+    // A font with these CFF outlines: a glyph of each advance, and the mappings given.
+    private static byte[] CffFont(TestCffBuilder cff, ushort[] advances, params (int CodePoint, ushort Glyph)[] mappings)
+    {
+        var builder = new TestFontBuilder().ClearGlyphs();
+        foreach (var advance in advances)
+        {
+            builder.EmptyGlyph(advance);
+        }
+
+        foreach (var (codePoint, glyph) in mappings)
+        {
+            builder.Map(codePoint, glyph);
+        }
+
+        return builder.CffOutlines(cff.Build().Data).Build();
+    }
 
     private static int EndOfLastTable(byte[] file)
     {

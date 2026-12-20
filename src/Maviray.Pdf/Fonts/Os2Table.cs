@@ -4,6 +4,7 @@ namespace Maviray.Pdf.Fonts;
 internal sealed record Os2Table(
     ushort Version,
     ushort WeightClass,
+    ushort WidthClass,
     ushort FsType,
     ushort FsSelection,
     short SubscriptSize,
@@ -36,6 +37,7 @@ internal sealed record Os2Table(
         return new Os2Table(
             version,
             reader.UInt16(4),
+            Width(reader.UInt16(6)),
             reader.UInt16(8),
             reader.UInt16(62),
             reader.Int16(12),
@@ -49,4 +51,7 @@ internal sealed record Os2Table(
             version >= 2 ? reader.Int16(88) : null,
             version >= 2 ? reader.Int16(86) : null);
     }
+
+    // usWidthClass, from 1 to 9; another value is read as 5, medium, as a font without OS/2 has (spec FC-02).
+    private static ushort Width(ushort value) => value is >= 1 and <= 9 ? value : (ushort)5;
 }

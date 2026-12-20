@@ -1,6 +1,6 @@
 # Maviray.Pdf — Fully Managed .NET PDF Generation Library
 
-**Design Document · Draft v0.17** · Dec 14, 2026 · Yan Doldonov
+**Design Document · Draft v0.19** · Dec 20, 2026 · Yan Doldonov
 
 ## Summary
 
@@ -15,7 +15,7 @@ Why fully managed:
 
 The trade-off is that we own the hard parts that Skia and HarfBuzz would otherwise provide: font subsetting, text shaping and line breaking. Scope control is therefore the main risk, and the roadmap is built around it.
 
-This is draft v0.17. Draft v0.2 recorded four decisions: the name Maviray.Pdf, a revenue-gated licence, a public source repository, and net10.0 as the only target framework. Draft v0.3 settled the questions that were still open:
+This is draft v0.19. Draft v0.2 recorded four decisions: the name Maviray.Pdf, a revenue-gated licence, a public source repository, and net10.0 as the only target framework. Draft v0.3 settled the questions that were still open:
 
 - the one document that defines v1;
 - API naming, the default unit and a default font;
@@ -49,6 +49,10 @@ Draft v0.15 takes in the [P3 links, bookmarks, contents and page numbering spec]
 Draft v0.16 takes in the [P3 hyphenation, paragraphs and spans spec](../releases/0.9.0/specs/2026-12-08-p3-hyphenation-paragraphs-spans-design.md). Release 0.9.0 hyphenates text in German, English, Russian and Turkish, from patterns in a package of their own, and splits a word only when it doesn't fit. One text can have spaced and indented paragraphs, a limit on its lines that ends in an ellipsis, and elements set in its lines as words. A span can be superscript or subscript, have a background, and be underlined or struck through in five styles and its own colour. A document that uses none of it doesn't change.
 
 Draft v0.17 takes in the [P3 transformations and layouts spec](../releases/0.10.0/specs/2026-12-14-p3-transformations-layouts-design.md). Release 0.10.0 rotates content by any angle as it is drawn, and turns, scales, flips, moves, shrinks it to fit, or holds it to an aspect ratio, with its links and bookmarks following. `CornerRadius` rounds borders and backgrounds and clips what they hold, and `Shadow` casts a blurred shadow through a greyscale mask. A page set gains a background and a foreground over the whole page, and pages as tall as their content. Content flows through columns, which fill in turn, and items wrap from line to line. A document that uses none of it doesn't change.
+
+Draft v0.18 takes in the [P3 CFF fonts, collections and system fonts spec](../releases/0.11.0/specs/2026-12-17-p3-cff-collections-system-fonts-design.md). Release 0.11.0 reads OpenType fonts with CFF outlines, and embeds them as CID-keyed subsets, each glyph with the subroutines it calls written into it. A face of a TrueType or OpenType collection registers by its index, and `FontRegistry.ReadFaces` lists a file's faces. The `Maviray.Pdf.Fonts.System` package reads the standard font folders of Windows, macOS and Linux, in managed code, and registers an installed family by its name. Release 0.11.0 also checks P3's gate. A document that uses none of it doesn't change.
+
+Draft v0.19 records P3's gate as met, by release 0.11.0's [benchmark run](../qa/reports/2026-12-20-benchmark-run.md) of 2026-12-20 on the maintainer's development machine (P3 CFF fonts, collections and system fonts spec, RG-03). Each of the four scenarios meets its three targets: its mean time and file size in the run, and its allocations in CI's guard on the same code. The table's time is the closest, 9% under its target.
 
 It is the input for the functional specification and, later, the implementation plan. Open questions records every answer, and the questions deferred to the phase that needs them.
 
@@ -239,6 +243,7 @@ Document.Create(doc =>
 - **Navigation.** `Section(name)` marks a named place, and `Link(name)` and `Hyperlink(url)` make a container or a span a link to it or to a web address. `Heading(title, level)` makes a bookmark and an entry for `TableOfContents()`. `PageNumberOf(name)` shows a section's page number, and `PageNumbers(format, start)` restarts a page set's numbering (P3 navigation spec, NV-01).
 - **Typography.** `Language(tag)` names a span's language, and the patterns registered for it hyphenate the span unless `Hyphenate(false)` says otherwise. `ParagraphSpacing`, `FirstLineIndent`, `MaxLines` and `Inline(alignment)` shape one text, and `Superscript`, `Subscript`, `BackgroundColor` and the styled `Underline` and `Strikethrough` shape a span (P3 hyphenation spec, NA-01).
 - **Layout.** `Rotate`, `Translate` and the flips change how an element is drawn, and `TurnLeft`, `TurnRight`, `Scale`, `ShrinkToFit` and `AspectRatio` also how it is laid out. `CornerRadius` and `Shadow` decorate a box. A page's `Background()` and `Foreground()` cover the whole page, and `AutoHeight()` makes each page as tall as its content. `Columns(count, gap)` flows content through columns, and `Wrap` places items as words (P3 transformations and layouts spec, NA-01).
+- **Fonts.** `FontRegistry.Register` takes TrueType fonts and, from P3, OpenType fonts with CFF outlines, and a face of a collection by its index. `FontRegistry.ReadFaces` lists a file's faces, and the `Maviray.Pdf.Fonts.System` package's `RegisterSystemFamily(family)` registers an installed family (P3 CFF fonts, collections and system fonts spec, NA-01).
 - **Units.** Points (1/72 inch) are the default in the public API and the only unit inside the library. Every size parameter also has an overload that takes a `Unit`: millimetres, centimetres or inches.
 - **Colours.** A `Color` struct for RGB with hex parsing; CMYK is added in P4.
 - **Settings.** Document-level options: PDF version, conformance level, compression level, deterministic mode, layout diagnostics.
@@ -359,12 +364,13 @@ Text is the largest engineering cost in a fully managed library, so v1 limits it
 
 **Fonts**
 
-- **Registration only.** Fonts are registered from a stream, byte array or file path. The core never scans system fonts; that is a separate optional package. This is what keeps behaviour identical on servers, containers and WebAssembly.
+- **Registration only.** Fonts are registered from a stream, byte array or file path. The core never scans system fonts; that is a separate optional package. This is what keeps behaviour identical on servers, containers and WebAssembly. From P3, that package, `Maviray.Pdf.Fonts.System`, reads the operating system's standard font folders, and registers a family's faces through the same calls (P3 CFF fonts, collections and system fonts spec, SF-01 to SF-04).
 - **Matching.** Family, weight (100 to 900) and style, resolved to the nearest available face with CSS-style weight matching. P1 synthesizes nothing: a missing face falls back to the nearest one and raises a diagnostic. Synthetic bold and italic may follow later.
 - **Fallback.** A style names an ordered list of families, `FontFamily(family, fallbacks)`, inherited as one value. Each grapheme cluster comes from the first family that covers it, and the first family alone sets the line metrics and decorations. A cluster no font covers renders as `.notdef` and raises a diagnostic event (TX-04).
 - **Parsed once.** A loaded font is immutable and shared across documents and threads. Subset state belongs to each document.
 - **Layout tables.** GDEF, GSUB's `liga`, GPOS's `kern` and the legacy `kern` table are read on a font's first use, and kept with it. A table that can't be read is ignored, and a `FontFeaturesIgnored` diagnostic says so (OT-01, KL-03).
-- **Not in v1:** variable-font instancing, TrueType Collections (`.ttc`) and colour fonts. Each throws a clear `NotSupportedException`. Colour fonts and emoji follow in P5 (FR-36).
+- **Outlines and files.** TrueType fonts from P1. From P3, OpenType fonts with CFF outlines, name-keyed or CID-keyed, and a face of a TrueType or OpenType collection (`.ttc`, `.otc`), chosen by its index (P3 CFF fonts, collections and system fonts spec, CF-01 and FC-01).
+- **Not in v1:** variable-font instancing, CFF2 outlines and colour fonts. Each throws a clear `NotSupportedException`. Colour fonts and emoji follow in P5 (FR-36).
 
 ## Font subsetting and embedding
 
@@ -380,21 +386,26 @@ Every font is embedded as a subset containing only the glyphs the document uses,
 4. **Fix `head`.** Set `indexToLocFormat`, recompute table checksums and `checkSumAdjustment`.
 5. **Keep hinting.** Copy `cvt `, `fpgm`, `prep` and `gasp` unchanged, and write `post` as format 3. Drop every other table: `cmap`, `name`, `OS/2`, `kern`, GPOS and GSUB, which the PDF does not need, and `hdmx`, `LTSH` and `VDMX`, which would no longer match the glyph count.
 
+**CFF subset build (P3)**
+
+1. **Write subroutines in.** Each used glyph's Type 2 program is copied with the subroutines it calls written into it, with its width set to its `hmtx` advance, and an accented glyph (seac) flattened into one outline.
+2. **Rebuild as CID-keyed.** The program is a bare CID-keyed CFF whose glyph `n` is CID `n`. It keeps the source's Font DICTs that its glyphs use, with their Private DICTs and without subroutines, and has no global subroutines. A name-keyed font gets one Font DICT.
+
 **PDF objects per font**
 
 | Object | Key entries | Purpose |
 | --- | --- | --- |
 | Type 0 font | `/Encoding /Identity-H`, `/DescendantFonts`, `/ToUnicode` | The font the page resources reference |
-| CIDFontType2 | `/CIDToGIDMap /Identity`, `/W` widths in compact ranges | Glyph widths for the viewer |
+| CIDFontType2, or CIDFontType0 for a CFF font | `/CIDToGIDMap /Identity`, which a CIDFontType0 doesn't have; `/W` widths in compact ranges | Glyph widths for the viewer |
 | FontDescriptor | `/Flags`, `/FontBBox`, `/Ascent`, `/Descent`, `/CapHeight`, `/ItalicAngle`, `/StemV` | Metrics a viewer uses when substituting |
-| FontFile2 stream | Flate-compressed subset, `/Length1` | The embedded font program |
+| FontFile2 stream, or FontFile3 for a CFF font | Flate-compressed subset; `/Length1` in FontFile2, `/Subtype /CIDFontType0C` in FontFile3 | The embedded font program |
 | ToUnicode CMap | `bfchar`/`bfrange` from glyph ID to UTF-16 | Copy, paste, search and screen readers; a ligature maps to several characters |
 
 **Rules**
 
 - **Subset tag.** The font name is six capital letters, a plus sign and the PostScript name. The tag is derived from a hash of the glyph set, so deterministic mode stays byte-identical.
 - **Embedding rights.** `OS/2.fsType` is honoured: restricted-licence fonts are refused, and "no subsetting" fonts are embedded whole.
-- **CFF fonts (P3).** OpenType fonts with CFF outlines become CIDFontType0 with a `FontFile3` stream. A first version may embed the whole CFF table; CharString and subroutine subsetting follows.
+- **CFF fonts (P3).** OpenType fonts with CFF outlines become CIDFontType0 with a `FontFile3` stream of subtype `CIDFontType0C`, holding a CID-keyed CFF subset with no subroutines. A font that may not be subset keeps all its glyphs, in the same form (P3 CFF fonts, collections and system fonts spec, CF-03 and CF-04).
 
 ## PDF writer
 
@@ -493,7 +504,7 @@ One document is generated on one thread, and many documents can be generated in 
 
 PDFsharp/MigraDoc on the same scenarios is the reference point, measuring time, allocations and file size. QuestPDF isn't one, at the maintainer's decision of 2026-12-06. The scenarios live in `benchmarks/Maviray.Pdf.Benchmarks`, and run on demand on one machine, because shared CI runners are too noisy for timings. CI guards each scenario's allocations against a ceiling instead. Release 0.7.0 measured the baseline and proposed the targets, which the maintainer approved (P3 kerning, ligatures and benchmarks spec, BM-01 to BM-04).
 
-**P3's targets.** P3's gate is met when each scenario meets its three, on the maintainer's development machine for the time, and in CI's allocation guard for the allocations. They come from release 0.7.0's [run after shaping](../qa/reports/2026-12-06-benchmark-run-after-shaping.md): its time plus 25%, its allocation ceiling, CI's figure plus 10%, and its file size plus 10%.
+**P3's targets.** P3's gate is met when each scenario meets its three, on the maintainer's development machine for the time, and in CI's allocation guard for the allocations. They come from release 0.7.0's [run after shaping](../qa/reports/2026-12-06-benchmark-run-after-shaping.md): its time plus 25%, its allocation ceiling, CI's figure plus 10%, and its file size plus 10%. P3's gate was met on 2026-12-20, in release 0.11.0's [benchmark run](../qa/reports/2026-12-20-benchmark-run.md).
 
 | Scenario | Mean time | Allocated in one run | File size |
 | --- | --- | --- | --- |
@@ -509,8 +520,8 @@ Every layer is tested on its own, and every generated file is checked by tools w
 | Layer | What is checked | How |
 | --- | --- | --- |
 | PDF objects and writer | Serialization, offsets, xref correctness | Unit tests; `qpdf --check` on every generated file in CI |
-| Font parser | Tables, cmap formats 4 and 12, metrics | Unit tests against a corpus of open fonts (Noto, DejaVu, Inter, Roboto) |
-| Font subsetter | Subset loads and matches original glyph outlines | Re-parse with our parser and with fontTools (`ttx`) in CI |
+| Font parser | Tables, cmap formats 4 and 12, metrics; from P3, CFF tables and glyph programs, and collections | Unit tests against a corpus of open fonts (Noto, DejaVu, Inter, Roboto), and from P3 CFF fonts and collections of them |
+| Font subsetter | Subset loads and matches original glyph outlines and widths, TrueType and, from P3, CFF | Re-parse with our parser and with fontTools (`ttx`) in CI |
 | Layout engine | Positions and sizes of every element | A recording canvas captures draw calls; assertions run without any PDF |
 | Whole documents | No unintended change in output | Deterministic mode plus snapshot tests (Verify) on the PDF bytes |
 | Rendering | Same look across viewers | Every page of every gate document rasterized with pdftoppm and PDFium in CI, and compared to PNGs approved under the renderers, Ubuntu packages and platform CI pins (VR-01 to VR-04). The viewer check covers Acrobat, Firefox and Preview |
@@ -529,7 +540,7 @@ Maviray.Pdf ships as one core NuGet package with no runtime dependencies. Option
 **Packages**
 
 - `Maviray.Pdf`: API, layout, text, fonts, images, PDF writer.
-- `Maviray.Pdf.Fonts.System`: optional discovery of installed system fonts, for desktop and server only. It arrives with P3 (FR-33).
+- `Maviray.Pdf.Fonts.System`: optional discovery of installed system fonts, for desktop and server only. It arrives with release 0.11.0 in P3 (FR-33). It reads the standard font folders of Windows, macOS and Linux, in managed code, lists the installed families, and registers a family by its name (P3 CFF fonts, collections and system fonts spec, SF-01 to SF-04).
 - `Maviray.Pdf.Fonts.Default`: optional Noto Sans in regular, bold, italic and bold italic, under the SIL Open Font License, with the licence file in the package. A first document then works with zero setup. It arrives with P1.
 - `Maviray.Pdf.Hyphenation`: optional hyphenation patterns for German, British and American English, Russian and Turkish: hyph-utf8's files, unchanged, with their MIT, LPPL and permissive notices. It arrives with P3 (FR-18).
 - Later: `Maviray.Pdf.Svg` (P5), extra image decoders (P4), and a previewer tool with hot reload (P5).
@@ -586,7 +597,7 @@ Scope is the biggest risk. Each phase therefore ends in a working, usable librar
 | Layout engine loops forever or splits content unpredictably | High | Strict measure contract, no-progress detection, element-path errors, recording-canvas tests |
 | Text shaping scope grows (complex scripts, variable fonts) | High | v1 limited to Latin, Cyrillic and Greek; `IShaper` seam for later; clear NotSupported errors |
 | Viewer incompatibilities (Acrobat, PDFium, pdf.js, Preview) | Medium | Multi-viewer rendering checks from P0; qpdf on every file |
-| Font edge cases: CFF, broken tables, odd cmaps | Medium | glyf fonts first; open-font test corpus; fuzzing |
+| Font edge cases: CFF, broken tables, odd cmaps | Medium | glyf fonts first, then CFF in P3, with limits on its glyph programs; open-font test corpus; fuzzing |
 | Slower than Skia-based libraries | Medium | Benchmarks from release 0.7.0, and an allocation guard in CI; caching; streaming writer; profiling before optimizing |
 | IP dispute over similarity to QuestPDF | Medium | Clean-room rule; independent design record; distinct naming where practical |
 
@@ -620,12 +631,12 @@ Seven phases take Maviray.Pdf from a spike to a full-featured library. Each phas
 | **P0 · Foundations** | PDF object model and streaming writer; content-stream builder; standard-14 Helvetica text and rectangles. Solution layout and CI with qpdf checks and pdftoppm renders. | Hello-world opens cleanly in Acrobat, Chrome and Firefox; qpdf reports no errors. macOS Preview is checked with release 0.1.0, if a Mac is available |
 | **P1 · MVP layout** | Fluent API; page with header, content and footer; metadata; deterministic mode. Column, Row, Padding, Align, Background, Border, Line, PageBreak. Rich text wrapping across pages; TrueType subsetting with ToUnicode; page numbers. The `Maviray.Pdf.Fonts.Default` package. | The driving invoice, built from Columns and Rows, runs to 10 pages; its German, Turkish and Cyrillic text copies out correctly |
 | **P2 · Business documents** | Table with repeated headers, spans and split rows; JPEG and PNG images. KeepTogether, RequireSpace, components, font fallback, justified text, vector canvas. PDF/A-2b and 3b with XMP, sRGB OutputIntent and embedded files (ZUGFeRD / Factur-X). Visual regression suite, veraPDF and parser fuzzing in CI; public API documented. | The driving invoice matches its approved renders in every viewer, and its PDF/A-3b version with embedded XML passes veraPDF |
-| **P3 · Typography, navigation and layout** | Kerning and ligatures, hyphenation, CFF (.otf) fonts. Hyperlinks, bookmarks, table of contents; benchmark baseline and targets. Transformations; multi-column and inline flow; page layers and pages that grow with their content; rounded corners and shadows. Inline elements, paragraph spacing and indent, line limits; subscript, superscript, span backgrounds and underline styles; page numbers per section. The `Maviray.Pdf.Fonts.System` package. | Performance targets met on all four benchmark scenarios |
+| **P3 · Typography, navigation and layout** | Kerning and ligatures, hyphenation, CFF (.otf) fonts and font collections. Hyperlinks, bookmarks, table of contents; benchmark baseline and targets. Transformations; multi-column and inline flow; page layers and pages that grow with their content; rounded corners and shadows. Inline elements, paragraph spacing and indent, line limits; subscript, superscript, span backgrounds and underline styles; page numbers per section. The `Maviray.Pdf.Fonts.System` package. | Performance targets met on all four benchmark scenarios |
 | **P4 · Output and colour** | Cross-reference streams and object streams. ICC profiles embedded from images; CMYK colour. Images downsampled to a target resolution; WebP, GIF, BMP and TIFF decoders. | Every sample passes qpdf and veraPDF with cross-reference and object streams on |
 | **P5 · Advanced** | Tagged PDF and PDF/UA, AES-256 encryption, SVG subset. Right-to-left and complex scripts; colour fonts and emoji; previewer tool. | PDF/UA machine checks pass in veraPDF |
 | **P6 · Existing documents and other outputs** | `Maviray.Pdf.Operations`: a managed, fuzzed reader for existing PDFs; merge, overlay and underlay, select pages, encrypt and decrypt. `Maviray.Pdf.Export`: pages as PNG, SVG and XPS through canvases of its own. | The driving invoice merged with an existing PDF and encrypted passes qpdf, and its PNG pages match its approved renders |
 
-P1 is the first release worth dogfooding. Release 0.1.0 carries P0 and P1 together, because P0 has no public API. P2 ships in several releases. 0.2.0 carries its PDF/A and e-invoice part, which needs no tables or images and has a date: the German e-invoice rules of January 2027. 0.3.0 carries tables and keep-together, 0.4.0 images and the fuzzing of the parsers, 0.5.0 components, page conditions, tallies and layers, and 0.6.0 justified text, widow and orphan control, font fallback, the vector canvas and the rendering checks. P2's gate is checked when its last part, 0.6.0, ships. P3 ships in several releases too, in the order the maintainer chose on 2026-12-06: 0.7.0 the benchmarks, kerning and ligatures; 0.8.0 links, bookmarks, a table of contents and page numbering; 0.9.0 hyphenation and richer paragraphs and spans; 0.10.0 transformations and the new layouts; and 0.11.0 CFF fonts, the system fonts package and P3's gate. The phases have no dates yet. Size them after P0, when the real pace of the writer and font work is known.
+P1 is the first release worth dogfooding. Release 0.1.0 carries P0 and P1 together, because P0 has no public API. P2 ships in several releases. 0.2.0 carries its PDF/A and e-invoice part, which needs no tables or images and has a date: the German e-invoice rules of January 2027. 0.3.0 carries tables and keep-together, 0.4.0 images and the fuzzing of the parsers, 0.5.0 components, page conditions, tallies and layers, and 0.6.0 justified text, widow and orphan control, font fallback, the vector canvas and the rendering checks. P2's gate is checked when its last part, 0.6.0, ships. P3 ships in several releases too, in the order the maintainer chose on 2026-12-06: 0.7.0 the benchmarks, kerning and ligatures; 0.8.0 links, bookmarks, a table of contents and page numbering; 0.9.0 hyphenation and richer paragraphs and spans; 0.10.0 transformations and the new layouts; and 0.11.0 CFF fonts, font collections, the system fonts package and P3's gate. The phases have no dates yet. Size them after P0, when the real pace of the writer and font work is known.
 
 ## References
 

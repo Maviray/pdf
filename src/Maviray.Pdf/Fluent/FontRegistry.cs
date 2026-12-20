@@ -33,7 +33,8 @@ public sealed class FontRegistry
         }
     }
 
-    /// <summary>Registers a TrueType font as a face of <paramref name="family"/>.</summary>
+    /// <summary>Registers a TrueType or OpenType font (.ttf or .otf), or face 0 of a collection (.ttc or .otc), as a
+    /// face of <paramref name="family"/>.</summary>
     /// <param name="family">The family's name, which documents ask for. Families compare by ordinal, ignoring case.</param>
     /// <param name="data">The font file.</param>
     /// <param name="weight">The face's weight, or null for the font's own (<c>usWeightClass</c>).</param>
@@ -45,15 +46,12 @@ public sealed class FontRegistry
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="weight"/> isn't from 1 to 1,000.</exception>
     /// <exception cref="NotSupportedException">The font is one the library can't embed correctly.</exception>
     /// <exception cref="InvalidDataException">The font is damaged.</exception>
-    public FontRegistry Register(string family, byte[] data, FontWeight? weight = null, bool? italic = null)
-    {
-        ArgumentNullException.ThrowIfNull(data);
-        Check(family, weight);
-        return Add(family, TrueTypeFont.Load(data), weight, italic);
-    }
+    public FontRegistry Register(string family, byte[] data, FontWeight? weight = null, bool? italic = null) =>
+        Register(family, data, 0, weight, italic);
 
-    /// <summary>Registers a TrueType font, read from <paramref name="data"/> to its end, as a face of
-    /// <paramref name="family"/>. The stream isn't disposed.</summary>
+    /// <summary>Registers a TrueType or OpenType font (.ttf or .otf), or face 0 of a collection (.ttc or .otc), read
+    /// from <paramref name="data"/> to its end, as a face of <paramref name="family"/>. The stream isn't
+    /// disposed.</summary>
     /// <param name="family">The family's name, which documents ask for. Families compare by ordinal, ignoring case.</param>
     /// <param name="data">The font file.</param>
     /// <param name="weight">The face's weight, or null for the font's own (<c>usWeightClass</c>).</param>
@@ -65,16 +63,11 @@ public sealed class FontRegistry
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="weight"/> isn't from 1 to 1,000.</exception>
     /// <exception cref="NotSupportedException">The font is one the library can't embed correctly.</exception>
     /// <exception cref="InvalidDataException">The font is damaged.</exception>
-    public FontRegistry Register(string family, Stream data, FontWeight? weight = null, bool? italic = null)
-    {
-        ArgumentNullException.ThrowIfNull(data);
-        Check(family, weight);
-        using var copy = new MemoryStream();
-        data.CopyTo(copy);
-        return Add(family, TrueTypeFont.Load(copy.GetBuffer().AsSpan(0, (int)copy.Length)), weight, italic);
-    }
+    public FontRegistry Register(string family, Stream data, FontWeight? weight = null, bool? italic = null) =>
+        Register(family, data, 0, weight, italic);
 
-    /// <summary>Registers the TrueType font file at <paramref name="path"/> as a face of <paramref name="family"/>.</summary>
+    /// <summary>Registers the TrueType or OpenType font file (.ttf or .otf) at <paramref name="path"/>, or face 0 of
+    /// the collection (.ttc or .otc) there, as a face of <paramref name="family"/>.</summary>
     /// <param name="family">The family's name, which documents ask for. Families compare by ordinal, ignoring case.</param>
     /// <param name="path">The font file's path.</param>
     /// <param name="weight">The face's weight, or null for the font's own (<c>usWeightClass</c>).</param>
@@ -88,11 +81,168 @@ public sealed class FontRegistry
     /// <exception cref="InvalidDataException">The font is damaged.</exception>
     /// <exception cref="IOException">The file can't be read, such as when it doesn't exist.</exception>
     /// <exception cref="UnauthorizedAccessException">The file may not be read.</exception>
-    public FontRegistry Register(string family, string path, FontWeight? weight = null, bool? italic = null)
+    public FontRegistry Register(string family, string path, FontWeight? weight = null, bool? italic = null) =>
+        Register(family, path, 0, weight, italic);
+
+    /// <summary>Registers face <paramref name="faceIndex"/> of a TrueType or OpenType collection (.ttc or .otc), or of
+    /// a single font, whose only face is 0, as a face of <paramref name="family"/> (spec FC-01).
+    /// <see cref="ReadFaces(byte[])"/> tells which index is which.</summary>
+    /// <remarks>These overloads take the face's index third, where those without it take the weight: a third argument
+    /// of <c>0</c> is face 0, and one of <c>default</c> doesn't compile, as it fits both. Pass the weight as
+    /// <c>null</c>, or by name, as in <c>weight: default</c>.</remarks>
+    /// <param name="family">The family's name, which documents ask for. Families compare by ordinal, ignoring case.</param>
+    /// <param name="data">The font file.</param>
+    /// <param name="faceIndex">The face's index in the file, from 0.</param>
+    /// <param name="weight">The face's weight, or null for the font's own (<c>usWeightClass</c>).</param>
+    /// <param name="italic">Whether the face is italic, or null for the font's own flag.</param>
+    /// <returns>This registry.</returns>
+    /// <exception cref="ArgumentNullException">A family or the data is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="family"/> is blank, or the family already has a face of that
+    /// weight and style.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="faceIndex"/> isn't one of the file's faces, or
+    /// <paramref name="weight"/> isn't from 1 to 1,000.</exception>
+    /// <exception cref="NotSupportedException">The face is one the library can't embed correctly.</exception>
+    /// <exception cref="InvalidDataException">The file or the face is damaged.</exception>
+    public FontRegistry Register(string family, byte[] data, int faceIndex, FontWeight? weight = null, bool? italic = null)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        Check(family, weight);
+        FontCollection.CheckIndex(faceIndex);
+        return Add(family, TrueTypeFont.Load(data, faceIndex), weight, italic);
+    }
+
+    /// <summary>Registers face <paramref name="faceIndex"/> of a TrueType or OpenType collection (.ttc or .otc), or of
+    /// a single font, whose only face is 0, read from <paramref name="data"/> to its end, as a face of
+    /// <paramref name="family"/> (spec FC-01). The stream isn't disposed. <see cref="ReadFaces(Stream)"/> tells which
+    /// index is which.</summary>
+    /// <remarks>These overloads take the face's index third, where those without it take the weight: a third argument
+    /// of <c>0</c> is face 0, and one of <c>default</c> doesn't compile, as it fits both. Pass the weight as
+    /// <c>null</c>, or by name, as in <c>weight: default</c>.</remarks>
+    /// <param name="family">The family's name, which documents ask for. Families compare by ordinal, ignoring case.</param>
+    /// <param name="data">The font file.</param>
+    /// <param name="faceIndex">The face's index in the file, from 0.</param>
+    /// <param name="weight">The face's weight, or null for the font's own (<c>usWeightClass</c>).</param>
+    /// <param name="italic">Whether the face is italic, or null for the font's own flag.</param>
+    /// <returns>This registry.</returns>
+    /// <exception cref="ArgumentNullException">A family or the data is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="family"/> is blank, or the family already has a face of that
+    /// weight and style.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="faceIndex"/> isn't one of the file's faces, or
+    /// <paramref name="weight"/> isn't from 1 to 1,000.</exception>
+    /// <exception cref="NotSupportedException">The face is one the library can't embed correctly.</exception>
+    /// <exception cref="InvalidDataException">The file or the face is damaged.</exception>
+    public FontRegistry Register(string family, Stream data, int faceIndex, FontWeight? weight = null, bool? italic = null)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        Check(family, weight);
+        FontCollection.CheckIndex(faceIndex);
+        using var copy = new MemoryStream();
+        data.CopyTo(copy);
+        return Add(family, TrueTypeFont.Load(copy.GetBuffer().AsSpan(0, (int)copy.Length), faceIndex), weight, italic);
+    }
+
+    /// <summary>Registers face <paramref name="faceIndex"/> of the TrueType or OpenType collection (.ttc or .otc) at
+    /// <paramref name="path"/>, or of a single font, whose only face is 0, as a face of <paramref name="family"/>
+    /// (spec FC-01). <see cref="ReadFaces(string)"/> tells which index is which.</summary>
+    /// <remarks>These overloads take the face's index third, where those without it take the weight: a third argument
+    /// of <c>0</c> is face 0, and one of <c>default</c> doesn't compile, as it fits both. Pass the weight as
+    /// <c>null</c>, or by name, as in <c>weight: default</c>.</remarks>
+    /// <param name="family">The family's name, which documents ask for. Families compare by ordinal, ignoring case.</param>
+    /// <param name="path">The font file's path.</param>
+    /// <param name="faceIndex">The face's index in the file, from 0.</param>
+    /// <param name="weight">The face's weight, or null for the font's own (<c>usWeightClass</c>).</param>
+    /// <param name="italic">Whether the face is italic, or null for the font's own flag.</param>
+    /// <returns>This registry.</returns>
+    /// <exception cref="ArgumentNullException">A family or the data is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="family"/> is blank, or the family already has a face of that
+    /// weight and style.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="faceIndex"/> isn't one of the file's faces, or
+    /// <paramref name="weight"/> isn't from 1 to 1,000.</exception>
+    /// <exception cref="NotSupportedException">The face is one the library can't embed correctly.</exception>
+    /// <exception cref="InvalidDataException">The file or the face is damaged.</exception>
+    /// <exception cref="IOException">The file can't be read, such as when it doesn't exist.</exception>
+    /// <exception cref="UnauthorizedAccessException">The file may not be read.</exception>
+    public FontRegistry Register(string family, string path, int faceIndex, FontWeight? weight = null, bool? italic = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
         Check(family, weight);
-        return Add(family, TrueTypeFont.Load(File.ReadAllBytes(path)), weight, italic);
+        FontCollection.CheckIndex(faceIndex);
+        return Add(family, TrueTypeFont.Load(File.ReadAllBytes(path), faceIndex), weight, italic);
+    }
+
+    /// <summary>
+    /// The faces of the TrueType or OpenType font file at <paramref name="path"/>, in index order: a single font's one
+    /// face, or every face of a collection (.ttc or .otc), none registered (spec FC-02). Only the parts that describe
+    /// the faces are read from the file: its header, each face's table directory, and parts of its <c>name</c>,
+    /// <c>OS/2</c>, <c>head</c> and <c>cmap</c> tables.
+    /// A face damaged in those tables, or missing a table every font needs, has a
+    /// <see cref="FontFaceInfo.DamageReason"/>; damage elsewhere is found only by <c>Register</c>, which can refuse a
+    /// face listed as usable.
+    /// </summary>
+    /// <param name="path">The font file's path.</param>
+    /// <returns>Each face, with the index <c>Register</c> takes.</returns>
+    /// <exception cref="NotSupportedException">The file is a web font.</exception>
+    /// <exception cref="InvalidDataException">The file isn't a font, its header or a face's directory is damaged, or it
+    /// lists more faces, or repeats more parts, than its size holds.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="path"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="path"/> is empty.</exception>
+    /// <exception cref="IOException">The file can't be read, such as when it doesn't exist.</exception>
+    /// <exception cref="UnauthorizedAccessException">The file may not be read.</exception>
+    public static IReadOnlyList<FontFaceInfo> ReadFaces(string path)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(path);
+
+        // Unbuffered, so only the parts the listing asks for are read.
+        using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 0);
+        return FontFaceReader.Read(file);
+    }
+
+    /// <summary>
+    /// The faces of the TrueType or OpenType font file in <paramref name="data"/>, in index order: a single font's one
+    /// face, or every face of a collection (.ttc or .otc), none registered (spec FC-02). Only the parts that describe
+    /// the faces are read: the file's header, each face's table directory, and parts of its <c>name</c>, <c>OS/2</c>,
+    /// <c>head</c> and <c>cmap</c> tables.
+    /// A face damaged in those tables, or missing a table every font needs, has a
+    /// <see cref="FontFaceInfo.DamageReason"/>; damage elsewhere is found only by <c>Register</c>, which can refuse a
+    /// face listed as usable.
+    /// </summary>
+    /// <param name="data">The font file.</param>
+    /// <returns>Each face, with the index <c>Register</c> takes.</returns>
+    /// <exception cref="NotSupportedException">The file is a web font.</exception>
+    /// <exception cref="InvalidDataException">The file isn't a font, its header or a face's directory is damaged, or it
+    /// lists more faces, or repeats more parts, than its size holds.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="data"/> is null.</exception>
+    public static IReadOnlyList<FontFaceInfo> ReadFaces(byte[] data)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        return FontFaceReader.Read(new MemoryStream(data, writable: false));
+    }
+
+    /// <summary>
+    /// The faces of the TrueType or OpenType font file in <paramref name="data"/>, in index order: a single font's one
+    /// face, or every face of a collection (.ttc or .otc), none registered (spec FC-02). The stream is copied from its
+    /// position to its end, as <c>Register</c> reads it, and the faces are listed from only the parts of the copy that
+    /// describe them: its header, each face's table directory, and parts of its <c>name</c>, <c>OS/2</c>, <c>head</c>
+    /// and <c>cmap</c> tables.
+    /// A face damaged in those tables, or missing a table every font needs, has a
+    /// <see cref="FontFaceInfo.DamageReason"/>; damage elsewhere is found only by <c>Register</c>, which can refuse a
+    /// face listed as usable.
+    /// </summary>
+    /// <param name="data">The font file. The stream is read from its position to its end, and isn't disposed.</param>
+    /// <returns>Each face, with the index <c>Register</c> takes.</returns>
+    /// <exception cref="NotSupportedException">The file is a web font.</exception>
+    /// <exception cref="InvalidDataException">The file isn't a font, its header or a face's directory is damaged, or it
+    /// lists more faces, or repeats more parts, than its size holds.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="data"/> is null.</exception>
+    /// <exception cref="IOException">The stream can't be read, or holds more than a <see cref="MemoryStream"/> can,
+    /// about 2 GB.</exception>
+    public static IReadOnlyList<FontFaceInfo> ReadFaces(Stream data)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        using var copy = new MemoryStream();
+        data.CopyTo(copy);
+        copy.Position = 0;
+        return FontFaceReader.Read(copy);
     }
 
     /// <summary>
@@ -132,7 +282,7 @@ public sealed class FontRegistry
 
     private FontRegistry Add(string family, TrueTypeFont font, FontWeight? weight, bool? italic)
     {
-        var faceWeight = weight is { } value ? (int)value : font.WeightClass is >= 1 and <= 1000 ? font.WeightClass : 400;
+        var faceWeight = weight is { } value ? (int)value : TrueTypeFont.RegisteredWeight(font.WeightClass);
         var face = new FontFace(family, faceWeight, italic ?? font.IsItalic, font);
         lock (_lock)
         {

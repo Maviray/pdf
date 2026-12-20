@@ -1,0 +1,22 @@
+sealed class Maviray.Pdf.FontCatalog
+  System.Collections.Generic.IReadOnlyList<Maviray.Pdf.FontCatalogFace> Faces { get; }
+  System.Collections.Generic.IReadOnlyList<Maviray.Pdf.SkippedFontFile> Skipped { get; }
+  System.Collections.Generic.IReadOnlyList<string> Families { get; }
+  System.Collections.Generic.IReadOnlyList<string> Folders { get; }
+  static Maviray.Pdf.FontCatalog Installed { get; }
+  static Maviray.Pdf.FontCatalog Scan(System.Collections.Generic.IEnumerable<string> folders)
+sealed class Maviray.Pdf.FontCatalogFace
+  Maviray.Pdf.FontWeight Weight { get; }
+  bool Italic { get; }
+  int Index { get; }
+  string Family { get; }
+  string Path { get; }
+sealed class Maviray.Pdf.SkippedFontFile
+  int? Index { get; }
+  string Path { get; }
+  string Reason { get; }
+static class Maviray.Pdf.SystemFontRegistration
+  static Maviray.Pdf.FontRegistry RegisterSystemFamily(this Maviray.Pdf.FontRegistry registry, string family)
+  static Maviray.Pdf.FontRegistry RegisterSystemFamily(this Maviray.Pdf.FontRegistry registry, string family, Maviray.Pdf.FontCatalog catalog)
+  static bool TryRegisterSystemFamily(this Maviray.Pdf.FontRegistry registry, string family)
+  static bool TryRegisterSystemFamily(this Maviray.Pdf.FontRegistry registry, string family, Maviray.Pdf.FontCatalog catalog)

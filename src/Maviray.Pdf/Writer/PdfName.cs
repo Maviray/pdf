@@ -71,6 +71,10 @@ internal sealed class PdfName : PdfObject, IEquatable<PdfName>
 
     public static PdfName CIDFontType2 { get; } = new("CIDFontType2");
 
+    public static PdfName CIDFontType0 { get; } = new("CIDFontType0");
+
+    public static PdfName CIDFontType0C { get; } = new("CIDFontType0C");
+
     public static PdfName CIDSystemInfo { get; } = new("CIDSystemInfo");
 
     public static PdfName Registry { get; } = new("Registry");
@@ -104,6 +108,8 @@ internal sealed class PdfName : PdfObject, IEquatable<PdfName>
     public static PdfName StemV { get; } = new("StemV");
 
     public static PdfName FontFile2 { get; } = new("FontFile2");
+
+    public static PdfName FontFile3 { get; } = new("FontFile3");
 
     public static PdfName Length1 { get; } = new("Length1");
 

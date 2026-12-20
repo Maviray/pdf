@@ -4,6 +4,11 @@ Usage:
     fonttools_check.py dump <font>
     fonttools_check.py subset <original font> <subset> <glyph ids file>
     fonttools_check.py layout <font>
+    fonttools_check.py programs <font> <programs file>
+    fonttools_check.py cid <source font> <program> <glyph ids file>
+    fonttools_check.py encoding
+    fonttools_check.py glyphs <font> <texts file>
+    fonttools_check.py components <original font> <subset> <glyph ids file>
 
 dump prints, as JSON, the font's unitsPerEm, numGlyphs, hhea ascender and descender, OS/2 fsType, yStrikeoutSize,
 yStrikeoutPosition and USE_TYPO_METRICS (fsSelection bit 7), and the glyph ID
@@ -19,12 +24,55 @@ spec, OT-02): the selected kern and liga lookups; every non-zero pair of the ker
 applies deciding in each and the lookups adding up; the legacy kern table's pairs, used or not; the result of the
 ligature rule on each listed ligature's glyphs; and GDEF's glyph classes, attachment classes and mark sets.
 
+programs checks our Type 2 programs against a CFF font (P3.24 plan, ruling 18). The file holds one line per glyph, in
+glyph order: our program in lower-case hex. For a glyph that isn't accented (seac), our tokens with the width taken off
+must equal the source's with its subroutines written in, return, dotsection and everything after endchar dropped, and
+the width taken off. For every glyph, our program's outline must equal the source's with seac's components placed as
+fontTools places them, and T2WidthExtractor's width of our program must equal the hmtx advance. It prints
+{"glyphs": n, "seac": s}.
+
+cid checks a CID-keyed CFF program we embed against the CFF font it was built from (P3.25 plan, ruling 14). The ids
+file holds, space-separated, the source glyph of each program glyph. The program must hold one font with ROS
+Adobe-Identity-0, CIDCount and a program for each id, the charset .notdef then cid00001 on, no global subroutines and
+no Private DICT with Subrs. Its FontBBox must be the source's. Its Top DICT's FontMatrix must be the source's as
+written. Without one, it must be [1/u 0 0 1/u 0 0], to ten digits, for the source's unitsPerEm u: for a name-keyed
+source, and for a CID-keyed source of u other than 1,000 whose Font DICTs have none either. Each Font DICT's must be
+its source Font DICT's as written, or the identity for a name-keyed source; no Font DICT may have a FontName. The
+glyphs of one source Font DICT must share one program Font DICT, the program's Font DICTs must come in the order of
+their first glyph, and each must hold its source Font DICT's Private entries without Subrs. Each glyph's outline must
+equal its source glyph's, with seac's components placed as fontTools places them, and T2WidthExtractor's width must
+equal the source's hmtx advance.
+It prints {"glyphs": n, "fontDicts": k}.
+
+encoding prints, as JSON, the SID of each of the 256 codes of the standard encoding, through the CFF standard strings,
+and 0 for .notdef.
+
+glyphs prints, as JSON, the source glyph of each text in the texts file (P3.28 plan, ruling 3). The file holds one text
+to a line, in UTF-8, each ending in a line feed. A text of one code point is its glyph in the best cmap. A longer text
+is the glyph of the ligature rule, in a liga lookup's subtables of type 4, behind an extension or not, that joins its
+code points' cmap glyphs. A text with neither fails.
+
+components extends the list of a TrueType subset's source glyphs (P3.28 plan, ruling 3). The ids file holds,
+space-separated, the source glyph of each of the subset's first glyphs. Each glyph past them must be a component that a
+composite earlier in the subset names, and its source glyph is the matching component's in the composite's source
+glyph. A glyph that is neither, a composite whose components don't match its source glyph's, or two composites that
+disagree about a glyph fails. It prints the extended list as JSON.
+
+In subset, cid, glyphs and components, the original or source font may be given as <path>#<n>, face n of a collection,
+counted from 0. Any other font argument is the file itself.
+
 Any failure is printed to stderr, and the script exits with 1.
 """
 
+import io
 import json
+import math
 import sys
 
+from fontTools.cffLib import CFFFontSet, cffStandardStrings
+from fontTools.encodings.StandardEncoding import StandardEncoding
+from fontTools.misc.psCharStrings import T2CharString, T2WidthExtractor, calcSubrBias
+from fontTools.pens.recordingPen import DecomposingRecordingPen, RecordingPen
 from fontTools.ttLib import TTFont
 
 
@@ -65,11 +113,87 @@ def attributes(component):
     return {key: value for key, value in vars(component).items() if key != "glyphName"}
 
 
+def open_font(spec):
+    path, _, face = spec.rpartition("#")
+    if path and face.isdigit():
+        return TTFont(path, fontNumber=int(face))
+    return TTFont(spec)
+
+
+def source_glyphs(font_spec, texts_path):
+    font = open_font(font_spec)
+    cmap = font.getBestCmap() or {}
+    ligatures = {}
+    if "GSUB" in font:
+        table = font["GSUB"].table
+        for record in table.FeatureList.FeatureRecord:
+            if record.FeatureTag != "liga":
+                continue
+            for index in record.Feature.LookupListIndex:
+                lookup = table.LookupList.Lookup[index]
+                for subtable in lookup.SubTable:
+                    kind = lookup.LookupType
+                    if kind == 7:
+                        kind, subtable = subtable.ExtensionLookupType, subtable.ExtSubTable
+                    if kind != 4:
+                        continue
+                    for first, rules in subtable.ligatures.items():
+                        for rule in rules:
+                            ligatures.setdefault((first, *rule.Component), rule.LigGlyph)
+
+    with open(texts_path, "rb") as texts_file:
+        texts = texts_file.read().decode("utf-8").split("\n")
+    if texts[-1] != "":
+        raise ValueError("the texts file doesn't end in a line feed")
+    result = []
+    for text in texts[:-1]:
+        names = tuple(cmap.get(ord(character)) for character in text)
+        if len(names) == 1 and names[0] is not None:
+            name = names[0]
+        elif len(names) > 1 and names in ligatures:
+            name = ligatures[names]
+        else:
+            raise ValueError(f"{text!r} has neither a cmap glyph nor a liga rule")
+        result.append(font.getGlyphID(name))
+    json.dump(result, sys.stdout)
+
+
+def components(original_spec, subset_path, ids_path):
+    with open(ids_path, encoding="ascii") as ids_file:
+        ids = [int(token) for token in ids_file.read().split()]
+
+    original = open_font(original_spec)
+    subset = TTFont(subset_path)
+    order = subset.getGlyphOrder()
+    if len(ids) > len(order):
+        raise ValueError(f"{len(ids)} ids for a subset of {len(order)} glyphs")
+    positions = {name: index for index, name in enumerate(order)}
+    original_glyf, subset_glyf = original["glyf"], subset["glyf"]
+    full = ids + [None] * (len(order) - len(ids))
+    for index, name in enumerate(order):
+        if full[index] is None:
+            raise ValueError(f"subset glyph {index} is neither in the list nor a component of an earlier glyph")
+        ours = subset_glyf[name]
+        if not ours.isComposite():
+            continue
+        theirs = original_glyf[original.getGlyphName(full[index])]
+        if not theirs.isComposite() or len(ours.components) != len(theirs.components):
+            raise ValueError(f"subset glyph {index}'s components aren't those of its source glyph {full[index]}")
+        for mine, source in zip(ours.components, theirs.components):
+            at = positions[mine.glyphName]
+            expected = original.getGlyphID(source.glyphName)
+            if full[at] is None:
+                full[at] = expected
+            elif full[at] != expected:
+                raise ValueError(f"subset glyph {at} is {full[at]}, and a component of subset glyph {index} makes it {expected}")
+    json.dump(full, sys.stdout)
+
+
 def check_subset(original_path, subset_path, ids_path):
     with open(ids_path, encoding="ascii") as ids_file:
         ids = [int(token) for token in ids_file.read().split()]
 
-    original = TTFont(original_path)
+    original = open_font(original_path)
     subset = TTFont(subset_path, checkChecksums=2)
     for tag in subset.keys():
         subset[tag]  # decompiles the table; a wrong checksum raises here
@@ -108,6 +232,225 @@ def check_subset(original_path, subset_path, ids_path):
         raise ValueError(f"{len(problems)} differences:\n" + "\n".join(problems[:20]))
 
     json.dump({"glyphs": len(ids)}, sys.stdout)
+
+
+WIDTH_STEMS = ("hstem", "hstemhm", "vstem", "vstemhm", "hintmask", "cntrmask")
+
+
+def has_width(operator, count):
+    """Whether a program's first operator, given count operands, carries the width (P3.24 plan, ruling 13)."""
+    if operator in WIDTH_STEMS:
+        return count % 2 == 1
+    if operator == "rmoveto":
+        return count == 3
+    if operator in ("hmoveto", "vmoveto"):
+        return count == 2
+    if operator == "endchar":
+        return count in (1, 5)
+    return False
+
+
+def without_width(tokens):
+    """The tokens with the width taken off: the first operand, when the first operator has one more than its form."""
+    for index, token in enumerate(tokens):
+        if isinstance(token, str):
+            return tokens[1:] if has_width(token, index) else tokens
+    return tokens
+
+
+def written_in(program, local_subrs, global_subrs, out):
+    """Appends the tokens of a decompiled program to out, with its subroutines written in and return and dotsection
+    dropped. Returns True at endchar, which ends the glyph."""
+    for token in program:
+        if isinstance(token, str) and token in ("callsubr", "callgsubr"):
+            subrs = local_subrs if token == "callsubr" else global_subrs
+            index = out.pop() + calcSubrBias(subrs)
+            if written_in(subrs[index].program, local_subrs, global_subrs, out):
+                return True
+        elif isinstance(token, str) and token == "return":
+            return False
+        elif isinstance(token, str) and token == "dotsection":
+            continue
+        else:
+            out.append(token)
+            if isinstance(token, str) and token == "endchar":
+                return True
+    return False
+
+
+def endchar_operands(tokens):
+    """How many operands the last endchar is given: four for an accented glyph (seac)."""
+    count = 0
+    for token in reversed(tokens[:-1]):
+        if isinstance(token, (str, bytes)):
+            break
+        count += 1
+    return count
+
+
+def check_programs(font_path, programs_path):
+    with open(programs_path, encoding="ascii") as programs_file:
+        ours_hex = programs_file.read().split()
+
+    font = TTFont(font_path)
+    cff = font["CFF "].cff
+    char_strings = cff[cff.fontNames[0]].CharStrings
+    order = font.getGlyphOrder()
+    glyph_set = font.getGlyphSet()
+    hmtx = font["hmtx"]
+    if len(ours_hex) != len(order):
+        raise ValueError(f"{len(ours_hex)} programs for {len(order)} glyphs")
+
+    problems = []
+    seac = 0
+    for glyph_id, name in enumerate(order):
+        where = f"glyph {glyph_id} ({name})"
+        source = char_strings[name]
+        source.decompile()
+        private = source.private
+        local_subrs = getattr(private, "Subrs", None) or []
+        expanded = []
+        written_in(source.program, local_subrs, source.globalSubrs, expanded)
+        expected = without_width(expanded)
+
+        ours = T2CharString(bytecode=bytes.fromhex(ours_hex[glyph_id]), private=private, globalSubrs=source.globalSubrs)
+        ours.decompile()
+        actual = without_width(list(ours.program))
+        if expected and expected[-1] == "endchar" and endchar_operands(expected) == 4:
+            seac += 1
+        elif actual != expected:
+            problems.append(f"{where}: tokens {actual[:16]}, expected {expected[:16]}")
+
+        ours_pen = RecordingPen()
+        ours.draw(ours_pen)
+        source_pen = DecomposingRecordingPen(glyph_set)
+        glyph_set[name].draw(source_pen)
+        if ours_pen.value != source_pen.value:
+            problems.append(f"{where}: outline {ours_pen.value[:6]}, expected {source_pen.value[:6]}")
+
+        extractor = T2WidthExtractor(local_subrs, source.globalSubrs, private.nominalWidthX, private.defaultWidthX)
+        extractor.execute(T2CharString(bytecode=bytes.fromhex(ours_hex[glyph_id]), private=private))
+        if extractor.width != hmtx[name][0]:
+            problems.append(f"{where}: width {extractor.width}, expected {hmtx[name][0]}")
+
+    if problems:
+        raise ValueError(f"{len(problems)} differences:\n" + "\n".join(problems[:20]))
+
+    json.dump({"glyphs": len(order), "seac": seac}, sys.stdout)
+
+
+def same_matrix(ours, expected):
+    """Whether two FontMatrix values, or two left out, agree: a computed 1/unitsPerEm to ten digits."""
+    if ours is None or expected is None:
+        return ours is expected
+    return len(ours) == len(expected) and all(math.isclose(a, b, rel_tol=1e-9) for a, b in zip(ours, expected))
+
+
+def check_cid(font_path, program_path, ids_path):
+    with open(ids_path, encoding="ascii") as ids_file:
+        ids = [int(token) for token in ids_file.read().split()]
+    with open(program_path, "rb") as program_file:
+        data = program_file.read()
+
+    program = CFFFontSet()
+    program.decompile(io.BytesIO(data), TTFont())
+    if len(program.fontNames) != 1:
+        raise ValueError(f"{len(program.fontNames)} fonts in the program, expected 1")
+    top = program[program.fontNames[0]]
+    raw = top.rawDict
+
+    source = open_font(font_path)
+    source_cff = source["CFF "].cff
+    source_top = source_cff[source_cff.fontNames[0]]
+    source_raw = source_top.rawDict
+    source_cid = "ROS" in source_raw
+    order = source.getGlyphOrder()
+    glyph_set = source.getGlyphSet()
+    hmtx = source["hmtx"]
+
+    problems = []
+    if tuple(getattr(top, "ROS", ())) != ("Adobe", "Identity", 0):
+        problems.append(f"ROS {getattr(top, 'ROS', None)}, expected Adobe-Identity-0")
+    if raw.get("CIDCount") != len(ids):
+        problems.append(f"CIDCount {raw.get('CIDCount')}, expected {len(ids)}")
+    expected_charset = [".notdef"] + [f"cid{cid:05d}" for cid in range(1, len(ids))]
+    if list(top.charset) != expected_charset:
+        problems.append(f"charset {list(top.charset)[:6]}, expected {expected_charset[:6]}")
+    if len(top.CharStrings) != len(ids):
+        problems.append(f"{len(top.CharStrings)} programs, expected {len(ids)}")
+    if len(program.GlobalSubrs) != 0:
+        problems.append(f"{len(program.GlobalSubrs)} global subroutines")
+    if raw.get("FontBBox") != source_raw.get("FontBBox"):
+        problems.append(f"FontBBox {raw.get('FontBBox')}, expected {source_raw.get('FontBBox')}")
+    units = source["head"].unitsPerEm
+    if "FontMatrix" in source_raw:
+        expected_matrix = source_raw["FontMatrix"]
+    elif not source_cid or (units != 1000 and not any("FontMatrix" in fd.rawDict for fd in source_top.FDArray)):
+        expected_matrix = [1 / units, 0, 0, 1 / units, 0, 0]
+    else:
+        expected_matrix = None
+    if not same_matrix(raw.get("FontMatrix"), expected_matrix):
+        problems.append(f"Top DICT FontMatrix {raw.get('FontMatrix')}, expected {expected_matrix}")
+
+    font_dicts = top.FDArray
+    for index, font_dict in enumerate(font_dicts):
+        if "FontName" in font_dict.rawDict:
+            problems.append(f"Font DICT {index} has a FontName")
+        if "Subrs" in font_dict.Private.rawDict:
+            problems.append(f"Font DICT {index}'s Private DICT has Subrs")
+
+    # Each source Font DICT goes to one program Font DICT, numbered in the order of its first glyph.
+    mapping = {}
+    for cid, glyph_id in enumerate(ids):
+        theirs = source_top.FDSelect[glyph_id] if source_cid else 0
+        ours = top.FDSelect[cid]
+        if theirs not in mapping:
+            if ours != len(mapping):
+                problems.append(f"CID {cid} (glyph {glyph_id}): Font DICT {ours}, expected {len(mapping)}, the next new one")
+            mapping[theirs] = ours
+        elif mapping[theirs] != ours:
+            problems.append(f"CID {cid} (glyph {glyph_id}): Font DICT {ours}, expected {mapping[theirs]}")
+    if len(font_dicts) != len(mapping):
+        problems.append(f"{len(font_dicts)} Font DICTs, and the glyphs use {len(mapping)}")
+    for theirs, ours in mapping.items():
+        if ours >= len(font_dicts):
+            continue
+        source_dict = source_top.FDArray[theirs] if source_cid else None
+        source_private = source_dict.Private if source_cid else source_top.Private
+        expected = {key: value for key, value in source_private.rawDict.items() if key != "Subrs"}
+        if font_dicts[ours].Private.rawDict != expected:
+            problems.append(f"Font DICT {ours}'s Private DICT {font_dicts[ours].Private.rawDict}, expected {expected}")
+        matrix = source_dict.rawDict.get("FontMatrix") if source_cid else [1, 0, 0, 1, 0, 0]
+        if font_dicts[ours].rawDict.get("FontMatrix") != matrix:
+            problems.append(f"Font DICT {ours}'s FontMatrix {font_dicts[ours].rawDict.get('FontMatrix')}, expected {matrix}")
+
+    for cid, glyph_id in enumerate(ids):
+        name = order[glyph_id]
+        where = f"CID {cid} (glyph {glyph_id}, {name})"
+        ours = top.CharStrings[expected_charset[cid]]
+        bytecode, private = ours.bytecode, ours.private
+
+        ours_pen = RecordingPen()
+        ours.draw(ours_pen)
+        source_pen = DecomposingRecordingPen(glyph_set)
+        glyph_set[name].draw(source_pen)
+        if ours_pen.value != source_pen.value:
+            problems.append(f"{where}: outline {ours_pen.value[:6]}, expected {source_pen.value[:6]}")
+
+        extractor = T2WidthExtractor([], [], private.nominalWidthX, private.defaultWidthX)
+        extractor.execute(T2CharString(bytecode=bytecode, private=private))
+        if extractor.width != hmtx[name][0]:
+            problems.append(f"{where}: width {extractor.width}, expected {hmtx[name][0]}")
+
+    if problems:
+        raise ValueError(f"{len(problems)} differences:\n" + "\n".join(problems[:20]))
+
+    json.dump({"glyphs": len(ids), "fontDicts": len(font_dicts)}, sys.stdout)
+
+
+def encoding():
+    sids = [0 if name == ".notdef" else cffStandardStrings.index(name) for name in StandardEncoding]
+    json.dump(sids, sys.stdout)
 
 
 SCRIPTS = ("DFLT", "latn", "cyrl", "grek")
@@ -280,6 +623,16 @@ def main(argv):
         command = lambda: check_subset(argv[2], argv[3], argv[4])
     elif len(argv) == 3 and argv[1] == "layout":
         command = lambda: layout(argv[2])
+    elif len(argv) == 4 and argv[1] == "programs":
+        command = lambda: check_programs(argv[2], argv[3])
+    elif len(argv) == 5 and argv[1] == "cid":
+        command = lambda: check_cid(argv[2], argv[3], argv[4])
+    elif len(argv) == 2 and argv[1] == "encoding":
+        command = encoding
+    elif len(argv) == 4 and argv[1] == "glyphs":
+        command = lambda: source_glyphs(argv[2], argv[3])
+    elif len(argv) == 5 and argv[1] == "components":
+        command = lambda: components(argv[2], argv[3], argv[4])
     else:
         print(__doc__, file=sys.stderr)
         return 2

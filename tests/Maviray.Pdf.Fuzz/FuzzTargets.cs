@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Text;
 using Maviray.Pdf.Fonts;
+using Maviray.Pdf.Fonts.Cff;
 using Maviray.Pdf.Fonts.Layout;
 using Maviray.Pdf.Imaging;
 using Maviray.Pdf.Text;
@@ -11,7 +12,9 @@ namespace Maviray.Pdf.Fuzz;
 /// The fuzz targets and their contract (spec IM-09): a file is accepted, or refused with
 /// <see cref="InvalidDataException"/> or <see cref="NotSupportedException"/>, and anything else escapes as a finding.
 /// For an image, accepted means that the call reads it and a one-page document that draws it is written. For a font,
-/// that it loads, the text engine shapes a fixed text with it, every lookup works, and a subset of its glyphs builds.
+/// that its faces are listed, and each of the first four loads, or is refused, as its listing says, the text engine
+/// shapes a fixed text with it, every lookup works, and a subset of its glyphs builds, or, for a font with CFF outlines,
+/// its glyphs' programs and the program a document embeds (P3.26 plan, ruling 11).
 /// A target tells whether its file was accepted, so the tests can tell an accepted file from a refused one. The test
 /// project compiles this file too, so its corpus replay applies the same contract.
 /// </summary>
@@ -19,6 +22,12 @@ internal static class FuzzTargets
 {
     // Kerned pairs, ligatures and three scripts, for the font target's layout (P3.2 plan, ruling 15).
     private const string ShapingText = "AVATAR Toffee Waffle office affluent fjord Ту ТА Τά";
+
+    /// <summary>
+    /// The most faces of one file the font target loads (P3.26 plan, ruling 11). A collection may list one face many
+    /// times, and each face's exercise is a whole font's.
+    /// </summary>
+    internal const int MostFaces = 4;
 
     /// <summary>The targets, as the harness and the corpus folders name them.</summary>
     public static IReadOnlyList<string> Names { get; } = ["font", "jpeg", "png"];
@@ -63,13 +72,18 @@ internal static class FuzzTargets
     }
 
     /// <summary>
-    /// Every lookup of a font that loaded, then a subset of all its glyphs (F-02). A glyph whose data is damaged may throw
-    /// <see cref="InvalidDataException"/>, which is documented, per glyph and once for the subset. A broken promise of
-    /// the mapping or the subset throws <see cref="InvalidOperationException"/>, which is a finding.
+    /// Every lookup of a font that loaded, then a subset of all its glyphs (F-02), or, for a font with CFF outlines, each
+    /// glyph's program alone, from one budget (P3.24 plan, ruling 19; see <see cref="ExerciseEachProgram"/>), and then
+    /// the program a document embeds, of every glyph in glyph order, read back (P3.25 plan, ruling 17; see
+    /// <see cref="CheckEmbeddedProgram"/>). A glyph whose data is damaged may throw <see cref="InvalidDataException"/>,
+    /// which is documented, per glyph and once for the subset or the embedded program; a CFF glyph that computes may
+    /// throw <see cref="NotSupportedException"/> the same way. A broken promise of the mapping, the subset or a program
+    /// throws <see cref="InvalidOperationException"/>, which is a finding: a glyph's program that builds is at most
+    /// 65,535 bytes, calls and returns from no subroutine, and ends with its one <c>endchar</c>.
     /// </summary>
     /// <returns>
-    /// Whether the font was accepted: <see langword="false"/> when a damaged glyph refused the subset. A font whose
-    /// licence forbids a subset has none to build.
+    /// Whether the font was accepted: <see langword="false"/> when a damaged glyph refused the subset, or a glyph refused
+    /// the embedded program. A TrueType font whose licence forbids a subset has none to build.
     /// </returns>
     public static bool ExerciseFont(TrueTypeFont font)
     {
@@ -93,6 +107,12 @@ internal static class FuzzTargets
             previous = codePoint;
         }
 
+        if (font.Outlines == FontOutlines.Cff)
+        {
+            _ = ExerciseEachProgram(font);
+            return ExerciseEmbeddedProgram(font);
+        }
+
         for (var glyph = 0; glyph < font.GlyphCount; glyph++)
         {
             _ = font.GetAdvanceWidth((ushort)glyph);
@@ -108,6 +128,43 @@ internal static class FuzzTargets
         }
 
         return font.Embedding != FontEmbedding.Subset || ExerciseSubset(font);
+    }
+
+    /// <summary>
+    /// Each glyph's program of a font with CFF outlines, built alone and checked (P3.24 plan, ruling 19). The glyphs
+    /// spend one budget, the one a call for all of them has, so a font whose every glyph reads the most takes no longer
+    /// than that call (the P3.24 review's minor 2). A damaged glyph, one that computes, and each glyph after the budget
+    /// runs out refuse only themselves. A program that builds must keep the flattener's promise, or
+    /// <see cref="InvalidOperationException"/> is thrown as a finding.
+    /// </summary>
+    /// <returns>How many glyphs' programs built.</returns>
+    internal static int ExerciseEachProgram(TrueTypeFont font)
+    {
+        ArgumentNullException.ThrowIfNull(font);
+        var cff = font.Cff ?? throw new ArgumentException("The font has TrueType outlines.", nameof(font));
+        var budget = CharStringFlattener.BudgetFor(cff, font.GlyphCount);
+        var built = 0;
+        for (var glyph = 0; glyph < font.GlyphCount; glyph++)
+        {
+            byte[] program;
+            try
+            {
+                program = CharStringFlattener.Flatten(cff, (ushort)glyph, font.GetAdvanceWidth((ushort)glyph), budget);
+            }
+            catch (Exception error) when (error is InvalidDataException or NotSupportedException)
+            {
+                continue; // documented for a damaged glyph, one that computes and one past the budget; the next is read
+            }
+
+            if (Broken(program) is { } broken)
+            {
+                throw new InvalidOperationException($"glyph {glyph}'s program {broken}");
+            }
+
+            built++;
+        }
+
+        return built;
     }
 
     /// <summary>
@@ -251,19 +308,128 @@ internal static class FuzzTargets
         return file;
     }
 
-    private static bool Font(ReadOnlySpan<byte> data)
+    /// <summary>
+    /// Loads the first <see cref="MostFaces"/> of <paramref name="faces"/>, the listing of <paramref name="file"/>, and
+    /// exercises each that loads, after checking it against its listing (see <see cref="CheckListing"/>). A face whose
+    /// load throws a documented exception is refused, and one refused as unsupported is checked against its listing too
+    /// (see <see cref="CheckLoadRefusal"/>).
+    /// </summary>
+    /// <returns>How many faces loaded, and whether each that loaded was accepted.</returns>
+    internal static (int Loaded, bool Accepted) ExerciseFaces(byte[] file, IReadOnlyList<FontFaceInfo> faces)
     {
-        TrueTypeFont font;
+        var loaded = 0;
+        var accepted = true;
+        foreach (var face in faces.Take(MostFaces))
+        {
+            TrueTypeFont font;
+            try
+            {
+                font = TrueTypeFont.Load(file, face.Index);
+            }
+            catch (InvalidDataException)
+            {
+                continue;
+            }
+            catch (NotSupportedException error)
+            {
+                CheckLoadRefusal(face, error);
+                continue;
+            }
+
+            loaded++;
+            CheckListing(face, font);
+            accepted &= ExerciseFont(font);
+        }
+
+        return (loaded, accepted);
+    }
+
+    /// <summary>
+    /// Checks that a face that loaded is what its listing says (spec FC-02): no reason to refuse it, no damage, and the
+    /// font's family, PostScript name, registered weight and style.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The listing disagrees with the face, which is a finding.</exception>
+    internal static void CheckListing(FontFaceInfo face, TrueTypeFont font)
+    {
+        ArgumentNullException.ThrowIfNull(face);
+        ArgumentNullException.ThrowIfNull(font);
+        var weight = TrueTypeFont.RegisteredWeight(font.WeightClass);
+        var problem = face.NotSupportedReason is { } reason ? $"gives a reason, \"{reason}\", and the face loads"
+            : face.DamageReason is { } damage ? $"gives damage, \"{damage}\", and the face loads"
+            : face.Family != font.FamilyName ? $"gives the family {face.Family ?? "null"}, and the face's is {font.FamilyName ?? "null"}"
+            : face.PostScriptName != font.PostScriptName ? $"gives the PostScript name {face.PostScriptName ?? "null"}, and the face's is {font.PostScriptName ?? "null"}"
+            : (int)face.Weight != weight ? $"gives the weight {(int)face.Weight}, and the face registers at {weight}"
+            : face.Italic != font.IsItalic ? $"gives italic {face.Italic}, and the face's is {font.IsItalic}"
+            : null;
+        if (problem is not null)
+        {
+            throw new InvalidOperationException($"the listing of face {face.Index} {problem}");
+        }
+    }
+
+    /// <summary>
+    /// Checks that loading refuses a face as unsupported only as its listing says (spec FC-02): with the reason the
+    /// listing gives, save the <c>CFF </c> table's own refusals, which the listing doesn't read (P3.26 plan, ruling 6).
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The listing gives no reason, or another, which is a finding.</exception>
+    internal static void CheckLoadRefusal(FontFaceInfo face, NotSupportedException refusal)
+    {
+        ArgumentNullException.ThrowIfNull(face);
+        ArgumentNullException.ThrowIfNull(refusal);
+        if (refusal.Message == face.NotSupportedReason || refusal.Message.Contains("The 'CFF ' table has ", StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        var listed = face.NotSupportedReason is { } reason ? $"gives the reason \"{reason}\"" : "gives no reason";
+        throw new InvalidOperationException($"the listing of face {face.Index} {listed}, and loading refuses it: {refusal.Message}");
+    }
+
+    /// <summary>
+    /// Checks a refusal by the listing (P3.26 plan, ruling 11): a single font it refuses must not load. A collection's
+    /// refusal isn't checked, as the listing refuses one for any face's directory, and a face loads without reading the
+    /// others.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The file is a single font that loads, which is a finding.</exception>
+    internal static void CheckRefusal(byte[] file, Exception refusal)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        ArgumentNullException.ThrowIfNull(refusal);
+        if (file.Length >= 4 && FontCollection.IsCollection(file))
+        {
+            return;
+        }
+
         try
         {
-            font = TrueTypeFont.Load(data.ToArray());
+            TrueTypeFont.Load(file);
         }
         catch (Exception error) when (error is InvalidDataException or NotSupportedException)
         {
+            return;
+        }
+
+        throw new InvalidOperationException($"the listing refused the file ({refusal.Message}), and it loads");
+    }
+
+    // The file's faces are listed first, and a documented exception from the listing refuses the file; then the first
+    // faces load (P3.26 plan, ruling 11). The file is accepted when one face loaded at least, and each that loaded was.
+    private static bool Font(ReadOnlySpan<byte> data)
+    {
+        var file = data.ToArray();
+        IReadOnlyList<FontFaceInfo> faces;
+        try
+        {
+            faces = FontRegistry.ReadFaces(file);
+        }
+        catch (Exception error) when (error is InvalidDataException or NotSupportedException)
+        {
+            CheckRefusal(file, error);
             return false;
         }
 
-        return ExerciseFont(font);
+        var (loaded, accepted) = ExerciseFaces(file, faces);
+        return loaded > 0 && accepted;
     }
 
     // The call reads the file as RasterImage.Read does, so the read is that call, and the call in the document reads it
@@ -271,6 +437,96 @@ internal static class FuzzTargets
     private static bool Image(byte[] file) => Accepted(
         () => RasterImage.Read(file),
         () => Document.Create(document => document.Page(page => page.Content().Width(100).Height(100).Image(file, ImageFit.Contain))).ToBytes());
+
+    // How a built program breaks the flattener's promise, or null if it keeps it: at most 65,535 bytes, read token by
+    // token, with no subroutine call or return, to one endchar at its end. A mask is (stems + 7) / 8 bytes long, and the
+    // operands before it count as vstems (P3.24 plan, ruling 14).
+    private static string? Broken(ReadOnlySpan<byte> program)
+    {
+        if (program.Length > ushort.MaxValue)
+        {
+            return $"is {program.Length} bytes, more than 65,535";
+        }
+
+        var (position, operands, stems) = (0, 0, 0);
+        while (position < program.Length)
+        {
+            var b0 = program[position];
+            if (b0 >= 32 || b0 == 28)
+            {
+                position += b0 switch { 28 => 3, <= 246 => 1, <= 254 => 2, _ => 5 };
+                operands++;
+                continue;
+            }
+
+            var at = position;
+            position += b0 == 12 ? 2 : 1;
+            switch (b0)
+            {
+                case 1 or 3 or 18 or 23:
+                    stems += operands / 2;
+                    break;
+                case 19 or 20:
+                    stems += operands / 2;
+                    position += (stems + 7) / 8;
+                    break;
+                case 10 or 11 or 29:
+                    return $"holds {(b0 == 10 ? "callsubr" : b0 == 11 ? "return" : "callgsubr")} at byte {at}";
+                case 14:
+                    return position == program.Length ? null : $"has endchar at byte {at} of {program.Length}";
+            }
+
+            operands = 0;
+        }
+
+        return "doesn't end with endchar";
+    }
+
+    /// <summary>
+    /// Reads back a program <see cref="CffFontProgram.Build"/> wrote of <paramref name="glyphCount"/> glyphs (P3.25 plan,
+    /// ruling 17): it must read as a CID-keyed CFF table of that many glyphs, with no global or local subroutines, and
+    /// with 1 to <paramref name="sourceFontDicts"/> Font DICTs, as many as its source has at most. A read that throws, or
+    /// a part that breaks this, throws <see cref="InvalidOperationException"/> as a finding.
+    /// </summary>
+    internal static void CheckEmbeddedProgram(byte[] program, int glyphCount, int sourceFontDicts)
+    {
+        CffTable table;
+        try
+        {
+            table = CffTable.Read(program, glyphCount);
+        }
+        catch (Exception error) when (error is InvalidDataException or NotSupportedException)
+        {
+            throw new InvalidOperationException($"the embedded program doesn't read back: {error.Message}", error);
+        }
+
+        var problem = !table.IsCidKeyed ? "isn't CID-keyed"
+            : table.GlobalSubrs.Count != 0 ? $"has {table.GlobalSubrs.Count} global subroutines"
+            : table.FontDicts.Any(fontDict => fontDict.LocalSubrs is not null) ? "has local subroutines"
+            : table.FontDicts.Count > sourceFontDicts ? $"has {table.FontDicts.Count} Font DICTs, and its source {sourceFontDicts}"
+            : null;
+        if (problem is not null)
+        {
+            throw new InvalidOperationException($"the embedded program {problem}");
+        }
+    }
+
+    // The program a document embeds, of every glyph, in place of the TrueType subset (P3.25 plan, ruling 17).
+    private static bool ExerciseEmbeddedProgram(TrueTypeFont font)
+    {
+        byte[] program;
+        try
+        {
+            program = CffFontProgram.Build(font, [.. Enumerable.Range(0, font.GlyphCount).Select(g => (ushort)g)], "Fuzz");
+        }
+        catch (Exception error) when (error is InvalidDataException or NotSupportedException)
+        {
+            return false; // documented for a damaged glyph, and for one that computes
+        }
+
+        CheckEmbeddedProgram(program, font.GlyphCount, font.Cff!.FontDicts.Count);
+        return true;
+    }
 
     private static bool ExerciseSubset(TrueTypeFont font)
     {

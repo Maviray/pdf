@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <PackageId>Maviray.Pdf.Fonts.System</PackageId>
+    <Description>Finds the fonts installed on Windows, macOS and Linux for Maviray.Pdf, in managed code: call FontRegistry.Default.RegisterSystemFamily("Calibri"), and documents can use an installed family by its name.</Description>
+    <PackageTags>pdf;fonts;system-fonts;maviray</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Packing turns this into a dependency on the Maviray.Pdf package of exactly the same version (spec L-15, SF-01),
+         pinned by src/Directory.Build.targets. -->
+    <ProjectReference Include="..\Maviray.Pdf\Maviray.Pdf.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The tests give FontFolders each platform's environment, and scan folders of their own through the catalog's
+         search. -->
+    <InternalsVisibleTo Include="Maviray.Pdf.Tests" />
+  </ItemGroup>
+
+</Project>

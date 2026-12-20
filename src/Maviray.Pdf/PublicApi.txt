@@ -155,12 +155,27 @@ sealed class Maviray.Pdf.DocumentBuilder
   Maviray.Pdf.DocumentBuilder Metadata(System.Action<Maviray.Pdf.MetadataBuilder> configure)
   Maviray.Pdf.DocumentBuilder Page(System.Action<Maviray.Pdf.PageBuilder> compose)
   Maviray.Pdf.DocumentBuilder Settings(System.Action<Maviray.Pdf.SettingsBuilder> configure)
+sealed class Maviray.Pdf.FontFaceInfo
+  Maviray.Pdf.FontWeight Weight { get; }
+  bool Italic { get; }
+  int Index { get; }
+  int WidthClass { get; }
+  string? DamageReason { get; }
+  string? Family { get; }
+  string? NotSupportedReason { get; }
+  string? PostScriptName { get; }
 sealed class Maviray.Pdf.FontRegistry
   .ctor()
   Maviray.Pdf.FontRegistry Register(string family, System.IO.Stream data, Maviray.Pdf.FontWeight? weight = null, bool? italic = null)
+  Maviray.Pdf.FontRegistry Register(string family, System.IO.Stream data, int faceIndex, Maviray.Pdf.FontWeight? weight = null, bool? italic = null)
   Maviray.Pdf.FontRegistry Register(string family, byte[] data, Maviray.Pdf.FontWeight? weight = null, bool? italic = null)
+  Maviray.Pdf.FontRegistry Register(string family, byte[] data, int faceIndex, Maviray.Pdf.FontWeight? weight = null, bool? italic = null)
   Maviray.Pdf.FontRegistry Register(string family, string path, Maviray.Pdf.FontWeight? weight = null, bool? italic = null)
+  Maviray.Pdf.FontRegistry Register(string family, string path, int faceIndex, Maviray.Pdf.FontWeight? weight = null, bool? italic = null)
   static Maviray.Pdf.FontRegistry Default { get; }
+  static System.Collections.Generic.IReadOnlyList<Maviray.Pdf.FontFaceInfo> ReadFaces(System.IO.Stream data)
+  static System.Collections.Generic.IReadOnlyList<Maviray.Pdf.FontFaceInfo> ReadFaces(byte[] data)
+  static System.Collections.Generic.IReadOnlyList<Maviray.Pdf.FontFaceInfo> ReadFaces(string path)
 enum Maviray.Pdf.FontWeight : int
   Black = 900
   Bold = 700

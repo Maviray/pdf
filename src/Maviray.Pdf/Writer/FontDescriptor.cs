@@ -3,10 +3,11 @@ using Maviray.Pdf.Fonts;
 namespace Maviray.Pdf.Writer;
 
 /// <summary>
-/// The font descriptor of an embedded font (spec F-09). Lengths come from <c>head</c>, <c>hhea</c> and <c>OS/2</c>,
-/// converted to the PDF's 1000-unit glyph space with four decimals. <c>/StemV</c> is an estimate from the weight: no
-/// table gives the real value, and a viewer uses it only to substitute a missing font, which never happens to an
-/// embedded one.
+/// The font descriptor of an embedded font (spec F-09, CF-04). Lengths come from <c>head</c>, <c>hhea</c> and
+/// <c>OS/2</c>, converted to the PDF's 1000-unit glyph space with four decimals. <c>/StemV</c> is an estimate from the
+/// weight: no table gives the real value, and a viewer uses it only to substitute a missing font, which never happens to
+/// an embedded one. The program is <c>/FontFile2</c> for a font with TrueType outlines and <c>/FontFile3</c> for one with
+/// CFF outlines.
 /// </summary>
 internal static class FontDescriptor
 {
@@ -16,7 +17,7 @@ internal static class FontDescriptor
 
     /// <param name="font">The font being embedded.</param>
     /// <param name="fontName">The same name as the font's <c>/BaseFont</c>.</param>
-    /// <param name="fontFile">The <c>FontFile2</c> stream.</param>
+    /// <param name="fontFile">The <c>FontFile2</c> or <c>FontFile3</c> stream.</param>
     /// <exception cref="InvalidDataException">The glyph for "H", which supplies a missing cap height, is damaged.</exception>
     public static PdfDictionary Create(TrueTypeFont font, string fontName, PdfReference fontFile)
     {
@@ -40,15 +41,23 @@ internal static class FontDescriptor
             .Set(PdfName.Descent, Scaled(font, font.HorizontalHeaderMetrics.Descender))
             .Set(PdfName.CapHeight, Scaled(font, CapHeight(font)))
             .Set(PdfName.StemV, new PdfInteger(stemV))
-            .Set(PdfName.FontFile2, fontFile);
+            .Set(font.Outlines == FontOutlines.Cff ? PdfName.FontFile3 : PdfName.FontFile2, fontFile);
     }
 
-    /// <summary><c>OS/2.sCapHeight</c>; otherwise the top of the glyph for "H", if it has an outline; otherwise the ascent.</summary>
+    /// <summary>
+    /// <c>OS/2.sCapHeight</c>; otherwise, for TrueType outlines, the top of the glyph for "H", if it has an outline;
+    /// otherwise the ascent. A CFF glyph has no header with its bounds (P3.25 plan, ruling 11).
+    /// </summary>
     private static int CapHeight(TrueTypeFont font)
     {
         if (font.CapHeight is { } capHeight)
         {
             return capHeight;
+        }
+
+        if (font.Outlines == FontOutlines.Cff)
+        {
+            return font.HorizontalHeaderMetrics.Ascender;
         }
 
         var glyph = font.GetGlyphId('H');

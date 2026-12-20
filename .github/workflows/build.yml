@@ -51,7 +51,7 @@ jobs:
       - name: Check that the packages hold their XML docs
         run: |
           dotnet pack --no-build -c "$CONFIGURATION" -o "$RUNNER_TEMP/packages"
-          for package in Maviray.Pdf Maviray.Pdf.Fonts.Default Maviray.Pdf.Hyphenation; do
+          for package in Maviray.Pdf Maviray.Pdf.Fonts.Default Maviray.Pdf.Hyphenation Maviray.Pdf.Fonts.System; do
             listing=$(unzip -Z1 "$RUNNER_TEMP/packages/$package".[0-9]*.nupkg)
             if ! grep -qxF "lib/net10.0/$package.xml" <<< "$listing"; then
               echo "::error::The $package package lacks lib/net10.0/$package.xml, its XML docs."

@@ -1,5 +1,6 @@
 using Maviray.Pdf.Fonts;
 using Maviray.Pdf.Tests.Fonts;
+using Maviray.Pdf.Tests.Fonts.Cff;
 using Maviray.Pdf.Writer;
 
 namespace Maviray.Pdf.Tests.Writer;
@@ -114,6 +115,29 @@ public sealed class FontDescriptorTests
         Assert.Contains("/CapHeight 714 ", text, StringComparison.Ordinal);
         Assert.Contains($"/StemV {stemV} ", text, StringComparison.Ordinal);
     }
+
+    // A CFF font's program goes in FontFile3 (P3.25 plan, ruling 11).
+    [Fact]
+    public void ACffFontsDescriptorNamesFontFile3()
+    {
+        var text = Serialized.Of(FontDescriptor.Create(CffFont(new TestFontBuilder()), "WVQWOF+TestFont-Regular", new PdfReference(5)));
+
+        Assert.EndsWith("/FontFile3 5 0 R>>", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("/FontFile2", text, StringComparison.Ordinal);
+    }
+
+    // A CFF glyph has no header with its bounds, so the ascent stands in for a missing cap height, as a TrueType font's
+    // "H" would (P3.25 plan, ruling 11).
+    [Fact]
+    public void ACffFontWithoutACapHeightTakesTheAscent()
+    {
+        var text = Describe(CffFont(new TestFontBuilder().Without("OS/2").Map('H', 2)));
+
+        Assert.Contains("/Ascent 800 /Descent -200 /CapHeight 800 ", text, StringComparison.Ordinal);
+    }
+
+    private static TrueTypeFont CffFont(TestFontBuilder builder) =>
+        TrueTypeFont.Load(builder.CffOutlines(new TestCffBuilder().Build().Data).Build());
 
     private static string Describe(TrueTypeFont font) =>
         Serialized.Of(FontDescriptor.Create(font, "WVQWOF+TestFont-Regular", new PdfReference(7)));

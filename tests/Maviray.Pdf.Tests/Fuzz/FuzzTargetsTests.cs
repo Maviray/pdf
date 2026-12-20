@@ -1,8 +1,10 @@
 using System.Buffers.Binary;
 using Maviray.Pdf.Fonts;
+using Maviray.Pdf.Fonts.Cff;
 using Maviray.Pdf.Fuzz;
 using Maviray.Pdf.Imaging;
 using Maviray.Pdf.Tests.Fonts;
+using Maviray.Pdf.Tests.Fonts.Cff;
 using Maviray.Pdf.Tests.Imaging;
 
 namespace Maviray.Pdf.Tests.Fuzz;
@@ -97,6 +99,83 @@ public sealed class FuzzTargetsTests
         Assert.False(FuzzTargets.ExerciseFont(font)); // the subset reached the damaged glyph, which refused it
     }
 
+    // A CFF font's programs take the subset's place: each glyph's program builds and is checked, then the program a
+    // document embeds, of every glyph, builds and reads back (P3.24 plan, ruling 19; P3.25 plan, ruling 17).
+    [Theory]
+    [InlineData("Noto Serif Regular")]
+    [InlineData("Noto Sans CJK SC cut")]
+    public void TheFontTargetBuildsEveryCffProgram(string name)
+    {
+        var path = name == "Noto Serif Regular" ? TestFonts.NotoSerifPath("Regular") : TestFonts.NotoSansCjkCutPath();
+
+        Assert.True(FuzzTargets.Run("font", File.ReadAllBytes(path)));
+    }
+
+    [Fact]
+    public void AnEmbeddedProgramThatReadsBackPasses() =>
+        FuzzTargets.CheckEmbeddedProgram(EveryGlyph(TestFonts.NotoSerif("Regular")), 3830, 1);
+
+    [Fact]
+    public void AnEmbeddedProgramThatDoesntReadBackIsAFinding()
+    {
+        var program = EveryGlyph(TestFonts.NotoSerif("Regular"));
+
+        var error = Assert.Throws<InvalidOperationException>(() => FuzzTargets.CheckEmbeddedProgram(program[..^1], 3830, 1));
+
+        Assert.StartsWith("the embedded program", error.Message, StringComparison.Ordinal);
+    }
+
+    // The cut CJK font's program keeps all 8 of its Font DICTs, more than the 7 it is checked against.
+    [Fact]
+    public void AnEmbeddedProgramWithMoreFontDictsIsAFinding()
+    {
+        var font = TestFonts.NotoSansCjkCut();
+
+        var error = Assert.Throws<InvalidOperationException>(() => FuzzTargets.CheckEmbeddedProgram(EveryGlyph(font), font.GlyphCount, 7));
+
+        Assert.StartsWith("the embedded program", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ACffFontWithADamagedProgramIsRefusedAtItsPrograms()
+    {
+        var font = CffFont("0 0 rmoveto 10 0 rlineto");
+
+        Assert.Throws<InvalidDataException>(() => font.GetCffPrograms([2]));
+        Assert.False(FuzzTargets.ExerciseFont(font));
+    }
+
+    [Fact]
+    public void ACffFontWithAComputingGlyphIsRefusedAtItsPrograms()
+    {
+        var font = CffFont("1 2 add 0 rmoveto endchar");
+
+        Assert.Throws<NotSupportedException>(() => font.GetCffPrograms([2]));
+        Assert.False(FuzzTargets.ExerciseFont(font));
+    }
+
+    // The glyphs built one by one spend one budget, the one a call for all of them has, so a font whose every glyph reads
+    // the most takes no longer than that call; with a budget each, 65,535 such glyphs took 10.5 seconds (the P3.24
+    // review's minor 2). Glyphs 2 and 3 each read 200,304 bytes: under one glyph's limit, so each builds alone, and
+    // together more than the four glyphs' budget, so glyph 3 is refused.
+    [Fact]
+    public void TheFontTargetsGlyphsShareOneBudget()
+    {
+        var heavy = TestCharString.Of($"0 0 rmoveto {string.Join(' ', Enumerable.Repeat("-107 callsubr", 100))} endchar");
+        var font = TrueTypeFont.Load(new TestFontBuilder()
+            .CffOutlines(new TestCffBuilder().ClearGlyphs()
+                .Glyph(TestCharString.Of("endchar"), 0)
+                .Glyph(TestCharString.Of("endchar"), 1)
+                .Glyph(heavy, 34)
+                .Glyph(heavy, 35)
+                .LocalSubrs(0, TestCharString.Of($"{string.Join(' ', Enumerable.Repeat("dotsection", 1000))} return"))
+                .Build().Data)
+            .Build());
+
+        Assert.Single(font.GetCffPrograms([3]));
+        Assert.Equal(3, FuzzTargets.ExerciseEachProgram(font));
+    }
+
     // An image is accepted when the call reads it and a document that draws it is written (IM-09), so only the read may
     // refuse it: a documented exception from the write is a finding.
     [Fact]
@@ -118,8 +197,101 @@ public sealed class FuzzTargetsTests
         Assert.False(written);
     }
 
+    // The font target lists a file's faces, then loads each (P3.26 plan, ruling 11).
+    [Fact]
+    public void TheFontTargetLoadsEachFaceOfACollection()
+    {
+        var otc = File.ReadAllBytes(TestFonts.NotoSerifCollectionPath());
+
+        Assert.Equal((2, true), FuzzTargets.ExerciseFaces(otc, FontRegistry.ReadFaces(otc)));
+        Assert.True(FuzzTargets.Run("font", otc), "The font target refused the collection.");
+    }
+
+    [Fact]
+    public void OnlyTheFirstFourFacesAreLoaded()
+    {
+        var file = new TestCollectionBuilder().Face(new TestFontBuilder().Build(), times: 6).Build();
+
+        Assert.Equal(4, FuzzTargets.ExerciseFaces(file, FontRegistry.ReadFaces(file)).Loaded);
+    }
+
+    [Fact]
+    public void AListingThatDisagreesWithItsFaceIsAFinding()
+    {
+        var ttc = File.ReadAllBytes(TestFonts.DejaVuSansCollectionPath());
+        var faces = FontRegistry.ReadFaces(ttc);
+
+        var finding = Assert.Throws<InvalidOperationException>(() => FuzzTargets.CheckListing(faces[0], TrueTypeFont.Load(ttc, 1)));
+
+        Assert.StartsWith("the listing of face 0", finding.Message, StringComparison.Ordinal);
+    }
+
+    // A face listed as damaged must not load (the review's minor 1).
+    [Fact]
+    public void AFaceListedAsDamagedThatLoadsIsAFinding()
+    {
+        var os2 = new byte[80];
+        os2[1] = 4;
+        var damaged = Assert.Single(FontRegistry.ReadFaces(new TestFontBuilder().Table("OS/2", os2).Build()));
+        var sound = new TestFontBuilder().Build();
+
+        var finding = Assert.Throws<InvalidOperationException>(() => FuzzTargets.CheckListing(damaged, TrueTypeFont.Load(sound)));
+
+        Assert.StartsWith("the listing of face 0 gives damage, \"TestFont-Regular: The 'OS/2' table ", finding.Message, StringComparison.Ordinal);
+        Assert.Throws<InvalidOperationException>(() => FuzzTargets.ExerciseFaces(sound, [damaged]));
+    }
+
+    // A single font the listing refuses must not load. A collection's refusal isn't checked: the listing refuses it for
+    // any face's directory, and one face loads without reading the others.
+    [Fact]
+    public void ARefusalOfAFontThatLoadsIsAFinding()
+    {
+        var refusal = new InvalidDataException("A refusal.");
+
+        var finding = Assert.Throws<InvalidOperationException>(
+            () => FuzzTargets.CheckRefusal(File.ReadAllBytes(TestFonts.NotoSansPath("Regular")), refusal));
+
+        Assert.StartsWith("the listing refused the file", finding.Message, StringComparison.Ordinal);
+        FuzzTargets.CheckRefusal(File.ReadAllBytes(TestFonts.DejaVuSansCollectionPath()), refusal);
+    }
+
+    // A face that loading refuses as unsupported must be listed with that reason, save the CFF table's own refusals,
+    // which the listing doesn't read (ruling 6; the review's finding).
+    [Fact]
+    public void ALoadRefusalTheListingDidNotGiveIsAFinding()
+    {
+        var restricted = new TestFontBuilder().FsType(0x0002).Build();
+        var usable = Assert.Single(FontRegistry.ReadFaces(new TestFontBuilder().Build()));
+        var listed = Assert.Single(FontRegistry.ReadFaces(restricted));
+        var refusal = Assert.Throws<NotSupportedException>(() => TrueTypeFont.Load(restricted));
+
+        var unlisted = Assert.Throws<InvalidOperationException>(() => FuzzTargets.CheckLoadRefusal(usable, refusal));
+        var another = Assert.Throws<InvalidOperationException>(
+            () => FuzzTargets.CheckLoadRefusal(listed, new NotSupportedException("TestFont-Regular: A variable font.")));
+
+        Assert.StartsWith("the listing of face 0 gives no reason, and loading refuses it: ", unlisted.Message, StringComparison.Ordinal);
+        Assert.StartsWith("the listing of face 0 gives the reason \"", another.Message, StringComparison.Ordinal);
+        Assert.Throws<InvalidOperationException>(() => FuzzTargets.ExerciseFaces(restricted, [usable]));
+        FuzzTargets.CheckLoadRefusal(listed, refusal);
+        FuzzTargets.CheckLoadRefusal(usable, new NotSupportedException("TestFont-Regular: The 'CFF ' table has a SyntheticBase, which isn't supported."));
+    }
+
     [Fact]
     public void AnUnknownTargetThrows() => Assert.Throws<ArgumentException>(() => FuzzTargets.Run("gif", []));
+
+    // The program a document embeds for a font that may not be subset, of every glyph in glyph order.
+    private static byte[] EveryGlyph(TrueTypeFont font) =>
+        CffFontProgram.Build(font, [.. Enumerable.Range(0, font.GlyphCount).Select(g => (ushort)g)], "Fuzz");
+
+    // The builder's four glyphs with CFF outlines, glyph 2, mapped from A, given this program.
+    private static TrueTypeFont CffFont(string glyph2) => TrueTypeFont.Load(new TestFontBuilder()
+        .CffOutlines(new TestCffBuilder().ClearGlyphs()
+            .Glyph(TestCharString.Of("endchar"), 0)
+            .Glyph(TestCharString.Of("endchar"), 1)
+            .Glyph(TestCharString.Of(glyph2), 34)
+            .Glyph(TestCharString.Of("0 0 rmoveto 650 0 rlineto endchar"), 35)
+            .Build().Data)
+        .Build());
 
     private static byte[] Seed(string target) => target switch
     {
