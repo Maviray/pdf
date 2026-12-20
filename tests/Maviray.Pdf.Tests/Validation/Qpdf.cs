@@ -84,14 +84,7 @@ internal static class Qpdf
     /// </summary>
     public static IReadOnlyList<(string FontName, string Key, string? Subtype, byte[] Data)> FontFiles(string path)
     {
-        var result = ExternalTool.Run(
-            "qpdf", "--json=2", "--json-key=qpdf", "--json-stream-data=inline", "--decode-level=generalized", path);
-        if (result.ExitCode != 0)
-        {
-            Assert.Fail($"qpdf --json exited with {result.ExitCode} for {path}:\n{result.StandardError}");
-        }
-
-        using var json = JsonDocument.Parse(result.StandardOutput);
+        using var json = DecodedObjects(path);
         var objects = json.RootElement.GetProperty("qpdf")[1];
         var files = new List<(string, string, string?, byte[])>();
         foreach (var entry in objects.EnumerateObject())
@@ -134,14 +127,7 @@ internal static class Qpdf
     /// </summary>
     public static IReadOnlyList<PdfEmbeddedFont> EmbeddedFonts(string path)
     {
-        var result = ExternalTool.Run(
-            "qpdf", "--json=2", "--json-key=qpdf", "--json-stream-data=inline", "--decode-level=generalized", path);
-        if (result.ExitCode != 0)
-        {
-            Assert.Fail($"qpdf --json exited with {result.ExitCode} for {path}:\n{result.StandardError}");
-        }
-
-        using var json = JsonDocument.Parse(result.StandardOutput);
+        using var json = DecodedObjects(path);
         var objects = json.RootElement.GetProperty("qpdf")[1];
         var root = Resolve(objects, objects.GetProperty("trailer").GetProperty("value").GetProperty("/Root"));
         var drawn = new Dictionary<string, SortedSet<int>>(StringComparer.Ordinal);
@@ -177,6 +163,20 @@ internal static class Qpdf
         return [.. json.RootElement.GetProperty("attachments").EnumerateObject()
             .OrderBy(attachment => attachment.Name, StringComparer.Ordinal)
             .Select(attachment => attachment.Value.GetProperty("names").GetProperty("/UF").GetString()!)];
+    }
+
+    // The file's objects in qpdf's JSON, each stream's data decoded where qpdf can and given inline. Fails unless qpdf
+    // finds no errors and no warnings.
+    private static JsonDocument DecodedObjects(string path)
+    {
+        var result = ExternalTool.Run(
+            "qpdf", "--json=2", "--json-key=qpdf", "--json-stream-data=inline", "--decode-level=generalized", path);
+        if (result.ExitCode != 0)
+        {
+            Assert.Fail($"qpdf --json exited with {result.ExitCode} for {path}:\n{result.StandardError}");
+        }
+
+        return JsonDocument.Parse(result.StandardOutput);
     }
 
     // Each font's CIDs as the content's text draws them, the fonts in the order of their first text. The font set is part
