@@ -9,8 +9,9 @@ public sealed class CffTableTests
 {
     public static TheoryData<string> DamagedParts => new()
     {
-        "major version", "header size", "names", "Top DICTs", "CharStrings missing", "CharStrings at 10.5",
-        "CharStrings count", "Private missing", "Private past the end", "Subrs outside", "charset format",
+        "major version", "header size", "names", "Top DICTs", "String INDEX offset size", "Global Subr INDEX first offset",
+        "CharStrings missing", "CharStrings at 10.5", "CharStrings at -5", "CharStrings count", "Private missing",
+        "Private past the end", "Subrs outside", "Subrs at -5", "charset format",
         "FDArray missing", "FDSelect missing", "no Font DICTs", "257 Font DICTs", "Font DICT without Private",
         "FDSelect format", "FDSelect without ranges", "FDSelect first range", "FDSelect falling range",
         "FDSelect sentinel", "FDSelect range past the glyphs", "FDSelect Font DICT in format 3",
@@ -248,10 +249,18 @@ public sealed class CffTableTests
         "header size" => (new TestCffBuilder().Header(1, 3).Build().Data, 4, "has a header size of 3, less than 4"),
         "names" => (new TestCffBuilder().Names("A", "B").Build().Data, 4, "has 2 names in its Name INDEX, not 1"),
         "Top DICTs" => (Patch(new TestCffBuilder().Build(), "Top DICT INDEX", 0, 0, 0), 4, "has 0 DICTs in its Top DICT INDEX, not 1"),
+        "String INDEX offset size" => (
+            Patch(new TestCffBuilder().CidKeyed(1).Build(), "String INDEX", 2, 5), 4, "has a String INDEX whose offset size is 5, not 1 to 4"),
+        "Global Subr INDEX first offset" => (
+            Patch(new TestCffBuilder().CidKeyed(1).GlobalSubrs([11], [11]).Build(), "Global Subr INDEX", 3, 2), 4,
+            "has a Global Subr INDEX whose first offset is 2, not 1"),
         "CharStrings missing" => (new TestCffBuilder().Without(17).Build().Data, 4, "has no CharStrings in its Top DICT"),
         "CharStrings at 10.5" => (
             new TestCffBuilder().TopDict(17, TestCffBuilder.Real(10.5)).Build().Data, 4,
             "gives the CharStrings offset 10.5 in its Top DICT, which isn't an offset in the table"),
+        "CharStrings at -5" => (
+            new TestCffBuilder().TopDict(17, TestCffBuilder.Operands(-5)).Build().Data, 4,
+            "gives the CharStrings offset -5 in its Top DICT, which isn't an offset in the table"),
         "CharStrings count" => (
             new TestCffBuilder().ClearGlyphs().Glyph(TestCharString.Of("endchar")).Glyph(TestCharString.Of("endchar"), 1)
                 .Glyph(TestCharString.Of("endchar"), 34).Build().Data, 4,
@@ -263,6 +272,9 @@ public sealed class CffTableTests
         "Subrs outside" => (
             new TestCffBuilder().PrivateEntry(0, 19, TestCffBuilder.Operands(5000)).Build().Data, 4,
             "gives the Subrs offset 5000 in its Private DICT, which isn't an offset in the table"),
+        "Subrs at -5" => (
+            new TestCffBuilder().PrivateEntry(0, 19, TestCffBuilder.Operands(-5)).Build().Data, 4,
+            "gives the Subrs offset -5 in its Private DICT, which isn't an offset in the table"),
         "charset format" => (new TestCffBuilder().CharsetFormat(3).Build().Data, 4, "has a charset in format 3, not 0 to 2"),
         "FDArray missing" => (new TestCffBuilder().CidKeyed(1).Without(0x0C24).Build().Data, 4, "has no FDArray in its Top DICT"),
         "FDSelect missing" => (new TestCffBuilder().CidKeyed(1).Without(0x0C25).Build().Data, 4, "has no FDSelect in its Top DICT"),

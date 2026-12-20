@@ -129,6 +129,7 @@ public sealed class FontCollectionTests
 
         Assert.Equal(message, Assert.Throws<InvalidDataException>(() => FontCollection.FaceOffsets(Reader(bytes))).Message);
         Assert.Equal(message, Assert.Throws<InvalidDataException>(() => FontCollection.FaceFile(bytes, 0)).Message);
+        Assert.Equal(message, Assert.Throws<InvalidDataException>(() => FontRegistry.ReadFaces(bytes)).Message);
     }
 
     public static TheoryData<string> DirectoryDamage => new() { "version", "count", "outside", "twice", "sum" };
@@ -173,8 +174,10 @@ public sealed class FontCollectionTests
         }
 
         var error = Assert.Throws<InvalidDataException>(() => FontCollection.FaceFile(bytes, 1));
+        var read = Assert.Throws<InvalidDataException>(() => FontRegistry.ReadFaces(bytes));
 
         Assert.Equal("Face 1: " + message, error.Message);
+        Assert.Equal("Face 1: " + message, read.Message);
     }
 
     [Theory]

@@ -7,6 +7,8 @@ Usage:
     fonttools_check.py programs <font> <programs file>
     fonttools_check.py cid <source font> <program> <glyph ids file>
     fonttools_check.py encoding
+    fonttools_check.py glyphs <font> <texts file>
+    fonttools_check.py components <original font> <subset> <glyph ids file>
 
 dump prints, as JSON, the font's unitsPerEm, numGlyphs, hhea ascender and descender, OS/2 fsType, yStrikeoutSize,
 yStrikeoutPosition and USE_TYPO_METRICS (fsSelection bit 7), and the glyph ID
@@ -44,6 +46,20 @@ It prints {"glyphs": n, "fontDicts": k}.
 
 encoding prints, as JSON, the SID of each of the 256 codes of the standard encoding, through the CFF standard strings,
 and 0 for .notdef.
+
+glyphs prints, as JSON, the source glyph of each text in the texts file (P3.28 plan, ruling 3). The file holds one text
+to a line, in UTF-8, each ending in a line feed. A text of one code point is its glyph in the best cmap. A longer text
+is the glyph of the ligature rule, in a liga lookup's subtables of type 4, behind an extension or not, that joins its
+code points' cmap glyphs. A text with neither fails.
+
+components extends the list of a TrueType subset's source glyphs (P3.28 plan, ruling 3). The ids file holds,
+space-separated, the source glyph of each of the subset's first glyphs. Each glyph past them must be a component that a
+composite earlier in the subset names, and its source glyph is the matching component's in the composite's source
+glyph. A glyph that is neither, a composite whose components don't match its source glyph's, or two composites that
+disagree about a glyph fails. It prints the extended list as JSON.
+
+In subset, cid, glyphs and components, the original or source font may be given as <path>#<n>, face n of a collection,
+counted from 0. Any other font argument is the file itself.
 
 Any failure is printed to stderr, and the script exits with 1.
 """
@@ -97,11 +113,87 @@ def attributes(component):
     return {key: value for key, value in vars(component).items() if key != "glyphName"}
 
 
+def open_font(spec):
+    path, _, face = spec.rpartition("#")
+    if path and face.isdigit():
+        return TTFont(path, fontNumber=int(face))
+    return TTFont(spec)
+
+
+def source_glyphs(font_spec, texts_path):
+    font = open_font(font_spec)
+    cmap = font.getBestCmap() or {}
+    ligatures = {}
+    if "GSUB" in font:
+        table = font["GSUB"].table
+        for record in table.FeatureList.FeatureRecord:
+            if record.FeatureTag != "liga":
+                continue
+            for index in record.Feature.LookupListIndex:
+                lookup = table.LookupList.Lookup[index]
+                for subtable in lookup.SubTable:
+                    kind = lookup.LookupType
+                    if kind == 7:
+                        kind, subtable = subtable.ExtensionLookupType, subtable.ExtSubTable
+                    if kind != 4:
+                        continue
+                    for first, rules in subtable.ligatures.items():
+                        for rule in rules:
+                            ligatures.setdefault((first, *rule.Component), rule.LigGlyph)
+
+    with open(texts_path, "rb") as texts_file:
+        texts = texts_file.read().decode("utf-8").split("\n")
+    if texts[-1] != "":
+        raise ValueError("the texts file doesn't end in a line feed")
+    result = []
+    for text in texts[:-1]:
+        names = tuple(cmap.get(ord(character)) for character in text)
+        if len(names) == 1 and names[0] is not None:
+            name = names[0]
+        elif len(names) > 1 and names in ligatures:
+            name = ligatures[names]
+        else:
+            raise ValueError(f"{text!r} has neither a cmap glyph nor a liga rule")
+        result.append(font.getGlyphID(name))
+    json.dump(result, sys.stdout)
+
+
+def components(original_spec, subset_path, ids_path):
+    with open(ids_path, encoding="ascii") as ids_file:
+        ids = [int(token) for token in ids_file.read().split()]
+
+    original = open_font(original_spec)
+    subset = TTFont(subset_path)
+    order = subset.getGlyphOrder()
+    if len(ids) > len(order):
+        raise ValueError(f"{len(ids)} ids for a subset of {len(order)} glyphs")
+    positions = {name: index for index, name in enumerate(order)}
+    original_glyf, subset_glyf = original["glyf"], subset["glyf"]
+    full = ids + [None] * (len(order) - len(ids))
+    for index, name in enumerate(order):
+        if full[index] is None:
+            raise ValueError(f"subset glyph {index} is neither in the list nor a component of an earlier glyph")
+        ours = subset_glyf[name]
+        if not ours.isComposite():
+            continue
+        theirs = original_glyf[original.getGlyphName(full[index])]
+        if not theirs.isComposite() or len(ours.components) != len(theirs.components):
+            raise ValueError(f"subset glyph {index}'s components aren't those of its source glyph {full[index]}")
+        for mine, source in zip(ours.components, theirs.components):
+            at = positions[mine.glyphName]
+            expected = original.getGlyphID(source.glyphName)
+            if full[at] is None:
+                full[at] = expected
+            elif full[at] != expected:
+                raise ValueError(f"subset glyph {at} is {full[at]}, and a component of subset glyph {index} makes it {expected}")
+    json.dump(full, sys.stdout)
+
+
 def check_subset(original_path, subset_path, ids_path):
     with open(ids_path, encoding="ascii") as ids_file:
         ids = [int(token) for token in ids_file.read().split()]
 
-    original = TTFont(original_path)
+    original = open_font(original_path)
     subset = TTFont(subset_path, checkChecksums=2)
     for tag in subset.keys():
         subset[tag]  # decompiles the table; a wrong checksum raises here
@@ -267,7 +359,7 @@ def check_cid(font_path, program_path, ids_path):
     top = program[program.fontNames[0]]
     raw = top.rawDict
 
-    source = TTFont(font_path)
+    source = open_font(font_path)
     source_cff = source["CFF "].cff
     source_top = source_cff[source_cff.fontNames[0]]
     source_raw = source_top.rawDict
@@ -537,6 +629,10 @@ def main(argv):
         command = lambda: check_cid(argv[2], argv[3], argv[4])
     elif len(argv) == 2 and argv[1] == "encoding":
         command = encoding
+    elif len(argv) == 4 and argv[1] == "glyphs":
+        command = lambda: source_glyphs(argv[2], argv[3])
+    elif len(argv) == 5 and argv[1] == "components":
+        command = lambda: components(argv[2], argv[3], argv[4])
     else:
         print(__doc__, file=sys.stderr)
         return 2

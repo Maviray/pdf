@@ -40,16 +40,75 @@ internal static class FontTools
 
     /// <summary>
     /// Compares every glyph of the subset at <paramref name="subsetPath"/> with its original glyph in
-    /// <paramref name="originalPath"/>: outline, components, instructions and metrics. The test fails on any difference,
-    /// or if fontTools can't read the subset with checksum errors raised.
+    /// <paramref name="originalPath"/>, or in its face <paramref name="faceIndex"/> for a collection: outline, components,
+    /// instructions and metrics. The test fails on any difference, or if fontTools can't read the subset with checksum
+    /// errors raised.
     /// </summary>
     /// <returns>The number of glyphs fontTools compared.</returns>
-    public static int CheckSubset(string originalPath, string subsetPath, IReadOnlyList<ushort> originalGlyphIds)
+    public static int CheckSubset(string originalPath, string subsetPath, IReadOnlyList<ushort> originalGlyphIds, int faceIndex = 0)
     {
-        var ids = subsetPath + ".glyphs.txt";
-        File.WriteAllText(ids, string.Join(' ', originalGlyphIds.Select(g => g.ToString(CultureInfo.InvariantCulture))), Encoding.ASCII);
-        using var result = JsonDocument.Parse(Run("subset", originalPath, subsetPath, ids).StandardOutput);
-        return result.RootElement.GetProperty("glyphs").GetInt32();
+        var directory = Directory.CreateTempSubdirectory("maviray-subset-");
+        try
+        {
+            var ids = Path.Combine(directory.FullName, "glyphs.txt");
+            WriteIds(ids, originalGlyphIds);
+            using var result = JsonDocument.Parse(Run("subset", Face(originalPath, faceIndex), subsetPath, ids).StandardOutput);
+            return result.RootElement.GetProperty("glyphs").GetInt32();
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    /// <summary>
+    /// The source glyph of each text, as fontTools finds it in face <paramref name="faceIndex"/> of the font at
+    /// <paramref name="fontPath"/> (P3.28 plan, ruling 3): a code point's glyph in the best <c>cmap</c>, or the glyph of
+    /// the <c>liga</c> rule that joins a longer text's <c>cmap</c> glyphs. The test fails on a text with neither.
+    /// </summary>
+    public static IReadOnlyList<ushort> SourceGlyphs(string fontPath, int faceIndex, IReadOnlyList<string> texts)
+    {
+        if (texts.Any(text => text.Length == 0 || text.Contains('\n', StringComparison.Ordinal)))
+        {
+            Assert.Fail("A text is empty or holds a line feed, so it can't be written one to a line.");
+        }
+
+        var directory = Directory.CreateTempSubdirectory("maviray-glyphs-");
+        try
+        {
+            var file = Path.Combine(directory.FullName, "texts.txt");
+            File.WriteAllText(file, string.Concat(texts.Select(text => text + "\n")), new UTF8Encoding(false));
+            using var result = JsonDocument.Parse(Run("glyphs", Face(fontPath, faceIndex), file).StandardOutput);
+            return [.. result.RootElement.EnumerateArray().Select(glyph => glyph.GetUInt16())];
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    /// <summary>
+    /// <paramref name="glyphs"/>, the source glyphs of a TrueType subset's first glyphs, extended to every glyph of the
+    /// subset (P3.28 plan, ruling 3): each glyph past them is a component that a composite earlier in the subset names,
+    /// and its source glyph is the component's in face <paramref name="faceIndex"/> of the font at
+    /// <paramref name="fontPath"/>. The test fails on a glyph that is neither, or when two composites disagree.
+    /// </summary>
+    public static IReadOnlyList<ushort> WithComponents(string fontPath, int faceIndex, byte[] subset, IReadOnlyList<ushort> glyphs)
+    {
+        var directory = Directory.CreateTempSubdirectory("maviray-components-");
+        try
+        {
+            var subsetPath = Path.Combine(directory.FullName, "subset.ttf");
+            var ids = Path.Combine(directory.FullName, "glyphs.txt");
+            File.WriteAllBytes(subsetPath, subset);
+            WriteIds(ids, glyphs);
+            using var result = JsonDocument.Parse(Run("components", Face(fontPath, faceIndex), subsetPath, ids).StandardOutput);
+            return [.. result.RootElement.EnumerateArray().Select(glyph => glyph.GetUInt16())];
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
     }
 
     /// <summary>
@@ -85,8 +144,9 @@ internal static class FontTools
     /// <param name="fontPath">The source font's path.</param>
     /// <param name="program">The embedded program.</param>
     /// <param name="glyphs">The original glyph of each of the program's glyphs.</param>
+    /// <param name="faceIndex">The source's face, for a collection.</param>
     /// <returns>How many glyphs fontTools compared, and how many Font DICTs the program has.</returns>
-    public static (int Glyphs, int FontDicts) CheckCidProgram(string fontPath, byte[] program, IReadOnlyList<ushort> glyphs)
+    public static (int Glyphs, int FontDicts) CheckCidProgram(string fontPath, byte[] program, IReadOnlyList<ushort> glyphs, int faceIndex = 0)
     {
         var directory = Directory.CreateTempSubdirectory("maviray-cid-");
         try
@@ -94,8 +154,8 @@ internal static class FontTools
             var programPath = Path.Combine(directory.FullName, "program.cff");
             var ids = Path.Combine(directory.FullName, "glyphs.txt");
             File.WriteAllBytes(programPath, program);
-            File.WriteAllText(ids, string.Join(' ', glyphs.Select(g => g.ToString(CultureInfo.InvariantCulture))), Encoding.ASCII);
-            using var result = JsonDocument.Parse(Run("cid", fontPath, programPath, ids).StandardOutput);
+            WriteIds(ids, glyphs);
+            using var result = JsonDocument.Parse(Run("cid", Face(fontPath, faceIndex), programPath, ids).StandardOutput);
             return (result.RootElement.GetProperty("glyphs").GetInt32(), result.RootElement.GetProperty("fontDicts").GetInt32());
         }
         finally
@@ -113,6 +173,12 @@ internal static class FontTools
         using var result = JsonDocument.Parse(Run("encoding").StandardOutput);
         return [.. result.RootElement.EnumerateArray().Select(sid => sid.GetInt32())];
     }
+
+    // The script's spec of a font's face: face n of a collection, or the file itself, whose face 0 it is.
+    private static string Face(string path, int faceIndex) => $"{path}#{faceIndex.ToString(CultureInfo.InvariantCulture)}";
+
+    private static void WriteIds(string path, IReadOnlyList<ushort> glyphs) =>
+        File.WriteAllText(path, string.Join(' ', glyphs.Select(g => g.ToString(CultureInfo.InvariantCulture))), Encoding.ASCII);
 
     private static ToolResult Run(params string[] arguments)
     {

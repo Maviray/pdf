@@ -159,5 +159,6 @@ Issue [#200](https://github.com/Maviray/pdf/issues/200). Plan: [2026-12-20-issue
   | Run | Commit | Result |
   | --- | --- | --- |
   | [50632610488](https://github.com/Maviray/pdf/actions/runs/50632610488) | `18c5695` | Build passed, restoring veraPDF and Mustang from the cache: 4,357 of 4,357, none skipped, so `ANamedPipeDoesntHoldUpTheSearch` and `LinksToFilesAreRead` ran and passed; 555 of 555 without ICU; and the allocation guard within its ceilings: invoice 1,226,184 bytes, report 141,817,032, table 322,540,288, catalogue 617,836,128. The thirteen gate files in its `generated-pdfs` artifact keep 0.10.0's hashes |
+  | [50633363352](https://github.com/Maviray/pdf/actions/runs/50633363352) | `1754da0` | Build passed, on the CI record: 4,357 of 4,357, none skipped, 555 of 555 without ICU, and the allocation guard within its ceilings: invoice 1,226,184 bytes, report 141,812,272, table 322,505,712, catalogue 617,832,136 |
 
 - **The real folders on Linux,** from that artifact's `EveryInstalledFamilyRegisters.txt`: the same 53 files, 44 faces, 8 families and 9 faces skipped as on #208's run, the search in 5 ms, and 8 of 8 families registered, in 118 ms.
