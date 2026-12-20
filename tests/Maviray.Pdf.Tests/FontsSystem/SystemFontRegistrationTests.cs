@@ -123,6 +123,34 @@ public sealed class SystemFontRegistrationTests : IDisposable
         Assert.Empty(registry.Families);
     }
 
+    // A family whose every face the catalog skipped is installed, so the message says so, and where the reasons are
+    // (the review's minor 3).
+    [Fact]
+    public void AFamilyWhoseFacesWereAllSkippedSaysSo()
+    {
+        using var folder = new TestFontFolder();
+        folder.Write("forbidden.ttf", new TestFontBuilder().Names("Forbidden", "Forbidden", "Regular").FsType(0x0002).Build());
+        var os2 = new byte[80];
+        os2[1] = 4;
+        folder.Write("damaged.ttf", new TestFontBuilder().Names("Damaged", "Damaged", "Regular").Table("OS/2", os2).Build());
+        var catalog = FontCatalog.Scan([folder.Path]);
+        Assert.Equal(2, catalog.Skipped.Count);
+        var registry = new FontRegistry();
+
+        foreach (var family in new[] { "forbidden", "Damaged" })
+        {
+            Assert.False(registry.TryRegisterSystemFamily(family, catalog));
+            var exception = Assert.Throws<ArgumentException>(() => registry.RegisterSystemFamily(family, catalog));
+            Assert.Equal("family", exception.ParamName);
+            Assert.StartsWith(
+                $"The family '{family}' is installed, but the catalog skipped each of its faces: FontCatalog.Skipped gives the reasons.",
+                exception.Message,
+                StringComparison.Ordinal);
+        }
+
+        Assert.Empty(registry.Families);
+    }
+
     [Fact]
     public void TheArgumentsAreChecked()
     {
@@ -155,6 +183,22 @@ public sealed class SystemFontRegistrationTests : IDisposable
         var registry = new FontRegistry();
 
         Assert.Throws<FileNotFoundException>(() => registry.RegisterSystemFamily("DejaVu Sans", _catalog));
+        Assert.Empty(registry.Families);
+    }
+
+    // A collection replaced since the scan by a file of fewer faces: the error names the face and the file, and nothing
+    // is registered (the review's minor 4).
+    [Fact]
+    public void AFaceGoneSinceTheScanRegistersNothing()
+    {
+        var collection = Path.Combine(_folder.Path, "NotoSerif.otc");
+        File.Copy(TestFonts.DejaVuSansPath("Regular"), collection, overwrite: true);
+        var registry = new FontRegistry();
+
+        var exception = Assert.Throws<IOException>(() => registry.RegisterSystemFamily("Noto Serif", _catalog));
+
+        Assert.Equal($"Face 1 of {collection}: the file has changed since the search, and has no such face now.", exception.Message);
+        Assert.IsType<ArgumentOutOfRangeException>(exception.InnerException);
         Assert.Empty(registry.Families);
     }
 

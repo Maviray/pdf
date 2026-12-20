@@ -56,8 +56,11 @@ public sealed class FontCatalog
     private static readonly Lazy<FontCatalog> InstalledCatalog =
         new(() => Search(FontFolders.Standard(), standard: true), LazyThreadSafetyMode.ExecutionAndPublication);
 
-    private FontCatalog(string[] families, FontCatalogFace[] faces, SkippedFontFile[] skipped, string[] folders)
+    private FontCatalog(
+        string[] families, FontCatalogFace[] faces, SkippedFontFile[] skipped, string[] folders, HashSet<string> skippedFamilies)
     {
+        SkippedFamilies = skippedFamilies;
+
         // Read-only wrappers, so a caller who casts a list can't change what the others see.
         Families = Array.AsReadOnly(families);
         Faces = Array.AsReadOnly(faces);
@@ -83,6 +86,12 @@ public sealed class FontCatalog
 
     /// <summary>The folders searched, as full paths, in order: each folder given or standard that exists, once.</summary>
     public IReadOnlyList<string> Folders { get; }
+
+    /// <summary>
+    /// The families of the faces skipped, compared by ordinal, ignoring case, so a family whose every face was skipped
+    /// can be told from one that isn't installed.
+    /// </summary>
+    internal IReadOnlySet<string> SkippedFamilies { get; }
 
     /// <summary>
     /// Searches <paramref name="folders"/>, in order, by the rules of <see cref="Installed"/>. A folder that doesn't
@@ -271,11 +280,17 @@ public sealed class FontCatalog
         var spellings = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var faces = new List<FontCatalogFace>();
         var skipped = new List<SkippedFontFile>();
+        var skippedFamilies = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var item in found)
         {
             if (item.Listed is not { } face)
             {
                 skipped.Add(new SkippedFontFile(item.Path, item.Face?.Index, item.Reason!));
+                if (!string.IsNullOrWhiteSpace(item.Face?.Family))
+                {
+                    skippedFamilies.Add(item.Face.Family);
+                }
+
                 continue;
             }
 
@@ -299,7 +314,7 @@ public sealed class FontCatalog
         }
 
         return new FontCatalog(
-            [.. spellings.Values.Order(StringComparer.OrdinalIgnoreCase)], [.. faces], [.. skipped], [.. folders]);
+            [.. spellings.Values.Order(StringComparer.OrdinalIgnoreCase)], [.. faces], [.. skipped], [.. folders], skippedFamilies);
     }
 
     // A link's length is its last target's. A link that leads to no file isn't empty, so reading it gives the reason.
