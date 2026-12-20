@@ -169,6 +169,8 @@ var families = FontCatalog.Installed.Families;
   *Amended on 2026-12-19, after P3.26's review, fixing its minor 4: a negative `faceIndex`, which no file has, throws before the file is read, so its message says that faces are counted from 0, without the count.*
 - `ReadFaces` throws `ArgumentNullException` for a null path, data or stream, `ArgumentException` for an empty path, and, for a path, what `File` throws for a file it can't read.
 - `Scan` throws `ArgumentNullException` for null folders or a null folder, and `ArgumentException` for an empty one.
+
+  *Amended on 2026-12-20, after P3.27's review, fixing its minor 5: `Scan` also throws `ArgumentException` for a folder that isn't a valid path, such as one with a NUL character, for the parameter `folders`, before any folder is read.*
 - `RegisterSystemFamily` and `TryRegisterSystemFamily` throw `ArgumentNullException` for a null registry or catalog, and `ArgumentException` for a null or blank family, as `Register` does.
 
 ### CF-01 What a CFF font must have
@@ -310,6 +312,8 @@ It throws `NotSupportedException` for a web font, as `Register` does, and `Inval
   - a face whose family, weight and style a listed face has already. Of the two, the one whose `WidthClass` is nearer 5, normal, is listed; between equals, the one found first. The reason names the listed face's path and index. *The author's call: the registry has no width, and a reader asking for "Noto Sans" expects the normal width, not a condensed face that sorts first.*
 
   *Amended on 2026-12-19, after P3.26's review, by the maintainer's decision: a face with a `DamageReason` (FC-02) is skipped too, with it as the reason, and the file's other faces are read as usual.*
+
+  *Amended on 2026-12-20, after P3.27's review. Fixing its minor 2: a file of length 0, or a link whose last target has length 0, is skipped without being opened, with the reason "The file is empty.", so a named pipe, whose opening waits for a writer, can't hold up the search. By the maintainer's decision, on its minor 1: any failure to read a file but running out of memory skips the file, so one file can't stop the search, nor make `Installed` throw for the rest of the process. The reason is the exception's message, after its type's full name when `ReadFaces` doesn't document the exception.*
 - **`Families`** are the listed faces' families, each once, as the first face found spells it, sorted by ordinal order ignoring case. Families compare by ordinal, ignoring case, as the registry's do.
 - **`Installed`** is searched on its first use, once in the process, and is safe to use from many threads. *The author's call: an application registering fonts for each request shouldn't read hundreds of files each time. `Scan` reads again.*
 - **The time:** P3.27's log records how long `Installed` takes on the maintainer's machine, whose Windows fonts folder holds 353 font files.
@@ -323,6 +327,8 @@ It throws `NotSupportedException` for a web font, as `Register` does, and `Inval
 - **through `Register`,** so a face whose weight and style the registry has for the family already throws `ArgumentException`, as `Register` does. The faces registered before it stay registered. *The author's call: the clash is a caller's mistake, such as registering a family twice, and the package can't see the registry's faces without making them public.*
 
 A family the catalog doesn't list throws `ArgumentException`, naming the family and saying it isn't installed. `TryRegisterSystemFamily` returns false for it instead, and true when it registered the family; it throws as `RegisterSystemFamily` does for every other failure.
+
+*Amended on 2026-12-20, after P3.27's review. By the maintainer's decision, on its minor 3: a family the catalog lists no face of, but skipped faces of, such as a variable or colour font, is installed, so the message says "The family '...' is installed, but the catalog skipped each of its faces: FontCatalog.Skipped gives the reasons." `TryRegisterSystemFamily` returns false for it, as before. Fixing its minor 4: a face the catalog lists that its file no longer has, after a change since the search, throws `IOException` naming the face and the file, with `Register`'s `ArgumentOutOfRangeException` inside, and registers none of the family.*
 
 ### RG-01 What doesn't change
 

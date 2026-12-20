@@ -113,5 +113,51 @@ Issue [#200](https://github.com/Maviray/pdf/issues/200). Plan: [2026-12-20-issue
   | Run | Commit | Result |
   | --- | --- | --- |
   | [50628650398](https://github.com/Maviray/pdf/actions/runs/50628650398) | `2159b55` | Build passed, restoring veraPDF and Mustang from the cache: 4,351 of 4,351, none skipped, 555 of 555 without ICU, and the allocation guard within its ceilings: invoice 1,226,184 bytes, report 141,807,584, table 322,536,368, catalogue 617,827,064. The thirteen gate files in its `generated-pdfs` artifact keep 0.10.0's hashes |
+  | [50629680859](https://github.com/Maviray/pdf/actions/runs/50629680859) | `39f0e2c` | Build passed, on the CI record: 4,351 of 4,351, none skipped, 555 of 555 without ICU, and the allocation guard within its ceilings: invoice 1,226,184 bytes, report 141,818,320, table 322,536,272, catalogue 617,815,936 |
 
 - **The real folders on Linux,** from that artifact's summary: the search looked in `/usr/local/share/fonts` and `/usr/share/fonts`, read 53 files in 13 ms, and listed 44 faces from 44 files, in 8 families: DejaVu Math TeX Gyre, DejaVu Sans, DejaVu Sans Mono, DejaVu Serif, Lato, Liberation Mono, Liberation Sans and Liberation Serif. It skipped no folder, no file and 9 faces: the 8 condensed faces of DejaVu Sans and DejaVu Serif, alike to their normal widths, and Noto Color Emoji, a colour font. `LinksToFilesAreRead`, skipped on Windows, ran and passed there.
+
+- **The review's minors, fixed** at the maintainer's request ("yes push and raise a pr. lets fix minors in a follow up"), after [#208](https://github.com/Maviray/pdf/pull/208) merged as `b165a3c`, on `feature/200-review-minors`, cut from that merge. The maintainer chose minor 1's fix, skipping a file whatever its reading throws, and minor 3's, a message that says the family's faces were skipped. The baseline is #208's: the tree of `b165a3c` differs from that of `2159b55` only in this log and the index, and on `2159b55` the suite gave 4,325 in Release, 1 skipped, with the thirteen gate files keeping their hashes.
+  - **The catalog's build** (minor 8, `a7095a6`). Each thing the search finds is one record, `Found`: its path, the face `ReadFaces` gave, if any, and the reason it is skipped, which a face to list has none of. The face kept for a family, weight and style is found by one look-up, in a dictionary of each family's faces by weight and style. Nothing else changes: the package's tests, 38 of 39 and 1 skipped, as before.
+  - **Reading a file** (minors 1 and 2, `680ef7d`).
+    - A file of length 0, or a link whose last target has length 0, is skipped before it is opened, with "The file is empty." A named pipe has length 0, so a search can no longer wait on one for a writer, on Linux and macOS.
+    - Any failure to read a file but running out of memory skips the file, so a bug in the core can't make `Installed`, a `Lazy` that keeps its factory's exception, throw until the process ends. A failure `ReadFaces` documents gives its message as the reason, as before; another gives its type's full name, then its message.
+    - The search takes its reader as an internal argument, so a test can make reading fail as only a bug could.
+    - **Red:** `AnEmptyFileIsSkippedUnopened`, whose empty file is held open with no sharing, failed with the lock's message as the reason, since the search opened the file. `AnyFailureReadingAFileSkipsIt` failed with its `IndexOutOfRangeException` thrown out of the search. `RunningOutOfMemoryStopsTheSearch` passed before and after: it holds the line the fix mustn't cross.
+    - **Green:** the package's tests, 41 of 43, with 2 skipped on Windows: `LinksToFilesAreRead`, and `ANamedPipeDoesntHoldUpTheSearch`, which makes its pipe with `mkfifo` and runs on CI's Linux runner.
+    - **Rulings:**
+      - **A file is empty when the file system says its length is 0.** It's read without opening the file. A named pipe, a socket and a device say 0 too, and an empty file is no font anyway, so its reason only gets clearer. Cost if wrong: a file system that reports 0 for a real font file would have it skipped; none is known.
+      - **A link's length is its last target's,** since on Windows a symbolic link to a file reports length 0 itself. No test here can make that link: `LinksToFilesAreRead` is skipped on a Windows machine without Developer Mode, and on Linux a link's own length isn't 0. So the mutant that drops the look-up passes both runs (below). Cost if wrong: on Windows, a font reached by a symbolic link would be skipped as empty.
+      - **Running out of memory still stops the search.** It says nothing about the file, and the process may not survive it. Cost if wrong: a file whose reading runs out of memory stops the search, and `Installed` keeps the exception, as before.
+    - **The mutants,** each restored from a copy before the next:
+
+      | Mutant | Failed |
+      | --- | --- |
+      | Running out of memory is caught too | `RunningOutOfMemoryStopsTheSearch` |
+      | A failure `ReadFaces` doesn't document gives only its message | `AnyFailureReadingAFileSkipsIt` |
+      | Every failure gives its type's name | `EveryKindOfSkipHasItsReason` |
+      | A link's own length is taken, not its target's | none, as the ruling above says |
+  - **Registering** (minors 3 and 4, `62f9dae`).
+    - A family the catalog lists no face of, but skipped faces of, such as Bahnschrift or Segoe UI Emoji on Windows 11, throws "The family '...' is installed, but the catalog skipped each of its faces: FontCatalog.Skipped gives the reasons." A family with no face at all keeps "isn't installed: the catalog lists no face of it." `TryRegisterSystemFamily` returns false for both. The catalog keeps its skipped faces' families internally, so the public API doesn't change.
+    - A face the catalog lists that its file no longer has, as when a collection is replaced by a single font after the search, throws `IOException`: "Face 1 of ...: the file has changed since the search, and has no such face now.", with `Register`'s `ArgumentOutOfRangeException` inside. Nothing is registered, and the four methods' docs say so.
+    - **Red:** `AFamilyWhoseFacesWereAllSkippedSaysSo` failed with the "isn't installed" message, and `AFaceGoneSinceTheScanRegistersNothing` with `ArgumentOutOfRangeException`: "The file has 1 face, so the face index must be 0."
+    - **Green:** the package's tests, 43 of 45, 2 skipped.
+    - **Rulings:**
+      - **A face gone since the search throws `IOException`,** as a file deleted since the search does: the catalog is older than the file, and no argument of the caller's is wrong. Cost if wrong: a caller who catches `InvalidDataException` for any trouble with the fonts misses it.
+      - **The message names the family as the caller spelled it,** as "isn't installed" does. Cost if wrong: none; families compare ignoring case.
+      - **A face whose font names no family counts for no family.** Cost if wrong: none; no name could find it.
+  - **Scan's folders** (minor 5, `cbda863`). `Scan` checks each folder's path with the others, before any is read, and throws "A folder isn't a valid path." for the parameter `folders`, with `GetFullPath`'s exception inside: a folder with a NUL character, and on Windows one of spaces. **Red:** `ScanChecksItsArguments` failed with the parameter `path`. **Green:** the package's tests, 43 of 45, 2 skipped.
+  - **The real folders, a test's name and the summary** (minors 6, 7 and 9, `574a3a3`).
+    - `EveryInstalledFamilyRegisters`, formerly `TheInstalledFontsGiveAFamilyThatRegisters`, registers every family `Installed` lists, each in a registry of its own, and lists the families that fail together, in its assertion and in the summary it saves. On the maintainer's Windows machine it registered 188 of 188 families in 2,125 ms; its search took 63 ms in that run. CI's Linux run gets the same evidence.
+    - `EveryThreadGetsTheOneInstalledCatalog`, formerly `InstalledIsReadOnce`, is named for what it shows, and says that the factory's single run is `Lazy`'s.
+    - `FontCatalog`'s summary says it lists each usable face, not each face "that registers", which `Register` can still refuse.
+  - **The spec** (`20d5600`): NA-01 refuses a folder that isn't a valid path; SF-03 skips a file of length 0 unopened, and a file for any failure but running out of memory; SF-04 says a family whose every face was skipped is installed, and names a face gone since the search. Each is an amendment dated 2026-12-20.
+  - **The suite:** 4,331 in Release, 4,329 passed and 2 skipped on Windows, with no warnings: the baseline's 4,325, and 6 new cases. The thirteen gate files keep their hashes. The spec points S1 and S2 stay the maintainer's to decide.
+
+- **CI** on pull request [#209](https://github.com/Maviray/pdf/pull/209). It changes nothing under the parsers, the fuzz harness or its corpus, so Fuzz doesn't run and Build is the only check:
+
+  | Run | Commit | Result |
+  | --- | --- | --- |
+  | [50632610488](https://github.com/Maviray/pdf/actions/runs/50632610488) | `18c5695` | Build passed, restoring veraPDF and Mustang from the cache: 4,357 of 4,357, none skipped, so `ANamedPipeDoesntHoldUpTheSearch` and `LinksToFilesAreRead` ran and passed; 555 of 555 without ICU; and the allocation guard within its ceilings: invoice 1,226,184 bytes, report 141,817,032, table 322,540,288, catalogue 617,836,128. The thirteen gate files in its `generated-pdfs` artifact keep 0.10.0's hashes |
+
+- **The real folders on Linux,** from that artifact's `EveryInstalledFamilyRegisters.txt`: the same 53 files, 44 faces, 8 families and 9 faces skipped as on #208's run, the search in 5 ms, and 8 of 8 families registered, in 118 ms.
