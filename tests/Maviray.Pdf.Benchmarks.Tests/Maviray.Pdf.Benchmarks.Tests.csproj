@@ -29,6 +29,7 @@
     <Compile Include="..\Maviray.Pdf.Tests\Validation\ExternalTool.cs" Link="Validation\ExternalTool.cs" />
     <Compile Include="..\Maviray.Pdf.Tests\Validation\ToolResult.cs" Link="Validation\ToolResult.cs" />
     <Compile Include="..\Maviray.Pdf.Tests\Validation\Qpdf.cs" Link="Validation\Qpdf.cs" />
+    <Compile Include="..\Maviray.Pdf.Tests\Validation\PdfEmbeddedFont.cs" Link="Validation\PdfEmbeddedFont.cs" />
     <Content Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
