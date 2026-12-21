@@ -109,3 +109,34 @@ Issue [#216](https://github.com/Maviray/pdf/issues/216). Plan: [2026-12-21-issue
   - **The suite:** 4,506 in Release, 4,504 passed and 2 skipped. The gate files and the files with object streams keep their hashes.
 
 - **Task 7, the records:** this log; #215's log, whose #220 CI table gains the run on its CI record; and the release index, whose #215 row says the review's minors merged in #220, and which gains a row for #216.
+
+- **The final review,** by one fresh reviewer on the whole branch, `42cf9a2..ef4f747`. It read the diff against the spec's IC-01 to IC-05, NA-01 and RG-01 and the plan's rulings, and ran the branch's eleven new or changed test classes, 128 of 128. The fourteen gate files and the sixteen files with object streams keep their hashes. Its probes, deleted since:
+  - **one PDF/A-2b page of eleven images, each with a profile:** PNGs of 16 bits in colour types 0, 2, 4 and 6, a grey PNG with alpha, a palette PNG and a grey PNG with `tRNS`, an interlaced RGB PNG, a grey PNG of 4 bits, `cmyk-adobe.jpg` with the CMYK press profile, and `rgb.jpg` with the library's sRGB profile. veraPDF and qpdf pass it, poppler and PDFium render it without a complaint, `pdfimages` lists all eleven as `icc` or `index`, and no diagnostic is raised;
+  - **a first `iCCP` chunk with a wrong CRC, then a good one:** no profile, and the CRC's reason;
+  - **a version 4 profile whose minor version byte is `0xF0` or `0xFF`:** veraPDF passes it;
+  - **a profile with no tags:** IC-02, veraPDF, qpdf and PDFium pass it; poppler can't build a transform from it, and draws the image in its `/Alternate` space;
+  - **one `Document` saved twice:** the ignored profile is reported once in each save, as the other diagnostics are.
+
+  Its verdict: ready to merge.
+  - **Critical:** none.
+  - **Important:** none.
+  - **The plan's Review Focus 1 can't occur as written:** an `iCCP` chunk is out of place when it comes after `PLTE` or `IDAT`, so any chunk after it is out of place too. What `AnIccpChunkAfterAMisplacedOneIsNotUsed` pins is that the first chunk's reason is kept; minor 4 names the case it meant.
+  - **Rulings on what the reviewer set aside:**
+    - **A profile whose header and tag table are whole, but which lacks the tags a colour engine needs,** is used, as IC-02 doesn't interpret tags. veraPDF passes it, and poppler falls back on `/Alternate`, which draws the image as 0.11.0 did. Whether IC-02 should ask for the tags of the profile's class and space, `A2B0` or the matrix and curves, is a question for the maintainer, for P4.4 or later.
+    - **A profile whose header gives a size other than its length is ignored,** as IC-02 says and as libpng does. The image is drawn as in 0.11.0, with the diagnostic.
+    - **Profiles of version 4.3 and 4.4 are used in PDF/A,** where ISO 19005-2 names ICC specifications up to version 4.2. IC-02 says 2 or 4, and veraPDF accepts any version below 5.
+    - **A CMYK `ICCBased` space's `/Alternate /DeviceCMYK` in PDF/A** is the alternate ISO 32000-1 describes for four components, and veraPDF passes it.
+    - **PNG's `cICP` chunk, which outranks `iCCP` in PNG's third edition,** isn't read: colour from PNG's other chunks is outside the spec.
+    - **An image profile that is the output intent's sRGB is written twice,** at most about 2.5 KB: IC-03 shares profiles among images.
+    - **A document saved twice reports twice:** each save has its own sink, as L-14 has it for every diagnostic.
+    - **The diagnostic gives the size in pixels as stored,** before an Exif rotation, as the CMYK refusal's message does.
+    - **The JPEG reader keeps every `ICC_PROFILE` segment's range before it checks the count,** with no stop past 255. The ranges take at most about half the file's size, within the fuzz contract.
+    - **The renders beside Pillow and LittleCMS, and the viewer check,** are P4.4's gate.
+    - **The Fuzz runs** wait on the pull request's CI.
+    - **`CffFontProgramTests.BuildingCopiesTheGlyphsOnce`'s one failure,** in Task 4's first suite run, is outside this branch.
+  - **Minors, for the maintainer:**
+    1. **`ImageElement` builds its element path on every draw in the render pass,** though it reports only for an image whose profile was ignored. `TextElement` and `KeepTogether` build theirs only when they report. The catalogue's 200 images allocate about 100 to 200 KB more, within the allocation guard's ceiling.
+    2. **PDF/A's refusal of a CMYK JPEG that carries a profile doesn't say why the profile can't be used.** The message says it "has no usable colour profile", and by IC-05 a refused image raises no diagnostic. The reason could be added to the message.
+    3. **`RasterImage.IgnoredProfileReason`'s doc says it is null "when it has none or it is used",** which Task 3's ruling makes untrue for a PNG's second `iCCP` chunk.
+    4. **No test pins that only a PNG's first `iCCP` chunk can give the profile:** a first chunk in place with a wrong CRC, then a good one. The code gives no profile and the CRC's reason, as the reviewer's probe showed.
+    5. **`SettingsBuilder.Conformance`'s list of what saving refuses doesn't name a CMYK JPEG.** It didn't before this branch either; the refusal is now of one without a usable profile.
