@@ -141,11 +141,15 @@ internal static class PngRows
     // dictionary, which the PNG specification forbids. zlib's own refusals of these aren't InvalidDataException.
     private static void CheckZlibHeader(ReadOnlySpan<byte> zlib)
     {
-        if (zlib.Length < 2 || (zlib[0] & 0x0F) != 8 || zlib[0] >> 4 > 7 || ((zlib[0] << 8) | zlib[1]) % 31 != 0 || (zlib[1] & 0x20) != 0)
+        if (!HasZlibHeader(zlib))
         {
             throw Damaged("its image data isn't zlib data");
         }
     }
+
+    /// <summary>Whether <paramref name="zlib"/> starts with a zlib header that PNG allows (RFC 1950).</summary>
+    internal static bool HasZlibHeader(ReadOnlySpan<byte> zlib) =>
+        zlib.Length >= 2 && (zlib[0] & 0x0F) == 8 && zlib[0] >> 4 <= 7 && ((zlib[0] << 8) | zlib[1]) % 31 == 0 && (zlib[1] & 0x20) == 0;
 
     // PNG's five filters, a loop each, so the filter is chosen once a row, not once a byte.
     private static void Unfilter(byte filter, Span<byte> row, ReadOnlySpan<byte> above, int bytesPerPixel)

@@ -1,3 +1,6 @@
+using System.IO.Compression;
+using System.Text;
+
 namespace Maviray.Pdf.Tests.Imaging;
 
 /// <summary>
@@ -23,6 +26,28 @@ internal static class ProfiledImages
         }
 
         return [.. jpeg.AsSpan(0, 2), .. segments, .. jpeg.AsSpan(2)];
+    }
+
+    /// <summary>
+    /// <paramref name="png"/> with an <c>iCCP</c> chunk of <paramref name="profile"/> right after <c>IHDR</c>, where a PNG
+    /// places it.
+    /// </summary>
+    public static byte[] Png(byte[] png, byte[] profile) =>
+        [.. png.AsSpan(0, 33), .. TestPngBuilder.ChunkBytes("iCCP", IccpData(profile)), .. png.AsSpan(33)];
+
+    /// <summary>
+    /// An <c>iCCP</c> chunk's data: the profile's name, a zero byte, the compression method, and the profile as zlib data
+    /// at the smallest size.
+    /// </summary>
+    public static byte[] IccpData(byte[] profile, string name = "ICC profile", byte method = 0)
+    {
+        using var output = new MemoryStream();
+        using (var zlib = new ZLibStream(output, CompressionLevel.SmallestSize))
+        {
+            zlib.Write(profile);
+        }
+
+        return [.. Encoding.Latin1.GetBytes(name), 0, method, .. output.ToArray()];
     }
 
     /// <summary>An <c>ICC_PROFILE</c> chunk's payload: the identifier, the sequence number, the count and the part.</summary>
