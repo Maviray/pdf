@@ -19,13 +19,22 @@ internal readonly struct CrossReferenceEntry
     public bool IsInObjectStream => _value < -1;
 
     /// <summary>The byte offset of an object at the top level.</summary>
-    public long Offset => _value;
+    /// <exception cref="InvalidOperationException">The object is unwritten, or in an object stream.</exception>
+    public long Offset => _value >= 0
+        ? _value
+        : throw new InvalidOperationException("The object isn't written at the top level, so it has no offset.");
 
     /// <summary>The number of the object stream that holds the object.</summary>
-    public int StreamNumber => (int)((-2 - _value) / ObjectStreamBuffer.Capacity);
+    /// <exception cref="InvalidOperationException">The object is unwritten, or at the top level.</exception>
+    public int StreamNumber => (int)((-2 - PackedInObjectStream) / ObjectStreamBuffer.Capacity);
 
     /// <summary>The object's index in its object stream, from 0.</summary>
-    public int Index => (int)((-2 - _value) % ObjectStreamBuffer.Capacity);
+    /// <exception cref="InvalidOperationException">The object is unwritten, or at the top level.</exception>
+    public int Index => (int)((-2 - PackedInObjectStream) % ObjectStreamBuffer.Capacity);
+
+    private long PackedInObjectStream => IsInObjectStream
+        ? _value
+        : throw new InvalidOperationException("The object isn't in an object stream.");
 
     public static CrossReferenceEntry AtOffset(long offset)
     {
