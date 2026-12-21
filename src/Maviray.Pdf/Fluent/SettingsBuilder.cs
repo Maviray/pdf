@@ -47,8 +47,9 @@ public sealed class SettingsBuilder
         return this;
     }
 
-    /// <summary>How the content, the fonts and the attachments are compressed; <see cref="CompressionLevel.Optimal"/> unless
-    /// set. The XMP metadata is never compressed.</summary>
+    /// <summary>How the content, the fonts and the attachments are compressed, and, with <see cref="ObjectStreams"/>,
+    /// the object streams and the cross-reference stream; <see cref="CompressionLevel.Optimal"/> unless set. The XMP
+    /// metadata is never compressed.</summary>
     /// <param name="level">The level.</param>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="level"/> isn't a defined value.</exception>
     public SettingsBuilder Compression(CompressionLevel level)
@@ -63,9 +64,9 @@ public sealed class SettingsBuilder
     }
 
     /// <summary>
-    /// Packs every object that isn't a stream into object streams, compressed at the document's level and indexed by a
-    /// cross-reference stream, which often makes the file smaller. Readers older than PDF 1.5 can't open such a file. Off
-    /// unless set.
+    /// Packs every object that isn't a stream into object streams, indexed by a cross-reference stream, which often
+    /// makes the file smaller. Both are compressed as <see cref="Compression"/> sets. Readers older than PDF 1.5 can't
+    /// open such a file. Off unless set.
     /// </summary>
     /// <param name="value">True to turn it on, false to turn it off again.</param>
     public SettingsBuilder ObjectStreams(bool value = true)
