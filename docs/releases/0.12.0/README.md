@@ -6,7 +6,7 @@ Release 0.12.0 is the first part of phase P4 of the [design document](../../desi
 
 | Work item | Scope | Status |
 | --- | --- | --- |
-| P4 object streams, colour profiles and CMYK spec | Design of 0.12.0 and its four work items | In review, 2026-12-21. Design: [P4 object streams, colour profiles and CMYK](specs/2026-12-21-p4-object-streams-colour-design.md) |
+| P4 object streams, colour profiles and CMYK spec | Design of 0.12.0 and its four work items | In review, 2026-12-21, in [#214](https://github.com/Maviray/pdf/pull/214), whose CI run [50704540631](https://github.com/Maviray/pdf/actions/runs/50704540631) passed. Design: [P4 object streams, colour profiles and CMYK](specs/2026-12-21-p4-object-streams-colour-design.md) |
 
 ## Layout
 
