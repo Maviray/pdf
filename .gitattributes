@@ -53,6 +53,10 @@ tests/Maviray.Pdf.Tests/Fonts/DejaVu/LICENSE text eol=lf
 tests/Maviray.Pdf.Tests/Fonts/NotoSerif/OFL.txt text eol=lf
 tests/Maviray.Pdf.Tests/Fonts/NotoSansCJK/LICENSE text eol=lf
 
+# The licence beside the test colour profiles (P4.2 plan, ruling 1) is kept as the Compact ICC Profiles project
+# distributes it, and its checksum is pinned in a test.
+tests/Maviray.Pdf.Tests/Imaging/Profiles/LICENSE text eol=lf
+
 # The Unicode licence is kept exactly as unicode.org distributes it, and its checksum is pinned in a test.
 tests/Maviray.Pdf.Tests/Text/Unicode/Data/16.0.0/license.txt text eol=lf
 
