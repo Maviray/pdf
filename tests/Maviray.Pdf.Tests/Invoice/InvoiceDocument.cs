@@ -34,12 +34,13 @@ internal static class InvoiceDocument
         FontRegistry fonts,
         byte[]? xml = null,
         Action<Diagnostic>? onDiagnostic = null,
-        Func<TextStyle, TextStyle>? textStyle = null) =>
+        Func<TextStyle, TextStyle>? textStyle = null,
+        bool objectStreams = false) =>
         Document.Create(document =>
     {
         document.Settings(settings =>
         {
-            _ = settings.Fonts(fonts).Deterministic();
+            _ = settings.Fonts(fonts).Deterministic().ObjectStreams(objectStreams);
             if (onDiagnostic is not null)
             {
                 _ = settings.OnDiagnostic(onDiagnostic);

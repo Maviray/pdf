@@ -421,9 +421,19 @@ public sealed class ParagraphSamplerTests
         [.. words.GroupBy(word => Math.Round(word.YMin, 1)).OrderBy(line => line.Key).Select(line => line.OrderBy(word => word.XMin).ToArray())];
 
     /// <summary>The sampler. Its diagnostics are added to <paramref name="diagnostics"/>.</summary>
-    private static Document Sampler(List<Diagnostic> diagnostics) => Document.Create(document =>
+    [Fact]
+    public void TheParagraphSamplerWithObjectStreamsPassesItsChecks()
     {
-        document.Settings(settings => settings.Fonts(Fonts).Hyphenation(Patterns).Deterministic().Conformance(PdfConformance.PdfA2b).OnDiagnostic(diagnostics.Add));
+        var plainPath = GeneratedFiles.SaveAs(Sampler([]).ToBytes(), "-without.pdf");
+        var packed = Sampler([], objectStreams: true).ToBytes();
+
+        ObjectStreamsCheck.Check(plainPath, packed, [Renderer.Poppler, Renderer.Pdfium], "2b");
+        Assert.Equal(packed, Sampler([], objectStreams: true).ToBytes());
+    }
+
+    private static Document Sampler(List<Diagnostic> diagnostics, bool objectStreams = false) => Document.Create(document =>
+    {
+        document.Settings(settings => settings.Fonts(Fonts).Hyphenation(Patterns).Deterministic().ObjectStreams(objectStreams).Conformance(PdfConformance.PdfA2b).OnDiagnostic(diagnostics.Add));
         document.Metadata(metadata => metadata.Language("en-GB").Title("Paragraph sampler"));
         document.Page(page =>
         {

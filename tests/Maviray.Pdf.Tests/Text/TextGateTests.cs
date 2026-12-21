@@ -320,7 +320,19 @@ public sealed class TextGateTests
         PageHeight - (top + line.Top + line.Height + 2),
         PageHeight - (top + line.Top - 2));
 
-    private static byte[] Write(TextLayout[] layouts, double[] tops) => PdfDocumentWriterTests.Write(
+    [Fact]
+    public void TextGateWithObjectStreamsPassesEveryCheck()
+    {
+        var layouts = GateParagraphs().Select(paragraph => PreparedParagraph.Prepare(paragraph.Paragraph).Fill(paragraph.Width)).ToArray();
+        var tops = Tops(layouts);
+        var plainPath = GeneratedFiles.SaveAs(Write(layouts, tops), "-without.pdf");
+        var packed = Write(layouts, tops, objectStreams: true);
+
+        ObjectStreamsCheck.Check(plainPath, packed, [Renderer.Poppler, Renderer.Pdfium]);
+        Assert.Equal(packed, Write(layouts, tops, objectStreams: true));
+    }
+
+    private static byte[] Write(TextLayout[] layouts, double[] tops, bool objectStreams = false) => PdfDocumentWriterTests.Write(
         document =>
         {
             var fonts = new Dictionary<TrueTypeFont, EmbeddedFont>
@@ -337,5 +349,6 @@ public sealed class TextGateTests
 
             document.EndPage(page);
         },
-        CompressionLevel.Optimal);
+        CompressionLevel.Optimal,
+        objectStreams);
 }

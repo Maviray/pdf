@@ -9,6 +9,8 @@ namespace Maviray.Pdf.Tests.Fluent;
 /// <summary>The setting that writes a document with object streams (spec NA-01, OS-01, OS-02).</summary>
 public sealed class ObjectStreamsSettingTests
 {
+    internal const string Paragraph = "Every object that isn't a stream goes into an object stream, and a cross-reference stream indexes the file.";
+
     private static readonly FontRegistry Fonts = new FontRegistry()
         .Register("Noto Sans", File.ReadAllBytes(TestFonts.NotoSansPath("Regular")))
         .Register("Noto Sans", File.ReadAllBytes(TestFonts.NotoSansPath("Bold")));
@@ -72,7 +74,8 @@ public sealed class ObjectStreamsSettingTests
         Qpdf.Check(path);
     }
 
-    private static Document Sample(Action<SettingsBuilder> configure) => Document.Create(document =>
+    /// <summary>A one-page document of a heading, a paragraph and a PNG, deterministic, with the settings given.</summary>
+    internal static Document Sample(Action<SettingsBuilder> configure, string paragraph = Paragraph) => Document.Create(document =>
     {
         document.Settings(settings =>
         {
@@ -85,7 +88,7 @@ public sealed class ObjectStreamsSettingTests
             page.Content().Column(column =>
             {
                 column.Item().Text("Object streams").FontSize(20).Bold();
-                column.Item().Text("Every object that isn't a stream goes into an object stream, and a cross-reference stream indexes the file.");
+                column.Item().Text(paragraph);
                 column.Item().Width(48).Image(Png);
             });
         });

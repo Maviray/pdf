@@ -568,9 +568,19 @@ public sealed class LayoutSamplerTests
         Assert.Equal(expected.Top, actual.Top, PlaceTolerance);
     }
 
-    private static Document Sampler(List<Diagnostic> diagnostics) => Document.Create(document =>
+    [Fact]
+    public void TheLayoutSamplerWithObjectStreamsPassesItsChecks()
     {
-        document.Settings(settings => settings.Fonts(Fonts).Deterministic().Conformance(PdfConformance.PdfA2b).OnDiagnostic(diagnostics.Add));
+        var plainPath = GeneratedFiles.SaveAs(Sampler([]).ToBytes(), "-without.pdf");
+        var packed = Sampler([], objectStreams: true).ToBytes();
+
+        ObjectStreamsCheck.Check(plainPath, packed, [Renderer.Poppler, Renderer.Pdfium], "2b");
+        Assert.Equal(packed, Sampler([], objectStreams: true).ToBytes());
+    }
+
+    private static Document Sampler(List<Diagnostic> diagnostics, bool objectStreams = false) => Document.Create(document =>
+    {
+        document.Settings(settings => settings.Fonts(Fonts).Deterministic().ObjectStreams(objectStreams).Conformance(PdfConformance.PdfA2b).OnDiagnostic(diagnostics.Add));
         document.Metadata(metadata => metadata.Language("en-GB").Title("Layout sampler"));
         document.Page(page =>
         {
