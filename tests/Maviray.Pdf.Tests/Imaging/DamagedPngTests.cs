@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using Maviray.Pdf.Imaging;
 using Maviray.Pdf.Tests.Validation;
 using Maviray.Pdf.Tests.Writer;
@@ -12,7 +13,7 @@ namespace Maviray.Pdf.Tests.Imaging;
 /// </summary>
 public sealed class DamagedPngTests
 {
-    internal static readonly string[] Kinds = ["palette with tRNS", "rgb with alpha, interlaced", "grey with pHYs"];
+    internal static readonly string[] Kinds = ["palette with tRNS", "rgb with alpha, interlaced", "grey with pHYs", "grey with profile"];
 
     public static TheoryData<string> Files => new(Kinds);
 
@@ -92,12 +93,43 @@ public sealed class DamagedPngTests
         Assert.True(escapes.Count == 0, $"{escapes.Count} changes escaped. The first: {string.Join(" | ", escapes.Take(5))}");
     }
 
+    // A colour profile is never the reason a file is refused (spec IC-02): a change inside its iCCP chunk, with the CRC put
+    // right, changes only whether it is used, and one that isn't used has a reason.
+    [Fact]
+    public void EveryChangeInsideTheProfileChangesOnlyItsUse()
+    {
+        var valid = FileOf("grey with profile");
+        var imageData = PngImage.Read(valid).ImageData.ToArray();
+
+        // The iCCP chunk comes right after IHDR, at byte 33, and its data after its length and type.
+        var length = BinaryPrimitives.ReadInt32BigEndian(valid.AsSpan(33));
+        for (var offset = 41; offset < 41 + length; offset++)
+        {
+            foreach (var value in new byte[] { 0x00, 0x7F, 0x80, 0xFF })
+            {
+                var changed = (byte[])valid.Clone();
+                changed[offset] = value;
+                var file = TestPngBuilder.WithRightCrcs(changed);
+
+                var image = PngImage.Read(file);
+
+                Assert.Equal(imageData, image.ImageData.ToArray());
+                Assert.True(image.Profile is not null || image.IgnoredProfileReason is not null, $"byte {offset} = 0x{value:X2}: no profile and no reason");
+                _ = PdfFileStructure.Parse(Document.Create(document => document.Page(page => page.Content().Width(100).Height(100).Image(file, ImageFit.Contain))).ToBytes());
+            }
+        }
+    }
+
+    /// <summary>The kind "grey with profile" with <paramref name="profile"/>: "grey with pHYs" with an iCCP chunk after IHDR.</summary>
+    internal static byte[] ProfiledFile(byte[] profile) => ProfiledImages.Png(FileOf("grey with pHYs"), profile);
+
     internal static byte[] FileOf(string kind)
     {
         var random = new Random(84);
         ushort[] Samples(int count, int top) => [.. Enumerable.Range(0, count).Select(_ => (ushort)random.Next(top))];
         return kind switch
         {
+            "grey with profile" => ProfiledFile(new TestProfileBuilder("GRAY").Build()),
             "palette with tRNS" => new TestPngBuilder(6, 3, 3, 2)
                 .Palette((255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 255, 0))
                 .Transparency(0, 128)
