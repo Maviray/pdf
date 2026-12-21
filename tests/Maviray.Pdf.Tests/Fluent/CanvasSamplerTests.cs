@@ -122,11 +122,31 @@ public sealed class CanvasSamplerTests
     }
 
     /// <summary>The sampler, in PDF/A when <paramref name="conformance"/> is given.</summary>
-    private static Document Sampler(PdfConformance? conformance) => Document.Create(document =>
+    [Fact]
+    public void TheCanvasSamplerWithObjectStreamsPassesItsChecks()
+    {
+        var plainPath = GeneratedFiles.SaveAs(Sampler(null).ToBytes(), "-without.pdf");
+        var packed = Sampler(null, objectStreams: true).ToBytes();
+
+        ObjectStreamsCheck.Check(plainPath, packed, [Renderer.Poppler, Renderer.Pdfium]);
+        Assert.Equal(packed, Sampler(null, objectStreams: true).ToBytes());
+    }
+
+    [Fact]
+    public void ItsPdfA2bCopyWithObjectStreamsPassesVeraPdf()
+    {
+        var plainPath = GeneratedFiles.SaveAs(Sampler(PdfConformance.PdfA2b).ToBytes(), "-without.pdf");
+        var packed = Sampler(PdfConformance.PdfA2b, objectStreams: true).ToBytes();
+
+        ObjectStreamsCheck.Check(plainPath, packed, [Renderer.Poppler, Renderer.Pdfium], "2b");
+        Assert.Equal(packed, Sampler(PdfConformance.PdfA2b, objectStreams: true).ToBytes());
+    }
+
+    private static Document Sampler(PdfConformance? conformance, bool objectStreams = false) => Document.Create(document =>
     {
         document.Settings(settings =>
         {
-            settings.Fonts(new FontRegistry().RegisterNotoSans()).Deterministic();
+            settings.Fonts(new FontRegistry().RegisterNotoSans()).Deterministic().ObjectStreams(objectStreams);
             if (conformance is { } level)
             {
                 settings.Conformance(level);

@@ -195,9 +195,19 @@ public sealed class CompositionSamplerTests
     }
 
     /// <summary>The sampler. The page-count condition adds each page number and count it is asked with to <paramref name="asked"/>.</summary>
-    private static Document Sampler(List<(int Number, int Count)> asked) => Document.Create(document =>
+    [Fact]
+    public void TheCompositionSamplerWithObjectStreamsPassesItsChecks()
     {
-        document.Settings(settings => settings.Fonts(Fonts).Deterministic());
+        var plainPath = GeneratedFiles.SaveAs(Sampler([]).ToBytes(), "-without.pdf");
+        var packed = Sampler([], objectStreams: true).ToBytes();
+
+        ObjectStreamsCheck.Check(plainPath, packed, [Renderer.Poppler, Renderer.Pdfium]);
+        Assert.Equal(packed, Sampler([], objectStreams: true).ToBytes());
+    }
+
+    private static Document Sampler(List<(int Number, int Count)> asked, bool objectStreams = false) => Document.Create(document =>
+    {
+        document.Settings(settings => settings.Fonts(Fonts).Deterministic().ObjectStreams(objectStreams));
         document.Page(page =>
         {
             Format(page);

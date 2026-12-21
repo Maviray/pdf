@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -19,6 +20,10 @@ internal static class Qpdf
     private static readonly Regex AnyText = new(@"(?<![^\s)>\]])(?:Tf|TJ|Tj|'|""|q|Q)(?![^\s(<\[/%])", RegexOptions.CultureInvariant);
 
     private static readonly Regex BfChar = new(@"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]*)>", RegexOptions.CultureInvariant);
+
+    // The lines of --show-xref, as qpdf 12.4.2 prints them (P4.1 plan, ruling 13).
+    private static readonly Regex UncompressedEntry = new(@"^(\d+)/0: uncompressed; offset = (\d+)$", RegexOptions.CultureInvariant);
+    private static readonly Regex CompressedEntry = new(@"^(\d+)/0: compressed; stream = (\d+), index = (\d+)$", RegexOptions.CultureInvariant);
 
     /// <summary>Fails the test unless qpdf finds no errors and no warnings: exit code 2 is errors, 3 is warnings.</summary>
     public static void Check(string path)
@@ -75,6 +80,63 @@ internal static class Qpdf
         using var json = JsonDocument.Parse(result.StandardOutput);
         var stream = json.RootElement.GetProperty("qpdf")[1].GetProperty($"obj:{number} 0 R").GetProperty("stream");
         return (stream.GetProperty("dict").Clone(), Convert.FromBase64String(stream.GetProperty("data").GetString()!));
+    }
+
+    /// <summary>
+    /// Where qpdf finds each object, from <c>--show-xref</c>: at an offset at the top level, or in an object stream (P4.1
+    /// plan, ruling 13). Fails on a line it doesn't read, and unless qpdf finds no errors and no warnings.
+    /// </summary>
+    public static IReadOnlyDictionary<int, (long? Offset, int? Stream)> CrossReference(string path)
+    {
+        var result = ExternalTool.Run("qpdf", "--show-xref", path);
+        if (result.ExitCode != 0)
+        {
+            Assert.Fail($"qpdf --show-xref exited with {result.ExitCode} for {path}:\n{result.StandardError}");
+        }
+
+        var entries = new Dictionary<int, (long? Offset, int? Stream)>();
+        foreach (var line in result.StandardOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (UncompressedEntry.Match(line) is { Success: true } top)
+            {
+                entries.Add(int.Parse(top.Groups[1].Value, CultureInfo.InvariantCulture), (long.Parse(top.Groups[2].Value, CultureInfo.InvariantCulture), null));
+            }
+            else if (CompressedEntry.Match(line) is { Success: true } packed)
+            {
+                entries.Add(int.Parse(packed.Groups[1].Value, CultureInfo.InvariantCulture), (null, int.Parse(packed.Groups[2].Value, CultureInfo.InvariantCulture)));
+            }
+            else
+            {
+                Assert.Fail($"qpdf --show-xref printed a line this check doesn't read, for {path}: {line}");
+            }
+        }
+
+        return entries;
+    }
+
+    /// <summary>
+    /// The numbers of the stream objects qpdf finds, the cross-reference stream's among them, through its JSON (P4.1 plan,
+    /// ruling 13). Fails unless qpdf finds no errors and no warnings.
+    /// </summary>
+    public static IReadOnlySet<int> StreamObjects(string path)
+    {
+        var result = ExternalTool.Run("qpdf", "--json=2", "--json-key=qpdf", "--json-stream-data=none", "--decode-level=none", path);
+        if (result.ExitCode != 0)
+        {
+            Assert.Fail($"qpdf --json exited with {result.ExitCode} for {path}:\n{result.StandardError}");
+        }
+
+        using var json = JsonDocument.Parse(result.StandardOutput);
+        var numbers = new HashSet<int>();
+        foreach (var property in json.RootElement.GetProperty("qpdf")[1].EnumerateObject())
+        {
+            if (property.Name.StartsWith("obj:", StringComparison.Ordinal) && property.Value.TryGetProperty("stream", out _))
+            {
+                numbers.Add(int.Parse(property.Name["obj:".Length..property.Name.IndexOf(' ', StringComparison.Ordinal)], CultureInfo.InvariantCulture));
+            }
+        }
+
+        return numbers;
     }
 
     /// <summary>

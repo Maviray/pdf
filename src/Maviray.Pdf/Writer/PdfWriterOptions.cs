@@ -19,9 +19,16 @@ internal sealed class PdfWriterOptions
 
     /// <summary>
     /// Whether the <c>/ID</c> is the first 16 bytes of the SHA-256 of every byte written before the trailer, which
-    /// deterministic mode uses (L-13). It can't be combined with <see cref="FileId"/>.
+    /// deterministic mode uses (L-13). With <see cref="ObjectStreams"/>, it is of every byte written before the
+    /// cross-reference stream, then the entries it holds (OS-02). It can't be combined with <see cref="FileId"/>.
     /// </summary>
     public bool HashedFileId { get; init; }
+
+    /// <summary>
+    /// Whether every object that isn't a stream goes into an object stream, and a cross-reference stream takes the place
+    /// of the table and the trailer (spec OS-01, OS-02). Off, the file is written as D-05 has it.
+    /// </summary>
+    public bool ObjectStreams { get; init; }
 
     /// <summary>The values of the document information dictionary (L-12) and the XMP metadata (E-02), or null for the
     /// producer alone.</summary>

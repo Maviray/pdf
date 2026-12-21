@@ -15,6 +15,8 @@ public sealed class SettingsBuilder
 
     internal PdfConformance ConformanceLevel { get; private set; }
 
+    internal bool UsesObjectStreams { get; private set; }
+
     internal FontRegistry Registry { get; private set; } = FontRegistry.Default;
 
     internal HyphenationRegistry Hyphenations { get; private set; } = HyphenationRegistry.Default;
@@ -57,6 +59,18 @@ public sealed class SettingsBuilder
         }
 
         CompressionLevel = level;
+        return this;
+    }
+
+    /// <summary>
+    /// Packs every object that isn't a stream into object streams, compressed at the document's level and indexed by a
+    /// cross-reference stream, which often makes the file smaller. Readers older than PDF 1.5 can't open such a file. Off
+    /// unless set.
+    /// </summary>
+    /// <param name="value">True to turn it on, false to turn it off again.</param>
+    public SettingsBuilder ObjectStreams(bool value = true)
+    {
+        UsesObjectStreams = value;
         return this;
     }
 

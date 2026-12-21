@@ -123,7 +123,17 @@ public sealed class FontsGateTests
             line.Baseline + (font.HorizontalHeaderMetrics.Ascender * scale) + 2);
     }
 
-    private static byte[] Write() => PdfDocumentWriterTests.Write(
+    [Fact]
+    public void FontsGateWithObjectStreamsPassesEveryValidator()
+    {
+        var plainPath = GeneratedFiles.SaveAs(Write(), "-without.pdf");
+        var packed = Write(objectStreams: true);
+
+        ObjectStreamsCheck.Check(plainPath, packed, [Renderer.Poppler, Renderer.Pdfium]);
+        Assert.Equal(packed, Write(objectStreams: true));
+    }
+
+    private static byte[] Write(bool objectStreams = false) => PdfDocumentWriterTests.Write(
         document =>
         {
             var fonts = Styles.ToDictionary(style => style, style => document.EmbedFont(TestFonts.NotoSans(style)));
@@ -138,5 +148,6 @@ public sealed class FontsGateTests
             page.Content.EndText();
             document.EndPage(page);
         },
-        CompressionLevel.Optimal);
+        CompressionLevel.Optimal,
+        objectStreams);
 }

@@ -329,10 +329,20 @@ public sealed class FontSamplerTests
         return lines;
     }
 
-    private static Document Sampler(List<Diagnostic> diagnostics) => Document.Create(document =>
+    [Fact]
+    public void TheFontSamplerWithObjectStreamsPassesItsChecks()
+    {
+        var plainPath = GeneratedFiles.SaveAs(Sampler([]).ToBytes(), "-without.pdf");
+        var packed = Sampler([], objectStreams: true).ToBytes();
+
+        ObjectStreamsCheck.Check(plainPath, packed, [Renderer.Poppler, Renderer.Pdfium], "2b");
+        Assert.Equal(packed, Sampler([], objectStreams: true).ToBytes());
+    }
+
+    private static Document Sampler(List<Diagnostic> diagnostics, bool objectStreams = false) => Document.Create(document =>
     {
         document.Settings(settings => settings
-            .Fonts(Fonts).Hyphenation(Patterns).Deterministic().Conformance(PdfConformance.PdfA2b).OnDiagnostic(diagnostics.Add));
+            .Fonts(Fonts).Hyphenation(Patterns).Deterministic().ObjectStreams(objectStreams).Conformance(PdfConformance.PdfA2b).OnDiagnostic(diagnostics.Add));
         document.Metadata(metadata => metadata.Language("en-GB").Title("Font sampler"));
         document.Page(page =>
         {

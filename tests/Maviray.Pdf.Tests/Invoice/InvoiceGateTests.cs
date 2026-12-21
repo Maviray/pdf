@@ -12,6 +12,16 @@ namespace Maviray.Pdf.Tests.Invoice;
 public sealed class InvoiceGateTests
 {
     [Fact]
+    public void InvoiceGateWithObjectStreamsPassesEveryCheck()
+    {
+        var plainPath = GeneratedFiles.SaveAs(InvoiceDocument.Create(InvoiceSample.Create(), new FontRegistry().RegisterNotoSans()).ToBytes(), "-without.pdf");
+        var packed = InvoiceDocument.Create(InvoiceSample.Create(), new FontRegistry().RegisterNotoSans(), objectStreams: true).ToBytes();
+
+        ObjectStreamsCheck.Check(plainPath, packed, [Renderer.Poppler, Renderer.Pdfium]);
+        Assert.Equal(packed, InvoiceDocument.Create(InvoiceSample.Create(), new FontRegistry().RegisterNotoSans(), objectStreams: true).ToBytes());
+    }
+
+    [Fact]
     public void InvoiceGatePassesEveryCheck()
     {
         var invoice = InvoiceSample.Create();

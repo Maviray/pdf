@@ -155,6 +155,7 @@ public sealed class Document
         {
             CompressionLevel = settings.CompressionLevel,
             HashedFileId = settings.IsDeterministic,
+            ObjectStreams = settings.UsesObjectStreams,
             Language = metadata.LanguageTag,
             Info = info,
             Conformance = conformance,

@@ -254,9 +254,19 @@ public sealed class NavigationSamplerTests
     private static string[] Words(string text) => text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
 
     /// <summary>The sampler. Its diagnostics are added to <paramref name="diagnostics"/>, and its headings to <paramref name="headings"/>.</summary>
-    private static Document Sampler(List<Diagnostic> diagnostics, List<(string Title, int Level)> headings) => Document.Create(document =>
+    [Fact]
+    public void TheNavigationSamplerWithObjectStreamsPassesItsChecks()
     {
-        document.Settings(settings => settings.Fonts(Fonts).Deterministic().Conformance(PdfConformance.PdfA2b).OnDiagnostic(diagnostics.Add));
+        var plainPath = GeneratedFiles.SaveAs(Sampler([], []).ToBytes(), "-without.pdf");
+        var packed = Sampler([], [], objectStreams: true).ToBytes();
+
+        ObjectStreamsCheck.Check(plainPath, packed, [Renderer.Poppler, Renderer.Pdfium], "2b");
+        Assert.Equal(packed, Sampler([], [], objectStreams: true).ToBytes());
+    }
+
+    private static Document Sampler(List<Diagnostic> diagnostics, List<(string Title, int Level)> headings, bool objectStreams = false) => Document.Create(document =>
+    {
+        document.Settings(settings => settings.Fonts(Fonts).Deterministic().ObjectStreams(objectStreams).Conformance(PdfConformance.PdfA2b).OnDiagnostic(diagnostics.Add));
 
         // Front matter, i to iii.
         document.Page(page =>
