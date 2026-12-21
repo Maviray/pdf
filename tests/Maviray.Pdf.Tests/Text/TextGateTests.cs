@@ -194,6 +194,18 @@ public sealed class TextGateTests
         Renders.Check(path, "text-gate", Renderer.Poppler, Renderer.Pdfium);
     }
 
+    [Fact]
+    public void TextGateWithObjectStreamsPassesEveryCheck()
+    {
+        var layouts = GateParagraphs().Select(paragraph => PreparedParagraph.Prepare(paragraph.Paragraph).Fill(paragraph.Width)).ToArray();
+        var tops = Tops(layouts);
+        var plainPath = GeneratedFiles.SaveAs(Write(layouts, tops), "-without.pdf");
+        var packed = Write(layouts, tops, objectStreams: true);
+
+        ObjectStreamsCheck.Check(plainPath, packed, [Renderer.Poppler, Renderer.Pdfium]);
+        Assert.Equal(packed, Write(layouts, tops, objectStreams: true));
+    }
+
     // KL-04: the gate's paragraphs with kerning and ligatures off write 0.6.0's gate file, byte for byte; kerned, they
     // write another. The prose holds no ff, fi or fl, so ligatures alone don't change it (P3.4 plan, ruling 9). The hash is
     // a development build's (issue #147).
@@ -319,18 +331,6 @@ public sealed class TextGateTests
         Left + line.Offset + line.Width + 3,
         PageHeight - (top + line.Top + line.Height + 2),
         PageHeight - (top + line.Top - 2));
-
-    [Fact]
-    public void TextGateWithObjectStreamsPassesEveryCheck()
-    {
-        var layouts = GateParagraphs().Select(paragraph => PreparedParagraph.Prepare(paragraph.Paragraph).Fill(paragraph.Width)).ToArray();
-        var tops = Tops(layouts);
-        var plainPath = GeneratedFiles.SaveAs(Write(layouts, tops), "-without.pdf");
-        var packed = Write(layouts, tops, objectStreams: true);
-
-        ObjectStreamsCheck.Check(plainPath, packed, [Renderer.Poppler, Renderer.Pdfium]);
-        Assert.Equal(packed, Write(layouts, tops, objectStreams: true));
-    }
 
     private static byte[] Write(TextLayout[] layouts, double[] tops, bool objectStreams = false) => PdfDocumentWriterTests.Write(
         document =>

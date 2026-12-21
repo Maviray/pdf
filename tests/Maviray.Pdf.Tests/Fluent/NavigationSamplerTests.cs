@@ -97,6 +97,16 @@ public sealed class NavigationSamplerTests
         Renders.Check(path, "navigation-sampler", Renderer.Poppler, Renderer.Pdfium);
     }
 
+    [Fact]
+    public void TheNavigationSamplerWithObjectStreamsPassesItsChecks()
+    {
+        var plainPath = GeneratedFiles.SaveAs(Sampler([], []).ToBytes(), "-without.pdf");
+        var packed = Sampler([], [], objectStreams: true).ToBytes();
+
+        ObjectStreamsCheck.Check(plainPath, packed, [Renderer.Poppler, Renderer.Pdfium], "2b");
+        Assert.Equal(packed, Sampler([], [], objectStreams: true).ToBytes());
+    }
+
     // 2. Every link but the contents' covers its words and no others, and none has a border (LK-02, LK-04). Each span
     // link's area runs from its first word's left edge to its last word's right edge, so an area too wide fails, though it
     // covers no other whole word (the P3.10 review's minor 1). The box's link comes before the web link inside it, whose
@@ -254,16 +264,6 @@ public sealed class NavigationSamplerTests
     private static string[] Words(string text) => text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
 
     /// <summary>The sampler. Its diagnostics are added to <paramref name="diagnostics"/>, and its headings to <paramref name="headings"/>.</summary>
-    [Fact]
-    public void TheNavigationSamplerWithObjectStreamsPassesItsChecks()
-    {
-        var plainPath = GeneratedFiles.SaveAs(Sampler([], []).ToBytes(), "-without.pdf");
-        var packed = Sampler([], [], objectStreams: true).ToBytes();
-
-        ObjectStreamsCheck.Check(plainPath, packed, [Renderer.Poppler, Renderer.Pdfium], "2b");
-        Assert.Equal(packed, Sampler([], [], objectStreams: true).ToBytes());
-    }
-
     private static Document Sampler(List<Diagnostic> diagnostics, List<(string Title, int Level)> headings, bool objectStreams = false) => Document.Create(document =>
     {
         document.Settings(settings => settings.Fonts(Fonts).Deterministic().ObjectStreams(objectStreams).Conformance(PdfConformance.PdfA2b).OnDiagnostic(diagnostics.Add));

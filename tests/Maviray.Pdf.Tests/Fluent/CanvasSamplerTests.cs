@@ -88,6 +88,16 @@ public sealed class CanvasSamplerTests
         Renders.Check(path, "canvas-sampler", Renderer.Poppler, Renderer.Pdfium);
     }
 
+    [Fact]
+    public void TheCanvasSamplerWithObjectStreamsPassesItsChecks()
+    {
+        var plainPath = GeneratedFiles.SaveAs(Sampler(null).ToBytes(), "-without.pdf");
+        var packed = Sampler(null, objectStreams: true).ToBytes();
+
+        ObjectStreamsCheck.Check(plainPath, packed, [Renderer.Poppler, Renderer.Pdfium]);
+        Assert.Equal(packed, Sampler(null, objectStreams: true).ToBytes());
+    }
+
     // Apart from the other checks, so that a machine without veraPDF skips only this one.
     [Fact]
     public void ItsPdfA2bCopyPassesVeraPdf()
@@ -100,6 +110,16 @@ public sealed class CanvasSamplerTests
         Assert.Equal(2, pages.Count);
         Assert.DoesNotContain("/Group", pages[1], StringComparison.Ordinal);
         VeraPdf.Check(path, "2b");
+    }
+
+    [Fact]
+    public void ItsPdfA2bCopyWithObjectStreamsPassesVeraPdf()
+    {
+        var plainPath = GeneratedFiles.SaveAs(Sampler(PdfConformance.PdfA2b).ToBytes(), "-without.pdf");
+        var packed = Sampler(PdfConformance.PdfA2b, objectStreams: true).ToBytes();
+
+        ObjectStreamsCheck.Check(plainPath, packed, [Renderer.Poppler, Renderer.Pdfium], "2b");
+        Assert.Equal(packed, Sampler(PdfConformance.PdfA2b, objectStreams: true).ToBytes());
     }
 
     private static List<string> PageDictionaries(byte[] pdf) =>
@@ -122,26 +142,6 @@ public sealed class CanvasSamplerTests
     }
 
     /// <summary>The sampler, in PDF/A when <paramref name="conformance"/> is given.</summary>
-    [Fact]
-    public void TheCanvasSamplerWithObjectStreamsPassesItsChecks()
-    {
-        var plainPath = GeneratedFiles.SaveAs(Sampler(null).ToBytes(), "-without.pdf");
-        var packed = Sampler(null, objectStreams: true).ToBytes();
-
-        ObjectStreamsCheck.Check(plainPath, packed, [Renderer.Poppler, Renderer.Pdfium]);
-        Assert.Equal(packed, Sampler(null, objectStreams: true).ToBytes());
-    }
-
-    [Fact]
-    public void ItsPdfA2bCopyWithObjectStreamsPassesVeraPdf()
-    {
-        var plainPath = GeneratedFiles.SaveAs(Sampler(PdfConformance.PdfA2b).ToBytes(), "-without.pdf");
-        var packed = Sampler(PdfConformance.PdfA2b, objectStreams: true).ToBytes();
-
-        ObjectStreamsCheck.Check(plainPath, packed, [Renderer.Poppler, Renderer.Pdfium], "2b");
-        Assert.Equal(packed, Sampler(PdfConformance.PdfA2b, objectStreams: true).ToBytes());
-    }
-
     private static Document Sampler(PdfConformance? conformance, bool objectStreams = false) => Document.Create(document =>
     {
         document.Settings(settings =>

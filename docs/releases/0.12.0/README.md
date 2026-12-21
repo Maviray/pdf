@@ -7,7 +7,7 @@ Release 0.12.0 is the first part of phase P4 of the [design document](../../desi
 | Work item | Scope | Status |
 | --- | --- | --- |
 | P4 object streams, colour profiles and CMYK spec | Design of 0.12.0 and its four work items | Approved, 2026-12-21, in [#214](https://github.com/Maviray/pdf/pull/214), merged as `183b487`. Its CI run [50704540631](https://github.com/Maviray/pdf/actions/runs/50704540631) passed, and the run on its CI record, [50705320591](https://github.com/Maviray/pdf/actions/runs/50705320591), on `bd07cb9`, passed too. Design: [P4 object streams, colour profiles and CMYK](specs/2026-12-21-p4-object-streams-colour-design.md) |
-| [#215](https://github.com/Maviray/pdf/issues/215) P4.1 | Object streams | In review, 2026-12-21, in [#219](https://github.com/Maviray/pdf/pull/219). Plan: [issue 215](plans/2026-12-21-issue-215-object-streams.md). Log: [issue 215](execution-logs/2026-12-21-issue-215-object-streams.md) |
+| [#215](https://github.com/Maviray/pdf/issues/215) P4.1 | Object streams | Merged, 2026-12-21, in [#219](https://github.com/Maviray/pdf/pull/219) as `53ef146`. The review's minors are in review, 2026-12-21, in a follow-up pull request. Plan: [issue 215](plans/2026-12-21-issue-215-object-streams.md). Log: [issue 215](execution-logs/2026-12-21-issue-215-object-streams.md) |
 
 ## Layout
 
