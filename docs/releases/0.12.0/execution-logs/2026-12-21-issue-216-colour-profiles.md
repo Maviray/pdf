@@ -1,0 +1,111 @@
+# #216 P4.2 Colour profiles: execution log
+
+Issue [#216](https://github.com/Maviray/pdf/issues/216). Plan: [2026-12-21-issue-216-colour-profiles.md](../plans/2026-12-21-issue-216-colour-profiles.md).
+
+- **Approval:** the maintainer approved the plan on 2026-12-21 ("yes").
+- **The branch:** `feature/216-colour-profiles`, cut from `develop` at `42cf9a2`, the merge of [#220](https://github.com/Maviray/pdf/pull/220).
+- **How it was built:** in one session, with one fresh reviewer for the whole branch at the end. Review minors go to the maintainer, with a question.
+- **The baseline** on `42cf9a2`, in Release: 4,413 tests, 4,411 passed and 2 skipped on Windows, `FontCatalogTests`' `LinksToFilesAreRead` and `ANamedPipeDoesntHoldUpTheSearch`. The fourteen gate files match 0.11.0's hashes, and the sixteen files with object streams match #215's.
+- **The test profiles,** from [Compact ICC Profiles](https://github.com/saucecontrol/Compact-ICC-Profiles) at commit `bdd84663061bc4ae95ca70decff54f581e27f702`, under CC0 1.0, with the project's licence beside them as `LICENSE`:
+
+  | File | Bytes | Version | Class | Space | SHA-256 |
+  | --- | ---: | --- | --- | --- | --- |
+  | `DisplayP3-v2-micro.icc` | 456 | 2.1 | `mntr` | `RGB ` | `cdb9ed06df5cc3be0c24f097407a490daee8ffce764fa8ff1dd66c8b5a591eb7` |
+  | `DisplayP3-v4.icc` | 480 | 4.2 | `mntr` | `RGB ` | `cb51de38e482ee974c0c76b9689e16aad04bad16e226fed2f30c842d15ff3a3d` |
+  | `sGrey-v4.icc` | 360 | 4.2 | `mntr` | `GRAY` | `00c0f94e09127520a17dc0e1d9264b5702081d96dbdb1549ee88e3631ce42a9d` |
+  | `CGATS001Compat-v2-micro.icc` | 8,464 | 2.1 | `scnr` | `CMYK` | `73e1ba37d2bad5bab2a964f40a9eed96209666efc067c3322626214bbef234a0` |
+  | `LICENSE` | 6,552 | | | | `469d87b5fa48f8aaf69e25f4fcac3a309c97dbb7d561b917638abdb640e004d9` |
+
+## 2026-12-21
+
+- **Task 1, checking a profile, and the test profiles** (`2a3ebd0`):
+  - **Red:** the build failed, because there is no `IccProfile`.
+  - **What was built:** `IccProfile.Check(byte[], int, out string?)`, which keeps a profile of at most 16 MiB whose header gives its length, has `acsp`, is of version 2 or 4, of class `scnr`, `mntr`, `prtr` or `spac`, with an XYZ or Lab connection space and the image's colour space, and whose tag table and tags lie within it, sums taken as `long`. Otherwise it gives the first problem, in the plan's words. The test profiles and `TestProfileBuilder`, a 164-byte profile whose every field a setter can change.
+  - **Green:** `IccProfileTests`, 19 of 19, and `TestProfilesTests`, 5 of 5. The library's own `sRGB.icc` passes the check too.
+  - **The mutants,** each restored from a copy and touched before the next:
+
+    | Mutant | Failed |
+    | --- | --- |
+    | Version 5 is accepted | `OtherVersionsAreIgnored` |
+    | The limit is checked with `>=` | `TheLimitIs16MiB` |
+    | A tag's end is added as `uint` | `ATagThatRunsPastTheEndIsIgnored` |
+  - **Rulings:**
+    - **`ATagTableThatRunsPastTheEndIsIgnored` uses a count of 3, not 2:** two entries end at byte 156 of the 164, inside the profile. Three end at 168. Cost if wrong: none.
+    - **The licence keeps its LF line endings,** pinned in `.gitattributes`, and `TestProfilesTests` pins its length and SHA-256, as the DejaVu and Noto licences are. The plan copies it unchanged, which `core.autocrlf` would undo. Cost if wrong: one line of `.gitattributes` and one test row.
+  - **The suite:** 4,437 in Release, 4,435 passed and 2 skipped. The fourteen gate files keep their hashes, and the sixteen files with object streams theirs.
+
+- **Task 2, a JPEG's profile** (`7f63979`):
+  - **Red:** the build failed, because `JpegImage` has no `Profile`, `IgnoredProfileReason` or `Format`.
+  - **What was built:** `RasterImage` carries the profile, the reason it was ignored and the format's name. `JpegImage` keeps the range of each `APP2` that starts with `ICC_PROFILE` and a zero byte, on either side of the frame, and leaves it out of `Data`. At `EOI` the chunks make one profile when each has its 14 bytes, every count is the same and at least 1, there are that many, and their sequence numbers are 1 to the count, each once. They are joined in sequence order and checked.
+  - **Green:** `JpegProfileTests`, 12 of 12, `JpegImageTests`, 50 of 50, and `RasterImageTests`, 1 of 1.
+  - **The mutants:**
+
+    | Mutant | Failed |
+    | --- | --- |
+    | The chunks are joined in file order | `ChunksAreJoinedInSequenceOrder` |
+    | A repeated sequence number is allowed | `IncompleteChunksAreIgnored` for "chunk 2 twice" |
+    | The `APP2` segments are copied into `Data` | 10 of `JpegProfileTests`' 12, `AProfileInOneSegmentIsKept` among them |
+  - **The suite:** 4,449 in Release, 4,447 passed and 2 skipped. The gate files and the files with object streams keep their hashes.
+
+- **Task 3, a PNG's profile** (`a42944d`):
+  - **Red:** 19 of `PngProfileTests`' 20 failed; `APngWithoutAProfileHasNone` passed.
+  - **What was built:** `PngImage` reads the first `iCCP` chunk. One after `PLTE` or `IDAT`, one with a wrong CRC, or one whose name, method or zlib data is damaged gives its reason, and a second `iCCP` gives "it has a second iCCP chunk" while the first one's profile is still used. The profile is inflated into a buffer that doubles from 64 KiB, to one byte past the 16 MiB limit at most. `PngRows.HasZlibHeader` is the zlib header's test, which the image data's check now calls.
+  - **Green:** `PngProfileTests`, 20 of 20, `PngImageTests`, 94 of 94, and `PngTimingTests`, 2 of 2. The 256 MiB of zeros in a few hundred kilobytes of zlib data are refused as larger than 16 MiB, under 64 MiB allocated.
+  - **The mutants:**
+
+    | Mutant | Failed |
+    | --- | --- |
+    | A misplaced chunk is used | `AnIccpChunkAfterPlteIsIgnored`, and 2 more |
+    | Inflating has no limit | `AProfileThatInflatesPastTheLimitIsIgnoredWithoutInflatingIt`, on its allocation: 1,342,244,824 bytes |
+    | A second chunk replaces the first | `ASecondIccpChunkIsIgnored` |
+
+    The third was first written as `if (false)`, which doesn't compile with warnings as errors; it ran as the line that marks the first chunk seen, removed.
+  - **Rulings:**
+    - **A PNG's profile is inflated and checked where its `iCCP` chunk is read,** where `IHDR` is known, not in `Finish`. Checked in `Finish`, a second chunk's reason would come before the first chunk's own problem, and hide it. Cost if wrong: only which reason a file with two bad chunks gives.
+    - **`IgnoredProfileReason` can sit beside a used profile,** for a second `iCCP` chunk alone, as ruling 5 and `ASecondIccpChunkIsIgnored` have it. The diagnostic then names what was ignored. Cost if wrong: one diagnostic for such files.
+  - **The suite:** 4,469 in Release, 4,467 passed and 2 skipped. The gate files and the files with object streams keep their hashes.
+
+- **Task 4, profiles in the PDF** (`aa9e7f9`):
+  - **Red:** the build failed, because `ImageResources` has no `UseProfile`.
+  - **What was built:** `ImageResources.UseProfile` writes a profile's stream the first time its digest is seen, with `/N` and `/Alternate`, compressed at the document's level, and gives the same object after that. `Use` reserves the image's object, writes its profile the first time it is seen, then writes the image, which names the profile: `[/ICCBased n 0 R]` for a JPEG, with its `/Decode` and `/DecodeParms` as before, and for a PNG, as a palette's base too. A soft mask stays grey.
+  - **Green:** `ImageResourcesTests`, 2 of 2, `ImageProfileTests`, 15 of 15, `ImageTests`, 6 of 6, `ImageSamplerTests`, 12 of 12, `JpegXObjectTests`, 4 of 4, and `PngXObjectTests`, 35 of 35. The first run of `PopplerFindsTheProfiles` failed in the tests' own reader of `pdfimages`' listing: it gives a fractional resolution, 0.484, for a 4 x 4 image across the page, which `Poppler.ReadImages` parses as a whole number. The test's PNGs are now 100 x 100.
+  - **The mutants:**
+
+    | Mutant | Failed |
+    | --- | --- |
+    | Profiles are told apart by their images | `ImagesThatShareAProfileShareItsStream` |
+    | A palette's base stays `/DeviceRGB` | `APalettePngIndexesItsProfile` |
+    | A CMYK JPEG with a profile drops its `/Decode` | `ACmykJpegKeepsItsDecodeAndAnRgbJpegItsColorTransform` |
+  - **Ruling:** `JpegXObjectTests` and `PngXObjectTests` call `Write` themselves, so they pass `null` for the profile. The plan's file list missed them. Cost if wrong: none.
+  - **The suite:** the first run failed `CffFontProgramTests.BuildingCopiesTheGlyphsOnce`, whose build allocated 117,584 bytes against a floor of 120,177. No CFF code changed on the branch, its class passed three times alone, and the suite's second run passed: 4,485 in Release, 4,483 passed and 2 skipped. The gate files and the files with object streams keep their hashes. The test subtracts two allocation measurements, so it can fail by chance; it is left for the maintainer.
+
+- **Task 5, PDF/A and the diagnostic** (`4fab826`):
+  - **Red:** the build failed, because there is no `DiagnosticKind.ColorProfileIgnored`.
+  - **What was built:**
+    - PDF/A refuses a CMYK JPEG only when it has no usable profile, with ruling 7's message;
+    - `DiagnosticKind.ColorProfileIgnored`, 4, and `DiagnosticSink.ColorProfileIgnored`, once for each image file, which `ImageElement` calls in the render pass where it draws the image;
+    - both `Image` calls' docs say a profile goes into the PDF once, and one that can't be used is left out with the diagnostic;
+    - the API listing gains `  ColorProfileIgnored = 4`, and nothing else.
+  - **Green:** `PublicApiTests`, 4 of 4, `ColorProfileDiagnosticTests`, 5 of 5, `ConformanceTests`, 60 of 60, and `ConformanceVeraPdfTests`, 33 of 33. veraPDF passes `cmyk-adobe.jpg` with the CMYK press profile as PDF/A-2b and as PDF/A-3b, and a page of a grey and an RGB JPEG, a palette PNG and a transparent RGB PNG, each with a profile, as PDF/A-2b.
+  - **The mutants:**
+
+    | Mutant | Failed |
+    | --- | --- |
+    | The refusal ignores `Profile` | `ACmykJpegWithAProfileIsAccepted`, both cases |
+    | The sink doesn't keep the digests it reported | `AnIgnoredProfileIsReportedOnceAtItsFirstDraw` |
+  - **Rulings:**
+    - **`ACmykJpegWithAProfileIsAccepted` and `ImagesWithProfilesPassVeraPdf` are in `ConformanceVeraPdfTests`,** not `ConformanceTests`, whose summary says it needs no tool. Cost if wrong: the tests' file only.
+    - **`ColorProfileIgnored`'s docs add "A PNG's second `iCCP` chunk is reported too, and its first one's profile used."** to the plan's text, whose "drawn in its device colours" isn't true of that case. Cost if wrong: one sentence of docs.
+  - **The suite:** 4,495 in Release, 4,493 passed and 2 skipped. The gate files and the files with object streams keep their hashes.
+
+- **Task 6, damage and fuzzing** (`8a8e9af`):
+  - **Red:** `FuzzCorpusTests.TheSeedsAreTheBuildersFiles` failed alone, as the plan expected, because the four seeds were missing. The damage tests' new kinds, `rgb with profile` and `grey with profile`, `EveryChangeInsideTheProfileChangesOnlyItsUse` in each class, and `TheImageTargetsAcceptADamagedProfile` passed from the start: the readers already keep the contract, and the mutant below shows that the fuzz targets' check catches a reader that doesn't.
+  - **What was built:** the image fuzz targets check a profile they keep again, and throw `InvalidOperationException` when it is over 16 MiB or fails the check. The four seeds, written by the seed test: `jpeg/seed-rgb-with-profile`, 346 bytes, `jpeg/seed-cmyk-with-press-profile.jpg`, 8,989, `png/seed-grey-with-profile`, 182, and `png/seed-palette-with-display-p3`, 424. The fuzzing guide's contract says a profile is never why an image is refused, its seeds list gains them, and its status is 2026-12-21.
+  - **Green:** `DamagedJpegTests`, 9 of 9, `DamagedPngTests`, 9 of 9, `FuzzTargetsTests`, 28 of 28, and `FuzzCorpusTests`, 32 of 32, the four seeds' replay among them. The solution and the fuzz harness build with no warning.
+  - **The mutant:** the JPEG reader keeps its joined chunks without `IccProfile.Check`. `TheImageTargetsAcceptADamagedProfile` failed: "the image keeps a colour profile of 164 bytes that IccProfile.Check doesn't keep".
+  - **Rulings:**
+    - **`TheImageTargetsAcceptADamagedProfile` changes the profile's byte 36, its `acsp`, not byte 40.** Byte 40 is the platform, which IC-02 doesn't check, so the profile would stay usable, and the mutant above would pass. Cost if wrong: none.
+    - **Each damage class gains `ProfiledFile(byte[])`,** which builds its kind with a given profile, so the fuzz test can damage the profile itself; a PNG's is compressed in the file. Cost if wrong: one helper each.
+  - **The suite:** 4,506 in Release, 4,504 passed and 2 skipped. The gate files and the files with object streams keep their hashes.
+
+- **Task 7, the records:** this log; #215's log, whose #220 CI table gains the run on its CI record; and the release index, whose #215 row says the review's minors merged in #220, and which gains a row for #216.
