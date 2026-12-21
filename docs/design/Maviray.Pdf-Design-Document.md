@@ -1,6 +1,6 @@
 # Maviray.Pdf — Fully Managed .NET PDF Generation Library
 
-**Design Document · Draft v0.19** · Dec 20, 2026 · Yan Doldonov
+**Design Document · Draft v0.20** · Dec 21, 2026 · Yan Doldonov
 
 ## Summary
 
@@ -15,7 +15,7 @@ Why fully managed:
 
 The trade-off is that we own the hard parts that Skia and HarfBuzz would otherwise provide: font subsetting, text shaping and line breaking. Scope control is therefore the main risk, and the roadmap is built around it.
 
-This is draft v0.19. Draft v0.2 recorded four decisions: the name Maviray.Pdf, a revenue-gated licence, a public source repository, and net10.0 as the only target framework. Draft v0.3 settled the questions that were still open:
+This is draft v0.20. Draft v0.2 recorded four decisions: the name Maviray.Pdf, a revenue-gated licence, a public source repository, and net10.0 as the only target framework. Draft v0.3 settled the questions that were still open:
 
 - the one document that defines v1;
 - API naming, the default unit and a default font;
@@ -53,6 +53,8 @@ Draft v0.17 takes in the [P3 transformations and layouts spec](../releases/0.10.
 Draft v0.18 takes in the [P3 CFF fonts, collections and system fonts spec](../releases/0.11.0/specs/2026-12-17-p3-cff-collections-system-fonts-design.md). Release 0.11.0 reads OpenType fonts with CFF outlines, and embeds them as CID-keyed subsets, each glyph with the subroutines it calls written into it. A face of a TrueType or OpenType collection registers by its index, and `FontRegistry.ReadFaces` lists a file's faces. The `Maviray.Pdf.Fonts.System` package reads the standard font folders of Windows, macOS and Linux, in managed code, and registers an installed family by its name. Release 0.11.0 also checks P3's gate. A document that uses none of it doesn't change.
 
 Draft v0.19 records P3's gate as met, by release 0.11.0's [benchmark run](../qa/reports/2026-12-20-benchmark-run.md) of 2026-12-20 on the maintainer's development machine (P3 CFF fonts, collections and system fonts spec, RG-03). Each of the four scenarios meets its three targets: its mean time and file size in the run, and its allocations in CI's guard on the same code. The table's time is the closest, 9% under its target.
+
+Draft v0.20 takes in the [P4 object streams, colour profiles and CMYK spec](../releases/0.12.0/specs/2026-12-21-p4-object-streams-colour-design.md), and P4's order, which the maintainer chose on 2026-12-21. Release 0.12.0 adds a setting that packs a file's small objects into object streams, indexed by a cross-reference stream, off by default. The ICC profile a JPEG or PNG carries reaches the PDF, so PDF/A accepts a CMYK JPEG that has one. `Color.FromCmyk` gives CMYK colours, in percent, which PDF/A refuses. A document that uses none of it doesn't change.
 
 It is the input for the functional specification and, later, the implementation plan. Open questions records every answer, and the questions deferred to the phase that needs them.
 
@@ -245,8 +247,8 @@ Document.Create(doc =>
 - **Layout.** `Rotate`, `Translate` and the flips change how an element is drawn, and `TurnLeft`, `TurnRight`, `Scale`, `ShrinkToFit` and `AspectRatio` also how it is laid out. `CornerRadius` and `Shadow` decorate a box. A page's `Background()` and `Foreground()` cover the whole page, and `AutoHeight()` makes each page as tall as its content. `Columns(count, gap)` flows content through columns, and `Wrap` places items as words (P3 transformations and layouts spec, NA-01).
 - **Fonts.** `FontRegistry.Register` takes TrueType fonts and, from P3, OpenType fonts with CFF outlines, and a face of a collection by its index. `FontRegistry.ReadFaces` lists a file's faces, and the `Maviray.Pdf.Fonts.System` package's `RegisterSystemFamily(family)` registers an installed family (P3 CFF fonts, collections and system fonts spec, NA-01).
 - **Units.** Points (1/72 inch) are the default in the public API and the only unit inside the library. Every size parameter also has an overload that takes a `Unit`: millimetres, centimetres or inches.
-- **Colours.** A `Color` struct for RGB with hex parsing; CMYK is added in P4.
-- **Settings.** Document-level options: PDF version, conformance level, compression level, deterministic mode, layout diagnostics.
+- **Colours.** A `Color` struct for RGB with hex parsing, and from P4 for CMYK, in percent: `Color.FromCmyk(c, m, y, k)`. `IsCmyk` says which kind a colour is, and `R`, `G` and `B`, or `C`, `M`, `Y` and `K`, give its components (P4 object streams, colour profiles and CMYK spec, NA-01).
+- **Settings.** Document-level options: PDF version, conformance level, compression level, deterministic mode, layout diagnostics, and from P4 object streams.
 - **Output.** `Save(Stream)`, `Save(string path)` and `byte[] ToBytes()`. Generation is synchronous and CPU-bound. An async overload only wraps stream writes.
 - **Errors.** Content that can never fit throws `LayoutException` with the element path, for example `Page 3 > Content > Column[2] > Table > Row 14`.
 
@@ -419,7 +421,7 @@ The writer streams. Each indirect object goes to the output as soon as it is com
 2. Per page: the content stream, then the page dictionary with a reference to the page tree, reserved up front.
 3. Shared resources written once at the end: subset fonts, images on first use, graphics states.
 4. Page tree (balanced for large documents), catalog, info dictionary and XMP metadata.
-5. Cross-reference table and trailer with `/ID`.
+5. Cross-reference table and trailer with `/ID`, or, with object streams on, the last object stream and a cross-reference stream with `/ID`.
 
 **Content streams.** A typed builder emits operators (`q`/`Q`, `cm`, `re`, `f`, `S`, `BT`/`ET`, `Tf`, `Tm`, `TJ`, `Do`, `gs`). It tracks graphics and text state, so redundant colour, font and line-width changes are skipped. Numbers use the invariant culture, at most four decimals and no exponent form.
 
@@ -430,7 +432,7 @@ The writer streams. Each indirect object goes to the output as soon as it is com
 **Versions and structure options**
 
 - PDF 1.7 by default; PDF 2.0 as an opt-in.
-- A classic cross-reference table in v1. Cross-reference streams and object streams come in P4, and typically shrink files with many small objects.
+- A classic cross-reference table by default. From P4, the `ObjectStreams()` setting packs every object that isn't a stream into object streams of up to 100 objects, each written when it fills, and indexes the file with a cross-reference stream (P4 object streams, colour profiles and CMYK spec, OS-01 and OS-02). It typically shrinks files with many small objects, but readers older than PDF 1.5 can't open them, so it is off by default until P4's gate.
 - Images are de-duplicated by content hash, and fonts are shared across pages.
 - The document ID is random by default and derived from a content hash in deterministic mode.
 
@@ -444,7 +446,7 @@ Images are passed through in their original encoding wherever PDF allows it. Dec
 | PNG, no transparency (grey, RGB, palette) | IDAT data embedded as-is with FlateDecode and the PNG predictor (`/Predictor 15`); palettes become an `/Indexed` colour space | P2 |
 | PNG with an alpha channel or `tRNS` | Decoded, then split into a colour image and an `/SMask` alpha image, both Flate-compressed | P2 |
 | PNG, 16-bit or interlaced | 16-bit kept at 16 bits per component; Adam7 interlacing decoded fully | P2 |
-| Embedded ICC profile | Written as an ICCBased colour space. Until P4, PDF/A mode refuses a CMYK image, because it doesn't match the sRGB OutputIntent | P4 |
+| Embedded ICC profile | A JPEG's `APP2` chunks or a PNG's `iCCP` chunk, when its header says it is a profile of the image's colour space, written once as an `ICCBased` colour space. One that can't be used is ignored, with a diagnostic. PDF/A accepts a CMYK JPEG with a profile, and refuses one without, because it doesn't match the sRGB OutputIntent (P4 object streams, colour profiles and CMYK spec, IC-01 to IC-05) | P4 |
 | BMP, GIF, WebP, TIFF | Optional decoder packages, not in the core (FR-35) | P4 |
 
 **Image options.** Fit modes are `Width`, `Contain` and `Stretch` (P2 images spec, IM-03). An image without a resolution of its own is drawn at 96 pixels to the inch. A PNG whose decoded samples and soft mask take more than 256 MiB is refused. An optional target DPI for downsampling large photos needs a managed JPEG encoder, so it comes in P4 (FR-34).
@@ -465,7 +467,7 @@ A contents page and `PageNumberOf` spans build on the layout passes, which know 
 | Bookmarks | `/Outlines` tree built from headings, nested by level; `/PageMode /UseOutlines` opens the viewer's panel | P3 |
 | Table of contents | Entries from headings, with dot leaders and page numbers settled by the layout passes, each a link | P3 |
 | Page labels | `/PageLabels`, with a range for each page set that restarts the numbering, in its format | P3 |
-| PDF/A-2b | All fonts embedded (already true), XMP, sRGB OutputIntent with the library's own ICC profile, no encryption, document ID. A character its font doesn't have is an error | P2 |
+| PDF/A-2b | All fonts embedded (already true), XMP, sRGB OutputIntent with the library's own ICC profile, no encryption, document ID. A character its font doesn't have is an error, and so is a CMYK JPEG without a colour profile and, from P4, a CMYK colour | P2 |
 | PDF/A-3b and attachments | Embedded files with `/AFRelationship`, e.g. ZUGFeRD or Factur-X e-invoice XML, and the Factur-X XMP extension schema | P2 |
 | Tagged PDF and PDF/UA | Structure tree with marked content (`BDC`/`EMC`), role mapping, alt text, reading order; elements map to Heading, Paragraph, Table and Figure | P5 |
 | Encryption | AES-256 (revision 6) with user and owner passwords and permissions | P5 |
@@ -519,7 +521,7 @@ Every layer is tested on its own, and every generated file is checked by tools w
 
 | Layer | What is checked | How |
 | --- | --- | --- |
-| PDF objects and writer | Serialization, offsets, xref correctness | Unit tests; `qpdf --check` on every generated file in CI |
+| PDF objects and writer | Serialization, offsets, xref correctness, and from P4 object streams and cross-reference streams | Unit tests; `qpdf --check` on every generated file in CI, and from P4 every gate file written with object streams on too |
 | Font parser | Tables, cmap formats 4 and 12, metrics; from P3, CFF tables and glyph programs, and collections | Unit tests against a corpus of open fonts (Noto, DejaVu, Inter, Roboto), and from P3 CFF fonts and collections of them |
 | Font subsetter | Subset loads and matches original glyph outlines and widths, TrueType and, from P3, CFF | Re-parse with our parser and with fontTools (`ttx`) in CI |
 | Layout engine | Positions and sizes of every element | A recording canvas captures draw calls; assertions run without any PDF |
@@ -636,7 +638,7 @@ Seven phases take Maviray.Pdf from a spike to a full-featured library. Each phas
 | **P5 · Advanced** | Tagged PDF and PDF/UA, AES-256 encryption, SVG subset. Right-to-left and complex scripts; colour fonts and emoji; previewer tool. | PDF/UA machine checks pass in veraPDF |
 | **P6 · Existing documents and other outputs** | `Maviray.Pdf.Operations`: a managed, fuzzed reader for existing PDFs; merge, overlay and underlay, select pages, encrypt and decrypt. `Maviray.Pdf.Export`: pages as PNG, SVG and XPS through canvases of its own. | The driving invoice merged with an existing PDF and encrypted passes qpdf, and its PNG pages match its approved renders |
 
-P1 is the first release worth dogfooding. Release 0.1.0 carries P0 and P1 together, because P0 has no public API. P2 ships in several releases. 0.2.0 carries its PDF/A and e-invoice part, which needs no tables or images and has a date: the German e-invoice rules of January 2027. 0.3.0 carries tables and keep-together, 0.4.0 images and the fuzzing of the parsers, 0.5.0 components, page conditions, tallies and layers, and 0.6.0 justified text, widow and orphan control, font fallback, the vector canvas and the rendering checks. P2's gate is checked when its last part, 0.6.0, ships. P3 ships in several releases too, in the order the maintainer chose on 2026-12-06: 0.7.0 the benchmarks, kerning and ligatures; 0.8.0 links, bookmarks, a table of contents and page numbering; 0.9.0 hyphenation and richer paragraphs and spans; 0.10.0 transformations and the new layouts; and 0.11.0 CFF fonts, font collections, the system fonts package and P3's gate. The phases have no dates yet. Size them after P0, when the real pace of the writer and font work is known.
+P1 is the first release worth dogfooding. Release 0.1.0 carries P0 and P1 together, because P0 has no public API. P2 ships in several releases. 0.2.0 carries its PDF/A and e-invoice part, which needs no tables or images and has a date: the German e-invoice rules of January 2027. 0.3.0 carries tables and keep-together, 0.4.0 images and the fuzzing of the parsers, 0.5.0 components, page conditions, tallies and layers, and 0.6.0 justified text, widow and orphan control, font fallback, the vector canvas and the rendering checks. P2's gate is checked when its last part, 0.6.0, ships. P3 ships in several releases too, in the order the maintainer chose on 2026-12-06: 0.7.0 the benchmarks, kerning and ligatures; 0.8.0 links, bookmarks, a table of contents and page numbering; 0.9.0 hyphenation and richer paragraphs and spans; 0.10.0 transformations and the new layouts; and 0.11.0 CFF fonts, font collections, the system fonts package and P3's gate. P4 ships in three, in the order the maintainer chose on 2026-12-21: 0.12.0 object streams, colour profiles from images and CMYK colours; 0.13.0 images downsampled to a target resolution; and 0.14.0 the WebP, GIF, BMP and TIFF decoders and P4's gate. The phases have no dates yet. Size them after P0, when the real pace of the writer and font work is known.
 
 ## References
 
