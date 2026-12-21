@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text;
 using Maviray.Pdf.Writer;
 
@@ -120,5 +121,18 @@ public sealed class PdfOutputTests
         output.Flush();
 
         Assert.Equal(expected, Encoding.Latin1.GetString(stream.ToArray()));
+    }
+
+    [Fact]
+    public void HashingMoreBytesHashesThemAfterTheOutput()
+    {
+        var destination = new MemoryStream();
+        using var output = new PdfOutput(destination, hash: true);
+        output.Write("abc"u8);
+
+        var hash = output.HashSoFar("de"u8);
+
+        Assert.Equal(SHA256.HashData("abcde"u8), hash);
+        Assert.Equal("abc"u8.ToArray(), destination.ToArray());
     }
 }
