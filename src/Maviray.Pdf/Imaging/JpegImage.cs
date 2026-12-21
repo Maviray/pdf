@@ -194,10 +194,11 @@ internal sealed class JpegImage : RasterImage
     }
 
     /// <summary>
-    /// Writes the image XObject (IM-05): the frame's size and colour space at 8 bits, CMYK inverted by its
-    /// <c>/Decode</c>, RGB held as such with <c>/ColorTransform 0</c>, and <see cref="Data"/> with <c>/DCTDecode</c>.
+    /// Writes the image XObject (IM-05): the frame's size and colour space at 8 bits, or its profile's (IC-03), CMYK
+    /// inverted by its <c>/Decode</c>, RGB held as such with <c>/ColorTransform 0</c>, and <see cref="Data"/> with
+    /// <c>/DCTDecode</c>.
     /// </summary>
-    public override void Write(PdfFileWriter file, PdfReference reference)
+    public override void Write(PdfFileWriter file, PdfReference reference, PdfReference? profile)
     {
         ArgumentNullException.ThrowIfNull(file);
         var dictionary = new PdfDictionary()
@@ -205,7 +206,9 @@ internal sealed class JpegImage : RasterImage
             .Set(PdfName.Subtype, new PdfName("Image"))
             .Set(new PdfName("Width"), new PdfInteger(PixelWidth))
             .Set(new PdfName("Height"), new PdfInteger(PixelHeight))
-            .Set(new PdfName("ColorSpace"), new PdfName(Components switch { 1 => "DeviceGray", 3 => "DeviceRGB", _ => "DeviceCMYK" }))
+            .Set(new PdfName("ColorSpace"), profile is null
+                ? new PdfName(Components switch { 1 => "DeviceGray", 3 => "DeviceRGB", _ => "DeviceCMYK" })
+                : new PdfArray(new PdfName("ICCBased"), profile))
             .Set(new PdfName("BitsPerComponent"), new PdfInteger(8));
         if (IsCmyk)
         {

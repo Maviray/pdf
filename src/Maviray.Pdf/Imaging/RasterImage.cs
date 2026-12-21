@@ -84,6 +84,9 @@ internal abstract class RasterImage
         return file.AsSpan().StartsWith(PngSignature) ? PngImage.Read(file) : JpegImage.Read(file);
     }
 
-    /// <summary>Writes the image's XObject under <paramref name="reference"/>, and any object it needs.</summary>
-    public abstract void Write(PdfFileWriter file, PdfReference reference);
+    /// <summary>
+    /// Writes the image's XObject under <paramref name="reference"/>, and any object it needs, with its colours in the
+    /// <c>ICCBased</c> space of <paramref name="profile"/> when it is given (IC-03).
+    /// </summary>
+    public abstract void Write(PdfFileWriter file, PdfReference reference, PdfReference? profile);
 }

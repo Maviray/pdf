@@ -30,7 +30,7 @@ public sealed class JpegXObjectTests
         using (var file = new PdfFileWriter(destination, new PdfWriterOptions()))
         {
             var reference = file.Reserve();
-            image.Write(file, reference);
+            image.Write(file, reference, null);
             file.Close(reference);
         }
 

@@ -213,9 +213,10 @@ internal sealed class PngImage : RasterImage
 
     /// <summary>
     /// Writes the image XObject (IM-06): the image data as it is, with the PNG predictor, where PDF reads it, and
-    /// otherwise the decoded colour samples, with a soft mask written first when the image has transparency.
+    /// otherwise the decoded colour samples, with a soft mask written first when the image has transparency. Its colours
+    /// are in its profile's <c>ICCBased</c> space when it has one (IC-03); a soft mask's stay grey.
     /// </summary>
-    public override void Write(PdfFileWriter file, PdfReference reference)
+    public override void Write(PdfFileWriter file, PdfReference reference, PdfReference? profile)
     {
         ArgumentNullException.ThrowIfNull(file);
         var dictionary = new PdfDictionary()
@@ -223,7 +224,7 @@ internal sealed class PngImage : RasterImage
             .Set(PdfName.Subtype, new PdfName("Image"))
             .Set(new PdfName("Width"), new PdfInteger(Header.Width))
             .Set(new PdfName("Height"), new PdfInteger(Header.Height))
-            .Set(new PdfName("ColorSpace"), ColourSpace())
+            .Set(new PdfName("ColorSpace"), ColourSpace(profile))
             .Set(new PdfName("BitsPerComponent"), new PdfInteger(Header.BitDepth));
         if (PassesThrough)
         {
@@ -255,13 +256,17 @@ internal sealed class PngImage : RasterImage
         file.Write(reference, new PdfStream(dictionary, colour));
     }
 
-    // Grey, RGB, or a palette on RGB whose string holds PLTE's bytes (IM-06).
-    private PdfObject ColourSpace() => Header.ColourType switch
+    // Grey, RGB, or a palette on RGB whose string holds PLTE's bytes (IM-06); with a profile, its ICCBased space in place
+    // of grey or RGB, a palette's base among them (IC-03).
+    private PdfObject ColourSpace(PdfReference? profile)
     {
-        0 or 4 => new PdfName("DeviceGray"),
-        2 or 6 => new PdfName("DeviceRGB"),
-        _ => new PdfArray(new PdfName("Indexed"), new PdfName("DeviceRGB"), new PdfInteger((Palette.Length / 3) - 1), new PdfString(Palette, PdfStringForm.Hex)),
-    };
+        PdfObject colours = profile is not null
+            ? new PdfArray(new PdfName("ICCBased"), profile)
+            : new PdfName(Header.ColourType is 0 or 4 ? "DeviceGray" : "DeviceRGB");
+        return Header.ColourType == 3
+            ? new PdfArray(new PdfName("Indexed"), colours, new PdfInteger((Palette.Length / 3) - 1), new PdfString(Palette, PdfStringForm.Hex))
+            : colours;
+    }
 
     private static PngImage Finish(
         byte[] file,
