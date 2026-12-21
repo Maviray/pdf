@@ -219,11 +219,11 @@ Work item [#215](https://github.com/Maviray/pdf/issues/215). Branch `feature/215
 
 - [ ] **Step 3: build** rulings 12 and 13. Run the three tests. Expected: all pass.
 
-- [ ] **Step 4: the sixteen tests,** each beside its gate test, with ruling 10's parameter, and ruling 11's name and form. The renderers and veraPDF flavour are the gate test's own:
+- [ ] **Step 4: the sixteen tests,** each beside its gate test, with ruling 10's parameter, and ruling 11's name and form. The renderers are poppler and PDFium, as RG-02 asks, and the veraPDF flavour is the gate test's own. *Amended after the final review: hello world's gate test compares its file with the approved renders in PDFium alone, since poppler's Helvetica differs from machine to machine, but here both files render on one machine.*
 
   | Test | Renderers | veraPDF |
   | --- | --- | --- |
-  | `HelloWorldWithObjectStreamsPassesEveryValidator` | PDFium | |
+  | `HelloWorldWithObjectStreamsPassesEveryValidator` | poppler, PDFium | |
   | `FontsGateWithObjectStreamsPassesEveryValidator` | poppler, PDFium | |
   | `TextGateWithObjectStreamsPassesEveryCheck` | poppler, PDFium | |
   | `InvoiceGateWithObjectStreamsPassesEveryCheck` | poppler, PDFium | |

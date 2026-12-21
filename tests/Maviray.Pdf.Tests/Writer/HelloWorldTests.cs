@@ -47,7 +47,7 @@ public sealed class HelloWorldTests
         var plainPath = GeneratedFiles.SaveAs(Write(), "-without.pdf");
         var packed = Write(objectStreams: true);
 
-        ObjectStreamsCheck.Check(plainPath, packed, [Renderer.Pdfium]);
+        ObjectStreamsCheck.Check(plainPath, packed, [Renderer.Poppler, Renderer.Pdfium]);
         Assert.Equal(packed, Write(objectStreams: true));
     }
 
