@@ -108,3 +108,9 @@ Issue [#215](https://github.com/Maviray/pdf/issues/215). Plan: [2026-12-21-issue
     2. **`ObjectStreams`' docs say "compressed at the document's level",** the spec's words, where a reference to `Compression` would tell a user what that is; and `Compression`'s summary, "the content, the fonts and the attachments", doesn't say it now covers object streams and the cross-reference stream too.
     3. **`PdfFileWriter`'s `<exception>` docs don't say that, with object streams on, `Write` can throw PDF/A's object-limit `InvalidOperationException`** when the object it adds fills an object stream, nor that `Close` can when it numbers the last object stream or the cross-reference stream. Both fault the writer.
     4. **`CrossReferenceEntry.Offset` returns the packed value whatever the state,** a negative number for an unwritten object or one in an object stream. Every caller checks `IsInObjectStream` first; a remark or a `Debug.Assert` would show misuse.
+
+- **CI** on pull request [#219](https://github.com/Maviray/pdf/pull/219). It changes nothing under the parsers, the fuzz harness or its corpus, so Fuzz doesn't run and Build is the only check:
+
+  | Run | Commit | Result |
+  | --- | --- | --- |
+  | [50778733698](https://github.com/Maviray/pdf/actions/runs/50778733698) | `6d5c711` | Build passed, restoring veraPDF and Mustang from the cache: 4,432 of 4,432, none skipped, so `ANamedPipeDoesntHoldUpTheSearch` and `LinksToFilesAreRead` ran and passed; 556 of 556 without ICU; and the allocation guard within its ceilings: invoice 1,226,128 bytes, report 141,847,208, table 322,279,624, catalogue 617,827,144. The fourteen gate files in its `generated-pdfs` artifact keep 0.11.0's hashes, and the sixteen files with object streams have the SHA-256 values they have on Windows (RG-02) |
