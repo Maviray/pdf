@@ -1,6 +1,6 @@
 # P3 CFF fonts, collections and system fonts: design
 
-**Status:** in review, 2026-12-17. Release 0.11.0. The fifth and last spec for phase P3 of the [design document](../../../design/Maviray.Pdf-Design-Document.md), which this spec amends to draft v0.18. It builds on:
+**Status:** approved, 2026-12-17, in [#196](https://github.com/Maviray/pdf/pull/196); CF-03 and the constraint on the same bytes amended 2026-12-18, in [#205](https://github.com/Maviray/pdf/pull/205); NA-01, FC-02 and SF-03 amended 2026-12-19, in [#207](https://github.com/Maviray/pdf/pull/207); NA-01, SF-03 and SF-04 amended 2026-12-20, in [#209](https://github.com/Maviray/pdf/pull/209). Release 0.11.0. The fifth and last spec for phase P3 of the [design document](../../../design/Maviray.Pdf-Design-Document.md), which this spec amends to draft v0.18. It builds on:
 - the [P1 fonts spec](../../0.1.0/specs/2026-11-20-p1-fonts-design.md), for what a font must be, how it is read, and how it is subset and written (F-02 to F-13);
 - the [P1 layout spec](../../0.1.0/specs/2026-11-23-p1-layout-design.md), for the font registry, the default fonts package and the public API listing (L-09, L-15, L-16);
 - the [P2 images spec](../../0.4.0/specs/2026-12-03-p2-images-design.md), for the fuzzing of the parsers and the damage tests (IM-09);
