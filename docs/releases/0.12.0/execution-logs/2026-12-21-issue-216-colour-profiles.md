@@ -110,6 +110,8 @@ Issue [#216](https://github.com/Maviray/pdf/issues/216). Plan: [2026-12-21-issue
 
 - **Task 7, the records:** this log; #215's log, whose #220 CI table gains the run on its CI record; and the release index, whose #215 row says the review's minors merged in #220, and which gains a row for #216.
 
+## 2026-12-22
+
 - **The final review,** by one fresh reviewer on the whole branch, `42cf9a2..ef4f747`. It read the diff against the spec's IC-01 to IC-05, NA-01 and RG-01 and the plan's rulings, and ran the branch's eleven new or changed test classes, 128 of 128. The fourteen gate files and the sixteen files with object streams keep their hashes. Its probes, deleted since:
   - **one PDF/A-2b page of eleven images, each with a profile:** PNGs of 16 bits in colour types 0, 2, 4 and 6, a grey PNG with alpha, a palette PNG and a grey PNG with `tRNS`, an interlaced RGB PNG, a grey PNG of 4 bits, `cmyk-adobe.jpg` with the CMYK press profile, and `rgb.jpg` with the library's sRGB profile. veraPDF and qpdf pass it, poppler and PDFium render it without a complaint, `pdfimages` lists all eleven as `icc` or `index`, and no diagnostic is raised;
   - **a first `iCCP` chunk with a wrong CRC, then a good one:** no profile, and the CRC's reason;
@@ -133,6 +135,7 @@ Issue [#216](https://github.com/Maviray/pdf/issues/216). Plan: [2026-12-21-issue
     - **The JPEG reader keeps every `ICC_PROFILE` segment's range before it checks the count,** with no stop past 255. The ranges take at most about half the file's size, within the fuzz contract.
     - **The renders beside Pillow and LittleCMS, and the viewer check,** are P4.4's gate.
     - **The Fuzz runs** wait on the pull request's CI.
+    - **The index names this pull request as #221,** written before it existed, as #215's row named #219.
     - **`CffFontProgramTests.BuildingCopiesTheGlyphsOnce`'s one failure,** in Task 4's first suite run, is outside this branch.
   - **Minors, for the maintainer:**
     1. **`ImageElement` builds its element path on every draw in the render pass,** though it reports only for an image whose profile was ignored. `TextElement` and `KeepTogether` build theirs only when they report. The catalogue's 200 images allocate about 100 to 200 KB more, within the allocation guard's ceiling.

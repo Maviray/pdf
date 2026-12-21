@@ -1,6 +1,6 @@
 # Release 0.12.0: Object streams, colour profiles and CMYK
 
-**Status:** in progress, updated 2026-12-21.
+**Status:** in progress, updated 2026-12-22.
 
 Release 0.12.0 is the first part of phase P4 of the [design document](../../design/Maviray.Pdf-Design-Document.md). It adds a setting that packs a file's small objects into object streams, indexed by a cross-reference stream. It embeds the ICC profile a JPEG or PNG carries, so the image is drawn in its own colours, and PDF/A accepts a CMYK JPEG that has one. It adds CMYK colours, given in percent. It starts P4's gate: every gate file is also written with object streams on. Work items are GitHub issues in the milestone v0.12.0, created once the spec is approved.
 
@@ -8,7 +8,7 @@ Release 0.12.0 is the first part of phase P4 of the [design document](../../desi
 | --- | --- | --- |
 | P4 object streams, colour profiles and CMYK spec | Design of 0.12.0 and its four work items | Approved, 2026-12-21, in [#214](https://github.com/Maviray/pdf/pull/214), merged as `183b487`. Its CI run [50704540631](https://github.com/Maviray/pdf/actions/runs/50704540631) passed, and the run on its CI record, [50705320591](https://github.com/Maviray/pdf/actions/runs/50705320591), on `bd07cb9`, passed too. Design: [P4 object streams, colour profiles and CMYK](specs/2026-12-21-p4-object-streams-colour-design.md) |
 | [#215](https://github.com/Maviray/pdf/issues/215) P4.1 | Object streams | Merged, 2026-12-21, in [#219](https://github.com/Maviray/pdf/pull/219) as `53ef146`. The review's minors merged, 2026-12-21, in [#220](https://github.com/Maviray/pdf/pull/220) as `42cf9a2`. Plan: [issue 215](plans/2026-12-21-issue-215-object-streams.md). Log: [issue 215](execution-logs/2026-12-21-issue-215-object-streams.md) |
-| [#216](https://github.com/Maviray/pdf/issues/216) P4.2 | Colour profiles | In review, 2026-12-21. Plan: [issue 216](plans/2026-12-21-issue-216-colour-profiles.md). Log: [issue 216](execution-logs/2026-12-21-issue-216-colour-profiles.md) |
+| [#216](https://github.com/Maviray/pdf/issues/216) P4.2 | Colour profiles | In review, 2026-12-22, in [#221](https://github.com/Maviray/pdf/pull/221). Plan: [issue 216](plans/2026-12-21-issue-216-colour-profiles.md). Log: [issue 216](execution-logs/2026-12-21-issue-216-colour-profiles.md) |
 
 ## Layout
 
