@@ -18,7 +18,7 @@ internal sealed class PngImage : RasterImage
     private static ReadOnlySpan<byte> Signature => [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 
     private PngImage(string digest, PngHeader header, double horizontal, double vertical, byte[] palette, byte[] transparency, byte[] imageData)
-        : base(digest, header.Width, header.Height, 1, horizontal, vertical)
+        : base(digest, header.Width, header.Height, 1, horizontal, vertical, null, null)
     {
         Header = header;
         Palette = palette;
@@ -39,6 +39,8 @@ internal sealed class PngImage : RasterImage
 
     /// <summary>Whether PDF reads the image data as it is: grey, RGB or palette, not interlaced, without <c>tRNS</c> (IM-06).</summary>
     public bool PassesThrough => Header.ColourType is 0 or 2 or 3 && !Header.Interlaced && Transparency.IsEmpty;
+
+    public override string Format => "PNG";
 
     public override bool HasSoftMask => Header.HasAlpha || !Transparency.IsEmpty;
 
