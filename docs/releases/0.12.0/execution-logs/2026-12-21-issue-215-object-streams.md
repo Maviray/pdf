@@ -130,3 +130,9 @@ Issue [#215](https://github.com/Maviray/pdf/issues/215). Plan: [2026-12-21-issue
   - **The tests' places** (minor 1, `0329054`). Each test with object streams now follows the gate test it mirrors, so in the six samplers' tests the review named, `Sampler`'s summary is again just above `Sampler`. The tests in `FontsGateTests` and `TextGateTests`, which sat among the helpers, move the same way. The script that moved them checked that each file keeps its lines, only in a new order. The hello world, image, invoice and e-invoice tests already sat beside their gate tests, and stay.
     - **Ruling:** the font and layout samplers' tests move too, though the review didn't name them: they sat among the helpers in the same way. Cost if wrong: none, as the tests run as before.
   - **The suite:** 4,413 in Release, 4,411 passed and the same 2 skipped on Windows, with no warnings: the baseline's 4,406 and 7 new cases. The solution builds with no warnings. The fourteen gate files keep 0.11.0's hashes, and the sixteen files with object streams theirs.
+
+- **CI** on pull request [#220](https://github.com/Maviray/pdf/pull/220). It changes nothing under the parsers, the fuzz harness or its corpus, so Fuzz doesn't run and Build is the only check:
+
+  | Run | Commit | Result |
+  | --- | --- | --- |
+  | [50856744278](https://github.com/Maviray/pdf/actions/runs/50856744278) | `480dc4e` | Build passed, restoring veraPDF and Mustang from the cache: 4,439 of 4,439, none skipped; 556 of 556 without ICU; and the allocation guard within its ceilings: invoice 1,226,128 bytes, report 141,812,216, table 322,424,648, catalogue 617,827,792. The fourteen gate files in its `generated-pdfs` artifact keep 0.11.0's hashes, and the sixteen files with object streams theirs |
