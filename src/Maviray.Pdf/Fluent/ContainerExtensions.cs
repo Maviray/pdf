@@ -499,7 +499,8 @@ public static class ContainerExtensions
     /// An image, read now: each save draws it as it was read here. A JPEG's compressed data goes into the PDF as it is,
     /// without the file's metadata, such as a photo's location, and turned as its Exif orientation says. A PNG's goes in
     /// as it is where PDF can read it, and is decoded where it can't, keeping its transparency. A file drawn many times
-    /// is embedded once.
+    /// is embedded once. A colour profile the file carries goes into the PDF with it, once however many images carry
+    /// it; one that can't be used is left out, with a <see cref="DiagnosticKind.ColorProfileIgnored"/> diagnostic.
     /// </summary>
     /// <param name="container">The container to fill.</param>
     /// <param name="data">The image file.</param>
@@ -524,7 +525,8 @@ public static class ContainerExtensions
     /// An image, read now: each save draws it as it was read here. A JPEG's compressed data goes into the PDF as it is,
     /// without the file's metadata, such as a photo's location, and turned as its Exif orientation says. A PNG's goes in
     /// as it is where PDF can read it, and is decoded where it can't, keeping its transparency. A file drawn many times
-    /// is embedded once.
+    /// is embedded once. A colour profile the file carries goes into the PDF with it, once however many images carry
+    /// it; one that can't be used is left out, with a <see cref="DiagnosticKind.ColorProfileIgnored"/> diagnostic.
     /// </summary>
     /// <param name="container">The container to fill.</param>
     /// <param name="path">The image file's path.</param>
