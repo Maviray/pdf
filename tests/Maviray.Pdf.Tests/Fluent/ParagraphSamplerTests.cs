@@ -165,6 +165,16 @@ public sealed class ParagraphSamplerTests
         Renders.Check(path, "paragraph-sampler", Renderer.Poppler, Renderer.Pdfium);
     }
 
+    [Fact]
+    public void TheParagraphSamplerWithObjectStreamsPassesItsChecks()
+    {
+        var plainPath = GeneratedFiles.SaveAs(Sampler([]).ToBytes(), "-without.pdf");
+        var packed = Sampler([], objectStreams: true).ToBytes();
+
+        ObjectStreamsCheck.Check(plainPath, packed, [Renderer.Poppler, Renderer.Pdfium], "2b");
+        Assert.Equal(packed, Sampler([], objectStreams: true).ToBytes());
+    }
+
     // 2. Every word of the source but the cut text's copies out whole, in poppler's raw text and in PDFium's, on its page.
     // Each hyphen that ends a line is the soft hyphen, which poppler copies as U+00AD and PDFium as U+FFFE.
     private static void CheckCopyOut(string path)
@@ -421,16 +431,6 @@ public sealed class ParagraphSamplerTests
         [.. words.GroupBy(word => Math.Round(word.YMin, 1)).OrderBy(line => line.Key).Select(line => line.OrderBy(word => word.XMin).ToArray())];
 
     /// <summary>The sampler. Its diagnostics are added to <paramref name="diagnostics"/>.</summary>
-    [Fact]
-    public void TheParagraphSamplerWithObjectStreamsPassesItsChecks()
-    {
-        var plainPath = GeneratedFiles.SaveAs(Sampler([]).ToBytes(), "-without.pdf");
-        var packed = Sampler([], objectStreams: true).ToBytes();
-
-        ObjectStreamsCheck.Check(plainPath, packed, [Renderer.Poppler, Renderer.Pdfium], "2b");
-        Assert.Equal(packed, Sampler([], objectStreams: true).ToBytes());
-    }
-
     private static Document Sampler(List<Diagnostic> diagnostics, bool objectStreams = false) => Document.Create(document =>
     {
         document.Settings(settings => settings.Fonts(Fonts).Hyphenation(Patterns).Deterministic().ObjectStreams(objectStreams).Conformance(PdfConformance.PdfA2b).OnDiagnostic(diagnostics.Add));

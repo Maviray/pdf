@@ -157,6 +157,16 @@ public sealed class FontSamplerTests
         Renders.Check(path, "font-sampler", Renderer.Poppler, Renderer.Pdfium);
     }
 
+    [Fact]
+    public void TheFontSamplerWithObjectStreamsPassesItsChecks()
+    {
+        var plainPath = GeneratedFiles.SaveAs(Sampler([]).ToBytes(), "-without.pdf");
+        var packed = Sampler([], objectStreams: true).ToBytes();
+
+        ObjectStreamsCheck.Check(plainPath, packed, [Renderer.Poppler, Renderer.Pdfium], "2b");
+        Assert.Equal(packed, Sampler([], objectStreams: true).ToBytes());
+    }
+
     // Check 3's normal form keeps a space, or a line break, between a wide character and a Latin one, so a space lost
     // there fails the copy-out (P3.28 review, minor 2).
     [Fact]
@@ -327,16 +337,6 @@ public sealed class FontSamplerTests
         }
 
         return lines;
-    }
-
-    [Fact]
-    public void TheFontSamplerWithObjectStreamsPassesItsChecks()
-    {
-        var plainPath = GeneratedFiles.SaveAs(Sampler([]).ToBytes(), "-without.pdf");
-        var packed = Sampler([], objectStreams: true).ToBytes();
-
-        ObjectStreamsCheck.Check(plainPath, packed, [Renderer.Poppler, Renderer.Pdfium], "2b");
-        Assert.Equal(packed, Sampler([], objectStreams: true).ToBytes());
     }
 
     private static Document Sampler(List<Diagnostic> diagnostics, bool objectStreams = false) => Document.Create(document =>

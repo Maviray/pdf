@@ -83,6 +83,16 @@ public sealed class CompositionSamplerTests
         Renders.Check(path, "composition-sampler", Renderer.Poppler, Renderer.Pdfium);
     }
 
+    [Fact]
+    public void TheCompositionSamplerWithObjectStreamsPassesItsChecks()
+    {
+        var plainPath = GeneratedFiles.SaveAs(Sampler([]).ToBytes(), "-without.pdf");
+        var packed = Sampler([], objectStreams: true).ToBytes();
+
+        ObjectStreamsCheck.Check(plainPath, packed, [Renderer.Poppler, Renderer.Pdfium]);
+        Assert.Equal(packed, Sampler([], objectStreams: true).ToBytes());
+    }
+
     // A footer block shown only on the last page, whose height pushes the last line onto a new page, which is then the
     // last: the passes swing between one page and two (CO-04).
     [Fact]
@@ -195,16 +205,6 @@ public sealed class CompositionSamplerTests
     }
 
     /// <summary>The sampler. The page-count condition adds each page number and count it is asked with to <paramref name="asked"/>.</summary>
-    [Fact]
-    public void TheCompositionSamplerWithObjectStreamsPassesItsChecks()
-    {
-        var plainPath = GeneratedFiles.SaveAs(Sampler([]).ToBytes(), "-without.pdf");
-        var packed = Sampler([], objectStreams: true).ToBytes();
-
-        ObjectStreamsCheck.Check(plainPath, packed, [Renderer.Poppler, Renderer.Pdfium]);
-        Assert.Equal(packed, Sampler([], objectStreams: true).ToBytes());
-    }
-
     private static Document Sampler(List<(int Number, int Count)> asked, bool objectStreams = false) => Document.Create(document =>
     {
         document.Settings(settings => settings.Fonts(Fonts).Deterministic().ObjectStreams(objectStreams));

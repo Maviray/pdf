@@ -89,6 +89,16 @@ public sealed class LayoutSamplerTests
         Renders.Check(path, "layout-sampler", Renderer.Poppler, Renderer.Pdfium);
     }
 
+    [Fact]
+    public void TheLayoutSamplerWithObjectStreamsPassesItsChecks()
+    {
+        var plainPath = GeneratedFiles.SaveAs(Sampler([]).ToBytes(), "-without.pdf");
+        var packed = Sampler([], objectStreams: true).ToBytes();
+
+        ObjectStreamsCheck.Check(plainPath, packed, [Renderer.Poppler, Renderer.Pdfium], "2b");
+        Assert.Equal(packed, Sampler([], objectStreams: true).ToBytes());
+    }
+
     // 2. Each page's transforms, those that paint no image, in content order, each its formula's for a box read from
     // PDFium's upright fills, and the images placed on pages 2 and 4. Page 1's fills, in content order, are: of Tint, the
     // turned block's and the two flips'; of Rose, the turned heading's, the moved box's and the shrink's; and two grey
@@ -566,16 +576,6 @@ public sealed class LayoutSamplerTests
         Assert.Equal(expected.Bottom, actual.Bottom, PlaceTolerance);
         Assert.Equal(expected.Right, actual.Right, PlaceTolerance);
         Assert.Equal(expected.Top, actual.Top, PlaceTolerance);
-    }
-
-    [Fact]
-    public void TheLayoutSamplerWithObjectStreamsPassesItsChecks()
-    {
-        var plainPath = GeneratedFiles.SaveAs(Sampler([]).ToBytes(), "-without.pdf");
-        var packed = Sampler([], objectStreams: true).ToBytes();
-
-        ObjectStreamsCheck.Check(plainPath, packed, [Renderer.Poppler, Renderer.Pdfium], "2b");
-        Assert.Equal(packed, Sampler([], objectStreams: true).ToBytes());
     }
 
     private static Document Sampler(List<Diagnostic> diagnostics, bool objectStreams = false) => Document.Create(document =>
