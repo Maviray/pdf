@@ -96,6 +96,9 @@ internal sealed class PdfFileWriter : IDisposable
     }
 
     /// <summary>Reserves the next object number and writes <paramref name="value"/> under it.</summary>
+    /// <exception cref="InvalidOperationException">The file is closed, or it conforms to PDF/A and already has the most
+    /// objects it may hold. With object streams on, also when the file conforms to PDF/A and no number is left for the
+    /// object stream the object fills; a later reservation, write or close then throws too.</exception>
     public PdfReference Write(PdfObject value)
     {
         var reference = Reserve();
@@ -105,7 +108,8 @@ internal sealed class PdfFileWriter : IDisposable
 
     /// <summary>Writes <paramref name="value"/> as the indirect object <paramref name="reference"/>.</summary>
     /// <exception cref="InvalidOperationException">The reference wasn't reserved by this writer, its object has already
-    /// been written, or the file is closed.</exception>
+    /// been written, or the file is closed. With object streams on, also when the file conforms to PDF/A and no number
+    /// is left for the object stream the object fills; a later reservation, write or close then throws too.</exception>
     public void Write(PdfReference reference, PdfObject value)
     {
         ThrowIfClosed();
@@ -151,7 +155,9 @@ internal sealed class PdfFileWriter : IDisposable
     /// With object streams on, it first writes the object stream being filled, if it holds any object, then the
     /// cross-reference stream in place of the table and the trailer. Nothing can be written afterwards.
     /// </summary>
-    /// <exception cref="InvalidOperationException">A reserved object was never written, or the file is already closed.</exception>
+    /// <exception cref="InvalidOperationException">A reserved object was never written, or the file is already closed.
+    /// With object streams on, also when the file conforms to PDF/A and no number is left for the last object stream or
+    /// the cross-reference stream; a later reservation, write or close then throws too.</exception>
     public void Close(PdfReference root, PdfReference? info = null)
     {
         ThrowIfClosed();

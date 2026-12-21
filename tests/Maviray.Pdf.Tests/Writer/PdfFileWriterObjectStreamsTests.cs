@@ -369,6 +369,41 @@ public sealed class PdfFileWriterObjectStreamsTests
         Assert.Equal("A PDF/A file holds at most 8,388,607 objects, and this document needs more.", error.Message);
     }
 
+    // Every number is reserved, so the object stream that the 100th object fills has none left: the write throws, and the
+    // writer refuses what follows (spec E-04, OS-01).
+    [Fact]
+    public void AWriteThatFillsAnObjectStreamPastTheObjectLimitThrows()
+    {
+        var options = new PdfWriterOptions
+        {
+            ObjectStreams = true,
+            CompressionLevel = CompressionLevel.NoCompression,
+            Conformance = PdfConformance.PdfA2b,
+        };
+        using var writer = new PdfFileWriter(new MemoryStream(), options);
+        var written = new PdfReference[100];
+        for (var i = 0; i < written.Length; i++)
+        {
+            written[i] = writer.Reserve();
+        }
+
+        for (var i = written.Length; i < PdfFileWriter.MaxConformingObjects; i++)
+        {
+            _ = writer.Reserve();
+        }
+
+        for (var i = 0; i < written.Length - 1; i++)
+        {
+            writer.Write(written[i], new PdfDictionary());
+        }
+
+        var error = Assert.Throws<InvalidOperationException>(() => writer.Write(written[^1], new PdfDictionary()));
+
+        Assert.Equal("A PDF/A file holds at most 8,388,607 objects, and this document needs more.", error.Message);
+        var next = Assert.Throws<InvalidOperationException>(() => writer.Close(written[0]));
+        Assert.Contains("incomplete", next.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void AFailedWriteIntoAnObjectStreamFaultsTheWriter()
     {
