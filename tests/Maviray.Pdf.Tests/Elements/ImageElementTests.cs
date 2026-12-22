@@ -1,3 +1,6 @@
+using System.Diagnostics;
+using System.Reflection;
+using Maviray.Pdf.Drawing;
 using Maviray.Pdf.Elements;
 using Maviray.Pdf.Imaging;
 using Maviray.Pdf.Layout;
@@ -97,6 +100,23 @@ public sealed class ImageElementTests
         Assert.Single(calls);
     }
 
+    // P4.2 review, minor 1: an image with no ignored colour profile draws without building the element path that only
+    // the diagnostic needs (IC-05).
+    [Fact]
+    public void ADrawWithNoIgnoredProfileAllocatesNothing()
+    {
+        SkipUnlessOptimized();
+        var element = new ImageElement(Jpeg(), ImageFit.Width);
+        var page = new PageContext(1, 1, isRenderPass: true, new DiagnosticSink(_ => { }));
+        element.Draw(new Size(100, 70), NullCanvas.Instance, page);
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        element.Draw(new Size(100, 70), NullCanvas.Instance, page);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Equal(0, allocated);
+    }
+
     [Theory]
     [InlineData(ImageFit.Width)]
     [InlineData(ImageFit.Contain)]
@@ -108,6 +128,11 @@ public sealed class ImageElementTests
     public void ItIsNamedImage() => Assert.Equal("Image", new ImageElement(Jpeg(), ImageFit.Width).Name);
 
     private static PageContext Page() => new(1, 1, isRenderPass: true);
+
+    private static void SkipUnlessOptimized() =>
+        Assert.SkipWhen(
+            typeof(ImageElement).Assembly.GetCustomAttribute<DebuggableAttribute>()?.IsJITOptimizerDisabled == true,
+            "Maviray.Pdf was built without optimization; run the tests with -c Release to measure allocations.");
 
     private static (string, double, double, double, double) Box(Drawing.CanvasCall call) => (call.Kind, call.X, call.Y, call.Width, call.Height);
 }
