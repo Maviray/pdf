@@ -58,7 +58,6 @@ internal sealed class Shadow : Element
 
     public override bool Draw(Size available, ICanvas canvas, PageContext page)
     {
-        CmykRefusal.ThrowIfRefused(_color, page, this, available);
         var height = _stretch ? available.Height : _child.Measure(available, page).Size.Height;
         var radius = _radius > 0 ? CornerRadii.Uniform(_radius).FitTo(available.Width, height).TopLeft.X : 0;
         var shape = new ShadowShape(
@@ -70,6 +69,7 @@ internal sealed class Shadow : Element
             _blur);
         if (shape.Width > 0 && shape.Height > 0 && _opacity > 0)
         {
+            CmykRefusal.ThrowIfRefused(_color, page, this, available);
             canvas.DrawShadow(shape, _color, _opacity);
         }
 

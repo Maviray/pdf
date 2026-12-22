@@ -47,13 +47,15 @@ internal sealed class CanvasElement : Element
     {
     }
 
-    // A shape's fill, then its stroke, and a clip's items in their order.
+    // A shape's fill, then its stroke, and a clip's items in their order. A shape or a clip with no path draws nothing, as
+    // PdfCanvas.DrawItems has it, so its colours aren't refused (#223's review).
     private static DeviceColor? FirstCmyk(IReadOnlyList<VectorItem> items)
     {
         foreach (var item in items)
         {
             var found = item switch
             {
+                VectorShape { Path.Commands.Count: 0 } or VectorClip { Path.Commands.Count: 0 } => null,
                 VectorShape { Fill: { IsCmyk: true } fill } => fill,
                 VectorShape { Stroke: { IsCmyk: true } stroke } => stroke,
                 VectorClip clip => FirstCmyk(clip.Items),
