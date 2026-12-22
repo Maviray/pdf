@@ -66,3 +66,26 @@ Issue [#217](https://github.com/Maviray/pdf/issues/217). Plan: [2026-12-22-issue
   - **The suite:** 4,618 in Release, 4,616 passed and 2 skipped: Task 2's and 29 new tests. The gate files and the files with object streams keep their hashes.
 
 - **Task 4, the records:** this log; #216's log, whose #222 CI table gains the runs on its CI record; and the release index, whose #216 row says the review's minors merged in #222, and which gains a row for #217.
+
+- **The final review,** by one fresh reviewer on the whole branch, `db5dfcd..b303e38`. It read the diff against the spec's NA-01, CM-01 to CM-03 and RG-01 and the plan's rulings, searched every caller of the canvas's colour methods, and ran 16 probe tests and one mutant in a worktree of its own, deleted since:
+  - **only eight places draw a colour,** `Background`, `Border`, `HorizontalLine`, `VerticalLine`, `Shadow`, `CanvasElement`, `TextElement` and the page's colour, and each asks before it draws;
+  - **in PDF/A-2b, a CMYK colour is refused with its path** in a span only the second column draws, `Page 1 > Content > Columns > Text`; in an inline element, `Page 1 > Content > Text > Inline 1 > Background`; in a header, `Page 1 > Header > Text`, from a dotted underline; and in the foreground layer, `Page 1 > Foreground > Canvas`;
+  - **a `KeepTogether` around `Columns` whose text moves to page 2** is refused on `Page 2`, and on `Page 1` when `PageContext.Quiet()` keeps the sink, the mutant.
+
+  Its verdict: ready to merge.
+  - **Critical:** none.
+  - **Important:** none.
+  - **Rulings on what the reviewer set aside:**
+    - **The implicit conversion from a null `CmykColor` throws,** as ruling 3 has it; the type is internal.
+    - **CMYK colours equal to four decimals, but not exactly, are each written,** as RGB colours are.
+    - **Two CMYK shadows whose values round to the same bytes share one image,** as RGB shadows do.
+    - **A page's CMYK colour is refused in the render pass,** after the page has begun, as CM-03 and L-11 have it, though it is known before the layout.
+    - **`ToString` gives a tiny value as `double` does,** such as `1E-05`, as CM-01 says.
+    - **A shadow's bytes come from the value times 255 divided by 100,** CM-02's formula, whose halves are exact for whole percentages.
+    - **The allocation guard's rise of 1.6% and 1.9%** for documents without CMYK is within its ceilings, and explained above.
+    - **A `Color` of 16 bytes can tear** under writes from two threads without a lock, as any struct of that size can; that is the caller's concern.
+    - **The index names this pull request as #223,** written before it existed, as #216's row named #221.
+  - **Minors, for the maintainer:**
+    1. **Four CMYK colours that are never drawn are still refused in PDF/A:** a `Shadow` at an opacity of 0 or without a size, a `Border` of width 0 without rounding, and a canvas shape whose path is empty or that is inside an empty clip. Without a conformance, none of them writes a `k` or `K`.
+    2. **`ACmykColourInColumnsIsRefusedWithItsPath` never makes `Columns` draw quietly,** as its child fits the first column, so it wouldn't catch a quiet draw that refuses. The reviewer's `KeepTogether` case above would.
+    3. **`Color` is no longer an unmanaged type:** it holds a `CmykColor` reference, which `PublicApi.txt` can't show. It is worth a line in 0.12.0's release notes.
