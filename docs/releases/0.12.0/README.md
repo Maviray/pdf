@@ -11,6 +11,10 @@ Release 0.12.0 is the first part of phase P4 of the [design document](../../desi
 | [#216](https://github.com/Maviray/pdf/issues/216) P4.2 | Colour profiles | Merged, 2026-12-22, in [#221](https://github.com/Maviray/pdf/pull/221) as `8c1feb6`. The review's minors merged, 2026-12-22, in [#222](https://github.com/Maviray/pdf/pull/222) as `db5dfcd`. Plan: [issue 216](plans/2026-12-21-issue-216-colour-profiles.md). Log: [issue 216](execution-logs/2026-12-21-issue-216-colour-profiles.md) |
 | [#217](https://github.com/Maviray/pdf/issues/217) P4.3 | CMYK colours | In review, 2026-12-22, in [#223](https://github.com/Maviray/pdf/pull/223). Plan: [issue 217](plans/2026-12-22-issue-217-cmyk-colours.md). Log: [issue 217](execution-logs/2026-12-22-issue-217-cmyk-colours.md) |
 
+## For the release notes
+
+- **`Color` is no longer an unmanaged type.** It holds a reference, for its CMYK values, so code that uses it as a type argument under an `unmanaged` constraint, in `stackalloc` or through a pointer no longer compiles ([#217](https://github.com/Maviray/pdf/issues/217)).
+
 ## Layout
 
 - `specs/`: designs for this release.
