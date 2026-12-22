@@ -90,4 +90,9 @@ strip('cmyk-plain.jpg', {0xEE})
 metadata = exif(x0112=1, x010F='Maker', x0110='Model')
 metadata[0x8825] = {1: 'N', 2: (52.0, 31.0, 12.0), 3: 'E', 4: (13.0, 24.0, 36.0)}
 canonical.save('metadata.jpg', 'JPEG', dpi=(72, 72), exif=metadata, comment=b'secret-comment', **QUALITY)
+
+# Mid tones for the colour sampler (P4.4 plan, ruling 1). Display P3 and sRGB both hold them, so a conversion from one
+# to the other doesn't clip, where the canonical image's pure colours would.
+tones = quadrants('RGB', [(200, 80, 60), (80, 160, 90), (70, 100, 180), (210, 190, 80)])
+tones.save('tones.jpg', 'JPEG', dpi=(72, 72), **QUALITY)
 print('ok')

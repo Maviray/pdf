@@ -53,6 +53,9 @@ public sealed class JpegProfileTests
     [InlineData("counts 3 and 4")]
     [InlineData("count 0")]
     [InlineData("a segment of 13 bytes")]
+    [InlineData("sequence 0")]
+    [InlineData("sequence 3 of 2")]
+    [InlineData("a later segment of 13 bytes")]
     public void IncompleteChunksAreIgnored(string kind)
     {
         var profile = TestProfiles.Cmyk;
@@ -63,6 +66,10 @@ public sealed class JpegProfileTests
             "chunk 2 twice" => ProfiledImages.Jpeg(plain, profile, chunkSize: 3_000, order: [1, 2, 2]),
             "counts 3 and 4" => Chunks(plain, (1, 3, profile[..3_000]), (2, 4, profile[3_000..6_000]), (3, 3, profile[6_000..])),
             "count 0" => Chunks(plain, (1, 0, profile)),
+            "sequence 0" => Chunks(plain, (0, 2, profile[..4_000]), (2, 2, profile[4_000..])),
+            "sequence 3 of 2" => Chunks(plain, (1, 2, profile[..4_000]), (3, 2, profile[4_000..])),
+            "a later segment of 13 bytes" =>
+                [.. new TestJpegBuilder().App(2, ProfiledImages.IccChunk(1, 2, profile.AsSpan(0, 4_000))).App(2, [.. "ICC_PROFILE\0"u8, 2]).Build(), .. plain[2..]],
             _ => [.. plain[..2], 0xFF, 0xE2, 0x00, 0x0F, .. "ICC_PROFILE\0"u8, 1, .. plain[2..]],
         };
 
