@@ -74,6 +74,20 @@ public sealed class PngProfileTests
         Assert.Equal("its iCCP chunk has a wrong CRC", image.IgnoredProfileReason);
     }
 
+    // P4.2 review, minor 4: only the first iCCP chunk can give the profile, so a sound one after a chunk with a wrong
+    // CRC isn't used, and the first chunk's reason is given.
+    [Fact]
+    public void AnIccpChunkAfterOneWithAWrongCrcIsNotUsed()
+    {
+        var data = ProfiledImages.IccpData(TestProfiles.DisplayP3V2);
+        var file = Plain(2).Chunk("iCCP", data, rightCrc: false).Chunk("iCCP", data).Build();
+
+        var image = Read(file, Plain(2).Build());
+
+        Assert.Null(image.Profile);
+        Assert.Equal("its iCCP chunk has a wrong CRC", image.IgnoredProfileReason);
+    }
+
     [Fact]
     public void ASecondIccpChunkIsIgnored()
     {

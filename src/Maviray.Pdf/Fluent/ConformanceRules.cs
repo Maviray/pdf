@@ -86,14 +86,17 @@ internal static class ConformanceRules
         }
 
         // PDF/A's device colours must match its sRGB OutputIntent (spec IM-08), so a CMYK image needs a profile of
-        // its own (IC-04).
+        // its own (IC-04). One it carries that is ignored is named, with why (P4.2 review, minor 2).
         foreach (var image in images)
         {
             if (image.IsCmyk && image.Profile is null)
             {
+                var ignored = image.IgnoredProfileReason is { } reason
+                    ? $" The colour profile it carries is ignored: {reason}."
+                    : "";
                 throw new InvalidOperationException(string.Create(
                     CultureInfo.InvariantCulture,
-                    $"{(conformance == PdfConformance.PdfA2b ? "PDF/A-2b" : "PDF/A-3b")} doesn't allow the CMYK JPEG of {image.PixelWidth} × {image.PixelHeight} pixels: it has no usable colour profile, and PDF/A needs its colours to match the document's sRGB profile or a profile of their own. Convert the image to RGB, give it a colour profile, or leave the conformance unset."));
+                    $"{(conformance == PdfConformance.PdfA2b ? "PDF/A-2b" : "PDF/A-3b")} doesn't allow the CMYK JPEG of {image.PixelWidth} × {image.PixelHeight} pixels: it has no usable colour profile, and PDF/A needs its colours to match the document's sRGB profile or a profile of their own.{ignored} Convert the image to RGB, give it a colour profile, or leave the conformance unset."));
             }
         }
     }
