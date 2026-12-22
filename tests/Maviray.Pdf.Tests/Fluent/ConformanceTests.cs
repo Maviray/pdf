@@ -41,7 +41,8 @@ public sealed class ConformanceTests
         Assert.Equal(0, output.Length); // refused before anything is written (E-08)
     }
 
-    // IC-04: a colour profile that can't be used is as none.
+    // IC-04: a colour profile that can't be used is as none, and the message says why it is ignored (P4.2 review,
+    // minor 2).
     [Theory]
     [InlineData(PdfConformance.PdfA2b, "PDF/A-2b")]
     [InlineData(PdfConformance.PdfA3b, "PDF/A-3b")]
@@ -59,7 +60,7 @@ public sealed class ConformanceTests
         var error = Assert.Throws<InvalidOperationException>(() => document.Save(output));
 
         Assert.Equal(
-            $"{name} doesn't allow the CMYK JPEG of 48 \u00D7 32 pixels: it has no usable colour profile, and PDF/A needs its colours to match the document's sRGB profile or a profile of their own. Convert the image to RGB, give it a colour profile, or leave the conformance unset.",
+            $"{name} doesn't allow the CMYK JPEG of 48 \u00D7 32 pixels: it has no usable colour profile, and PDF/A needs its colours to match the document's sRGB profile or a profile of their own. The colour profile it carries is ignored: the profile is for RGB colours, and the image's are CMYK. Convert the image to RGB, give it a colour profile, or leave the conformance unset.",
             error.Message);
         Assert.Equal(0, output.Length); // refused before anything is written (E-08)
     }
