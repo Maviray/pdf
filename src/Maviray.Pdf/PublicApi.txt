@@ -25,13 +25,19 @@ sealed class Maviray.Pdf.CanvasShape
   Maviray.Pdf.CanvasShape Stroke(Maviray.Pdf.Color color, double width = 1, double opacity = 1)
 readonly struct Maviray.Pdf.Color : System.IEquatable<Maviray.Pdf.Color>
   bool Equals(Maviray.Pdf.Color other)
+  bool IsCmyk { get; }
   byte B { get; }
   byte G { get; }
   byte R { get; }
+  double C { get; }
+  double K { get; }
+  double M { get; }
+  double Y { get; }
   override bool Equals(object? obj)
   override int GetHashCode()
   override string ToString()
   static Maviray.Pdf.Color Black { get; }
+  static Maviray.Pdf.Color FromCmyk(double c, double m, double y, double k)
   static Maviray.Pdf.Color FromHex(string hex)
   static Maviray.Pdf.Color FromRgb(byte r, byte g, byte b)
   static Maviray.Pdf.Color White { get; }
