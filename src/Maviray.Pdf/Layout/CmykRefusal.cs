@@ -6,7 +6,8 @@ namespace Maviray.Pdf.Layout;
 /// <summary>
 /// Refuses a CMYK colour that is drawn in a document that conforms to PDF/A, which needs the document's colours in RGB, to
 /// match its sRGB profile (spec CM-03; P4.3 plan, ruling 7). Only the render pass carries the sink, so a layout pass never
-/// throws, and each caller asks before it draws anything.
+/// throws. Each caller asks before it draws anything, and only when it paints with the colour: a shadow of no opacity, a
+/// border of no width or a canvas shape with no path isn't refused (#223's review).
 /// </summary>
 internal static class CmykRefusal
 {

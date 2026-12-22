@@ -29,7 +29,8 @@ public sealed class CmykConformanceTests
         { "page", "Page 1" },
     };
 
-    public static TheoryData<string> NotDrawn() => new("underline off", "past MaxLines");
+    public static TheoryData<string> NotDrawn() => new(
+        "underline off", "past MaxLines", "shadow no opacity", "shadow no size", "border no width", "canvas empty path", "canvas empty clip");
 
     public static TheoryData<string> Places() => new(ColourPlaces.Names);
 
@@ -74,29 +75,27 @@ public sealed class CmykConformanceTests
     }
 
     // P4.3 Review Focus 4: an underline's colour with the underline turned off, and a span on a line past MaxLines, aren't
-    // drawn, so they aren't refused.
+    // drawn, so they aren't refused. Nor, from #223's review, are a shadow of no opacity or of no size, a border of no
+    // width, and a canvas shape with an empty path or inside an empty clip. Without a conformance, none writes k or K.
     [Theory]
     [MemberData(nameof(NotDrawn))]
     public void AColourThatIsntDrawnIsntRefused(string place)
     {
-        var path = Save(PdfConformance.PdfA2b, page =>
-        {
-            if (place == "underline off")
-            {
-                page.Content().Text("Ink").Underline(TextLineStyle.Solid, CmykRed).Underline(false);
-            }
-            else
-            {
-                page.Content().Width(60).Text(text =>
-                {
-                    text.MaxLines(1);
-                    text.Span("One line. Two lines. ");
-                    text.Span("Three lines.").FontColor(CmykRed).BackgroundColor(CmykRed).Underline(TextLineStyle.Solid, CmykRed);
-                });
-            }
-        }, place.Replace(' ', '-'));
+        var name = place.Replace(' ', '-');
+        var plain = PdfContent.Page(Save(PdfConformance.None, page => NotDrawnIn(page, place), $"{name}-plain"), 1);
+        var path = Save(PdfConformance.PdfA2b, page => NotDrawnIn(page, place), name);
 
+        Assert.DoesNotMatch(" [kK]\n", plain);
         VeraPdf.Check(path, "2b");
+    }
+
+    // A rounded border of no width still fills the ring between its outlines, so it paints with its colour (#223's review).
+    [Fact]
+    public void ARoundedBorderOfNoWidthIsRefused()
+    {
+        var error = Refused(PdfConformance.PdfA2b, page => page.Content().CornerRadius(5).Border(0, CmykRed).Height(20));
+
+        Assert.Equal($"Page 1 > Content > CornerRadius > Border: {Reason}", error.Message);
     }
 
     [Theory]
@@ -106,6 +105,43 @@ public sealed class CmykConformanceTests
         var path = Save(PdfConformance.PdfA2b, page => ColourPlaces.Compose(page, place, Color.FromRgb(255, 0, 0)), $"Rgb-{place}");
 
         VeraPdf.Check(path, "2b");
+    }
+
+    // A CMYK colour that is set where nothing is drawn with it, as NotDrawn names it.
+    private static void NotDrawnIn(PageBuilder page, string place)
+    {
+        var content = page.Content();
+        switch (place)
+        {
+            case "underline off":
+                content.Text("Ink").Underline(TextLineStyle.Solid, CmykRed).Underline(false);
+                break;
+            case "past MaxLines":
+                content.Width(60).Text(text =>
+                {
+                    text.MaxLines(1);
+                    text.Span("One line. Two lines. ");
+                    text.Span("Three lines.").FontColor(CmykRed).BackgroundColor(CmykRed).Underline(TextLineStyle.Solid, CmykRed);
+                });
+                break;
+            case "shadow no opacity":
+                content.Shadow(CmykRed, 0, 5, 5, opacity: 0).Background(Color.White).Height(20);
+                break;
+            case "shadow no size":
+                content.Shadow(CmykRed, 0, 5, 5, spread: -200).Background(Color.White).Height(20);
+                break;
+            case "border no width":
+                content.Border(0, CmykRed).Height(20);
+                break;
+            case "canvas empty path":
+                content.Canvas(50, 20, canvas => canvas.Path(_ => { }).Fill(CmykRed).Stroke(CmykRed));
+                break;
+            case "canvas empty clip":
+                content.Canvas(50, 20, canvas => canvas.Clip(_ => { }, inside => inside.Rectangle(0, 0, 50, 20).Fill(CmykRed)));
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(place), place, "There is no such place.");
+        }
     }
 
     private static LayoutException Refused(PdfConformance conformance, Action<PageBuilder> compose) =>
