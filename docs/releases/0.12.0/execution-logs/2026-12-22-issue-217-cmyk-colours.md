@@ -110,3 +110,9 @@ Issue [#217](https://github.com/Maviray/pdf/issues/217). Plan: [2026-12-22-issue
     - **The mutant,** `PageContext.Quiet()` keeping the sink, failed it with `Page 1`, while `ACmykColourInColumnsIsRefusedWithItsPath` passed under it, as the review said. The file was restored from a copy, and touched.
   - **`Color` is no longer an unmanaged type** (minor 3, `71f4002`). The release index gains a section for the release notes, with that line, for the release branch to carry into them.
   - **The suite:** 4,625 in Release, 4,623 passed and the same 2 skipped on Windows, with no warnings: the baseline's 4,618 and 7 new tests. The fourteen gate files keep 0.11.0's hashes, and the sixteen files with object streams #215's. The allocation guard is within its ceilings: invoice 1,246,520 bytes, report 142,021,592, table 328,833,072, catalogue 617,925,088.
+
+- **CI** on pull request [#224](https://github.com/Maviray/pdf/pull/224). It touches neither the fonts, the imaging code nor the fuzz paths, so Build is its only check:
+
+  | Run | Commit | Result |
+  | --- | --- | --- |
+  | [51070752449](https://github.com/Maviray/pdf/actions/runs/51070752449) | `9825e1c` | Build passed, restoring veraPDF and Mustang from the cache: 4,651 of 4,651, none skipped, #223's 4,644 and the 7 new tests; 556 of 556 without ICU; and the allocation guard within its ceilings: invoice 1,246,488 bytes, report 142,061,192, table 328,830,376, catalogue 617,932,616. The fourteen gate files in its `generated-pdfs` artifact keep 0.11.0's hashes, and the sixteen files with object streams #215's |
