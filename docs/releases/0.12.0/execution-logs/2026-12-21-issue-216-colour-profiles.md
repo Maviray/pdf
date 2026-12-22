@@ -167,3 +167,10 @@ Issue [#216](https://github.com/Maviray/pdf/issues/216). Plan: [2026-12-21-issue
     - **The mutant,** a first chunk with a wrong CRC that doesn't count as seen, so that the second gives the profile, failed it alone of `PngProfileTests`' 21. The file was restored from a copy, and touched.
   - **`SettingsBuilder.Conformance`'s list** (minor 5, `f4edf84`) of what saving refuses with an `InvalidOperationException` before anything is written now names a CMYK JPEG without a usable colour profile. The library builds with no warning.
   - **The suite:** 4,508 in Release, 4,506 passed and the same 2 skipped on Windows, with no warnings: the baseline's 4,506 and 2 new tests. The solution builds with no warnings. The fourteen gate files keep 0.11.0's hashes, and the sixteen files with object streams #215's.
+
+- **CI** on pull request [#222](https://github.com/Maviray/pdf/pull/222). It changes `src/Maviray.Pdf/Imaging`, so Fuzz runs with Build:
+
+  | Run | Commit | Result |
+  | --- | --- | --- |
+  | [51012764301](https://github.com/Maviray/pdf/actions/runs/51012764301) | `03e486d` | Build passed, restoring veraPDF and Mustang from the cache: 4,534 of 4,534, none skipped, #221's 4,532 and the 2 new tests; 556 of 556 without ICU; and the allocation guard within its ceilings: invoice 1,226,288 bytes, report 141,780,032, table 322,449,048, catalogue 617,830,392. The fourteen gate files in its `generated-pdfs` artifact keep 0.11.0's hashes, and the sixteen files with object streams #215's |
+  | [51012764291](https://github.com/Maviray/pdf/actions/runs/51012764291) | `03e486d` | Fuzz passed: `font`, `jpeg` and `png` each an hour, from 08:38 to 09:39 UTC on 2026-12-22, with no finding |
