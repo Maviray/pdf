@@ -38,7 +38,7 @@ public sealed class LayoutPdfTests
                 var (r, g, b) = render.GetPixel((int)(call.X + (call.Width / 2)), (int)(call.Y + (call.Height / 2)));
                 var expected = call.Color!.Value;
                 Assert.True(
-                    Close(r, expected.Red) && Close(g, expected.Green) && Close(b, expected.Blue),
+                    Close(r, expected.Rgb.Red) && Close(g, expected.Rgb.Green) && Close(b, expected.Rgb.Blue),
                     $"Page {i + 1}: the block at ({call.X}, {call.Y}) renders as ({r}, {g}, {b}).");
             }
 

@@ -12,7 +12,7 @@ namespace Maviray.Pdf.Elements;
 /// </summary>
 internal sealed class Background : Element
 {
-    private readonly RgbColor _color;
+    private readonly DeviceColor _color;
     private readonly Element _child;
     private readonly bool _stretch;
     private readonly Rounding? _rounding;
@@ -21,7 +21,7 @@ internal sealed class Background : Element
     /// <param name="child">The element in front of it.</param>
     /// <param name="stretch">Whether it fills the height it is drawn at, or only its child's.</param>
     /// <param name="rounding">How it rounds its box in a <c>CornerRadius</c> chain, or null for a plain rectangle.</param>
-    public Background(RgbColor color, Element child, bool stretch = true, Rounding? rounding = null)
+    public Background(DeviceColor color, Element child, bool stretch = true, Rounding? rounding = null)
         : base("Background")
     {
         _color = color;

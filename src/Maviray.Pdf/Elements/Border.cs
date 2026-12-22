@@ -20,7 +20,7 @@ internal sealed class Border : Element
     private readonly double _top;
     private readonly double _right;
     private readonly double _bottom;
-    private readonly RgbColor _color;
+    private readonly DeviceColor _color;
     private readonly Element _child;
     private readonly bool _stretch;
     private readonly Rounding? _rounding;
@@ -33,7 +33,7 @@ internal sealed class Border : Element
     /// <param name="child">The framed element.</param>
     /// <param name="stretch">Whether the box is the height it is drawn at, or wraps its child.</param>
     /// <param name="rounding">How it rounds its box in a <c>CornerRadius</c> chain, or null for plain bands.</param>
-    public Border(double left, double top, double right, double bottom, RgbColor color, Element child, bool stretch = true, Rounding? rounding = null)
+    public Border(double left, double top, double right, double bottom, DeviceColor color, Element child, bool stretch = true, Rounding? rounding = null)
         : base("Border")
     {
         _stretch = stretch;

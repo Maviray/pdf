@@ -7,6 +7,7 @@ public sealed class ContentStreamBuilderTests
 {
     private static readonly RgbColor Red = new(1, 0, 0);
     private static readonly RgbColor Blue = new(0, 0, 1);
+    private static readonly CmykColor Ink = new(100, 50, 0, 10);
 
     [Theory]
     [InlineData("q Q", "q\nQ\n")]
@@ -48,6 +49,42 @@ public sealed class ContentStreamBuilderTests
         Assert.Equal("0 0 1 RG\n", Written(builder => builder.SetStrokeColor(Blue).SetStrokeColor(Blue)));
         Assert.Equal("1 0 0 rg\n1 0 0 RG\n", Written(builder => builder.SetFillColor(Red).SetStrokeColor(Red)));
     }
+
+    // Spec CM-02: each value divided by 100.
+    [Fact]
+    public void ACmykFillIsWrittenWithK() => Assert.Equal("1 0.5 0 0.1 k\n", Written(builder => builder.SetFillColor(Ink)));
+
+    [Fact]
+    public void ACmykStrokeIsWrittenWithK() => Assert.Equal("1 0.5 0 0.1 K\n", Written(builder => builder.SetStrokeColor(Ink)));
+
+    [Fact]
+    public void ACmykColourAlreadySetIsSkipped()
+    {
+        var same = new CmykColor(100, 50, 0, 10);
+
+        Assert.Equal(
+            "1 0.5 0 0.1 k\n1 0.5 0 0.1 K\n",
+            Written(builder => builder.SetFillColor(Ink).SetFillColor(same).SetStrokeColor(Ink).SetStrokeColor(same)));
+    }
+
+    // P4.3 Review Focus 2: RGB black and CMYK white hold the same RGB default, and each is written when it is set.
+    [Fact]
+    public void AnRgbAndACmykColourAreNeverTheSame()
+    {
+        var black = new RgbColor(0, 0, 0);
+        var white = new CmykColor(0, 0, 0, 0);
+
+        Assert.Equal(
+            "0 0 0 rg\n0 0 0 0 k\n0 0 0 rg\n",
+            Written(builder => builder.SetFillColor(black).SetFillColor(white).SetFillColor(black)));
+        Assert.Equal(
+            "0 0 0 RG\n0 0 0 0 K\n0 0 0 RG\n",
+            Written(builder => builder.SetStrokeColor(black).SetStrokeColor(white).SetStrokeColor(black)));
+    }
+
+    [Fact]
+    public void CmykIsAllowedInsideText() =>
+        Assert.Equal("BT\n1 0.5 0 0.1 k\nET\n", Written(builder => builder.BeginText().SetFillColor(Ink).EndText()));
 
     // P3.19 review, minor 3: under a nesting limit, saves as deep as it allows go through, and a deeper one throws.
     [Fact]

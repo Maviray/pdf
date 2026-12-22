@@ -37,9 +37,18 @@ public sealed class ColorTests
     [Fact]
     public void TheComponentsMapOntoRgbColor()
     {
-        var rgb = Color.FromRgb(255, 0, 51).ToRgb();
+        var device = Color.FromRgb(255, 0, 51).ToDevice();
 
-        Assert.Equal(new RgbColor(1, 0, 0.2), rgb);
+        Assert.Equal(new DeviceColor(new RgbColor(1, 0, 0.2)), device);
+    }
+
+    [Fact]
+    public void ACmykColourMapsOntoItsValues()
+    {
+        var device = Color.FromCmyk(100, 50, 0, 10).ToDevice();
+
+        Assert.True(device.IsCmyk);
+        Assert.Equal(new CmykColor(100, 50, 0, 10), device.Cmyk);
     }
 
     [Fact]

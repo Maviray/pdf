@@ -569,8 +569,8 @@ internal sealed class TextElement : Element
             var spanStyle = new SpanStyle(fonts[0], style.Size, style.LineHeight, style.LetterSpacing * style.Size, style.Underline, style.Strikethrough, fonts[1..], style.Kerning, style.Ligatures, run.Link is not null, patterns, style.Script, style.UnderlineStyle, style.StrikethroughStyle, style.Background is not null);
             spans.Add(new TextSpan(text, spanStyle));
             // SP-03: a line without a colour of its own is drawn in the text's; SP-02: a span without a background has none.
-            var color = style.Color.ToRgb();
-            paints[i] = new SpanPaint(color, style.UnderlineColor?.ToRgb() ?? color, style.StrikethroughColor?.ToRgb() ?? color, style.Background?.ToRgb());
+            var color = style.Color.ToDevice();
+            paints[i] = new SpanPaint(color, style.UnderlineColor?.ToDevice() ?? color, style.StrikethroughColor?.ToDevice() ?? color, style.Background?.ToDevice());
         }
 
         if (_inlines is not null)
@@ -686,7 +686,7 @@ internal sealed class TextElement : Element
 
             var source = before >= 0 ? before : first;
             SpanStyle plain;
-            RgbColor color;
+            DeviceColor color;
             if (source >= 0)
             {
                 var style = spans[source].Style;
@@ -698,7 +698,7 @@ internal sealed class TextElement : Element
                 var own = ResolvedTextStyle.Resolve(_runs[i].Style, _style, _inherited);
                 var fonts = MatchFonts(own, i, null, available, page);
                 plain = new SpanStyle(fonts[0], own.Size, fallbacks: fonts[1..]);
-                color = own.Color.ToRgb();
+                color = own.Color.ToDevice();
             }
 
             spans[i] = new InlineSpan(plain, n, _inlines![n].Alignment, sizes[n].Width, sizes[n].Height);

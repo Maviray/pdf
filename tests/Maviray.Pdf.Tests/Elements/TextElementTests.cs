@@ -112,7 +112,7 @@ public sealed class TextElementTests
         var (_, calls) = ElementCanvas.Draw(text, new Size(495, 100));
 
         var line = Assert.Single(calls);
-        Assert.Equal([new SpanPaint(Color.Black.ToRgb()), new SpanPaint(red.ToRgb())], line.Paints);
+        Assert.Equal([new SpanPaint(Color.Black.ToDevice()), new SpanPaint(red.ToDevice())], line.Paints);
         Assert.Equal("NotoSans-Bold", line.Layout!.Source.Source.Spans[1].Style.Font.PostScriptName);
     }
 
@@ -129,7 +129,7 @@ public sealed class TextElementTests
 
         var line = Assert.Single(calls);
         Assert.Equal([TextLineStyle.Wavy, TextLineStyle.Double], line.Layout!.Lines[line.LineIndex].Decorations.Select(decoration => decoration.Style));
-        Assert.Equal([new SpanPaint(Color.Black.ToRgb(), red.ToRgb(), blue.ToRgb())], line.Paints);
+        Assert.Equal([new SpanPaint(Color.Black.ToDevice(), red.ToDevice(), blue.ToDevice())], line.Paints);
     }
 
     // A span's background reaches the canvas in its paint, and a span without one has none (spec SP-02).
@@ -142,7 +142,7 @@ public sealed class TextElementTests
         var (_, calls) = ElementCanvas.Draw(text, new Size(495, 100));
 
         var line = Assert.Single(calls, call => call.Kind == "TextLine");
-        Assert.Equal<RgbColor?>([yellow.ToRgb(), null], line.Paints!.Select(paint => paint.Background));
+        Assert.Equal<DeviceColor?>([yellow.ToDevice(), null], line.Paints!.Select(paint => paint.Background));
         Assert.Equal([true, false], line.Layout!.Source.Source.Spans.Select(span => span.Style.Background));
     }
 
@@ -165,7 +165,7 @@ public sealed class TextElementTests
         Assert.True(first.X > 0 && first.Top > 0, $"The first background is at ({first.X}, {first.Top}).");
         Assert.True(lines.Count(line => layout.Lines[line.LineIndex].Backgrounds.Count > 0) >= 2, "The background is on one line.");
         var expected = lines.SelectMany(line => layout.Lines[line.LineIndex].Backgrounds
-            .Select(background => new CanvasCall("Rectangle", background.X, line.Y + background.Top, background.Width, background.Height, yellow.ToRgb())));
+            .Select(background => new CanvasCall("Rectangle", background.X, line.Y + background.Top, background.Width, background.Height, yellow.ToDevice())));
         Assert.Equal(expected, calls.TakeWhile(call => call.Kind == "Rectangle"));
     }
 

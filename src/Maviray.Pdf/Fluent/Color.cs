@@ -134,8 +134,8 @@ public readonly struct Color : IEquatable<Color>
     /// </summary>
     public override string ToString() => _cmyk?.ToString() ?? $"#{_r:X2}{_g:X2}{_b:X2}";
 
-    /// <summary>The colour in the writer's DeviceRGB components, each from 0 to 1.</summary>
-    internal RgbColor ToRgb() => new(_r / 255.0, _g / 255.0, _b / 255.0);
+    /// <summary>The colour as the writer paints it: its CMYK values, or its DeviceRGB components, each from 0 to 1.</summary>
+    internal DeviceColor ToDevice() => _cmyk ?? new DeviceColor(new RgbColor(_r / 255.0, _g / 255.0, _b / 255.0));
 
     // Written so that NaN fails too: every comparison with NaN is false. Both infinities are out of the range.
     private static double Percentage(double value, string paramName) =>

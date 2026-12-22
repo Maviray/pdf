@@ -136,7 +136,7 @@ internal sealed class PdfCanvas : ICanvas
         page.Content.SaveState().Transform(a, b, c, d, e, f).DrawImage(image).RestoreState();
     }
 
-    public void FillRectangle(double x, double y, double width, double height, RgbColor color)
+    public void FillRectangle(double x, double y, double width, double height, DeviceColor color)
     {
         var page = Page();
         page.Content.SetFillColor(color).Rectangle(_x + x, page.Height - (_y + y) - height, width, height).Fill();
@@ -144,7 +144,7 @@ internal sealed class PdfCanvas : ICanvas
 
     /// <remarks>The colour, then each point written absolute, as <see cref="FillRectangle"/> writes its corner, then
     /// <c>f</c> (P3.19 plan, ruling 4). A path of no commands writes nothing.</remarks>
-    public void FillPath(VectorPath path, RgbColor color)
+    public void FillPath(VectorPath path, DeviceColor color)
     {
         ArgumentNullException.ThrowIfNull(path);
         var page = Page();
@@ -197,7 +197,7 @@ internal sealed class PdfCanvas : ICanvas
     /// absolute. A blur above 0 maps the unit square onto the mask's box, the shape's less its margin on the left and top,
     /// and draws the image of the colour through the mask.
     /// </remarks>
-    public void DrawShadow(ShadowShape shape, RgbColor color, double opacity)
+    public void DrawShadow(ShadowShape shape, DeviceColor color, double opacity)
     {
         var page = Page();
         var content = page.Content;
@@ -311,7 +311,7 @@ internal sealed class PdfCanvas : ICanvas
     // A decoration in its style (SP-03; P3.13 plan, ruling 6), from its rectangle: a solid line is the rectangle, a
     // double one two of them, and a dotted, dashed or wavy one a stroke of its thickness along its centre. A negative
     // thickness, from a font's post table, gives the other styles the same rectangle, from its top (the final review).
-    private void DrawDecoration(TextDecoration decoration, double x, double y, RgbColor color)
+    private void DrawDecoration(TextDecoration decoration, double x, double y, DeviceColor color)
     {
         var (left, top, width, thickness) = (x + decoration.X, y + decoration.Top, decoration.Width, decoration.Thickness);
         if (thickness < 0 && decoration.Style != TextLineStyle.Solid)
@@ -343,7 +343,7 @@ internal sealed class PdfCanvas : ICanvas
     // A dotted line is round dots 2t apart, from t/2 in, its path ending t past the last dot, so in a gap where every
     // viewer draws that dot; a dashed one is dashes of 3t and gaps of 2t; a wave is a cubic per 3t, rising first, with
     // both controls 4t/3 from the centre, so it peaks t from it, clipped to 2t either side of the centre.
-    private void StrokeDecoration(TextLineStyle style, double left, double top, double width, double thickness, RgbColor color)
+    private void StrokeDecoration(TextLineStyle style, double left, double top, double width, double thickness, DeviceColor color)
     {
         var page = Page();
         var content = page.Content;

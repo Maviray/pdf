@@ -18,7 +18,7 @@ internal sealed class ImageResources
     private readonly PdfFileWriter _file;
     private readonly Dictionary<string, (PdfName Name, PdfReference Reference)> _images = new(StringComparer.Ordinal);
     private readonly Dictionary<string, PdfReference> _profiles = new(StringComparer.Ordinal);
-    private readonly Dictionary<(ShadowMask Mask, RgbColor Color), (PdfName Name, PdfReference Reference)> _shadows = [];
+    private readonly Dictionary<(ShadowMask Mask, DeviceColor Color), (PdfName Name, PdfReference Reference)> _shadows = [];
     private readonly Dictionary<ShadowMask, (string Digest, PdfReference Reference)> _masks = [];
     private readonly Dictionary<string, PdfReference> _maskObjects = new(StringComparer.Ordinal);
 
@@ -68,9 +68,10 @@ internal sealed class ImageResources
     /// <summary>
     /// The name and object of the image of a shadow of <paramref name="color"/> through <paramref name="mask"/>, which is
     /// written on its first use (P3.19 plan, ruling 12). The image is one bit a pixel, all of the one colour of an
-    /// indexed space, and the mask's pixels are its soft mask.
+    /// indexed space, and the mask's pixels are its soft mask. A CMYK colour's space has the base <c>/DeviceCMYK</c>, and
+    /// four bytes, each its value times 255 divided by 100, a half rounded away from zero (spec CM-02).
     /// </summary>
-    public (PdfName Name, PdfReference Reference) UseShadow(ShadowMask mask, RgbColor color)
+    public (PdfName Name, PdfReference Reference) UseShadow(ShadowMask mask, DeviceColor color)
     {
         ArgumentNullException.ThrowIfNull(mask);
         if (_shadows.TryGetValue((mask, color), out var entry))
@@ -79,13 +80,15 @@ internal sealed class ImageResources
         }
 
         var (digest, maskReference) = UseMask(mask);
-        byte[] rgb = [Byte(color.Red), Byte(color.Green), Byte(color.Blue)];
-        var key = $"shadow {digest} {Convert.ToHexStringLower(rgb)}";
+        var (space, components, kind) = color.Cmyk is { } ink
+            ? ("DeviceCMYK", (byte[])[Percent(ink.Cyan), Percent(ink.Magenta), Percent(ink.Yellow), Percent(ink.Black)], "cmyk ")
+            : ("DeviceRGB", [Byte(color.Rgb.Red), Byte(color.Rgb.Green), Byte(color.Rgb.Blue)], "");
+        var key = $"shadow {digest} {kind}{Convert.ToHexStringLower(components)}";
         if (!_images.TryGetValue(key, out entry))
         {
             entry = (new PdfName(string.Create(CultureInfo.InvariantCulture, $"Im{_images.Count + 1}")), _file.Reserve());
             _images.Add(key, entry);
-            var colourSpace = new PdfArray(new PdfName("Indexed"), new PdfName("DeviceRGB"), new PdfInteger(0), new PdfString(rgb, PdfStringForm.Hex));
+            var colourSpace = new PdfArray(new PdfName("Indexed"), new PdfName(space), new PdfInteger(0), new PdfString(components, PdfStringForm.Hex));
             _file.Write(entry.Reference, new PdfStream(
                 Image(mask.PixelWidth, mask.PixelHeight, colourSpace, bits: 1).Set(new PdfName("SMask"), maskReference),
                 new byte[(mask.PixelWidth + 7) / 8 * mask.PixelHeight]));
@@ -136,4 +139,6 @@ internal sealed class ImageResources
             .Set(new PdfName("BitsPerComponent"), new PdfInteger(bits));
 
     private static byte Byte(double component) => (byte)Math.Round(component * 255);
+
+    private static byte Percent(double value) => (byte)Math.Round(value * 255 / 100, MidpointRounding.AwayFromZero);
 }

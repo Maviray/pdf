@@ -149,7 +149,7 @@ public sealed class LayersDocumentTests
         var pages = Generate(Build(root));
 
         Assert.Equal(["493 × 740", "493 × 460"], pages.Select(page => string.Join(", ", page.Where(call => call.Color == Red).Select(Box))));
-        Assert.Equal([4, 4], pages.Select(page => page.Count(call => call.Color == Color.Black.ToRgb())));
+        Assert.Equal([4, 4], pages.Select(page => page.Count(call => call.Color == Color.Black.ToDevice())));
     }
 
     [Fact]

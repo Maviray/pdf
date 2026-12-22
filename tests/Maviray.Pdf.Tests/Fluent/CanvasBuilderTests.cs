@@ -19,11 +19,11 @@ public sealed class CanvasBuilderTests
         var items = canvas.Finish().Items;
 
         var filled = Assert.IsType<VectorShape>(items[0]);
-        Assert.Equal((Red.ToRgb(), 0.5), (filled.Fill!.Value, filled.FillOpacity));
+        Assert.Equal((Red.ToDevice(), 0.5), (filled.Fill!.Value, filled.FillOpacity));
         Assert.Null(filled.Stroke);
         var stroked = Assert.IsType<VectorShape>(items[1]);
         Assert.Null(stroked.Fill);
-        Assert.Equal((Color.Black.ToRgb(), 2.0, 0.25), (stroked.Stroke!.Value, stroked.StrokeWidth, stroked.StrokeOpacity));
+        Assert.Equal((Color.Black.ToDevice(), 2.0, 0.25), (stroked.Stroke!.Value, stroked.StrokeWidth, stroked.StrokeOpacity));
         Assert.Equal([3.0, 1.0], stroked.Dash);
         Assert.Equal((LineCap.Round, LineJoin.Bevel), (stroked.Cap, stroked.Join));
         Assert.Equal((LineCap.Butt, LineJoin.Miter), (filled.Cap, filled.Join));
@@ -37,7 +37,7 @@ public sealed class CanvasBuilderTests
         canvas.Rectangle(0, 0, 10, 10).Fill(Red).Fill(Blue, 0.75);
 
         var shape = Assert.IsType<VectorShape>(Assert.Single(canvas.Finish().Items));
-        Assert.Equal((Blue.ToRgb(), 0.75), (shape.Fill!.Value, shape.FillOpacity));
+        Assert.Equal((Blue.ToDevice(), 0.75), (shape.Fill!.Value, shape.FillOpacity));
     }
 
     [Fact]
@@ -52,7 +52,7 @@ public sealed class CanvasBuilderTests
         var clip = Assert.IsType<VectorClip>(items[0]);
         Assert.Equal(6, clip.Path.Commands.Count);
         Assert.IsType<VectorShape>(Assert.Single(clip.Items));
-        Assert.Equal(Blue.ToRgb(), Assert.IsType<VectorShape>(items[1]).Fill);
+        Assert.Equal(Blue.ToDevice(), Assert.IsType<VectorShape>(items[1]).Fill);
     }
 
     [Fact]

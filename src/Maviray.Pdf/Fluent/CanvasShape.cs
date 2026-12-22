@@ -10,9 +10,9 @@ namespace Maviray.Pdf;
 public sealed class CanvasShape
 {
     private readonly VectorPath _path;
-    private RgbColor? _fill;
+    private DeviceColor? _fill;
     private double _fillOpacity = 1;
-    private RgbColor? _stroke;
+    private DeviceColor? _stroke;
     private double _strokeWidth = 1;
     private double _strokeOpacity = 1;
     private double[] _dash = [];
@@ -31,7 +31,7 @@ public sealed class CanvasShape
     public CanvasShape Fill(Color color, double opacity = 1)
     {
         Opacity(opacity, nameof(opacity));
-        _fill = color.ToRgb();
+        _fill = color.ToDevice();
         _fillOpacity = opacity;
         return this;
     }
@@ -50,7 +50,7 @@ public sealed class CanvasShape
         }
 
         Opacity(opacity, nameof(opacity));
-        _stroke = color.ToRgb();
+        _stroke = color.ToDevice();
         _strokeWidth = width;
         _strokeOpacity = opacity;
         return this;

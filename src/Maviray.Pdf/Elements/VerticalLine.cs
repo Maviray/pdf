@@ -11,11 +11,11 @@ namespace Maviray.Pdf.Elements;
 internal sealed class VerticalLine : Element
 {
     private readonly double _thickness;
-    private readonly RgbColor _color;
+    private readonly DeviceColor _color;
 
     /// <param name="thickness">The line's thickness in points, zero or more and finite.</param>
     /// <param name="color">Its colour.</param>
-    public VerticalLine(double thickness, RgbColor color)
+    public VerticalLine(double thickness, DeviceColor color)
         : base("VerticalLine")
     {
         _thickness = Padding.Length(thickness, nameof(thickness));

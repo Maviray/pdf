@@ -28,7 +28,7 @@ public sealed class PageLayerTests
         LayoutEngine.Generate([Layered(Blocks(3), new SpaceProbe("Back", 10, 10, Pale), new SpaceProbe("Front", 10, 10, Red), Yellow)], canvas);
 
         var calls = Assert.Single(canvas.Pages).Calls;
-        Assert.Equal<RgbColor?>([Yellow, Pale, Grey, Blue, Blue, Blue, Grey, Red], calls.Select(call => call.Color));
+        Assert.Equal<DeviceColor?>([Yellow, Pale, Grey, Blue, Blue, Blue, Grey, Red], calls.Select(call => call.Color));
         Assert.Equal(new CanvasCall("Rectangle", 0, 0, Width, Height, Yellow), calls[0]);
         Assert.Equal(new CanvasCall("Rectangle", 0, 0, Width, Height, Pale), calls[1]);
         Assert.Equal(new CanvasCall("Rectangle", 0, 0, Width, Height, Red), calls[^1]);

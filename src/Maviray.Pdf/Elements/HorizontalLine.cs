@@ -8,11 +8,11 @@ namespace Maviray.Pdf.Elements;
 internal sealed class HorizontalLine : Element
 {
     private readonly double _thickness;
-    private readonly RgbColor _color;
+    private readonly DeviceColor _color;
 
     /// <param name="thickness">The line's thickness in points, zero or more and finite.</param>
     /// <param name="color">Its colour.</param>
-    public HorizontalLine(double thickness, RgbColor color)
+    public HorizontalLine(double thickness, DeviceColor color)
         : base("HorizontalLine")
     {
         _thickness = Padding.Length(thickness, nameof(thickness));

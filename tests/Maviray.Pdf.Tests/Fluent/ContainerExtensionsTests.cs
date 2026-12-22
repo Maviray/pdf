@@ -60,9 +60,9 @@ public sealed class ContainerExtensionsTests
 
         var calls = ElementCanvas.Draw(Build(root), Space).Calls;
 
-        Assert.Equal(new CanvasCall("Rectangle", 0, 0, 100, 20, red.ToRgb()), calls[0]);
-        Assert.Equal(new CanvasCall("Rectangle", 0, 20, 2, 10, Color.Black.ToRgb()), calls[^2]);
-        Assert.Equal(new CanvasCall("Rectangle", 0, 30, 495, 1, Color.Black.ToRgb()), calls[^1]);
+        Assert.Equal(new CanvasCall("Rectangle", 0, 0, 100, 20, red.ToDevice()), calls[0]);
+        Assert.Equal(new CanvasCall("Rectangle", 0, 20, 2, 10, Color.Black.ToDevice()), calls[^2]);
+        Assert.Equal(new CanvasCall("Rectangle", 0, 30, 495, 1, Color.Black.ToDevice()), calls[^1]);
     }
 
     [Fact]

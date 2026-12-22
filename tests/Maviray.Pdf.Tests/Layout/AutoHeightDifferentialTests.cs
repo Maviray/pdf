@@ -71,12 +71,12 @@ public sealed class AutoHeightDifferentialTests
     private static List<string> Describe(RecordedPage page, double lift) =>
         [.. page.Calls.Select(call => string.Create(
             CultureInfo.InvariantCulture,
-            $"{call.Kind} {call.X:F4} {call.Y - (call.Color == Foot.ToRgb() ? lift : 0):F4} {call.Width:F4} {call.Height:F4} {call.Color} {call.Name} {call.Level} {call.Section} {call.LineIndex} {call.FirstRun} {call.EndRun} {call.Target} {call.Transform}"))];
+            $"{call.Kind} {call.X:F4} {call.Y - (call.Color == Foot.ToDevice() ? lift : 0):F4} {call.Width:F4} {call.Height:F4} {call.Color} {call.Name} {call.Level} {call.Section} {call.LineIndex} {call.FirstRun} {call.EndRun} {call.Target} {call.Transform}"))];
 
     // The page is tall enough: no rectangle of the content, outside a transform, reaches below the footer's top.
     private static void AssertNothingUnderTheFooter(RecordedPage page, string where)
     {
-        var footer = Assert.Single(page.Calls, call => call.Color == Foot.ToRgb());
+        var footer = Assert.Single(page.Calls, call => call.Color == Foot.ToDevice());
         var depth = 0;
         foreach (var call in page.Calls)
         {

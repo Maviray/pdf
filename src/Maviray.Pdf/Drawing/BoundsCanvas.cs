@@ -75,14 +75,14 @@ internal sealed class BoundsCanvas : ICanvas
         _inner.PopTransform();
     }
 
-    public void FillRectangle(double x, double y, double width, double height, RgbColor color)
+    public void FillRectangle(double x, double y, double width, double height, DeviceColor color)
     {
         Add(x, y, width, height);
         _inner.FillRectangle(x, y, width, height, color);
     }
 
     /// <summary>Counts the bounding box of the path's points, through the transforms (P3.19 plan, ruling 4).</summary>
-    public void FillPath(VectorPath path, RgbColor color)
+    public void FillPath(VectorPath path, DeviceColor color)
     {
         ArgumentNullException.ThrowIfNull(path);
         var (left, top, right, bottom) = (double.PositiveInfinity, double.PositiveInfinity, double.NegativeInfinity, double.NegativeInfinity);
@@ -121,7 +121,7 @@ internal sealed class BoundsCanvas : ICanvas
     public void PopClip() => _inner.PopClip();
 
     /// <remarks>Passes on, and leaves the bounds alone: a shadow takes no space (spec DC-02).</remarks>
-    public void DrawShadow(ShadowShape shape, RgbColor color, double opacity) => _inner.DrawShadow(shape, color, opacity);
+    public void DrawShadow(ShadowShape shape, DeviceColor color, double opacity) => _inner.DrawShadow(shape, color, opacity);
 
     public void DrawTextLine(TextLayout layout, int lineIndex, double x, double y, IReadOnlyList<SpanPaint> paints, int firstRun = 0, int endRun = int.MaxValue)
     {

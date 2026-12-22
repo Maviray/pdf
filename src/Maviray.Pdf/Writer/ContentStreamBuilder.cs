@@ -2,8 +2,9 @@ namespace Maviray.Pdf.Writer;
 
 /// <summary>
 /// Writes a page's content stream (spec D-09): operators in PDF user space, in points, with the origin at the bottom
-/// left. It tracks the fill colour, stroke colour, line width, and font and size, so a setting that is already current
-/// writes nothing, and it refuses any operator order the PDF specification doesn't allow.
+/// left. Colours are in DeviceRGB or DeviceCMYK (CM-02). It tracks the fill colour, stroke colour, line width, and font
+/// and size, so a setting that is already current writes nothing, and it refuses any operator order the PDF specification
+/// doesn't allow.
 /// </summary>
 internal sealed class ContentStreamBuilder : IDisposable
 {
@@ -143,7 +144,7 @@ internal sealed class ContentStreamBuilder : IDisposable
     /// transformation, as an image does, and its page needs a transparency group, as for any soft mask.
     /// </summary>
     /// <exception cref="InvalidOperationException">This builder has no image resources, or a path or text object is open.</exception>
-    public ContentStreamBuilder DrawShadow(Drawing.ShadowMask mask, RgbColor color)
+    public ContentStreamBuilder DrawShadow(Drawing.ShadowMask mask, DeviceColor color)
     {
         ArgumentNullException.ThrowIfNull(mask);
         ThrowIfPathOpenOrInText("DrawShadow (Do)");
@@ -186,8 +187,12 @@ internal sealed class ContentStreamBuilder : IDisposable
         return Operator("w"u8);
     }
 
-    /// <summary>Writes <c>rg</c>, unless <paramref name="color"/> is already the fill colour. Allowed inside text.</summary>
-    public ContentStreamBuilder SetFillColor(RgbColor color)
+    /// <summary>
+    /// Writes <c>rg</c> for an RGB colour, or <c>k</c> for a CMYK one, with each value divided by 100 (spec CM-02), unless
+    /// <paramref name="color"/> is already the fill colour. An RGB colour is never the same as a CMYK one. Allowed inside
+    /// text.
+    /// </summary>
+    public ContentStreamBuilder SetFillColor(DeviceColor color)
     {
         ThrowIfPathOpen();
         if (_state.Fill == color)
@@ -196,12 +201,15 @@ internal sealed class ContentStreamBuilder : IDisposable
         }
 
         _state = _state with { Fill = color };
-        Operands(color.Red, color.Green, color.Blue);
-        return Operator("rg"u8);
+        return WriteColor(color, "rg"u8, "k"u8);
     }
 
-    /// <summary>Writes <c>RG</c>, unless <paramref name="color"/> is already the stroke colour. Allowed inside text.</summary>
-    public ContentStreamBuilder SetStrokeColor(RgbColor color)
+    /// <summary>
+    /// Writes <c>RG</c> for an RGB colour, or <c>K</c> for a CMYK one, with each value divided by 100 (spec CM-02), unless
+    /// <paramref name="color"/> is already the stroke colour. An RGB colour is never the same as a CMYK one. Allowed inside
+    /// text.
+    /// </summary>
+    public ContentStreamBuilder SetStrokeColor(DeviceColor color)
     {
         ThrowIfPathOpen();
         if (_state.Stroke == color)
@@ -210,8 +218,7 @@ internal sealed class ContentStreamBuilder : IDisposable
         }
 
         _state = _state with { Stroke = color };
-        Operands(color.Red, color.Green, color.Blue);
-        return Operator("RG"u8);
+        return WriteColor(color, "RG"u8, "K"u8);
     }
 
     /// <summary>Writes <c>m</c>: starts a subpath of the current path, which stays open until it is painted or clipped.</summary>
@@ -644,6 +651,18 @@ internal sealed class ContentStreamBuilder : IDisposable
         Check(f, nameof(f));
     }
 
+    private ContentStreamBuilder WriteColor(DeviceColor color, ReadOnlySpan<byte> rgb, ReadOnlySpan<byte> cmyk)
+    {
+        if (color.Cmyk is { } ink)
+        {
+            Operands(ink.Cyan / 100, ink.Magenta / 100, ink.Yellow / 100, ink.Black / 100);
+            return Operator(cmyk);
+        }
+
+        Operands(color.Rgb.Red, color.Rgb.Green, color.Rgb.Blue);
+        return Operator(rgb);
+    }
+
     private void Operands(params ReadOnlySpan<double> values)
     {
         foreach (var value in values)
@@ -715,5 +734,5 @@ internal sealed class ContentStreamBuilder : IDisposable
 
     // The values the builder tracks; null means not known yet.
     // Opacity is null at the start, which is full opacity for fill and stroke.
-    private record struct GraphicsState(RgbColor? Fill, RgbColor? Stroke, double? LineWidth, PdfFont? Font, double? FontSize, (double Fill, double Stroke)? Opacity);
+    private record struct GraphicsState(DeviceColor? Fill, DeviceColor? Stroke, double? LineWidth, PdfFont? Font, double? FontSize, (double Fill, double Stroke)? Opacity);
 }

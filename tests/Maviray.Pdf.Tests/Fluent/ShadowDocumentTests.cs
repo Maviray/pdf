@@ -129,6 +129,43 @@ public sealed class ShadowDocumentTests
         Assert.Single(masks.Distinct());
     }
 
+    // P4.3 Review Focus 3: the bytes are 30, 70, 0 and 100 percent of 255, so 76.5 and 178.5 round away from zero to 77
+    // and 179 (spec CM-02).
+    [Fact]
+    public void ABlurredCmykShadowIsAnIndexedCmykImage()
+    {
+        var path = Save(column => Card(Box(column).Shadow(Color.FromCmyk(30, 70, 0, 100), 6)));
+
+        Assert.Contains("/ColorSpace [/Indexed /DeviceCMYK 0 <4DB300FF>]", Latin1(path), StringComparison.Ordinal);
+        Assert.Equal("index", Assert.Single(Poppler.ListImages(path), image => image.Type == "image").Color);
+    }
+
+    // Shadows of one mask and one colour share an image, in CMYK too, and CMYK black isn't RGB black: three images of one
+    // mask for five cards.
+    [Fact]
+    public void CmykShadowsShareImagesByColour()
+    {
+        var path = Save(column =>
+        {
+            for (var card = 0; card < 3; card++)
+            {
+                Card(Box(column).Shadow(Color.FromCmyk(30, 70, 0, 100), 6, offsetY: 2));
+            }
+
+            Card(Box(column).Shadow(Color.FromCmyk(0, 0, 0, 100), 6, offsetY: 2));
+            Card(Box(column).Shadow(Black, 6, offsetY: 2));
+        });
+
+        var colours = Poppler.ListImages(path).Where(image => image.Type == "image").ToList();
+        Assert.Equal((5, 3), (colours.Count, colours.Select(image => image.Object).Distinct().Count()));
+
+        var file = Latin1(path);
+        var masks = Regex.Matches(file, @"/SMask (\d+) 0 R").Select(match => match.Groups[1].Value).ToList();
+        Assert.Equal(1, Regex.Count(file, "/ColorSpace /DeviceGray"));
+        Assert.Equal(3, masks.Count);
+        Assert.Single(masks.Distinct());
+    }
+
     // Review Focus 3: the image's box turned 30 degrees about the card's centre.
     [Fact]
     public void AShadowInARotationTurnsWithIt()
