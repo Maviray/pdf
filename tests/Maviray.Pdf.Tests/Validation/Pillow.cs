@@ -21,14 +21,31 @@ internal static class Pillow
     public static PpmImage Read(string imagePath, bool inverted = false)
     {
         var python = Python();
-        var folder = Path.Combine(AppContext.BaseDirectory, "generated", "Pillow");
-        Directory.CreateDirectory(folder);
-        var output = Path.Combine(folder, $"{Path.GetFileNameWithoutExtension(imagePath)}{(inverted ? "-inverted" : "")}.ppm");
+        var output = Output(imagePath, inverted ? "-inverted" : "");
         string[] arguments = inverted ? ["-I", Script, "ppm", imagePath, output, "--inverted"] : ["-I", Script, "ppm", imagePath, output];
         var result = ExternalTool.RunFile(python, arguments);
         if (result.ExitCode != 0)
         {
             Assert.Fail($"Pillow couldn't read {imagePath} (exit code {result.ExitCode}):\n{result.StandardError}");
+        }
+
+        return PpmImage.Parse(File.ReadAllBytes(output));
+    }
+
+    /// <summary>
+    /// The image at <paramref name="imagePath"/> as Pillow reads it, turned by its Exif orientation, and converted to
+    /// sRGB through the ICC profile its file carries, by LittleCMS at relative colorimetric: the intent a PDF without
+    /// <c>/Intent</c> implies (spec IC-03). A palette image is read through its profile too. An image without a profile is
+    /// read as <see cref="Read"/> reads it. The test fails if Pillow can't read it (P4.4 plan, ruling 5).
+    /// </summary>
+    public static PpmImage ReadInSrgb(string imagePath)
+    {
+        var python = Python();
+        var output = Output(imagePath, "-srgb");
+        var result = ExternalTool.RunFile(python, "-I", Script, "srgb", imagePath, output);
+        if (result.ExitCode != 0)
+        {
+            Assert.Fail($"Pillow couldn't read {imagePath} in sRGB (exit code {result.ExitCode}):\n{result.StandardError}");
         }
 
         return PpmImage.Parse(File.ReadAllBytes(output));
@@ -53,6 +70,14 @@ internal static class Pillow
         {
             Assert.Fail($"Pillow couldn't write {imagePath} as a PNG (exit code {result.ExitCode}):\n{result.StandardError}");
         }
+    }
+
+    /// <summary>Where Pillow's reading of <paramref name="imagePath"/> is written: <c>generated/Pillow/&lt;stem&gt;&lt;suffix&gt;.ppm</c>.</summary>
+    private static string Output(string imagePath, string suffix)
+    {
+        var folder = Path.Combine(AppContext.BaseDirectory, "generated", "Pillow");
+        Directory.CreateDirectory(folder);
+        return Path.Combine(folder, $"{Path.GetFileNameWithoutExtension(imagePath)}{suffix}.ppm");
     }
 
     private static string Python()

@@ -3,6 +3,7 @@
 Usage:
     pillow_check.py ppm <image> <out.ppm> [--inverted]
     pillow_check.py png <image> <out.png>
+    pillow_check.py srgb <image> <out.ppm>
 
 ppm reads the image, turns it by its Exif orientation (ImageOps.exif_transpose), and writes it as RGB to a binary PPM.
 With --inverted, a CMYK image's values are inverted first: what a reader that takes CMYK JPEGs as stored would show.
@@ -11,12 +12,19 @@ read as its high byte, because Pillow's convert clips it (P2.12 plan, Task 4).
 
 png writes the image as an RGB PNG, as the approved renders are kept (P2.22 plan, ruling 4).
 
+srgb reads the image through the ICC profile its file carries, into sRGB, and writes it to a binary PPM (P4.4 plan,
+ruling 5). The image is turned by its Exif orientation, and a palette image is taken as RGB. Only grey, RGB and CMYK
+images are read. The conversion is LittleCMS's, through ImageCms.profileToProfile, at relative colorimetric: the intent
+a PDF without /Intent implies. An image without a profile is read as ppm reads it.
+
 Any failure is printed to stderr, and the script exits with 1.
 """
 
 import sys
 
-from PIL import Image, ImageChops, ImageOps
+import io
+
+from PIL import Image, ImageChops, ImageCms, ImageOps
 
 
 def ppm(path, out, inverted):
@@ -33,6 +41,26 @@ def ppm(path, out, inverted):
     image.convert('RGB').save(out, 'PPM')
 
 
+def srgb(path, out):
+    image = Image.open(path)
+    profile = image.info.get('icc_profile')
+    if not profile:
+        ppm(path, out, False)
+        return
+    image = ImageOps.exif_transpose(image)
+    if image.mode == 'P':
+        image = image.convert('RGB')
+    if image.mode not in ('L', 'RGB', 'CMYK'):
+        raise ValueError(f'srgb reads grey, RGB and CMYK images, and {path} is {image.mode}')
+    converted = ImageCms.profileToProfile(
+        image,
+        ImageCms.ImageCmsProfile(io.BytesIO(profile)),
+        ImageCms.createProfile('sRGB'),
+        renderingIntent=ImageCms.Intent.RELATIVE_COLORIMETRIC,
+        outputMode='RGB')
+    converted.save(out, 'PPM')
+
+
 def png(path, out):
     Image.open(path).convert('RGB').save(out, 'PNG', optimize=True)
 
@@ -40,6 +68,9 @@ def png(path, out):
 def main(arguments):
     if len(arguments) == 3 and arguments[0] == 'png':
         png(arguments[1], arguments[2])
+        return 0
+    if len(arguments) == 3 and arguments[0] == 'srgb':
+        srgb(arguments[1], arguments[2])
         return 0
     if len(arguments) in (3, 4) and arguments[0] == 'ppm' and arguments[3:] in ([], ['--inverted']):
         ppm(arguments[1], arguments[2], arguments[3:] == ['--inverted'])
