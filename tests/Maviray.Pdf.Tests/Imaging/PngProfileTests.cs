@@ -159,15 +159,23 @@ public sealed class PngProfileTests
         Assert.Equal(16_777_216, image.Profile.Bytes.Length);
     }
 
-    [Fact]
-    public void TheProfileMustBeTheImagesColourSpace()
+    // A grey image, with or without alpha, takes a grey profile, and every other kind an RGB one, a palette's too.
+    [Theory]
+    [InlineData(0, "Display P3", "the profile is for RGB colours, and the image's are grey")]
+    [InlineData(4, "Display P3", "the profile is for RGB colours, and the image's are grey")]
+    [InlineData(2, "sGrey", "the profile is for grey colours, and the image's are RGB")]
+    [InlineData(3, "sGrey", "the profile is for grey colours, and the image's are RGB")]
+    [InlineData(6, "sGrey", "the profile is for grey colours, and the image's are RGB")]
+    [InlineData(2, "CMYK", "the profile is for CMYK colours, and the image's are RGB")]
+    public void TheProfileMustBeTheImagesColourSpace(int colourType, string profileName, string reason)
     {
-        var plain = Plain(0).Build();
+        var plain = Plain(colourType).Build();
+        var profile = profileName switch { "sGrey" => TestProfiles.Grey, "CMYK" => TestProfiles.Cmyk, _ => TestProfiles.DisplayP3V2 };
 
-        var image = Read(ProfiledImages.Png(plain, TestProfiles.DisplayP3V2), plain);
+        var image = Read(ProfiledImages.Png(plain, profile), plain);
 
         Assert.Null(image.Profile);
-        Assert.Equal("the profile is for RGB colours, and the image's are grey", image.IgnoredProfileReason);
+        Assert.Equal(reason, image.IgnoredProfileReason);
     }
 
     [Fact]

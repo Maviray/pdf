@@ -131,6 +131,29 @@ public sealed class ImageProfileTests
         Assert.Equal(without.Text, with.Text);
     }
 
+    // A PNG with a second iCCP chunk keeps its first profile, and the second is reported (IC-01, IC-05): a profile used
+    // and one ignored come together.
+    [Fact]
+    public void ASecondProfileIsReportedAndTheFirstIsUsed()
+    {
+        var png = new TestPngBuilder(4, 4, 2, 8).Build();
+        var twice = ProfiledImages.Png(ProfiledImages.Png(png, TestProfiles.DisplayP3V4), TestProfiles.DisplayP3V2);
+        var diagnostics = new List<Diagnostic>();
+
+        var pdf = PdfFileStructure.Parse(Maviray.Pdf.Document.Create(d =>
+        {
+            d.Settings(settings => settings.Deterministic().Compression(CompressionLevel.NoCompression).OnDiagnostic(diagnostics.Add));
+            d.Page(page => page.Content().Image(twice));
+        }).ToBytes());
+
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Equal(DiagnosticKind.ColorProfileIgnored, diagnostic.Kind);
+        Assert.Equal(1, diagnostic.PageNumber);
+        Assert.Equal("Page 1 > Content > Image", diagnostic.ElementPath);
+        Assert.Equal("The PNG of 4 \u00D7 4 pixels has a colour profile that is ignored: it has a second iCCP chunk.", diagnostic.Message);
+        Assert.Equal(TestProfiles.DisplayP3V2, StreamData(pdf, ProfileOf(Images(pdf).Single())));
+    }
+
     [Fact]
     public void PopplerFindsTheProfiles()
     {
