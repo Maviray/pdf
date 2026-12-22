@@ -229,7 +229,7 @@ public sealed class PngXObjectTests
         using (var file = new PdfFileWriter(destination, new PdfWriterOptions { CompressionLevel = System.IO.Compression.CompressionLevel.NoCompression }))
         {
             var reference = file.Reserve();
-            image.Write(file, reference);
+            image.Write(file, reference, null);
             file.Close(reference);
         }
 

@@ -139,6 +139,7 @@ sealed class Maviray.Pdf.Diagnostic
   string ElementPath { get; }
   string Message { get; }
 enum Maviray.Pdf.DiagnosticKind : int
+  ColorProfileIgnored = 4
   FontFaceSubstituted = 1
   FontFeaturesIgnored = 3
   KeepTogetherBroken = 2

@@ -33,6 +33,19 @@ public sealed class FuzzTargetsTests
         }
     }
 
+    // P4.2 plan, ruling 10: a damaged profile is ignored, and its image accepted.
+    [Fact]
+    public void TheImageTargetsAcceptADamagedProfile()
+    {
+        var rgb = new TestProfileBuilder("RGB ").Build();
+        var grey = new TestProfileBuilder("GRAY").Build();
+        rgb[36] = (byte)'x';
+        grey[36] = (byte)'x';
+
+        Assert.True(FuzzTargets.Run("jpeg", DamagedJpegTests.ProfiledFile(rgb)));
+        Assert.True(FuzzTargets.Run("png", DamagedPngTests.ProfiledFile(grey)));
+    }
+
     [Fact]
     public void ThePngTargetPutsTheCrcsRight()
     {

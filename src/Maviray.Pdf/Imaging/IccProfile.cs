@@ -1,0 +1,151 @@
+using System.Buffers.Binary;
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+
+namespace Maviray.Pdf.Imaging;
+
+/// <summary>
+/// A colour profile an image carries (spec IC-01), checked as IC-02 asks before it is used: no larger than 16 MiB, its
+/// header whole and of version 2 or 4, its class one an image's profile may have, its connection space XYZ or Lab, its
+/// colour space the image's, and its tag table and every tag within its bytes (ICC.1:2004-10, 7.2 and 7.3). Its tags
+/// aren't interpreted: the PDF reader does that.
+/// </summary>
+internal sealed class IccProfile
+{
+    /// <summary>The largest profile used, in bytes: 16 MiB.</summary>
+    internal const int MaxLength = 16_777_216;
+
+    private const int HeaderLength = 128;
+    private const int TagTableStart = HeaderLength + 4;
+    private const int TagEntryLength = 12;
+
+    private IccProfile(byte[] bytes, int components)
+    {
+        Bytes = bytes;
+        Digest = Convert.ToHexStringLower(SHA256.HashData(bytes));
+        Components = components;
+    }
+
+    /// <summary>The profile's bytes, as the file holds them.</summary>
+    public ReadOnlyMemory<byte> Bytes { get; }
+
+    /// <summary>The bytes' SHA-256, in lowercase hex. Images with the same profile share one copy of it (IC-03).</summary>
+    public string Digest { get; }
+
+    /// <summary>The number of colour components: 1, 3 or 4.</summary>
+    public int Components { get; }
+
+    /// <summary>Checks <paramref name="bytes"/> as the profile of an image with <paramref name="components"/> colour
+    /// components.</summary>
+    /// <param name="bytes">The profile's bytes, which the profile keeps.</param>
+    /// <param name="components">The image's colour components: 1, 3 or 4.</param>
+    /// <param name="problem">Why the profile can't be used, or null when it can.</param>
+    /// <returns>The profile, or null when it can't be used.</returns>
+    public static IccProfile? Check(byte[] bytes, int components, out string? problem)
+    {
+        ArgumentNullException.ThrowIfNull(bytes);
+        if (components is not (1 or 3 or 4))
+        {
+            throw new ArgumentOutOfRangeException(nameof(components), components, "An image has 1, 3 or 4 colour components.");
+        }
+
+        problem = Problem(bytes, components);
+        return problem is null ? new IccProfile(bytes, components) : null;
+    }
+
+    private static string? Problem(ReadOnlySpan<byte> bytes, int components)
+    {
+        if (bytes.Length > MaxLength)
+        {
+            return "the profile is larger than 16 MiB";
+        }
+
+        if (bytes.Length < TagTableStart)
+        {
+            return "the profile is damaged: it is shorter than 132 bytes";
+        }
+
+        var size = BinaryPrimitives.ReadUInt32BigEndian(bytes);
+        if (size != bytes.Length)
+        {
+            return string.Create(
+                CultureInfo.InvariantCulture,
+                $"the profile is damaged: its header gives a size of {size:N0} bytes, and it holds {bytes.Length:N0}");
+        }
+
+        if (!bytes.Slice(36, 4).SequenceEqual("acsp"u8))
+        {
+            return "the profile is damaged: it has no 'acsp' signature";
+        }
+
+        if (bytes[8] is not (2 or 4))
+        {
+            return string.Create(CultureInfo.InvariantCulture, $"the profile is of version {bytes[8]}, and PDF reads 2 and 4");
+        }
+
+        var profileClass = bytes.Slice(12, 4);
+        if (!profileClass.SequenceEqual("scnr"u8) && !profileClass.SequenceEqual("mntr"u8)
+            && !profileClass.SequenceEqual("prtr"u8) && !profileClass.SequenceEqual("spac"u8))
+        {
+            return $"the profile is of class {Signature(profileClass)}, and an image's must be scnr, mntr, prtr or spac";
+        }
+
+        var connection = bytes.Slice(20, 4);
+        if (!connection.SequenceEqual("XYZ "u8) && !connection.SequenceEqual("Lab "u8))
+        {
+            return $"the profile's connection space is {Signature(connection)}, not XYZ or Lab";
+        }
+
+        var space = bytes.Slice(16, 4);
+        var expected = components switch
+        {
+            1 => "GRAY"u8,
+            3 => "RGB "u8,
+            _ => "CMYK"u8,
+        };
+        if (!space.SequenceEqual(expected))
+        {
+            return $"the profile is for {SpaceName(space)} colours, and the image's are {SpaceName(expected)}";
+        }
+
+        long count = BinaryPrimitives.ReadUInt32BigEndian(bytes[HeaderLength..]);
+        if (TagTableStart + (count * TagEntryLength) > bytes.Length)
+        {
+            return "the profile is damaged: its tag table runs past its end";
+        }
+
+        for (var entry = TagTableStart; entry < TagTableStart + (count * TagEntryLength); entry += TagEntryLength)
+        {
+            long offset = BinaryPrimitives.ReadUInt32BigEndian(bytes[(entry + 4)..]);
+            long length = BinaryPrimitives.ReadUInt32BigEndian(bytes[(entry + 8)..]);
+            if (offset + length > bytes.Length)
+            {
+                return $"the profile is damaged: its tag {Signature(bytes.Slice(entry, 4))} runs past its end";
+            }
+        }
+
+        return null;
+    }
+
+    // A colour space as a person names it: grey, RGB or CMYK, or its signature.
+    private static string SpaceName(ReadOnlySpan<byte> space) =>
+        space.SequenceEqual("GRAY"u8) ? "grey"
+        : space.SequenceEqual("RGB "u8) ? "RGB"
+        : space.SequenceEqual("CMYK"u8) ? "CMYK"
+        : Signature(space);
+
+    // A signature in quotes, without its trailing spaces, when it is printable ASCII; otherwise its four bytes in hex.
+    private static string Signature(ReadOnlySpan<byte> signature)
+    {
+        foreach (var b in signature)
+        {
+            if (b is < 0x20 or > 0x7E)
+            {
+                return "0x" + Convert.ToHexString(signature);
+            }
+        }
+
+        return "'" + Encoding.ASCII.GetString(signature).TrimEnd(' ') + "'";
+    }
+}

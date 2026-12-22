@@ -136,3 +136,4 @@ Issue [#215](https://github.com/Maviray/pdf/issues/215). Plan: [2026-12-21-issue
   | Run | Commit | Result |
   | --- | --- | --- |
   | [50856744278](https://github.com/Maviray/pdf/actions/runs/50856744278) | `480dc4e` | Build passed, restoring veraPDF and Mustang from the cache: 4,439 of 4,439, none skipped; 556 of 556 without ICU; and the allocation guard within its ceilings: invoice 1,226,128 bytes, report 141,812,216, table 322,424,648, catalogue 617,827,792. The fourteen gate files in its `generated-pdfs` artifact keep 0.11.0's hashes, and the sixteen files with object streams theirs |
+  | [50858616888](https://github.com/Maviray/pdf/actions/runs/50858616888) | `5146a52` | Build passed, on the CI record: 4,439 of 4,439, none skipped, 556 of 556 without ICU, and the allocation guard within its ceilings: invoice 1,226,128 bytes, report 141,780,808, table 322,272,056, catalogue 617,827,256 |

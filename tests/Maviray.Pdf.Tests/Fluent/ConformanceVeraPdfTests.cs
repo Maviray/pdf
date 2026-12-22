@@ -260,6 +260,28 @@ public sealed class ConformanceVeraPdfTests
         }),
         flavour);
 
+    // A CMYK JPEG with a press profile of its own, whose colours needn't match the sRGB output intent (spec IC-04).
+    [Theory]
+    [InlineData(PdfConformance.PdfA2b, "2b")]
+    [InlineData(PdfConformance.PdfA3b, "3b")]
+    public void ACmykJpegWithAProfileIsAccepted(PdfConformance conformance, string flavour) => Check(
+        Document.Create(document =>
+        {
+            document.Settings(settings => settings.Fonts(Fonts).Conformance(conformance));
+            document.Page(page => page.Content().Width(96).Image(ProfiledImages.Jpeg(TestImages.Bytes("cmyk-adobe.jpg"), TestProfiles.Cmyk)));
+        }),
+        flavour);
+
+    // Grey and RGB JPEGs, and a palette PNG and a transparent one, each with a profile of its own (IC-03).
+    [Fact]
+    public void ImagesWithProfilesPassVeraPdf() => CheckPage(page => page.Content().Column(column =>
+    {
+        column.Item().Width(48).Image(ProfiledImages.Jpeg(TestImages.Bytes("grey.jpg"), TestProfiles.Grey));
+        column.Item().Width(48).Image(ProfiledImages.Jpeg(TestImages.Bytes("rgb.jpg"), TestProfiles.DisplayP3V2));
+        column.Item().Width(48).Image(ProfiledImages.Png(new TestPngBuilder(8, 8, 3, 8).Palette((0, 0, 0), (255, 0, 0)).Build(), TestProfiles.DisplayP3V4));
+        column.Item().Width(48).Image(ProfiledImages.Png(new TestPngBuilder(8, 8, 6, 8).Build(), TestProfiles.DisplayP3V4));
+    }));
+
     // One cluster, and so one line, of 20,001 glyphs: more than one PDF string may hold.
     [Fact]
     public void ALineOf20000MarksPasses() => CheckPage(page => page.Content().Text("e" + new string((char)0x0301, 20000)));

@@ -19,7 +19,17 @@ internal abstract class RasterImage
     /// <param name="orientation">The Exif orientation, from 1 to 8.</param>
     /// <param name="horizontalResolution">Pixels per inch along the stored width.</param>
     /// <param name="verticalResolution">Pixels per inch along the stored height.</param>
-    protected RasterImage(string digest, int pixelWidth, int pixelHeight, int orientation, double horizontalResolution, double verticalResolution)
+    /// <param name="profile">The file's colour profile, when it can be used.</param>
+    /// <param name="ignoredProfileReason">Why the file's colour profile can't be used, or null.</param>
+    protected RasterImage(
+        string digest,
+        int pixelWidth,
+        int pixelHeight,
+        int orientation,
+        double horizontalResolution,
+        double verticalResolution,
+        IccProfile? profile,
+        string? ignoredProfileReason)
     {
         Digest = digest;
         PixelWidth = pixelWidth;
@@ -27,6 +37,8 @@ internal abstract class RasterImage
         Orientation = orientation;
         HorizontalResolution = horizontalResolution;
         VerticalResolution = verticalResolution;
+        Profile = profile;
+        IgnoredProfileReason = ignoredProfileReason;
     }
 
     /// <summary>The file's SHA-256, in lowercase hex. Files with the same bytes are one image in a document (IM-07).</summary>
@@ -47,7 +59,16 @@ internal abstract class RasterImage
     /// <summary>Pixels per inch along the stored height: the file's own, or 96 (IM-03).</summary>
     public double VerticalResolution { get; }
 
-    /// <summary>Whether its colours are CMYK, which PDF/A refuses until colour profiles come (IM-08).</summary>
+    /// <summary>The colour profile the file carries, when it can be used (spec IC-01, IC-02), or null.</summary>
+    public IccProfile? Profile { get; }
+
+    /// <summary>Why the file's colour profile can't be used, or null when it has none or it is used (IC-05).</summary>
+    public string? IgnoredProfileReason { get; }
+
+    /// <summary>The file's format, as messages name it: <c>JPEG</c> or <c>PNG</c>.</summary>
+    public abstract string Format { get; }
+
+    /// <summary>Whether its colours are CMYK, which PDF/A refuses unless it has a usable colour profile (IM-08, IC-04).</summary>
     public virtual bool IsCmyk => false;
 
     /// <summary>Whether it is written with a soft mask, so a page that draws it needs a transparency group (IM-07).</summary>
@@ -63,6 +84,9 @@ internal abstract class RasterImage
         return file.AsSpan().StartsWith(PngSignature) ? PngImage.Read(file) : JpegImage.Read(file);
     }
 
-    /// <summary>Writes the image's XObject under <paramref name="reference"/>, and any object it needs.</summary>
-    public abstract void Write(PdfFileWriter file, PdfReference reference);
+    /// <summary>
+    /// Writes the image's XObject under <paramref name="reference"/>, and any object it needs, with its colours in the
+    /// <c>ICCBased</c> space of <paramref name="profile"/> when it is given (IC-03).
+    /// </summary>
+    public abstract void Write(PdfFileWriter file, PdfReference reference, PdfReference? profile);
 }

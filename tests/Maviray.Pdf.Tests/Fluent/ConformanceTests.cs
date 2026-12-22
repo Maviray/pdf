@@ -36,7 +36,30 @@ public sealed class ConformanceTests
         var error = Assert.Throws<InvalidOperationException>(() => document.Save(output));
 
         Assert.Equal(
-            $"{name} doesn't allow the CMYK JPEG of 48 × 32 pixels: PDF/A needs its colours to match the document's sRGB profile. Convert the image to RGB, or leave the conformance unset.",
+            $"{name} doesn't allow the CMYK JPEG of 48 \u00D7 32 pixels: it has no usable colour profile, and PDF/A needs its colours to match the document's sRGB profile or a profile of their own. Convert the image to RGB, give it a colour profile, or leave the conformance unset.",
+            error.Message);
+        Assert.Equal(0, output.Length); // refused before anything is written (E-08)
+    }
+
+    // IC-04: a colour profile that can't be used is as none.
+    [Theory]
+    [InlineData(PdfConformance.PdfA2b, "PDF/A-2b")]
+    [InlineData(PdfConformance.PdfA3b, "PDF/A-3b")]
+    public void ACmykJpegWithoutAUsableProfileIsRefused(PdfConformance conformance, string name)
+    {
+        var plain = new TestJpegBuilder().Adobe().Tables().Frame(48, 32, 4).Scan(1).End().Build();
+        var cmyk = ProfiledImages.Jpeg(plain, TestProfiles.DisplayP3V4);
+        var output = new MemoryStream();
+        var document = Document.Create(d =>
+        {
+            d.Settings(settings => settings.Fonts(Fonts).Conformance(conformance));
+            d.Page(page => page.Content().Image(cmyk));
+        });
+
+        var error = Assert.Throws<InvalidOperationException>(() => document.Save(output));
+
+        Assert.Equal(
+            $"{name} doesn't allow the CMYK JPEG of 48 \u00D7 32 pixels: it has no usable colour profile, and PDF/A needs its colours to match the document's sRGB profile or a profile of their own. Convert the image to RGB, give it a colour profile, or leave the conformance unset.",
             error.Message);
         Assert.Equal(0, output.Length); // refused before anything is written (E-08)
     }

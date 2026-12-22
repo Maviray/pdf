@@ -9,13 +9,15 @@ namespace Maviray.Pdf.Writer;
 /// <summary>
 /// The images of one document (spec IM-07). An image gets its resource name (<c>/Im1</c>, <c>/Im2</c>, …) and its object
 /// the first time a page draws it, and is written then, so the writer keeps only its reference. Images are told apart by
-/// their files' digests, so one file is one XObject however many calls, pages and fits draw it. A shadow's image is told
-/// apart by its mask's pixels and its colour, and its mask by its pixels, so equal shadows share both (spec DC-02).
+/// their files' digests, so one file is one XObject however many calls, pages and fits draw it. Their colour profiles are
+/// told apart by their digests too, so images with one profile share its stream (IC-03). A shadow's image is told apart
+/// by its mask's pixels and its colour, and its mask by its pixels, so equal shadows share both (spec DC-02).
 /// </summary>
 internal sealed class ImageResources
 {
     private readonly PdfFileWriter _file;
     private readonly Dictionary<string, (PdfName Name, PdfReference Reference)> _images = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, PdfReference> _profiles = new(StringComparer.Ordinal);
     private readonly Dictionary<(ShadowMask Mask, RgbColor Color), (PdfName Name, PdfReference Reference)> _shadows = [];
     private readonly Dictionary<ShadowMask, (string Digest, PdfReference Reference)> _masks = [];
     private readonly Dictionary<string, PdfReference> _maskObjects = new(StringComparer.Ordinal);
@@ -34,10 +36,33 @@ internal sealed class ImageResources
         {
             entry = (new PdfName(string.Create(CultureInfo.InvariantCulture, $"Im{_images.Count + 1}")), _file.Reserve());
             _images.Add(image.Digest, entry);
-            image.Write(_file, entry.Reference);
+            image.Write(_file, entry.Reference, image.Profile is { } profile ? UseProfile(profile) : null);
         }
 
         return entry;
+    }
+
+    /// <summary>
+    /// The object of <paramref name="profile"/>'s <c>ICCBased</c> stream, written the first time its digest is seen
+    /// (IC-03): its number of components, the device colour space a reader falls back on, and its bytes, compressed at
+    /// the document's level.
+    /// </summary>
+    public PdfReference UseProfile(IccProfile profile)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        if (!_profiles.TryGetValue(profile.Digest, out var reference))
+        {
+            reference = _file.Reserve();
+            _profiles.Add(profile.Digest, reference);
+            var alternate = profile.Components switch { 1 => "DeviceGray", 3 => "DeviceRGB", _ => "DeviceCMYK" };
+            _file.Write(reference, new PdfStream(
+                new PdfDictionary()
+                    .Set(new PdfName("N"), new PdfInteger(profile.Components))
+                    .Set(new PdfName("Alternate"), new PdfName(alternate)),
+                profile.Bytes));
+        }
+
+        return reference;
     }
 
     /// <summary>
