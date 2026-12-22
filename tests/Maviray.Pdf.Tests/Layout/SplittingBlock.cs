@@ -9,7 +9,7 @@ namespace Maviray.Pdf.Tests.Layout;
 /// <see cref="Fit.Full"/>, some is <see cref="Fit.Partial"/>, and none is <see cref="Fit.None"/>. It draws one rectangle
 /// per line, and moves its cursor past them.
 /// </summary>
-internal sealed class SplittingBlock(string name, double width, double lineHeight, int lines, RgbColor color) : Element(name)
+internal sealed class SplittingBlock(string name, double width, double lineHeight, int lines, DeviceColor color) : Element(name)
 {
     private int _cursor;
 

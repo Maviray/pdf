@@ -33,13 +33,13 @@ internal interface ICanvas
     void PopTransform();
 
     /// <summary>Fills a rectangle whose top-left corner is at (<paramref name="x"/>, <paramref name="y"/>).</summary>
-    void FillRectangle(double x, double y, double width, double height, RgbColor color);
+    void FillRectangle(double x, double y, double width, double height, DeviceColor color);
 
     /// <summary>
     /// Fills <paramref name="path"/>, in points from the current offset, y downward, by the nonzero rule (P3.19 plan,
     /// ruling 3).
     /// </summary>
-    void FillPath(VectorPath path, RgbColor color);
+    void FillPath(VectorPath path, DeviceColor color);
 
     /// <summary>
     /// Clips what follows, until the matching <see cref="PopClip"/>, to <paramref name="path"/>, in points from the current
@@ -55,7 +55,7 @@ internal interface ICanvas
     /// <paramref name="opacity"/>, from 0 to 1 (spec DC-02; P3.19 plan, ruling 3). A blur of 0 is a filled path, and a
     /// blur above 0 an image drawn through its blurred mask. It takes no space, so it doesn't count in a link's area.
     /// </summary>
-    void DrawShadow(ShadowShape shape, RgbColor color, double opacity);
+    void DrawShadow(ShadowShape shape, DeviceColor color, double opacity);
 
     /// <summary>
     /// Draws line <paramref name="lineIndex"/> of <paramref name="layout"/>, with the paragraph's left edge at

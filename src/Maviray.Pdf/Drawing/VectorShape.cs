@@ -8,9 +8,9 @@ namespace Maviray.Pdf.Drawing;
 /// </summary>
 internal sealed record VectorShape(
     VectorPath Path,
-    RgbColor? Fill,
+    DeviceColor? Fill,
     double FillOpacity,
-    RgbColor? Stroke,
+    DeviceColor? Stroke,
     double StrokeWidth,
     double StrokeOpacity,
     IReadOnlyList<double> Dash,

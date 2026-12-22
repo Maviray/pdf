@@ -33,6 +33,6 @@ internal sealed class ShadowNode(Color color, double blur, double offsetX, doubl
             BackgroundNode background => background.Stretch,
             _ => true,
         };
-        return new Shadow(color.ToRgb(), blur, offsetX, offsetY, spread, opacity, radius, Slot.Build(context), stretch);
+        return new Shadow(color.ToDevice(), blur, offsetX, offsetY, spread, opacity, radius, Slot.Build(context), stretch);
     }
 }

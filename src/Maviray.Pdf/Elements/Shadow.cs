@@ -13,7 +13,7 @@ namespace Maviray.Pdf.Elements;
 /// </summary>
 internal sealed class Shadow : Element
 {
-    private readonly RgbColor _color;
+    private readonly DeviceColor _color;
     private readonly double _blur;
     private readonly double _offsetX;
     private readonly double _offsetY;
@@ -32,7 +32,7 @@ internal sealed class Shadow : Element
     /// <param name="radius">The radius of the <c>CornerRadius</c> directly inside, or 0.</param>
     /// <param name="child">The element it is under.</param>
     /// <param name="stretch">Whether its box is the height it is drawn at, or its child's.</param>
-    public Shadow(RgbColor color, double blur, double offsetX, double offsetY, double spread, double opacity, double radius, Element child, bool stretch = true)
+    public Shadow(DeviceColor color, double blur, double offsetX, double offsetY, double spread, double opacity, double radius, Element child, bool stretch = true)
         : base("Shadow")
     {
         _color = color;
@@ -58,6 +58,7 @@ internal sealed class Shadow : Element
 
     public override bool Draw(Size available, ICanvas canvas, PageContext page)
     {
+        CmykRefusal.ThrowIfRefused(_color, page, this, available);
         var height = _stretch ? available.Height : _child.Measure(available, page).Size.Height;
         var radius = _radius > 0 ? CornerRadii.Uniform(_radius).FitTo(available.Width, height).TopLeft.X : 0;
         var shape = new ShadowShape(

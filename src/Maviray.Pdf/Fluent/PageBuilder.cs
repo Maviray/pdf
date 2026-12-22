@@ -246,7 +246,7 @@ public sealed class PageBuilder
         // The layers are built after the footer, so a set without them builds its elements in the same order as before.
         var backgroundLayer = _backgroundLayer?.Build(context);
         var foregroundLayer = _foregroundLayer?.Build(context);
-        return new PageSet(_width, _height, new Margins(_left, _top, _right, _bottom), _background?.ToRgb(), header, content, footer, needs.PageInfo, needs.Places, _restart, backgroundLayer, foregroundLayer, _autoHeight);
+        return new PageSet(_width, _height, new Margins(_left, _top, _right, _bottom), _background?.ToDevice(), header, content, footer, needs.PageInfo, needs.Places, _restart, backgroundLayer, foregroundLayer, _autoHeight);
     }
 
     private static ContainerSlot Once(ContainerSlot? slot, string name) => slot is null

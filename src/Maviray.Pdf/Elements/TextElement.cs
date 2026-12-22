@@ -173,6 +173,11 @@ internal sealed class TextElement : Element
             ThrowIfMissing(layout, count, available, page);
         }
 
+        if (page.Diagnostics is { RefusesCmykColors: true })
+        {
+            ThrowIfCmyk(layout, count, available, page);
+        }
+
         if (page.IsRenderPass && page.Diagnostics is { } sink)
         {
             if (!_reported)
@@ -569,8 +574,8 @@ internal sealed class TextElement : Element
             var spanStyle = new SpanStyle(fonts[0], style.Size, style.LineHeight, style.LetterSpacing * style.Size, style.Underline, style.Strikethrough, fonts[1..], style.Kerning, style.Ligatures, run.Link is not null, patterns, style.Script, style.UnderlineStyle, style.StrikethroughStyle, style.Background is not null);
             spans.Add(new TextSpan(text, spanStyle));
             // SP-03: a line without a colour of its own is drawn in the text's; SP-02: a span without a background has none.
-            var color = style.Color.ToRgb();
-            paints[i] = new SpanPaint(color, style.UnderlineColor?.ToRgb() ?? color, style.StrikethroughColor?.ToRgb() ?? color, style.Background?.ToRgb());
+            var color = style.Color.ToDevice();
+            paints[i] = new SpanPaint(color, style.UnderlineColor?.ToDevice() ?? color, style.StrikethroughColor?.ToDevice() ?? color, style.Background?.ToDevice());
         }
 
         if (_inlines is not null)
@@ -686,7 +691,7 @@ internal sealed class TextElement : Element
 
             var source = before >= 0 ? before : first;
             SpanStyle plain;
-            RgbColor color;
+            DeviceColor color;
             if (source >= 0)
             {
                 var style = spans[source].Style;
@@ -698,7 +703,7 @@ internal sealed class TextElement : Element
                 var own = ResolvedTextStyle.Resolve(_runs[i].Style, _style, _inherited);
                 var fonts = MatchFonts(own, i, null, available, page);
                 plain = new SpanStyle(fonts[0], own.Size, fallbacks: fonts[1..]);
-                color = own.Color.ToRgb();
+                color = own.Color.ToDevice();
             }
 
             spans[i] = new InlineSpan(plain, n, _inlines![n].Alignment, sizes[n].Width, sizes[n].Height);
@@ -740,6 +745,44 @@ internal sealed class TextElement : Element
                             available);
                     }
                 }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Throws for the first CMYK colour that the lines this page draws paint, in the order they paint them: the spans'
+    /// backgrounds, then each line's glyph runs, underlines and strikethroughs (CM-03; P4.3 plan, ruling 7). Only what is
+    /// drawn counts: an underline's colour without its underline, and the spans of lines that aren't drawn, are not refused.
+    /// </summary>
+    private void ThrowIfCmyk(TextLayout layout, int count, Size available, PageContext page)
+    {
+        var paints = _prepared!.Paints;
+        for (var i = 0; i < count; i++)
+        {
+            foreach (var background in layout.Lines[i].Backgrounds)
+            {
+                if (paints[background.SpanIndex].Background is { } fill)
+                {
+                    CmykRefusal.ThrowIfRefused(fill, page, this, available);
+                }
+            }
+        }
+
+        for (var i = 0; i < count; i++)
+        {
+            var line = layout.Lines[i];
+            foreach (var run in line.Runs)
+            {
+                if (run.Glyphs.Count > 0)
+                {
+                    CmykRefusal.ThrowIfRefused(paints[run.SpanIndex].Text, page, this, available);
+                }
+            }
+
+            foreach (var decoration in line.Decorations)
+            {
+                var paint = paints[decoration.SpanIndex];
+                CmykRefusal.ThrowIfRefused(decoration.Kind == DecorationKind.Underline ? paint.Underline : paint.Strikethrough, page, this, available);
             }
         }
     }

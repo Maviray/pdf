@@ -31,7 +31,7 @@ public sealed class TextBuilderTests
 
         var span = line.Layout!.Source.Source.Spans[0];
         Assert.Equal(("NotoSans-Bold", 14.0), (span.Style.Font.PostScriptName, span.Style.Size));
-        Assert.Equal([new SpanPaint(Color.FromHex("#CC0000").ToRgb())], line.Paints);
+        Assert.Equal([new SpanPaint(Color.FromHex("#CC0000").ToDevice())], line.Paints);
     }
 
     [Fact]
@@ -46,7 +46,7 @@ public sealed class TextBuilderTests
             text.PageCount();
         });
         var canvas = new RecordingCanvas();
-        var content = new Column([new FixedBlock("A", 10, 10, Color.Black.ToRgb())], 0);
+        var content = new Column([new FixedBlock("A", 10, 10, Color.Black.ToDevice())], 0);
 
         LayoutEngine.Generate([new PageSet(595, 842, new Margins(50, 50, 50, 50), null, null, content, Build(footer))], canvas);
 

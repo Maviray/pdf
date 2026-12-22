@@ -8,7 +8,7 @@ namespace Maviray.Pdf.Tests.Layout;
 /// A test element that takes all the height it is given: it measures in full at its width and the whole available
 /// height, and fills the space it is drawn in with one rectangle.
 /// </summary>
-internal sealed class FillingBlock(string name, double width, RgbColor color) : Element(name)
+internal sealed class FillingBlock(string name, double width, DeviceColor color) : Element(name)
 {
     public override Measurement Measure(Size available, PageContext page) =>
         LayoutTolerance.Fits(width, available.Width)

@@ -194,9 +194,9 @@ public sealed class TableHeaderFooterTests
         [Cell(Line("F", 30)), Cell(Line("F", 50)), Cell(Line("F", 100))]);
 
     /// <summary>The colour of each run of calls, and its length.</summary>
-    private static List<(RgbColor?, int)> Runs(List<CanvasCall> calls)
+    private static List<(DeviceColor?, int)> Runs(List<CanvasCall> calls)
     {
-        var runs = new List<(RgbColor?, int)>();
+        var runs = new List<(DeviceColor?, int)>();
         foreach (var call in calls)
         {
             if (runs.Count > 0 && runs[^1].Item1 == call.Color)

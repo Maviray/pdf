@@ -28,7 +28,7 @@ internal sealed class PageSet
     /// <param name="foregroundLayer">The layer over everything else, across the whole page (spec PG-01), or null.</param>
     /// <param name="autoHeight">Whether each page is as tall as what it holds, with <paramref name="height"/> as its
     /// maximum (spec PG-02).</param>
-    public PageSet(double width, double height, Margins margins, RgbColor? background, Element? header, Element content, Element? footer, bool usesPageInfo = false, bool listsPlaces = false, NumberingRestart? restart = null, Element? backgroundLayer = null, Element? foregroundLayer = null, bool autoHeight = false)
+    public PageSet(double width, double height, Margins margins, DeviceColor? background, Element? header, Element content, Element? footer, bool usesPageInfo = false, bool listsPlaces = false, NumberingRestart? restart = null, Element? backgroundLayer = null, Element? foregroundLayer = null, bool autoHeight = false)
     {
         ArgumentNullException.ThrowIfNull(content);
         Width = Positive(width, nameof(width));
@@ -56,7 +56,7 @@ internal sealed class PageSet
 
     public Margins Margins { get; }
 
-    public RgbColor? Background { get; }
+    public DeviceColor? Background { get; }
 
     public Slot? Header { get; }
 

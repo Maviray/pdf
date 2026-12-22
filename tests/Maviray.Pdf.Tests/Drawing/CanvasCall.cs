@@ -21,7 +21,7 @@ internal sealed record CanvasCall(
     double Y,
     double Width = 0,
     double Height = 0,
-    RgbColor? Color = null,
+    DeviceColor? Color = null,
     TextLayout? Layout = null,
     int LineIndex = -1,
     IReadOnlyList<SpanPaint>? Paints = null,

@@ -58,11 +58,11 @@ internal sealed class PlaceCanvas : ICanvas
     /// <exception cref="InvalidOperationException">No transform is pushed.</exception>
     public void PopTransform() => (_transforms ??= new()).Pop();
 
-    public void FillRectangle(double x, double y, double width, double height, RgbColor color)
+    public void FillRectangle(double x, double y, double width, double height, DeviceColor color)
     {
     }
 
-    public void FillPath(VectorPath path, RgbColor color)
+    public void FillPath(VectorPath path, DeviceColor color)
     {
     }
 
@@ -74,7 +74,7 @@ internal sealed class PlaceCanvas : ICanvas
     {
     }
 
-    public void DrawShadow(ShadowShape shape, RgbColor color, double opacity)
+    public void DrawShadow(ShadowShape shape, DeviceColor color, double opacity)
     {
     }
 

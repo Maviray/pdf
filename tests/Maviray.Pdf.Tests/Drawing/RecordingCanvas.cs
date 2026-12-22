@@ -91,16 +91,16 @@ internal sealed class RecordingCanvas : ICanvas
         _transforms--;
     }
 
-    public void FillRectangle(double x, double y, double width, double height, RgbColor color) =>
+    public void FillRectangle(double x, double y, double width, double height, DeviceColor color) =>
         Page().Calls.Add(new CanvasCall("Rectangle", _x + x, _y + y, width, height, color));
 
-    public void FillPath(VectorPath path, RgbColor color) => Page().Calls.Add(new CanvasCall("Path", _x, _y, Color: color, Path: path));
+    public void FillPath(VectorPath path, DeviceColor color) => Page().Calls.Add(new CanvasCall("Path", _x, _y, Color: color, Path: path));
 
     public void PushClip(VectorPath path) => Page().Calls.Add(new CanvasCall("Clip", _x, _y, Path: path));
 
     public void PopClip() => Page().Calls.Add(new CanvasCall("EndClip", _x, _y));
 
-    public void DrawShadow(ShadowShape shape, RgbColor color, double opacity) =>
+    public void DrawShadow(ShadowShape shape, DeviceColor color, double opacity) =>
         Page().Calls.Add(new CanvasCall("Shadow", _x, _y, Color: color, Shadow: shape, Opacity: opacity));
 
     public void DrawTextLine(TextLayout layout, int lineIndex, double x, double y, IReadOnlyList<SpanPaint> paints, int firstRun = 0, int endRun = int.MaxValue) =>
