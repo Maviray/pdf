@@ -74,6 +74,20 @@ public sealed class CmykConformanceTests
         Assert.Equal($"Page 1 > Content > Columns > Background: {Reason}", error.Message);
     }
 
+    // From #223's review: text in Columns, kept together, too long for what is left of page 1, so it moves to page 2. On
+    // each page, measuring it draws it quietly into the first column, and only the real draw, on page 2, refuses it.
+    [Fact]
+    public void ACmykColourInColumnsThatMoveIsRefusedOnTheirPage()
+    {
+        var error = Refused(PdfConformance.PdfA2b, page => page.Content().Column(column =>
+        {
+            column.Item().Height(100).Text("Ink");
+            column.Item().KeepTogether().Columns(2, 10).Text(string.Join(" ", Enumerable.Repeat("Ink and paper.", 25))).FontColor(CmykRed);
+        }));
+
+        Assert.Equal($"Page 2 > Content > Column > Item 2 > KeepTogether > Columns > Text: {Reason}", error.Message);
+    }
+
     // P4.3 Review Focus 4: an underline's colour with the underline turned off, and a span on a line past MaxLines, aren't
     // drawn, so they aren't refused. Nor, from #223's review, are a shadow of no opacity or of no size, a border of no
     // width, and a canvas shape with an empty path or inside an empty clip. Without a conformance, none writes k or K.
