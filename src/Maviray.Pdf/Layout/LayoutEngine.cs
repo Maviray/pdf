@@ -306,6 +306,7 @@ internal static class LayoutEngine
 
         if (set.Background is { } background)
         {
+            CmykRefusal.ThrowIfRefused(background, page);
             canvas.FillRectangle(0, 0, pageSize.Width, pageSize.Height, background);
         }
 

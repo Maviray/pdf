@@ -1,5 +1,6 @@
 using Maviray.Pdf.Drawing;
 using Maviray.Pdf.Layout;
+using Maviray.Pdf.Writer;
 
 namespace Maviray.Pdf.Elements;
 
@@ -13,12 +14,16 @@ internal sealed class CanvasElement : Element
     private readonly VectorDrawing _drawing;
     private readonly Size _size;
 
+    // The first CMYK colour the drawing paints, in drawing order, which PDF/A refuses (CM-03; P4.3 plan, ruling 7).
+    private readonly DeviceColor? _cmyk;
+
     public CanvasElement(VectorDrawing drawing)
         : base("Canvas")
     {
         ArgumentNullException.ThrowIfNull(drawing);
         _drawing = drawing;
         _size = new Size(drawing.Width * drawing.Scale, drawing.Height * drawing.Scale);
+        _cmyk = FirstCmyk(drawing.Items);
     }
 
     public override Measurement Measure(Size available, PageContext page) =>
@@ -29,11 +34,37 @@ internal sealed class CanvasElement : Element
     public override bool Draw(Size available, ICanvas canvas, PageContext page)
     {
         ArgumentNullException.ThrowIfNull(canvas);
+        if (_cmyk is { } cmyk)
+        {
+            CmykRefusal.ThrowIfRefused(cmyk, page, this, available);
+        }
+
         canvas.DrawVector(_drawing, 0, 0);
         return true;
     }
 
     public override void Reset()
     {
+    }
+
+    // A shape's fill, then its stroke, and a clip's items in their order.
+    private static DeviceColor? FirstCmyk(IReadOnlyList<VectorItem> items)
+    {
+        foreach (var item in items)
+        {
+            var found = item switch
+            {
+                VectorShape { Fill: { IsCmyk: true } fill } => fill,
+                VectorShape { Stroke: { IsCmyk: true } stroke } => stroke,
+                VectorClip clip => FirstCmyk(clip.Items),
+                _ => null,
+            };
+            if (found is not null)
+            {
+                return found;
+            }
+        }
+
+        return null;
     }
 }

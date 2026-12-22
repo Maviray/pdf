@@ -69,6 +69,7 @@ internal sealed class Border : Element
 
     public override bool Draw(Size available, ICanvas canvas, PageContext page)
     {
+        CmykRefusal.ThrowIfRefused(_color, page, this, available);
         var inner = Inner(available);
         var height = _stretch ? available.Height : _child.Measure(inner, page).Size.Height + _top + _bottom;
         if (_rounding is not null)

@@ -25,6 +25,7 @@ internal sealed class HorizontalLine : Element
 
     public override bool Draw(Size available, ICanvas canvas, PageContext page)
     {
+        CmykRefusal.ThrowIfRefused(_color, page, this, available);
         canvas.FillRectangle(0, 0, available.Width, _thickness, _color);
         return true;
     }

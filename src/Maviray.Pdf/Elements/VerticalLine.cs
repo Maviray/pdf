@@ -28,6 +28,7 @@ internal sealed class VerticalLine : Element
 
     public override bool Draw(Size available, ICanvas canvas, PageContext page)
     {
+        CmykRefusal.ThrowIfRefused(_color, page, this, available);
         canvas.FillRectangle(0, 0, _thickness, available.Height, _color);
         return true;
     }

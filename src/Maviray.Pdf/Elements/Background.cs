@@ -42,6 +42,7 @@ internal sealed class Background : Element
 
     public override bool Draw(Size available, ICanvas canvas, PageContext page)
     {
+        CmykRefusal.ThrowIfRefused(_color, page, this, available);
         var height = _stretch ? available.Height : _child.Measure(available, page).Size.Height;
         if (_rounding is null)
         {

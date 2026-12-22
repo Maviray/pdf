@@ -173,6 +173,11 @@ internal sealed class TextElement : Element
             ThrowIfMissing(layout, count, available, page);
         }
 
+        if (page.Diagnostics is { RefusesCmykColors: true })
+        {
+            ThrowIfCmyk(layout, count, available, page);
+        }
+
         if (page.IsRenderPass && page.Diagnostics is { } sink)
         {
             if (!_reported)
@@ -740,6 +745,44 @@ internal sealed class TextElement : Element
                             available);
                     }
                 }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Throws for the first CMYK colour that the lines this page draws paint, in the order they paint them: the spans'
+    /// backgrounds, then each line's glyph runs, underlines and strikethroughs (CM-03; P4.3 plan, ruling 7). Only what is
+    /// drawn counts: an underline's colour without its underline, and the spans of lines that aren't drawn, are not refused.
+    /// </summary>
+    private void ThrowIfCmyk(TextLayout layout, int count, Size available, PageContext page)
+    {
+        var paints = _prepared!.Paints;
+        for (var i = 0; i < count; i++)
+        {
+            foreach (var background in layout.Lines[i].Backgrounds)
+            {
+                if (paints[background.SpanIndex].Background is { } fill)
+                {
+                    CmykRefusal.ThrowIfRefused(fill, page, this, available);
+                }
+            }
+        }
+
+        for (var i = 0; i < count; i++)
+        {
+            var line = layout.Lines[i];
+            foreach (var run in line.Runs)
+            {
+                if (run.Glyphs.Count > 0)
+                {
+                    CmykRefusal.ThrowIfRefused(paints[run.SpanIndex].Text, page, this, available);
+                }
+            }
+
+            foreach (var decoration in line.Decorations)
+            {
+                var paint = paints[decoration.SpanIndex];
+                CmykRefusal.ThrowIfRefused(decoration.Kind == DecorationKind.Underline ? paint.Underline : paint.Strikethrough, page, this, available);
             }
         }
     }

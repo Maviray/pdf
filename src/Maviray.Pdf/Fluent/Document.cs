@@ -165,7 +165,10 @@ public sealed class Document
 
         // The writer opens after the layout passes, so a document that can't be laid out writes nothing (P2.15 plan,
         // ruling 2).
-        var diagnostics = new DiagnosticSink(settings.Handler, refusesMissingGlyphs: conformance != PdfConformance.None);
+        var diagnostics = new DiagnosticSink(
+            settings.Handler,
+            refusesMissingGlyphs: conformance != PdfConformance.None,
+            refusesCmykColors: conformance != PdfConformance.None);
         PdfDocumentWriter? writer = null;
         try
         {
