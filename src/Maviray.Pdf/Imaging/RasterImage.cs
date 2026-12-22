@@ -62,7 +62,10 @@ internal abstract class RasterImage
     /// <summary>The colour profile the file carries, when it can be used (spec IC-01, IC-02), or null.</summary>
     public IccProfile? Profile { get; }
 
-    /// <summary>Why the file's colour profile can't be used, or null when it has none or it is used (IC-05).</summary>
+    /// <summary>
+    /// Why a colour profile the file carries is ignored, or null when none is (IC-05). A PNG with a second <c>iCCP</c>
+    /// chunk has both: its first chunk's <see cref="Profile"/>, and the second's reason.
+    /// </summary>
     public string? IgnoredProfileReason { get; }
 
     /// <summary>The file's format, as messages name it: <c>JPEG</c> or <c>PNG</c>.</summary>
