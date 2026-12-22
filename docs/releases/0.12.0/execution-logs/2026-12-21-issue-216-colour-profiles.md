@@ -143,3 +143,10 @@ Issue [#216](https://github.com/Maviray/pdf/issues/216). Plan: [2026-12-21-issue
     3. **`RasterImage.IgnoredProfileReason`'s doc says it is null "when it has none or it is used",** which Task 3's ruling makes untrue for a PNG's second `iCCP` chunk.
     4. **No test pins that only a PNG's first `iCCP` chunk can give the profile:** a first chunk in place with a wrong CRC, then a good one. The code gives no profile and the CRC's reason, as the reviewer's probe showed.
     5. **`SettingsBuilder.Conformance`'s list of what saving refuses doesn't name a CMYK JPEG.** It didn't before this branch either; the refusal is now of one without a usable profile.
+
+- **CI** on pull request [#221](https://github.com/Maviray/pdf/pull/221). It changes `src/Maviray.Pdf/Imaging`, the fuzz harness and its corpus, so Fuzz runs with Build:
+
+  | Run | Commit | Result |
+  | --- | --- | --- |
+  | [50924725994](https://github.com/Maviray/pdf/actions/runs/50924725994) | `676f7c5` | Build passed, restoring veraPDF and Mustang from the cache: 4,532 of 4,532, none skipped, so `ANamedPipeDoesntHoldUpTheSearch` and `LinksToFilesAreRead` ran and passed; 556 of 556 without ICU; and the allocation guard within its ceilings: invoice 1,226,288 bytes, report 141,744,032, table 322,326,312, catalogue 618,053,616. The fourteen gate files in its `generated-pdfs` artifact keep 0.11.0's hashes, and the sixteen files with object streams #215's |
+  | [50924725832](https://github.com/Maviray/pdf/actions/runs/50924725832) | `676f7c5` | Fuzz passed: `font`, `jpeg` and `png` each an hour, from 23:24 UTC on 2026-12-21 to 00:25 UTC, with no finding |
