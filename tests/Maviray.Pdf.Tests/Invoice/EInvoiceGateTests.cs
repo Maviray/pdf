@@ -34,6 +34,17 @@ public sealed class EInvoiceGateTests
     };
 
     [Fact]
+    public void EInvoiceGateWithObjectStreamsPassesEveryCheck()
+    {
+        var plainPath = GeneratedFiles.SaveAs(InvoiceDocument.Create(InvoiceSample.Create(), new FontRegistry().RegisterNotoSans(), InvoiceCii.Write(InvoiceSample.Create())).ToBytes(), "-without.pdf");
+        var packed = InvoiceDocument.Create(InvoiceSample.Create(), new FontRegistry().RegisterNotoSans(), InvoiceCii.Write(InvoiceSample.Create()), objectStreams: true).ToBytes();
+
+        var path = ObjectStreamsCheck.Check(plainPath, packed, [Renderer.Poppler, Renderer.Pdfium], "3b");
+        Mustang.Check(path, InvoiceCii.Write(InvoiceSample.Create()));
+        Assert.Equal(packed, InvoiceDocument.Create(InvoiceSample.Create(), new FontRegistry().RegisterNotoSans(), InvoiceCii.Write(InvoiceSample.Create()), objectStreams: true).ToBytes());
+    }
+
+    [Fact]
     public void EInvoiceGatePassesEveryCheck()
     {
         var invoice = InvoiceSample.Create();

@@ -24,6 +24,7 @@ public sealed class TestImagesTests
     [InlineData("rgb-144dpi.jpg", "33a4cfdfebe3ca30d7a8d5ec9c541f34a8e4ca4794eab62fe398ac2f48f8cea0")]
     [InlineData("rgb-ids.jpg", "1c059f70ddb22cfba0e9fe9c162f041658aee25540f5d51cc5f9819ecd16deca")]
     [InlineData("rgb.jpg", "b292272cc39ffe12a4fe7bc5d80dae86bb8d348029790e82c189dadf9fa52a10")]
+    [InlineData("tones.jpg", "6d05fb81950ae0c5bcbb7f33f7445d3b1be9d28301f27e9d7662f220fb7a3628")]
     public void ImagesAreTheRecordedOnes(string fileName, string sha256) =>
         Assert.Equal(sha256, Convert.ToHexStringLower(SHA256.HashData(TestImages.Bytes(fileName))));
 }

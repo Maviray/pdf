@@ -8,7 +8,7 @@ namespace Maviray.Pdf.Tests.Layout;
 /// A test element of a natural size that draws one rectangle over the whole space it is drawn in, so a test sees the
 /// width and height its container gave it.
 /// </summary>
-internal sealed class SpaceProbe(string name, double width, double height, RgbColor color) : Element(name)
+internal sealed class SpaceProbe(string name, double width, double height, DeviceColor color) : Element(name)
 {
     public override Measurement Measure(Size available, PageContext page) =>
         LayoutTolerance.Fits(width, available.Width) && LayoutTolerance.Fits(height, available.Height)

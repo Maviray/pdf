@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using System.Text;
 using Maviray.Pdf.Fonts;
+using Maviray.Pdf.Tests.Fluent;
 using Maviray.Pdf.Tests.Fonts;
 using Maviray.Pdf.Tests.Writer;
 using Maviray.Pdf.Writer;
@@ -257,6 +258,42 @@ public sealed class ValidatorSelfTests
 
     private static byte[] WithMadeUpJpeg() => Document.Create(document => document.Page(page => page.Content()
         .Image(new Imaging.TestJpegBuilder().Tables().Frame(48, 32).Scan(1, 2, 3).End().Build()))).ToBytes();
+
+    [Fact]
+    public void TheObjectStreamsCheckPassesAFileWithObjectStreams()
+    {
+        var plainPath = GeneratedFiles.SaveAs(ObjectStreamsSettingTests.Sample(_ => { }).ToBytes(), "-without.pdf");
+
+        ObjectStreamsCheck.Check(plainPath, ObjectStreamsSettingTests.Sample(settings => settings.ObjectStreams()).ToBytes(), [Renderer.Poppler, Renderer.Pdfium]);
+    }
+
+    [Fact]
+    public void TheObjectStreamsCheckFailsAPlainFile()
+    {
+        ExternalTool.Locate("qpdf");
+        var plain = ObjectStreamsSettingTests.Sample(_ => { }).ToBytes();
+        var plainPath = GeneratedFiles.SaveAs(plain, "-without.pdf");
+
+        var error = Assert.ThrowsAny<XunitException>(() => ObjectStreamsCheck.Check(plainPath, plain, [Renderer.Poppler]));
+
+        Assert.Matches(@"Object \d+ of .* isn't a stream, and isn't in an object stream\.", error.Message);
+    }
+
+    [Fact]
+    public void TheObjectStreamsCheckFailsADifferentPage()
+    {
+        ExternalTool.Locate("qpdf");
+        ExternalTool.Locate("pdftoppm");
+        Pdfium.Versions();
+        var plainPath = GeneratedFiles.SaveAs(ObjectStreamsSettingTests.Sample(_ => { }).ToBytes(), "-without.pdf");
+        var other = ObjectStreamsSettingTests.Sample(
+            settings => settings.ObjectStreams(),
+            ObjectStreamsSettingTests.Paragraph.Replace("indexes", "lists", StringComparison.Ordinal)).ToBytes();
+
+        var error = Assert.ThrowsAny<XunitException>(() => ObjectStreamsCheck.Check(plainPath, other, [Renderer.Poppler, Renderer.Pdfium]));
+
+        Assert.Contains("page 1, Poppler; page 1, Pdfium", error.Message, StringComparison.Ordinal);
+    }
 
     private static byte[] BlankPage() =>
         PdfDocumentWriterTests.Write(document => document.EndPage(document.BeginPage(595.2756, 841.8898)), CompressionLevel.Optimal);

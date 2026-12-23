@@ -107,6 +107,16 @@ public sealed class FontsGateTests
         Renders.Check(path, "fonts-gate", Renderer.Poppler, Renderer.Pdfium);
     }
 
+    [Fact]
+    public void FontsGateWithObjectStreamsPassesEveryValidator()
+    {
+        var plainPath = GeneratedFiles.SaveAs(Write(), "-without.pdf");
+        var packed = Write(objectStreams: true);
+
+        ObjectStreamsCheck.Check(plainPath, packed, [Renderer.Poppler, Renderer.Pdfium]);
+        Assert.Equal(packed, Write(objectStreams: true));
+    }
+
     /// <summary>
     /// The line's box in PDF space: its advance widths from the left edge, and hhea's ascender and descender from the
     /// baseline, with 3 points of margin across and 2 up and down for anti-aliasing and italic overhang.
@@ -123,7 +133,7 @@ public sealed class FontsGateTests
             line.Baseline + (font.HorizontalHeaderMetrics.Ascender * scale) + 2);
     }
 
-    private static byte[] Write() => PdfDocumentWriterTests.Write(
+    private static byte[] Write(bool objectStreams = false) => PdfDocumentWriterTests.Write(
         document =>
         {
             var fonts = Styles.ToDictionary(style => style, style => document.EmbedFont(TestFonts.NotoSans(style)));
@@ -138,5 +148,6 @@ public sealed class FontsGateTests
             page.Content.EndText();
             document.EndPage(page);
         },
-        CompressionLevel.Optimal);
+        CompressionLevel.Optimal,
+        objectStreams);
 }

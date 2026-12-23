@@ -12,7 +12,10 @@ namespace Maviray.Pdf.Tests.Imaging;
 /// </summary>
 public sealed class DamagedJpegTests
 {
-    public static TheoryData<string> Files => new() { "grey baseline", "rgb extended", "cmyk progressive" };
+    // The size of each of the two ICC_PROFILE chunks of "rgb with profile".
+    private const int ProfileChunk = 82;
+
+    public static TheoryData<string> Files => new() { "grey baseline", "rgb extended", "cmyk progressive", "rgb with profile" };
 
     [Theory]
     [MemberData(nameof(Files))]
@@ -86,6 +89,32 @@ public sealed class DamagedJpegTests
         Assert.True(escapes.Count == 0, $"{escapes.Count} changes escaped. The first: {string.Join(" | ", escapes.Take(5))}");
     }
 
+    // A colour profile is never the reason a file is refused (spec IC-02): a change inside its chunks changes only whether
+    // it is used, and one that isn't used has a reason.
+    [Fact]
+    public void EveryChangeInsideTheProfileChangesOnlyItsUse()
+    {
+        var valid = FileOf("rgb with profile");
+        var data = JpegImage.Read(valid).Data.ToArray();
+
+        // Two APP2 segments right after SOI, each its marker, its length and a payload of 14 + 82 bytes.
+        var payloads = Enumerable.Range(6, 14 + ProfileChunk).Concat(Enumerable.Range(6 + 18 + ProfileChunk, 14 + ProfileChunk));
+        foreach (var offset in payloads)
+        {
+            foreach (var value in new byte[] { 0x00, 0x7F, 0x80, 0xFF })
+            {
+                var file = (byte[])valid.Clone();
+                file[offset] = value;
+
+                var image = JpegImage.Read(file);
+
+                Assert.Equal(data, image.Data.ToArray());
+                Assert.True(image.Profile is not null || image.IgnoredProfileReason is not null, $"byte {offset} = 0x{value:X2}: no profile and no reason");
+                _ = Written(file);
+            }
+        }
+    }
+
     /// <summary>
     /// Draws the file in a one-page document, in a box its <see cref="ImageFit.Contain"/> fit always fits, checks that each
     /// object is where the cross-reference table says, and returns the document.
@@ -124,6 +153,7 @@ public sealed class DamagedJpegTests
             .Scan(0x11, 0xFF, 0xD0, 0x22, 0xFF, 0x00, 0x33)
             .End()
             .Build(),
+        "rgb with profile" => ProfiledFile(new TestProfileBuilder("RGB ").Build()),
         _ => new TestJpegBuilder()
             .Exif(3, bigEndian: true)
             .Tables()
@@ -134,4 +164,13 @@ public sealed class DamagedJpegTests
             .End()
             .Build(),
     };
+
+    /// <summary>
+    /// The kind "rgb with profile" with <paramref name="profile"/>: a 16 x 8 RGB JPEG whose profile is in
+    /// <c>ICC_PROFILE</c> chunks of 82 bytes, right after <c>SOI</c>.
+    /// </summary>
+    internal static byte[] ProfiledFile(byte[] profile) => ProfiledImages.Jpeg(
+        new TestJpegBuilder().Jfif(1, 72, 72).Tables().Frame(16, 8, 3).Scan(5, 6, 7, 8).End().Build(),
+        profile,
+        ProfileChunk);
 }

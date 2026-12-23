@@ -66,7 +66,7 @@ public sealed class FuzzCorpusTests
     {
         static string Slug(string kind) => "seed-" + kind.Replace(", ", "-", StringComparison.Ordinal).Replace(' ', '-');
 
-        foreach (var kind in new[] { "grey baseline", "rgb extended", "cmyk progressive" })
+        foreach (var kind in new[] { "grey baseline", "rgb extended", "cmyk progressive", "rgb with profile" })
         {
             yield return ("jpeg", Slug(kind), DamagedJpegTests.FileOf(kind));
         }
@@ -76,10 +76,16 @@ public sealed class FuzzCorpusTests
             yield return ("jpeg", "seed-" + name, TestImages.Bytes(name));
         }
 
+        // A real CMYK JPEG with a press profile in chunks of 4,096 bytes (P4.2 plan, Task 6).
+        yield return ("jpeg", "seed-cmyk-with-press-profile.jpg", ProfiledImages.Jpeg(TestImages.Bytes("cmyk-adobe.jpg"), TestProfiles.Cmyk, chunkSize: 4_096));
+
         foreach (var kind in DamagedPngTests.Kinds)
         {
             yield return ("png", Slug(kind), DamagedPngTests.FileOf(kind));
         }
+
+        // A palette PNG with Display P3, whose profile is the base of its indexed colours.
+        yield return ("png", "seed-palette-with-display-p3", ProfiledImages.Png(new TestPngBuilder(4, 4, 3, 8).Palette((0, 0, 0), (255, 255, 255)).Build(), TestProfiles.DisplayP3V4));
 
         // A zlib header that asks for a preset dictionary, which escaped as zlib's own exception before (P2.12 review).
         yield return ("png", "seed-preset-dictionary", new TestPngBuilder(4, 3, 0, 8).ImageData([0x78, 0xBB, 0, 0, 0, 1, 1, 2, 3]).Build());

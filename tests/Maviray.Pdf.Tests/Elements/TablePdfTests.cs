@@ -51,7 +51,7 @@ public sealed class TablePdfTests
                 var expected = calls.Last(c => x >= c.X && x <= c.X + c.Width && y >= c.Y && y <= c.Y + c.Height).Color!.Value;
                 var (r, g, b) = renders[i].GetPixel((int)x, (int)y);
                 Assert.True(
-                    Close(r, expected.Red) && Close(g, expected.Green) && Close(b, expected.Blue),
+                    Close(r, expected.Rgb.Red) && Close(g, expected.Rgb.Green) && Close(b, expected.Rgb.Blue),
                     $"Page {i + 1}: ({x}, {y}) renders as ({r}, {g}, {b}).");
             }
         }

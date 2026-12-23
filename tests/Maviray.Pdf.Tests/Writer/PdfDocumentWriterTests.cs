@@ -203,10 +203,10 @@ public sealed class PdfDocumentWriterTests
         Validation.Qpdf.Check(Validation.GeneratedFiles.Save(bytes));
     }
 
-    internal static byte[] Write(Action<PdfDocumentWriter> body, CompressionLevel compression = CompressionLevel.NoCompression)
+    internal static byte[] Write(Action<PdfDocumentWriter> body, CompressionLevel compression = CompressionLevel.NoCompression, bool objectStreams = false)
     {
         var destination = new MemoryStream();
-        var options = new PdfWriterOptions { FileId = new byte[16], CompressionLevel = compression };
+        var options = new PdfWriterOptions { FileId = new byte[16], CompressionLevel = compression, ObjectStreams = objectStreams };
         using (var document = new PdfDocumentWriter(destination, options))
         {
             body(document);

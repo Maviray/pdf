@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Globalization;
+using System.IO.Compression;
 using System.Security.Cryptography;
 using Maviray.Pdf.Writer;
 
@@ -8,17 +9,28 @@ namespace Maviray.Pdf.Imaging;
 /// <summary>
 /// A PNG file, read at the call (spec IM-02): its chunks are walked and their CRCs checked, and its image data is
 /// inflated and checked row by row, without being kept. What the PDF needs is kept: the header, the palette, the
-/// transparency and the joined image data.
+/// transparency and the joined image data. Its colour profile, in the first <c>iCCP</c> chunk, is inflated and checked
+/// (IC-01).
 /// </summary>
 internal sealed class PngImage : RasterImage
 {
     /// <summary>The most bytes a PNG's samples and soft mask may take decoded (IM-02).</summary>
     internal const long DecodedLimit = 268_435_456;
 
+    private const string DamagedProfileChunk = "its iCCP chunk is damaged";
+
     private static ReadOnlySpan<byte> Signature => [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 
-    private PngImage(string digest, PngHeader header, double horizontal, double vertical, byte[] palette, byte[] transparency, byte[] imageData)
-        : base(digest, header.Width, header.Height, 1, horizontal, vertical)
+    private PngImage(
+        string digest,
+        PngHeader header,
+        double horizontal,
+        double vertical,
+        byte[] palette,
+        byte[] transparency,
+        byte[] imageData,
+        (IccProfile? Profile, string? Reason) profile)
+        : base(digest, header.Width, header.Height, 1, horizontal, vertical, profile.Profile, profile.Reason)
     {
         Header = header;
         Palette = palette;
@@ -40,6 +52,8 @@ internal sealed class PngImage : RasterImage
     /// <summary>Whether PDF reads the image data as it is: grey, RGB or palette, not interlaced, without <c>tRNS</c> (IM-06).</summary>
     public bool PassesThrough => Header.ColourType is 0 or 2 or 3 && !Header.Interlaced && Transparency.IsEmpty;
 
+    public override string Format => "PNG";
+
     public override bool HasSoftMask => Header.HasAlpha || !Transparency.IsEmpty;
 
     /// <summary>Reads <paramref name="file"/>, which must start with PNG's signature.</summary>
@@ -60,6 +74,8 @@ internal sealed class PngImage : RasterImage
         byte[]? transparency = null;
         (double X, double Y)? resolution = null;
         var physicalRead = false;
+        var profileSeen = false;
+        (IccProfile? Profile, string? Reason) profile = (null, null);
         using var imageData = new MemoryStream();
         var seenImageData = false;
         var imageDataEnded = false;
@@ -99,9 +115,12 @@ internal sealed class PngImage : RasterImage
             }
 
             var at = position;
+            bool CrcIsRight() =>
+                Crc32.Compute(file.AsSpan(at + 4, 4 + (int)length)) == BinaryPrimitives.ReadUInt32BigEndian(file.AsSpan(at + 8 + (int)length));
+
             void CheckCrc()
             {
-                if (Crc32.Compute(file.AsSpan(at + 4, 4 + (int)length)) != BinaryPrimitives.ReadUInt32BigEndian(file.AsSpan(at + 8 + (int)length)))
+                if (!CrcIsRight())
                 {
                     throw Damaged($"its '{name}' chunk at byte {at} has a wrong CRC");
                 }
@@ -144,7 +163,7 @@ internal sealed class PngImage : RasterImage
                     break;
                 case "IEND":
                     CheckCrc();
-                    return Finish(file, header!.Value, palette, transparency, resolution, imageData.ToArray(), seenImageData);
+                    return Finish(file, header!.Value, palette, transparency, resolution, imageData.ToArray(), seenImageData, profile);
                 case "tRNS":
                     // Read once, before the image data, and after a palette's PLTE; elsewhere skipped (ruling 2).
                     if (transparency is null && !seenImageData && (header!.Value.ColourType != 3 || palette is not null))
@@ -163,6 +182,22 @@ internal sealed class PngImage : RasterImage
                     }
 
                     break;
+                case "iCCP":
+                    // Only the first can give the profile, before PLTE and the image data, and the first reason found
+                    // stays (P4.2 plan, ruling 5). It is checked here, where the header is known.
+                    if (profileSeen)
+                    {
+                        profile.Reason ??= "it has a second iCCP chunk";
+                    }
+                    else
+                    {
+                        profileSeen = true;
+                        profile = palette is not null || seenImageData ? (null, "its iCCP chunk comes after PLTE or IDAT")
+                            : !CrcIsRight() ? (null, "its iCCP chunk has a wrong CRC")
+                            : ReadProfile(file, position + 8, (int)length, header!.Value);
+                    }
+
+                    break;
                 default:
                     if (type[0] is >= (byte)'A' and <= (byte)'Z')
                     {
@@ -178,9 +213,10 @@ internal sealed class PngImage : RasterImage
 
     /// <summary>
     /// Writes the image XObject (IM-06): the image data as it is, with the PNG predictor, where PDF reads it, and
-    /// otherwise the decoded colour samples, with a soft mask written first when the image has transparency.
+    /// otherwise the decoded colour samples, with a soft mask written first when the image has transparency. Its colours
+    /// are in its profile's <c>ICCBased</c> space when it has one (IC-03); a soft mask's stay grey.
     /// </summary>
-    public override void Write(PdfFileWriter file, PdfReference reference)
+    public override void Write(PdfFileWriter file, PdfReference reference, PdfReference? profile)
     {
         ArgumentNullException.ThrowIfNull(file);
         var dictionary = new PdfDictionary()
@@ -188,7 +224,7 @@ internal sealed class PngImage : RasterImage
             .Set(PdfName.Subtype, new PdfName("Image"))
             .Set(new PdfName("Width"), new PdfInteger(Header.Width))
             .Set(new PdfName("Height"), new PdfInteger(Header.Height))
-            .Set(new PdfName("ColorSpace"), ColourSpace())
+            .Set(new PdfName("ColorSpace"), ColourSpace(profile))
             .Set(new PdfName("BitsPerComponent"), new PdfInteger(Header.BitDepth));
         if (PassesThrough)
         {
@@ -220,15 +256,27 @@ internal sealed class PngImage : RasterImage
         file.Write(reference, new PdfStream(dictionary, colour));
     }
 
-    // Grey, RGB, or a palette on RGB whose string holds PLTE's bytes (IM-06).
-    private PdfObject ColourSpace() => Header.ColourType switch
+    // Grey, RGB, or a palette on RGB whose string holds PLTE's bytes (IM-06); with a profile, its ICCBased space in place
+    // of grey or RGB, a palette's base among them (IC-03).
+    private PdfObject ColourSpace(PdfReference? profile)
     {
-        0 or 4 => new PdfName("DeviceGray"),
-        2 or 6 => new PdfName("DeviceRGB"),
-        _ => new PdfArray(new PdfName("Indexed"), new PdfName("DeviceRGB"), new PdfInteger((Palette.Length / 3) - 1), new PdfString(Palette, PdfStringForm.Hex)),
-    };
+        PdfObject colours = profile is not null
+            ? new PdfArray(new PdfName("ICCBased"), profile)
+            : new PdfName(Header.ColourType is 0 or 4 ? "DeviceGray" : "DeviceRGB");
+        return Header.ColourType == 3
+            ? new PdfArray(new PdfName("Indexed"), colours, new PdfInteger((Palette.Length / 3) - 1), new PdfString(Palette, PdfStringForm.Hex))
+            : colours;
+    }
 
-    private static PngImage Finish(byte[] file, PngHeader header, byte[]? palette, byte[]? transparency, (double X, double Y)? resolution, byte[] imageData, bool seenImageData)
+    private static PngImage Finish(
+        byte[] file,
+        PngHeader header,
+        byte[]? palette,
+        byte[]? transparency,
+        (double X, double Y)? resolution,
+        byte[] imageData,
+        bool seenImageData,
+        (IccProfile? Profile, string? Reason) profile)
     {
         if (header.ColourType == 3)
         {
@@ -276,7 +324,67 @@ internal sealed class PngImage : RasterImage
             resolution?.Y ?? 96,
             palette ?? [],
             transparency,
-            imageData);
+            imageData,
+            profile);
+    }
+
+    /// <summary>
+    /// Reads an <c>iCCP</c> chunk's profile (PNG 11.3.2.4): a name of 1 to 79 bytes and a zero byte, compression method
+    /// 0, and zlib data, which is inflated and checked (IC-02) for the image's grey or RGB colours.
+    /// </summary>
+    private static (IccProfile? Profile, string? Reason) ReadProfile(byte[] file, int start, int length, PngHeader header)
+    {
+        var data = file.AsSpan(start, length);
+        var nameEnd = data.IndexOf((byte)0);
+        if (nameEnd is < 1 or > 79 || data.Length < nameEnd + 2 || data[nameEnd + 1] != 0 || !PngRows.HasZlibHeader(data[(nameEnd + 2)..]))
+        {
+            return (null, DamagedProfileChunk);
+        }
+
+        byte[] bytes;
+        try
+        {
+            bytes = InflateProfile(file, start + nameEnd + 2, length - nameEnd - 2);
+        }
+        catch (InvalidDataException)
+        {
+            return (null, DamagedProfileChunk);
+        }
+
+        var profile = IccProfile.Check(bytes, header.ColourType is 0 or 4 ? 1 : 3, out var problem);
+        return (profile, problem);
+    }
+
+    // Inflates at most one byte past the profiles' limit, into a buffer that doubles from 64 KiB, so a profile past the
+    // limit is found without inflating the rest of it.
+    private static byte[] InflateProfile(byte[] file, int start, int length)
+    {
+        using var compressed = new MemoryStream(file, start, length, writable: false);
+        using var inflater = new ZLibStream(compressed, CompressionMode.Decompress);
+        var buffer = new byte[65_536];
+        var total = 0;
+        while (true)
+        {
+            if (total == buffer.Length)
+            {
+                if (total > IccProfile.MaxLength)
+                {
+                    break;
+                }
+
+                Array.Resize(ref buffer, (int)Math.Min(2L * buffer.Length, IccProfile.MaxLength + 1L));
+            }
+
+            var read = inflater.Read(buffer, total, buffer.Length - total);
+            if (read == 0)
+            {
+                break;
+            }
+
+            total += read;
+        }
+
+        return total == buffer.Length ? buffer : buffer[..total];
     }
 
     private static PngHeader ReadHeader(ReadOnlySpan<byte> data)

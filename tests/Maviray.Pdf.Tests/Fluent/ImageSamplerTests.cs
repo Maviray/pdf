@@ -301,9 +301,29 @@ public sealed class ImageSamplerTests
         Qpdf.Check(path);
     }
 
-    private static Document Sampler(bool withCmyk, PdfConformance conformance = PdfConformance.None) => Document.Create(document =>
+    [Fact]
+    public void EachImageWithObjectStreamsRendersAsWithout()
     {
-        document.Settings(settings => settings.Conformance(conformance).Deterministic());
+        var plainPath = GeneratedFiles.SaveAs(Sampler(withCmyk: true).ToBytes(), "-without.pdf");
+        var packed = Sampler(withCmyk: true, objectStreams: true).ToBytes();
+
+        ObjectStreamsCheck.Check(plainPath, packed, [Renderer.Poppler, Renderer.Pdfium]);
+        Assert.Equal(packed, Sampler(withCmyk: true, objectStreams: true).ToBytes());
+    }
+
+    [Fact]
+    public void ItsPdfA2bCopyWithObjectStreamsPassesVeraPdf()
+    {
+        var plainPath = GeneratedFiles.SaveAs(Sampler(withCmyk: false, PdfConformance.PdfA2b).ToBytes(), "-without.pdf");
+        var packed = Sampler(withCmyk: false, PdfConformance.PdfA2b, objectStreams: true).ToBytes();
+
+        ObjectStreamsCheck.Check(plainPath, packed, [Renderer.Poppler, Renderer.Pdfium], "2b");
+        Assert.Equal(packed, Sampler(withCmyk: false, PdfConformance.PdfA2b, objectStreams: true).ToBytes());
+    }
+
+    private static Document Sampler(bool withCmyk, PdfConformance conformance = PdfConformance.None, bool objectStreams = false) => Document.Create(document =>
+    {
+        document.Settings(settings => settings.Conformance(conformance).Deterministic().ObjectStreams(objectStreams));
         document.Page(page =>
         {
             page.Size(595, 842);

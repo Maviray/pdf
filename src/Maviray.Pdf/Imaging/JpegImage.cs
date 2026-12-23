@@ -7,12 +7,23 @@ namespace Maviray.Pdf.Imaging;
 /// <summary>
 /// A JPEG file, read at the call by walking its markers, without decoding its compressed data (spec IM-02).
 /// <see cref="Data"/> is what the PDF holds (IM-05): the file from <c>SOI</c> to <c>EOI</c> without the segments that
-/// carry only metadata, and with JFIF's thumbnail gone.
+/// carry only metadata, and with JFIF's thumbnail gone. Its colour profile, in <c>ICC_PROFILE</c> segments, is read
+/// apart from it (IC-01).
 /// </summary>
 internal sealed class JpegImage : RasterImage
 {
-    private JpegImage(string digest, Frame frame, int orientation, double horizontalResolution, double verticalResolution, bool holdsRgb, byte[] data)
-        : base(digest, frame.Width, frame.Height, orientation, horizontalResolution, verticalResolution)
+    private const string ProfileNotWhole = "its ICC_PROFILE segments don't make one whole profile";
+
+    private JpegImage(
+        string digest,
+        Frame frame,
+        int orientation,
+        double horizontalResolution,
+        double verticalResolution,
+        bool holdsRgb,
+        byte[] data,
+        (IccProfile? Profile, string? Reason) profile)
+        : base(digest, frame.Width, frame.Height, orientation, horizontalResolution, verticalResolution, profile.Profile, profile.Reason)
     {
         Components = frame.Ids.Length;
         HoldsRgb = holdsRgb;
@@ -30,6 +41,8 @@ internal sealed class JpegImage : RasterImage
 
     /// <summary>The image's data as the PDF holds it (IM-05).</summary>
     public ReadOnlyMemory<byte> Data { get; }
+
+    public override string Format => "JPEG";
 
     public override bool IsCmyk => Components == 4;
 
@@ -52,6 +65,7 @@ internal sealed class JpegImage : RasterImage
         Jfif? jfif = null;
         var adobe = false;
         ExifData? exif = null;
+        List<Range>? profileChunks = null;
         var position = 2;
         while (true)
         {
@@ -91,7 +105,8 @@ internal sealed class JpegImage : RasterImage
                         Resolution(jfif, exif).Horizontal,
                         Resolution(jfif, exif).Vertical,
                         frame!.HoldsRgbIds && jfif is null && !adobe,
-                        output.ToArray());
+                        output.ToArray(),
+                        ReadProfile(file, profileChunks, frame.Ids.Length));
                 case 0xD8:
                     throw Damaged($"it has a second start marker, at byte {at}");
                 case >= 0xD0 and <= 0xD7:
@@ -165,6 +180,10 @@ internal sealed class JpegImage : RasterImage
                     }
 
                     break;
+                case 0xE2 when payload.StartsWith("ICC_PROFILE\0"u8):
+                    // A chunk of the colour profile (ICC.1:2004-10, Annex B.4), joined at EOI; it isn't kept in Data.
+                    (profileChunks ??= []).Add(new Range(at + 4, at + 2 + length));
+                    break;
                 case >= 0xE0 and <= 0xEF or 0xFE:
                     break;
                 default:
@@ -175,10 +194,11 @@ internal sealed class JpegImage : RasterImage
     }
 
     /// <summary>
-    /// Writes the image XObject (IM-05): the frame's size and colour space at 8 bits, CMYK inverted by its
-    /// <c>/Decode</c>, RGB held as such with <c>/ColorTransform 0</c>, and <see cref="Data"/> with <c>/DCTDecode</c>.
+    /// Writes the image XObject (IM-05): the frame's size and colour space at 8 bits, or its profile's (IC-03), CMYK
+    /// inverted by its <c>/Decode</c>, RGB held as such with <c>/ColorTransform 0</c>, and <see cref="Data"/> with
+    /// <c>/DCTDecode</c>.
     /// </summary>
-    public override void Write(PdfFileWriter file, PdfReference reference)
+    public override void Write(PdfFileWriter file, PdfReference reference, PdfReference? profile)
     {
         ArgumentNullException.ThrowIfNull(file);
         var dictionary = new PdfDictionary()
@@ -186,7 +206,9 @@ internal sealed class JpegImage : RasterImage
             .Set(PdfName.Subtype, new PdfName("Image"))
             .Set(new PdfName("Width"), new PdfInteger(PixelWidth))
             .Set(new PdfName("Height"), new PdfInteger(PixelHeight))
-            .Set(new PdfName("ColorSpace"), new PdfName(Components switch { 1 => "DeviceGray", 3 => "DeviceRGB", _ => "DeviceCMYK" }))
+            .Set(new PdfName("ColorSpace"), profile is null
+                ? new PdfName(Components switch { 1 => "DeviceGray", 3 => "DeviceRGB", _ => "DeviceCMYK" })
+                : new PdfArray(new PdfName("ICCBased"), profile))
             .Set(new PdfName("BitsPerComponent"), new PdfInteger(8));
         if (IsCmyk)
         {
@@ -202,6 +224,52 @@ internal sealed class JpegImage : RasterImage
         }
 
         file.Write(reference, new PdfStream(dictionary, Data) { EncodedWith = new PdfName("DCTDecode") });
+    }
+
+    /// <summary>
+    /// Joins the <c>ICC_PROFILE</c> chunks in sequence order, and checks the profile (IC-01, IC-02). They make one
+    /// profile when each has its identifier, sequence number and count, every count is the same, and the sequence numbers
+    /// are 1 to the count, each once.
+    /// </summary>
+    private static (IccProfile? Profile, string? Reason) ReadProfile(byte[] file, List<Range>? chunks, int components)
+    {
+        if (chunks is null)
+        {
+            return (null, null);
+        }
+
+        var first = file.AsSpan(chunks[0]);
+        var count = first.Length >= 14 ? first[13] : 0;
+        if (count == 0 || chunks.Count != count)
+        {
+            return (null, ProfileNotWhole);
+        }
+
+        var parts = new Range?[count];
+        var length = 0;
+        foreach (var chunk in chunks)
+        {
+            var payload = file.AsSpan(chunk);
+            if (payload.Length < 14 || payload[13] != count || payload[12] == 0 || payload[12] > count || parts[payload[12] - 1] is not null)
+            {
+                return (null, ProfileNotWhole);
+            }
+
+            parts[payload[12] - 1] = new Range(chunk.Start.Value + 14, chunk.End);
+            length += payload.Length - 14;
+        }
+
+        var bytes = new byte[length];
+        var written = 0;
+        foreach (var part in parts)
+        {
+            var span = file.AsSpan(part!.Value);
+            span.CopyTo(bytes.AsSpan(written));
+            written += span.Length;
+        }
+
+        var profile = IccProfile.Check(bytes, components, out var problem);
+        return (profile, problem);
     }
 
     /// <summary>

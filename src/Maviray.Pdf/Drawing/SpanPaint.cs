@@ -15,7 +15,7 @@ internal readonly record struct SpanPaint
 {
     private readonly Accents? _accents;
 
-    public SpanPaint(RgbColor text, RgbColor underline, RgbColor strikethrough, RgbColor? background = null)
+    public SpanPaint(DeviceColor text, DeviceColor underline, DeviceColor strikethrough, DeviceColor? background = null)
     {
         Text = text;
         _accents = underline == text && strikethrough == text && background is null
@@ -24,19 +24,19 @@ internal readonly record struct SpanPaint
     }
 
     /// <summary>A span's paint with both lines in its text's colour, and no background.</summary>
-    public SpanPaint(RgbColor text)
+    public SpanPaint(DeviceColor text)
         : this(text, text, text)
     {
     }
 
-    public RgbColor Text { get; }
+    public DeviceColor Text { get; }
 
-    public RgbColor Underline => _accents?.Underline ?? Text;
+    public DeviceColor Underline => _accents?.Underline ?? Text;
 
-    public RgbColor Strikethrough => _accents?.Strikethrough ?? Text;
+    public DeviceColor Strikethrough => _accents?.Strikethrough ?? Text;
 
-    public RgbColor? Background => _accents?.Background;
+    public DeviceColor? Background => _accents?.Background;
 
     // The colours that differ from the text's, compared by value, so two paints of the same colours are equal.
-    private sealed record Accents(RgbColor Underline, RgbColor Strikethrough, RgbColor? Background);
+    private sealed record Accents(DeviceColor Underline, DeviceColor Strikethrough, DeviceColor? Background);
 }

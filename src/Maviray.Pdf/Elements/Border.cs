@@ -20,7 +20,7 @@ internal sealed class Border : Element
     private readonly double _top;
     private readonly double _right;
     private readonly double _bottom;
-    private readonly RgbColor _color;
+    private readonly DeviceColor _color;
     private readonly Element _child;
     private readonly bool _stretch;
     private readonly Rounding? _rounding;
@@ -33,7 +33,7 @@ internal sealed class Border : Element
     /// <param name="child">The framed element.</param>
     /// <param name="stretch">Whether the box is the height it is drawn at, or wraps its child.</param>
     /// <param name="rounding">How it rounds its box in a <c>CornerRadius</c> chain, or null for plain bands.</param>
-    public Border(double left, double top, double right, double bottom, RgbColor color, Element child, bool stretch = true, Rounding? rounding = null)
+    public Border(double left, double top, double right, double bottom, DeviceColor color, Element child, bool stretch = true, Rounding? rounding = null)
         : base("Border")
     {
         _stretch = stretch;
@@ -73,7 +73,12 @@ internal sealed class Border : Element
         var height = _stretch ? available.Height : _child.Measure(inner, page).Size.Height + _top + _bottom;
         if (_rounding is not null)
         {
-            return DrawRounded(_rounding, available.Width, height, inner, canvas, page);
+            return DrawRounded(_rounding, available, height, inner, canvas, page);
+        }
+
+        if (PaintsBands(available.Width, height))
+        {
+            CmykRefusal.ThrowIfRefused(_color, page, this, available);
         }
 
         canvas.PushOffset(_left, _top);
@@ -91,9 +96,15 @@ internal sealed class Border : Element
     /// Draws the child, clipped to the inner outline when the border ends its chain, then the bands: as rectangles when no
     /// corner is round, and otherwise as the ring between the outlines.
     /// </summary>
-    private bool DrawRounded(Rounding rounding, double width, double height, Size inner, ICanvas canvas, PageContext page)
+    private bool DrawRounded(Rounding rounding, Size available, double height, Size inner, ICanvas canvas, PageContext page)
     {
+        var width = available.Width;
         var radii = rounding.RadiiOf(width, height);
+        if (!radii.IsZero || PaintsBands(width, height))
+        {
+            CmykRefusal.ThrowIfRefused(_color, page, this, available);
+        }
+
         var innerWidth = Math.Max(0, width - _left - _right);
         var innerHeight = Math.Max(0, height - _top - _bottom);
         var innerRadii = radii.Inset(_left, _top, _right, _bottom);
@@ -128,11 +139,18 @@ internal sealed class Border : Element
     /// <summary>Fills one side's band, unless it has no width or height, as a side the call didn't set.</summary>
     private void Band(ICanvas canvas, double x, double y, double width, double height)
     {
-        if (width > 0 && height > 0)
+        if (HasArea(width, height))
         {
             canvas.FillRectangle(x, y, width, height, _color);
         }
     }
+
+    /// <summary>Whether <see cref="Band"/> fills any of the four bands of a box of this size, so that the border paints
+    /// with its colour, and PDF/A asks about a CMYK one (#223's review).</summary>
+    private bool PaintsBands(double width, double height) =>
+        HasArea(width, _top) || HasArea(width, _bottom) || HasArea(_left, height) || HasArea(_right, height);
+
+    private static bool HasArea(double width, double height) => width > 0 && height > 0;
 
     public override void Reset() => _child.Reset();
 

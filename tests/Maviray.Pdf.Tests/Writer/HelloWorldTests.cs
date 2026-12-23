@@ -18,20 +18,7 @@ public sealed class HelloWorldTests
     [Fact]
     public void HelloWorldPassesEveryValidator()
     {
-        var path = GeneratedFiles.Save(PdfDocumentWriterTests.Write(
-            document =>
-            {
-                var page = document.BeginPage(595.2756, 841.8898);
-                page.Content
-                    .BeginText()
-                    .SetFont(StandardFont.Helvetica, 24).SetTextMatrix(1, 0, 0, 1, 72, 750).ShowText(Greeting)
-                    .SetFont(StandardFont.Helvetica, 14).SetTextMatrix(1, 0, 0, 1, 72, 720).ShowText(Latin1Line)
-                    .EndText()
-                    .SetFillColor(new RgbColor(0, 0, 1)).Rectangle(72, 560, 200, 100).Fill()
-                    .SetStrokeColor(new RgbColor(1, 0, 0)).SetLineWidth(4).Rectangle(300, 560, 200, 100).Stroke();
-                document.EndPage(page);
-            },
-            CompressionLevel.Optimal));
+        var path = GeneratedFiles.Save(Write());
 
         Qpdf.Check(path);
 
@@ -53,6 +40,32 @@ public sealed class HelloWorldTests
         // whatever font the runner has (VR-01).
         Renders.Check(path, "hello-world", Renderer.Pdfium);
     }
+
+    [Fact]
+    public void HelloWorldWithObjectStreamsPassesEveryValidator()
+    {
+        var plainPath = GeneratedFiles.SaveAs(Write(), "-without.pdf");
+        var packed = Write(objectStreams: true);
+
+        ObjectStreamsCheck.Check(plainPath, packed, [Renderer.Poppler, Renderer.Pdfium]);
+        Assert.Equal(packed, Write(objectStreams: true));
+    }
+
+    private static byte[] Write(bool objectStreams = false) => PdfDocumentWriterTests.Write(
+        document =>
+        {
+            var page = document.BeginPage(595.2756, 841.8898);
+            page.Content
+                .BeginText()
+                .SetFont(StandardFont.Helvetica, 24).SetTextMatrix(1, 0, 0, 1, 72, 750).ShowText(Greeting)
+                .SetFont(StandardFont.Helvetica, 14).SetTextMatrix(1, 0, 0, 1, 72, 720).ShowText(Latin1Line)
+                .EndText()
+                .SetFillColor(new RgbColor(0, 0, 1)).Rectangle(72, 560, 200, 100).Fill()
+                .SetStrokeColor(new RgbColor(1, 0, 0)).SetLineWidth(4).Rectangle(300, 560, 200, 100).Stroke();
+            document.EndPage(page);
+        },
+        CompressionLevel.Optimal,
+        objectStreams);
 
     // PDF puts the origin at the bottom left and the render at the top left; at 72 dpi one point is one pixel.
     private static (byte, byte, byte) PixelAt(PpmImage render, int x, int y) => render.GetPixel(x, render.Height - y);

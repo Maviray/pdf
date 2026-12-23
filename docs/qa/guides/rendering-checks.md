@@ -1,6 +1,6 @@
 # Rendering checks
 
-Status: 2026-12-20
+Status: 2026-12-23
 
 Every page of every gate document is rendered in CI by poppler and by PDFium, and compared with a render approved before. A change in how a page looks then fails the pull request that makes it, unless that pull request approves the new render. This guide describes how the check runs, how to read a failure, and how to approve a render or a new setup. The decisions behind it are VR-01 to VR-05 in the [P2 text, canvas and rendering spec](../../releases/0.6.0/specs/2026-12-05-p2-text-canvas-rendering-design.md).
 
@@ -22,6 +22,7 @@ Every page of every gate document is rendered in CI by poppler and by PDFium, an
 | `paragraph-sampler` | `ParagraphSamplerTests.TheParagraphSamplerPassesItsChecks` | poppler and PDFium |
 | `layout-sampler` | `LayoutSamplerTests.TheLayoutSamplerPassesItsChecks` | poppler and PDFium |
 | `font-sampler` | `FontSamplerTests.TheFontSamplerPassesItsChecks` | poppler and PDFium |
+| `colour-sampler` | `ColourSamplerTests.TheColourSamplerPassesItsChecks` | poppler and PDFium |
 
 - **The resolution:** every page is rendered at 144 dpi, two pixels to the point.
   - At 72 dpi both renderers snap a thin fill's edges to whole pixels, and poppler snaps a line's baseline, so a change of half a point could draw no change at all.
@@ -80,8 +81,9 @@ If the change isn't meant, fix the code. If it is, approve the new render.
 A render is approved in the pull request that changes the look, with the reason in that pull request's execution log.
 1. **Download** the artifact of the failed run: `gh run download <run id> -n generated-pdfs -D <folder>`.
 2. **Copy** each new render over the approved one, from `<folder>/Maviray.Pdf.Tests/bin/Release/net10.0/generated/Renders/<renderer>/<document>-<page>.png` to `tests/Maviray.Pdf.Tests/Renders/<renderer>/`. Copy only the `.png` files that failed. The `-diff.ppm` files stay out.
-3. **When the page count fell,** delete the approved renders of the pages that are gone.
-4. **Push.** The next run compares every page with the new renders and passes.
+3. **For new PDFium renders of the colour sampler,** read `<folder>/Maviray.Pdf.Tests/bin/Release/net10.0/generated/ColourSamplerTests/*.pdfium.txt` first. Each line names an image and the largest difference between PDFium's pixels and Pillow's reading of the image file. PDFium's pixels fail nothing (RG-02), so write the figures in the execution log, and find out why any is above 3, poppler's tolerance, before approving.
+4. **When the page count fell,** delete the approved renders of the pages that are gone.
+5. **Push.** The next run compares every page with the new renders and passes.
 
 ## A new setup
 

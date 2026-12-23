@@ -11,7 +11,8 @@ namespace Maviray.Pdf.Fuzz;
 /// <summary>
 /// The fuzz targets and their contract (spec IM-09): a file is accepted, or refused with
 /// <see cref="InvalidDataException"/> or <see cref="NotSupportedException"/>, and anything else escapes as a finding.
-/// For an image, accepted means that the call reads it and a one-page document that draws it is written. For a font,
+/// For an image, accepted means that the call reads it, a colour profile it keeps passes the check again, and a one-page
+/// document that draws it is written. For a font,
 /// that its faces are listed, and each of the first four loads, or is refused, as its listing says, the text engine
 /// shapes a fixed text with it, every lookup works, and a subset of its glyphs builds, or, for a font with CFF outlines,
 /// its glyphs' programs and the program a document embeds (P3.26 plan, ruling 11).
@@ -435,8 +436,19 @@ internal static class FuzzTargets
     // The call reads the file as RasterImage.Read does, so the read is that call, and the call in the document reads it
     // again. Drawn with Contain in a fixed box, so no legitimate size can make it a layout error.
     private static bool Image(byte[] file) => Accepted(
-        () => RasterImage.Read(file),
+        () => CheckProfile(RasterImage.Read(file)),
         () => Document.Create(document => document.Page(page => page.Content().Width(100).Height(100).Image(file, ImageFit.Contain))).ToBytes());
+
+    // A colour profile the reader keeps is at most 16 MiB and passes IccProfile.Check again with its components (P4.2
+    // plan, ruling 10). A reader that keeps a profile it didn't check is a finding.
+    private static void CheckProfile(RasterImage image)
+    {
+        if (image.Profile is { } profile
+            && (profile.Bytes.Length > IccProfile.MaxLength || IccProfile.Check(profile.Bytes.ToArray(), profile.Components, out _) is null))
+        {
+            throw new InvalidOperationException($"the image keeps a colour profile of {profile.Bytes.Length} bytes that IccProfile.Check doesn't keep");
+        }
+    }
 
     // How a built program breaks the flattener's promise, or null if it keeps it: at most 65,535 bytes, read token by
     // token, with no subroutine call or return, to one endchar at its end. A mask is (stems + 7) / 8 bytes long, and the

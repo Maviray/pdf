@@ -18,7 +18,7 @@ internal sealed class PdfOutput : IDisposable
 
     /// <param name="destination">The stream the bytes go to.</param>
     /// <param name="bufferSize">The buffer's size in bytes.</param>
-    /// <param name="hash">Whether to keep a SHA-256 of every byte, for <see cref="HashSoFar"/>.</param>
+    /// <param name="hash">Whether to keep a SHA-256 of every byte, for <see cref="HashSoFar()"/>.</param>
     public PdfOutput(Stream destination, int bufferSize = 65536, bool hash = false)
     {
         ArgumentNullException.ThrowIfNull(destination);
@@ -108,6 +108,24 @@ internal sealed class PdfOutput : IDisposable
         }
 
         WriteBuffered(CurrentBuffer());
+        return _hash.GetCurrentHash();
+    }
+
+    /// <summary>
+    /// The SHA-256 of every byte written so far, which first go to the destination, followed by
+    /// <paramref name="more"/>, which doesn't. The bytes written afterwards are hashed after <paramref name="more"/>, so
+    /// the file writer calls it once, with a cross-reference stream's entries (spec OS-02).
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The output wasn't made to hash.</exception>
+    public byte[] HashSoFar(ReadOnlySpan<byte> more)
+    {
+        if (_hash is null)
+        {
+            throw new InvalidOperationException("This output doesn't keep a hash.");
+        }
+
+        WriteBuffered(CurrentBuffer());
+        _hash.AppendData(more);
         return _hash.GetCurrentHash();
     }
 

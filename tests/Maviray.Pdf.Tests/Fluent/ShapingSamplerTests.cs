@@ -63,6 +63,16 @@ public sealed class ShapingSamplerTests
         Renders.Check(path, "shaping-sampler", Renderer.Poppler, Renderer.Pdfium);
     }
 
+    [Fact]
+    public void TheShapingSamplerWithObjectStreamsPassesItsChecks()
+    {
+        var plainPath = GeneratedFiles.SaveAs(Sampler([]).ToBytes(), "-without.pdf");
+        var packed = Sampler([], objectStreams: true).ToBytes();
+
+        ObjectStreamsCheck.Check(plainPath, packed, [Renderer.Poppler, Renderer.Pdfium]);
+        Assert.Equal(packed, Sampler([], objectStreams: true).ToBytes());
+    }
+
     // AVATAR kerned is narrower than unkerned by the font's value.
     private static void CheckKerning(IReadOnlyList<PdfWord> words)
     {
@@ -128,9 +138,9 @@ public sealed class ShapingSamplerTests
         [.. words.GroupBy(word => Math.Round(word.YMin, 1)).OrderBy(line => line.Key).Select(line => line.OrderBy(word => word.XMin).ToArray())];
 
     /// <summary>The sampler. Its diagnostics are added to <paramref name="diagnostics"/>.</summary>
-    private static Document Sampler(List<Diagnostic> diagnostics) => Document.Create(document =>
+    private static Document Sampler(List<Diagnostic> diagnostics, bool objectStreams = false) => Document.Create(document =>
     {
-        document.Settings(settings => settings.Fonts(Fonts).Deterministic().OnDiagnostic(diagnostics.Add));
+        document.Settings(settings => settings.Fonts(Fonts).Deterministic().ObjectStreams(objectStreams).OnDiagnostic(diagnostics.Add));
         document.Page(page =>
         {
             page.Size(PageSize.A5);

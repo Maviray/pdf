@@ -9,13 +9,13 @@ namespace Maviray.Pdf.Tests.Layout;
 /// size as what it needs. It draws one rectangle in its colour. With <c>advances</c> false, its draw says it didn't
 /// advance, which breaks L-03's contract, so tests can show what a container does with such a child.
 /// </summary>
-internal sealed class FixedBlock(string name, double width, double height, RgbColor color, bool advances = true) : Element(name)
+internal sealed class FixedBlock(string name, double width, double height, DeviceColor color, bool advances = true) : Element(name)
 {
     public double Width { get; } = width;
 
     public double Height { get; } = height;
 
-    public RgbColor Color { get; } = color;
+    public DeviceColor Color { get; } = color;
 
     public override Measurement Measure(Size available, PageContext page) =>
         LayoutTolerance.Fits(Width, available.Width) && LayoutTolerance.Fits(Height, available.Height)
