@@ -54,8 +54,8 @@ public sealed class ColourSamplerTests
         new("plain-jpeg.jpg", "The same JPEG without a profile", TestImages.Bytes("tones.jpg"), "rgb", 3, "jpeg", false),
         new("cmyk-jpeg.jpg", "A CMYK JPEG with a press profile in three parts",
             ProfiledImages.Jpeg(TestImages.Bytes("cmyk-adobe.jpg"), TestProfiles.Cmyk, chunkSize: 4096), "icc", 4, "jpeg", true),
-        new("grey-png.png", "A grey PNG with sGrey, of version 4",
-            ProfiledImages.Png(ColourImages.GreyPng(), TestProfiles.Grey), "icc", 1, "image", true),
+        new("grey-png.png", "A grey PNG with a linear profile, of version 4",
+            ProfiledImages.Png(ColourImages.GreyPng(), TestProfiles.LinearGrey), "icc", 1, "image", true),
         new("p3-png.png", "An RGB PNG in Display P3, of version 4",
             ProfiledImages.Png(ColourImages.TonesPng(), TestProfiles.DisplayP3V4), "icc", 3, "image", true),
         new("palette-png.png", "A palette PNG sharing the first JPEG's profile",
@@ -226,7 +226,7 @@ public sealed class ColourSamplerTests
 
         (byte[] Data, int Components, string Alternate)[] expected =
         [
-            (TestProfiles.DisplayP3V2, 3, "/DeviceRGB"), (TestProfiles.Cmyk, 4, "/DeviceCMYK"), (TestProfiles.Grey, 1, "/DeviceGray"),
+            (TestProfiles.DisplayP3V2, 3, "/DeviceRGB"), (TestProfiles.Cmyk, 4, "/DeviceCMYK"), (TestProfiles.LinearGrey, 1, "/DeviceGray"),
             (TestProfiles.DisplayP3V4, 3, "/DeviceRGB"),
         ];
         for (var i = 0; i < profiles.Length; i++)
@@ -397,7 +397,7 @@ public sealed class ColourSamplerTests
             row.Fixed(120).Canvas(120, 60, canvas =>
             {
                 canvas.Rectangle(0, 0, 80, 50).Fill(Cyan, 0.6);
-                canvas.Ellipse(40, 10, 80, 50).Fill(Magenta, 0.6).Stroke(Navy, 2, 0.8);
+                canvas.Ellipse(39, 9, 80, 50).Fill(Magenta, 0.6).Stroke(Navy, 2, 0.8);
             });
             row.Fixed(160).Padding(6).Shadow(RichBlack, 6, 3, 3, opacity: 0.5).Background(Color.White).Border(1, Black).Padding(8)
                 .Text("A blurred CMYK shadow.");

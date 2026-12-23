@@ -410,7 +410,7 @@ Two A5 pages in portrait, white, inside a margin of 36 pt, about 1.3 cm. The tex
   - `A JPEG in Display P3, its profile of version 2`: red, green, blue and yellow quadrants in mid tones;
   - `The same JPEG without a profile`: the same quadrants, a little less saturated than the first image's where a viewer applies profiles;
   - `A CMYK JPEG with a press profile in three parts`: cyan, magenta, yellow and black;
-  - `A grey PNG with sGrey, of version 4`: four greys, from dark to light;
+  - `A grey PNG with a linear profile, of version 4`: four greys, from a mid grey to a very light one;
   - `An RGB PNG in Display P3, of version 4` and `A palette PNG sharing the first JPEG's profile`: the first image's quadrants;
   - `An RGB PNG whose damaged profile is ignored`: the second image's quadrants.
 - **What to look out for:** no colour is missing or shows in the wrong place, and no image is inverted.
@@ -601,6 +601,7 @@ Two A5 pages in portrait, white, inside a margin of 36 pt, about 1.3 cm. The tex
       - the damaged PNG, the last image, looks like the plain JPEG, the second.
     - **What is recorded,** and passes either way (RG-02):
       - whether the rich black swatch shows darker than `K 100`;
+      - whether the grey PNG, the fourth image, shows its greys from a mid grey to a very light one, as its profile makes them, or from a dark grey to a light one, as a viewer that ignores profiles shows them;
       - whether the P3 JPEG, the first image, shows otherwise than its twin without a profile, the second: a little more saturated, its green and yellow quadrants the most. A viewer that ignores profiles shows the two the same.
     - **What it copies.** Select the text of page 1, copy it, then run check 9's snippet with the path of `TheColourSamplerPassesItsChecks.txt` in its second line, in place of the font sampler's. Then select and copy the text of page 2, and run it again with `$page = 2`.
     - **What passes:** the look in Acrobat, Chrome and Firefox, and `Exact` from Acrobat for both pages. What the other viewers copy is recorded.
