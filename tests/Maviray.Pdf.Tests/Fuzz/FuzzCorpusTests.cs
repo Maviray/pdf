@@ -79,6 +79,14 @@ public sealed class FuzzCorpusTests
         // A real CMYK JPEG with a press profile in chunks of 4,096 bytes (P4.2 plan, Task 6).
         yield return ("jpeg", "seed-cmyk-with-press-profile.jpg", ProfiledImages.Jpeg(TestImages.Bytes("cmyk-adobe.jpg"), TestProfiles.Cmyk, chunkSize: 4_096));
 
+        // An RGB and a grey JPEG whose profiles have no A2B0, and draw their colours with the matrix and curves, or the
+        // grey curve: the fuzzer reaches the rest of IC-06 in profiles it changes byte by byte (#231 review, minor 1).
+        var matrix = new TestProfileBuilder("RGB ")
+            .Tags(("rXYZ", "XYZ "), ("gXYZ", "XYZ "), ("bXYZ", "XYZ "), ("rTRC", "curv"), ("gTRC", "curv"), ("bTRC", "para"))
+            .Build();
+        yield return ("jpeg", "seed-rgb-with-matrix-profile", DamagedJpegTests.ProfiledFile(matrix));
+        yield return ("jpeg", "seed-grey-with-curve-profile", ProfiledImages.Jpeg(DamagedJpegTests.FileOf("grey baseline"), new TestProfileBuilder("GRAY").Tags(("kTRC", "curv")).Build()));
+
         foreach (var kind in DamagedPngTests.Kinds)
         {
             yield return ("png", Slug(kind), DamagedPngTests.FileOf(kind));
