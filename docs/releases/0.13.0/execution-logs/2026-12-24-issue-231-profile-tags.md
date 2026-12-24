@@ -61,3 +61,10 @@ Issue [#231](https://github.com/Maviray/pdf/issues/231). Plan: [2026-12-24-issue
     3. **The index names this pull request #236 before it exists,** and the ruling to check the number before the push is in the executor's ledger, not in this log.
     4. **`TestProfileBuilder.ShareData` names `signature`** as the parameter when `with` is the one missing, and `IccProfileTests`' `Rgb` helper throws `ArgumentOutOfRangeException` for a tag that isn't in its list.
     5. **A type of four spaces is shown as `''`,** and a quote in a type isn't escaped, by the `Signature` helper that IC-02's reasons use too.
+
+- **CI** on pull request [#236](https://github.com/Maviray/pdf/pull/236). It changes `src/Maviray.Pdf/Imaging` and the fuzz corpus, so Fuzz runs with Build:
+
+  | Run | Commit | Result |
+  | --- | --- | --- |
+  | [51582849831](https://github.com/Maviray/pdf/actions/runs/51582849831) | `10aa3c8` | Build passed, restoring veraPDF and Mustang from the cache: 4,706 of 4,706, none skipped, so `ANamedPipeDoesntHoldUpTheSearch` and `LinksToFilesAreRead` ran and passed; 556 of 556 without ICU; and the allocation guard within its ceilings: invoice 1,246,488 bytes, report 142,030,376, table 328,513,632, catalogue 617,933,448. The sixteen gate files in its `generated-pdfs` artifact keep 0.12.0's hashes, and the eighteen files with object streams theirs |
+  | [51582849803](https://github.com/Maviray/pdf/actions/runs/51582849803) | `10aa3c8` | Fuzz passed: `font`, `jpeg` and `png` each an hour, from 12:15 to 13:15 UTC, with no finding |
