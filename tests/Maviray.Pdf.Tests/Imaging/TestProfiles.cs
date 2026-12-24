@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Text;
 
 namespace Maviray.Pdf.Tests.Imaging;
 
@@ -46,6 +47,34 @@ internal static class TestProfiles
 
     /// <summary>A CMYK press profile of version 2.1, of the CGATS TR 001 condition, with a Lab connection space.</summary>
     public static byte[] Cmyk => Bytes("CGATS001Compat-v2-micro.icc");
+
+    /// <summary>
+    /// A copy of <paramref name="profile"/> whose tag table calls <paramref name="tag"/>'s entry <paramref name="to"/>,
+    /// so a test can take a tag out of a real profile (P4.5 plan, ruling 7). Nothing else changes.
+    /// </summary>
+    /// <exception cref="ArgumentException"><paramref name="tag"/> isn't in the tag table exactly once.</exception>
+    public static byte[] RenameTag(byte[] profile, string tag, string to)
+    {
+        var count = (int)BinaryPrimitives.ReadUInt32BigEndian(profile.AsSpan(128));
+        var signature = Encoding.Latin1.GetBytes(tag);
+        var entries = Enumerable.Range(0, count)
+            .Select(i => 132 + (12 * i))
+            .Where(entry => profile.AsSpan(entry, 4).SequenceEqual(signature))
+            .ToArray();
+        if (entries is not [var entry])
+        {
+            throw new ArgumentException($"The tag table names '{tag}' {entries.Length} times, not once.", nameof(tag));
+        }
+
+        if (Encoding.Latin1.GetBytes(to) is not { Length: 4 } renamed)
+        {
+            throw new ArgumentException($"A signature has four bytes, and '{to}' doesn't.", nameof(to));
+        }
+
+        var copy = (byte[])profile.Clone();
+        renamed.CopyTo(copy, entry);
+        return copy;
+    }
 
     /// <summary>The bytes of <paramref name="fileName"/> in the profiles folder.</summary>
     public static byte[] Bytes(string fileName)
