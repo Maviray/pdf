@@ -35,3 +35,29 @@ Issue [#231](https://github.com/Maviray/pdf/issues/231). Plan: [2026-12-24-issue
   - **The suite:** 4,680 in Release, 4,678 passed and 2 skipped: Task 1's and 26 new tests. The sixteen gate files keep 0.12.0's hashes, and the eighteen files with object streams theirs (RG-01).
 
 - **Task 3, the records:** this log, and the release index, whose spec row says the spec merged in #230, and which gains a row for #231 and a section for the release notes. The spec's status says it is approved.
+
+- **The final review,** by one fresh reviewer on the whole branch, `da84696..b819dec`. It read the diff against the spec's IC-06 and RG-01 and the plan's rulings, the two readers that call `IccProfile.Check` and the fuzz targets' second check, and traced adversarial tag tables through the new check:
+  - **a count that runs past the end** is refused by IC-02 first;
+  - **an offset near 2^31 or 2^32** can't pass IC-02's check, made in 64 bits, so the cast to `int` can't truncate;
+  - **a tag of fewer than 4 bytes** is never read, and one of 4 or more ends inside the profile;
+  - **a tag that points into the header or the table** reads 4 bytes there, compared as a type.
+
+  Nothing that passes IC-02 can throw, so IM-09 holds. It ran nothing: the counts, hashes and mutants are this log's. Its verdict: ready to merge.
+  - **Critical:** none.
+  - **Important:** none.
+  - **Rulings on what the reviewer set aside:**
+    - **`A2B1` and `A2B2` aren't read,** though LittleCMS refuses a wrong `A2B1` at relative colorimetric, the intent PDF gives an image by default: IC-06 names `A2B0`, and ruling 3 says so. Cost if wrong: a profile with a whole `A2B0` and a broken `A2B1` is embedded, and a viewer may fail to draw it in its colours.
+    - **Nothing past a tag's type is read,** so an `A2B0` of 4 bytes, or of the wrong number of channels, keeps the profile, as IC-06 has it. Cost if wrong: such a profile is embedded, as in 0.12.0.
+    - **A grey or RGB profile with a Lab connection space keeps its curves and matrix,** though ICC.1 ties them to XYZ: IC-02 accepts Lab, and IC-06's table doesn't pair the tags with a connection space. Cost if wrong: as above.
+    - **`para` and `mAB ` are accepted in a profile of version 2,** where ICC.1 defines them for version 4 only: IC-06 lists the types for both versions, and colour engines read them in either. Cost if wrong: as above.
+    - **A profile with whole curves and a broken `A2B0` is ignored,** though a reader of the matrix alone could draw it: ruling 3, from LittleCMS 2.19. Cost if wrong: its image is drawn in its device colours.
+    - **A tag may point into the header or the tag table,** as IC-02 allows; its 4 bytes lie within the profile and are compared as a type. Cost if wrong: none.
+    - **The suite runs 26 more tests on Linux than on Windows:** a property of the suite, not of this branch. Cost if wrong: none.
+    - **CI** runs on the pull request, as Task 3's Step 4 says.
+    - **A printer profile needs no `B2A0`:** PDF reads an image's profile from its device colours to the connection space only. Cost if wrong: none.
+  - **Minors, for the maintainer:**
+    1. **The fuzz corpus reaches the curves through one PNG seed only:** the builder's profiles carry `A2B0` alone, so the seeds and damage files made with it reach only that branch. Only `png/seed-palette-with-display-p3`, whose profile is compressed, reaches `kTRC` and the matrix, and no fuzz-target test has a profile that IC-06 alone ignores.
+    2. **The slots of `ColourTagNames` are numbered by hand** in `ColourTagsProblem`, in the range for grey and RGB and in the test for the matrix, so reordering the array would break them silently.
+    3. **The index names this pull request #236 before it exists,** and the ruling to check the number before the push is in the executor's ledger, not in this log.
+    4. **`TestProfileBuilder.ShareData` names `signature`** as the parameter when `with` is the one missing, and `IccProfileTests`' `Rgb` helper throws `ArgumentOutOfRangeException` for a tag that isn't in its list.
+    5. **A type of four spaces is shown as `''`,** and a quote in a type isn't escaped, by the `Signature` helper that IC-02's reasons use too.
