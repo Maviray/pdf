@@ -1,6 +1,6 @@
 # P4 image downsampling: design
 
-**Status:** in review, 2026-12-24. Release 0.13.0. The second spec for phase P4 of the [design document](../../../design/Maviray.Pdf-Design-Document.md), which this spec amends to draft v0.21. It builds on:
+**Status:** approved, 2026-12-24, in [#230](https://github.com/Maviray/pdf/pull/230); no decision amended since. Release 0.13.0. The second spec for phase P4 of the [design document](../../../design/Maviray.Pdf-Design-Document.md), which this spec amends to draft v0.21. It builds on:
 - the [P0 foundations spec](../../0.1.0/specs/2026-11-19-p0-foundations-design.md), for numbers, memory and streams (D-03, D-05, D-08);
 - the [P1 layout spec](../../0.1.0/specs/2026-11-23-p1-layout-design.md), for the settings, deterministic mode, diagnostics and the public API listing (L-11, L-13, L-14, L-16);
 - the [P2 images spec](../../0.4.0/specs/2026-12-03-p2-images-design.md), for how images are read, sized, written and shared, PDF/A's rules for them, and the fuzzing of the parsers (IM-02, IM-03, IM-05 to IM-09, IM-11);

@@ -6,7 +6,12 @@ Release 0.13.0 is the second part of phase P4 of the [design document](../../des
 
 | Work item | Scope | Status |
 | --- | --- | --- |
-| P4 image downsampling spec | Design of 0.13.0 and its five work items | In review, 2026-12-24, in [#230](https://github.com/Maviray/pdf/pull/230), whose CI run [51514371345](https://github.com/Maviray/pdf/actions/runs/51514371345) passed. Design: [P4 image downsampling](specs/2026-12-24-p4-image-downsampling-design.md) |
+| P4 image downsampling spec | Design of 0.13.0 and its five work items | Approved, 2026-12-24, in [#230](https://github.com/Maviray/pdf/pull/230), merged as `da84696`. Its CI run [51514371345](https://github.com/Maviray/pdf/actions/runs/51514371345) passed, and the run on its CI record, [51515503025](https://github.com/Maviray/pdf/actions/runs/51515503025), on `ee8fca3`, passed too. Design: [P4 image downsampling](specs/2026-12-24-p4-image-downsampling-design.md) |
+| [#231](https://github.com/Maviray/pdf/issues/231) P4.5 | Profiles' tags | In review, 2026-12-24, in [#236](https://github.com/Maviray/pdf/pull/236). Plan: [issue 231](plans/2026-12-24-issue-231-profile-tags.md). Log: [issue 231](execution-logs/2026-12-24-issue-231-profile-tags.md) |
+
+## For the release notes
+
+- **A colour profile without the tags that draw its colours is ignored.** 0.12.0 embedded it; now the image is drawn in its device colours, with a `ColorProfileIgnored` diagnostic that names the tag, and PDF/A refuses a CMYK JPEG whose profile has no `A2B0` ([#231](https://github.com/Maviray/pdf/issues/231)).
 
 ## Layout
 
