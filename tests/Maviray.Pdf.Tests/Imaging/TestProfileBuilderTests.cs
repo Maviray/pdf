@@ -51,6 +51,15 @@ public sealed class TestProfileBuilderTests
         Assert.Throws<ArgumentException>(() => builder.ShareData("bTRC", "rTRC"));
     }
 
+    [Fact]
+    public void ShareDataNamesTheParameterWhoseTagIsMissing()
+    {
+        var builder = new TestProfileBuilder("RGB ").Tags(("rTRC", "curv"), ("gTRC", "para"));
+
+        Assert.Equal("signature", Assert.Throws<ArgumentException>(() => builder.ShareData("bTRC", "rTRC")).ParamName);
+        Assert.Equal("with", Assert.Throws<ArgumentException>(() => builder.ShareData("gTRC", "bTRC")).ParamName);
+    }
+
     private static void AssertEntry(byte[] bytes, int entry, string signature, uint offset, uint size)
     {
         Assert.Equal(signature, Encoding.ASCII.GetString(bytes, entry, 4));

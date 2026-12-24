@@ -308,8 +308,18 @@ public sealed class IccProfileTests
             "the profile has no 'kTRC' tag, and no 'A2B0' tag, to draw its colours");
     }
 
+    [Fact]
+    public void TheRgbHelperRefusesToTakeOutATagItLacks()
+    {
+        var error = Assert.Throws<ArgumentException>(() => Rgb(("kTRC", null)));
+
+        Assert.Equal("changes", error.ParamName);
+        Assert.StartsWith("The profile has no 'kTRC' tag to take out.", error.Message, StringComparison.Ordinal);
+    }
+
     // An RGB profile with wtpt, then the matrix and curves it draws its colours with (spec IC-06), each change giving a
-    // tag a type, added at the end when it isn't there, or taking it out when the type is null.
+    // tag a type, added at the end when it isn't there, or taking it out when the type is null; a tag it lacks can't be
+    // taken out.
     private static TestProfileBuilder Rgb(params (string Signature, string? Type)[] changes)
     {
         var tags = new List<(string Signature, string Type)>
@@ -319,6 +329,11 @@ public sealed class IccProfileTests
         foreach (var (signature, type) in changes)
         {
             var index = tags.FindIndex(tag => tag.Signature == signature);
+            if (type is null && index < 0)
+            {
+                throw new ArgumentException($"The profile has no '{signature}' tag to take out.", nameof(changes));
+            }
+
             if (type is null)
             {
                 tags.RemoveAt(index);
