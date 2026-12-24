@@ -8,8 +8,9 @@ namespace Maviray.Pdf.Imaging;
 /// <summary>
 /// A colour profile an image carries (spec IC-01), checked as IC-02 asks before it is used: no larger than 16 MiB, its
 /// header whole and of version 2 or 4, its class one an image's profile may have, its connection space XYZ or Lab, its
-/// colour space the image's, and its tag table and every tag within its bytes (ICC.1:2004-10, 7.2 and 7.3). Its tags
-/// aren't interpreted: the PDF reader does that.
+/// colour space the image's, and its tag table and every tag within its bytes (ICC.1:2004-10, 7.2 and 7.3). It must
+/// also have the tags that draw its colours, each of a type ICC.1 allows for it (IC-06): <c>A2B0</c>, which decides when
+/// it is there, or else <c>kTRC</c> for grey and the matrix and curves for RGB. Only a tag's type is read.
 /// </summary>
 internal sealed class IccProfile
 {
@@ -19,6 +20,10 @@ internal sealed class IccProfile
     private const int HeaderLength = 128;
     private const int TagTableStart = HeaderLength + 4;
     private const int TagEntryLength = 12;
+
+    // The tags IC-06 reads: A2B0, grey's curve, then RGB's matrix and its curves, in the order their absence is named.
+    private static readonly string[] ColourTagNames = ["A2B0", "kTRC", "rXYZ", "gXYZ", "bXYZ", "rTRC", "gTRC", "bTRC"];
+    private static readonly byte[][] ColourTags = [.. ColourTagNames.Select(Encoding.ASCII.GetBytes)];
 
     private IccProfile(byte[] bytes, int components)
     {
@@ -125,7 +130,85 @@ internal sealed class IccProfile
             }
         }
 
+        return ColourTagsProblem(bytes, count, components);
+    }
+
+    // IC-06, after every check of IC-02, so each tag lies within the profile (P4.5 plan, rulings 1 to 5). A2B0, when
+    // the table has one, alone decides; without it, grey needs kTRC and RGB its matrix and curves, and CMYK has no other
+    // way. Only the first entry of a signature counts.
+    private static string? ColourTagsProblem(ReadOnlySpan<byte> bytes, long count, int components)
+    {
+        Span<int> entries = stackalloc int[ColourTags.Length];
+        for (var entry = TagTableStart; entry < TagTableStart + (count * TagEntryLength); entry += TagEntryLength)
+        {
+            var slot = SlotOf(bytes.Slice(entry, 4));
+            if (slot >= 0 && entries[slot] == 0)
+            {
+                entries[slot] = entry;
+            }
+        }
+
+        if (entries[0] != 0)
+        {
+            var type = TypeOf(bytes, entries[0]);
+            return type.IsEmpty ? "the profile's 'A2B0' tag is too short to hold its type"
+                : type.SequenceEqual("mft1"u8) || type.SequenceEqual("mft2"u8) || type.SequenceEqual("mAB "u8) ? null
+                : $"the profile's 'A2B0' tag is of type {Signature(type)}, not 'mft1', 'mft2' or 'mAB'";
+        }
+
+        if (components == 4)
+        {
+            return "the profile has no 'A2B0' tag to draw its colours";
+        }
+
+        var (first, last) = components == 1 ? (1, 1) : (2, 7);
+        for (var slot = first; slot <= last; slot++)
+        {
+            var name = ColourTagNames[slot];
+            if (entries[slot] == 0)
+            {
+                return $"the profile has no '{name}' tag, and no 'A2B0' tag, to draw its colours";
+            }
+
+            var type = TypeOf(bytes, entries[slot]);
+            if (type.IsEmpty)
+            {
+                return $"the profile's '{name}' tag is too short to hold its type, and it has no 'A2B0' tag";
+            }
+
+            var matrix = slot is >= 2 and <= 4;
+            var allowed = matrix ? type.SequenceEqual("XYZ "u8) : type.SequenceEqual("curv"u8) || type.SequenceEqual("para"u8);
+            if (!allowed)
+            {
+                var types = matrix ? "'XYZ'" : "'curv' or 'para'";
+                return $"the profile's '{name}' tag is of type {Signature(type)}, not {types}, and it has no 'A2B0' tag";
+            }
+        }
+
         return null;
+    }
+
+    // Where a signature is in ColourTags, or -1.
+    private static int SlotOf(ReadOnlySpan<byte> signature)
+    {
+        for (var slot = 0; slot < ColourTags.Length; slot++)
+        {
+            if (signature.SequenceEqual(ColourTags[slot]))
+            {
+                return slot;
+            }
+        }
+
+        return -1;
+    }
+
+    // A tag's type, its first 4 bytes, or nothing when it is shorter (P4.5 plan, ruling 5). IC-02 has checked that the
+    // tag lies within the profile, so its offset fits in an int.
+    private static ReadOnlySpan<byte> TypeOf(ReadOnlySpan<byte> bytes, int entry)
+    {
+        var offset = (int)BinaryPrimitives.ReadUInt32BigEndian(bytes[(entry + 4)..]);
+        var size = BinaryPrimitives.ReadUInt32BigEndian(bytes[(entry + 8)..]);
+        return size < 4 ? default : bytes.Slice(offset, 4);
     }
 
     // A colour space as a person names it: grey, RGB or CMYK, or its signature.

@@ -26,9 +26,9 @@ public enum DiagnosticKind
 
     /// <summary>
     /// A JPEG's or PNG's colour profile that can't be used: its pieces are incomplete, it is damaged or larger than
-    /// 16 MiB, or its version, class or colour space doesn't suit the image. The image is drawn in its device colours,
-    /// as if it had none. A PNG's second <c>iCCP</c> chunk is reported too, and its first one's profile used. Reported
-    /// once for each image file, the first time it is drawn.
+    /// 16 MiB, or its version, class or colour space doesn't suit the image, or it lacks the tags that draw its colours.
+    /// The image is drawn in its device colours, as if it had none. A PNG's second <c>iCCP</c> chunk is reported too, and
+    /// its first one's profile used. Reported once for each image file, the first time it is drawn.
     /// </summary>
     ColorProfileIgnored,
 }

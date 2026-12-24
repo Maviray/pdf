@@ -131,6 +131,20 @@ public sealed class ImageProfileTests
         Assert.Equal(without.Text, with.Text);
     }
 
+    // A profile without the tags that draw its colours is ignored (spec IC-06), and its image written as in 0.11.0.
+    [Fact]
+    public void AnImageWhoseProfileLacksATagIsWrittenAsWithout()
+    {
+        var lacking = TestProfiles.RenameTag(TestProfiles.DisplayP3V2, "bTRC", "bTRX");
+        var jpeg = Jpeg(3);
+        var png = new TestPngBuilder(4, 4, 2, 8).Build();
+
+        var with = Pdf(ProfiledImages.Jpeg(jpeg, lacking), ProfiledImages.Png(png, lacking));
+        var without = Pdf(jpeg, png);
+
+        Assert.Equal(without.Text, with.Text);
+    }
+
     // A PNG with a second iCCP chunk keeps its first profile, and the second is reported (IC-01, IC-05): a profile used
     // and one ignored come together.
     [Fact]
