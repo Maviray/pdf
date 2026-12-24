@@ -1,6 +1,6 @@
 # P4 object streams, colour profiles and CMYK: design
 
-**Status:** approved, 2026-12-21, in [#214](https://github.com/Maviray/pdf/pull/214); no decision amended since. Release 0.12.0. The first spec for phase P4 of the [design document](../../../design/Maviray.Pdf-Design-Document.md), which this spec amends to draft v0.20. It builds on:
+**Status:** approved, 2026-12-21, in [#214](https://github.com/Maviray/pdf/pull/214); IC-02 amended 2026-12-24, in [#230](https://github.com/Maviray/pdf/pull/230), by IC-06 of the [P4 image downsampling spec](../../0.13.0/specs/2026-12-24-p4-image-downsampling-design.md). Release 0.12.0. The first spec for phase P4 of the [design document](../../../design/Maviray.Pdf-Design-Document.md), which this spec amends to draft v0.20. It builds on:
 - the [P0 foundations spec](../../0.1.0/specs/2026-11-19-p0-foundations-design.md), for the file's structure, its numbers, its ID and its streams (D-03, D-05, D-07, D-08);
 - the [P1 layout spec](../../0.1.0/specs/2026-11-23-p1-layout-design.md), for the settings, deterministic mode, diagnostics and the public API listing (L-11, L-13, L-14, L-16);
 - the [P2 e-invoices spec](../../0.2.0/specs/2026-11-30-p2-e-invoices-design.md), for the output intent and what PDF/A refuses (E-03, E-04, E-07);
@@ -173,6 +173,8 @@ A profile is used when its header and tag table say that it is one the PDF can u
 - its tag table, at byte 128, has a count and that many entries of 12 bytes within the profile, and each tag's offset and size fall within the profile.
 
 A profile that fails any of them is ignored, with a diagnostic, and its image is written as in 0.11.0.
+
+*Amended 2026-12-24, by [P4 image downsampling, IC-06](../../0.13.0/specs/2026-12-24-p4-image-downsampling-design.md):* a profile is used only when its tag table has the tags that draw its colours, which replaces "Its tags aren't interpreted".
 
 ### IC-03 Profiles in the PDF
 
