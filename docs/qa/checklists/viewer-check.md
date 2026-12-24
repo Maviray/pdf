@@ -1,6 +1,6 @@
 # Viewer check
 
-Status: 2026-12-23
+Status: 2026-12-24
 
 A check by hand that the gate files open cleanly and read correctly in the viewers CI can't run. It is repeated for each release (design document, Testing and validation).
 - **The hello-world file** is the P0 gate.
@@ -785,12 +785,12 @@ Checklist: [viewer-check.md](../checklists/viewer-check.md). Files from the `gen
 
 `ColourSamplerTests/TheColourSamplerPassesItsChecks.pdf`, SHA-256 `<hash>`.
 
-| Viewer | Version | Opens cleanly | Looks right | Rich black darker than `K 100` | P3 JPEG otherwise than its twin | Page 1's copy: `Exact`, or what the snippet printed | Page 2's copy | No repair (Acrobat) | Verdict |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Adobe Acrobat Reader | | | | | | | | | |
-| Google Chrome | | | | | | | | n/a | |
-| Mozilla Firefox | | | | | | | | n/a | |
-| macOS Preview | | | | | | | | n/a | |
+| Viewer | Version | Opens cleanly | Looks right | Rich black darker than `K 100` | Grey PNG's greys: mid to very light, or dark to light | P3 JPEG otherwise than its twin | Page 1's copy: `Exact`, or what the snippet printed | Page 2's copy | No repair (Acrobat) | Verdict |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Adobe Acrobat Reader | | | | | | | | | | |
+| Google Chrome | | | | | | | | | n/a | |
+| Mozilla Firefox | | | | | | | | | n/a | |
+| macOS Preview | | | | | | | | | n/a | |
 
 **Gate:** pass or fail, for each file. A file passes when Acrobat Reader, Chrome and Firefox all pass it.
 
