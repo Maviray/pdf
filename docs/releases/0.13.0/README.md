@@ -6,7 +6,7 @@ Release 0.13.0 is the second part of phase P4 of the [design document](../../des
 
 | Work item | Scope | Status |
 | --- | --- | --- |
-| P4 image downsampling spec | Design of 0.13.0 and its five work items | In review, 2026-12-24, in [#230](https://github.com/Maviray/pdf/pull/230). Design: [P4 image downsampling](specs/2026-12-24-p4-image-downsampling-design.md) |
+| P4 image downsampling spec | Design of 0.13.0 and its five work items | In review, 2026-12-24, in [#230](https://github.com/Maviray/pdf/pull/230), whose CI run [51514371345](https://github.com/Maviray/pdf/actions/runs/51514371345) passed. Design: [P4 image downsampling](specs/2026-12-24-p4-image-downsampling-design.md) |
 
 ## Layout
 
