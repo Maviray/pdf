@@ -218,17 +218,13 @@ internal sealed class IccProfile
         : space.SequenceEqual("CMYK"u8) ? "CMYK"
         : Signature(space);
 
-    // A signature in quotes, without its trailing spaces, when it is printable ASCII; otherwise its four bytes in hex.
+    // A signature in quotes, without its trailing spaces, when it is printable ASCII with no quote and more than spaces;
+    // otherwise its four bytes in hex, so that it never reads as '' or breaks its quotes.
     private static string Signature(ReadOnlySpan<byte> signature)
     {
-        foreach (var b in signature)
-        {
-            if (b is < 0x20 or > 0x7E)
-            {
-                return "0x" + Convert.ToHexString(signature);
-            }
-        }
-
-        return "'" + Encoding.ASCII.GetString(signature).TrimEnd(' ') + "'";
+        var text = signature.TrimEnd((byte)' ');
+        return text.IsEmpty || text.ContainsAnyExceptInRange((byte)0x20, (byte)0x7E) || text.Contains((byte)'\'')
+            ? "0x" + Convert.ToHexString(signature)
+            : "'" + Encoding.ASCII.GetString(text) + "'";
     }
 }

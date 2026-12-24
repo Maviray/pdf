@@ -275,6 +275,18 @@ public sealed class IccProfileTests
             3,
             "the profile's 'rXYZ' tag is of type 0x00000000, not 'XYZ', and it has no 'A2B0' tag");
 
+    // A signature of spaces alone, or with a quote, would read as '' or break its quotes, so it is shown in hex too.
+    [Fact]
+    public void ATypeOfSpacesOrWithAQuoteIsShownInHex()
+    {
+        Ignored(Rgb(("rXYZ", "    ")), 3, "the profile's 'rXYZ' tag is of type 0x20202020, not 'XYZ', and it has no 'A2B0' tag");
+        Ignored(Rgb(("rXYZ", "it's")), 3, "the profile's 'rXYZ' tag is of type 0x69742773, not 'XYZ', and it has no 'A2B0' tag");
+        Ignored(
+            new TestProfileBuilder("RGB ").Class("    "),
+            3,
+            "the profile is of class 0x20202020, and an image's must be scnr, mntr, prtr or spac");
+    }
+
     [Fact]
     public void TheChecksOfIC02ComeFirst()
     {
