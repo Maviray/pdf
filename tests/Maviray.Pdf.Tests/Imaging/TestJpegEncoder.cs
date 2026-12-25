@@ -70,6 +70,9 @@ internal sealed class TestJpegEncoder
         return this;
     }
 
+    /// <summary>An Adobe marker with <paramref name="transform"/> right after <c>SOI</c>, version 100 and without flags.</summary>
+    public TestJpegEncoder Adobe(byte transform) => Prefix([0xFF, 0xEE, 0, 14, .. "Adobe"u8, 0, 100, 0, 0, 0, 0, transform]);
+
     /// <summary>Every quantizer of a component, 3 unless set, in a table of 8 or 16 bits.</summary>
     public TestJpegEncoder Quantizer(int component, int value, bool sixteenBits = false)
     {

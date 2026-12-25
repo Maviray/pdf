@@ -29,7 +29,7 @@ internal ref struct JpegScanDecoder
     private int _mcu;
     private int _restart;
 
-    // The blocks to come that an end-of-band code has said hold nothing new, the one being read among them (T.81, G.1.2.2).
+    // The blocks to come that an end-of-band code has said hold nothing new (T.81, G.1.2.2).
     private int _run;
 
     /// <summary>
@@ -53,8 +53,14 @@ internal ref struct JpegScanDecoder
     /// <summary>Decodes every MCU, and returns a place in the data after them, at the next marker or before it.</summary>
     public int Decode()
     {
-        Span<short> coefficients = stackalloc short[InverseDct.BlockSize];
         Reset();
+        if (_scan.First > 0)
+        {
+            DecodeBands(_components[0]);
+            return _reader.Position;
+        }
+
+        Span<short> coefficients = stackalloc short[InverseDct.BlockSize];
         for (var y = 0; y < _mcusHigh; y++)
         {
             for (var x = 0; x < _mcusWide; x++, _mcu++)
@@ -94,14 +100,6 @@ internal ref struct JpegScanDecoder
             DecodeWhole(component, coefficients);
             component.Transform(block, coefficients);
         }
-        else if (_scan.First > 0 && _scan.High > 0)
-        {
-            RefineAc(component, block);
-        }
-        else if (_scan.First > 0)
-        {
-            DecodeAc(component, block);
-        }
         else
         {
             ref var dc = ref component.Coefficients[block * InverseDct.BlockSize];
@@ -138,15 +136,69 @@ internal ref struct JpegScanDecoder
         }
     }
 
+    // A progressive scan of AC coefficients, always of one component. An end-of-band run is passed at once, up to the end
+    // of a row or of an interval: a small file may have 882 scans that are nothing else, of a million blocks each.
+    private void DecodeBands(JpegComponent component)
+    {
+        for (var y = 0; y < _mcusHigh; y++)
+        {
+            var row = y * component.BlocksWide;
+            for (var x = 0; x < _mcusWide;)
+            {
+                if (_mcu == _restart)
+                {
+                    Restart();
+                }
+
+                if (_run > 0)
+                {
+                    var passed = Math.Min(_run, _mcusWide - x);
+                    passed = _restart > 0 ? Math.Min(passed, _restart - _mcu) : passed;
+                    PassRun(component, row + x, passed);
+                    _run -= passed;
+                    x += passed;
+                    continue;
+                }
+
+                if (_scan.High > 0)
+                {
+                    RefineAc(component, row + x);
+                }
+                else
+                {
+                    DecodeAc(component, row + x);
+                }
+
+                x++;
+                _mcu++;
+            }
+        }
+    }
+
+    // Blocks with nothing new. In a refinement, the coefficients that aren't 0 have their bits all the same.
+    private void PassRun(JpegComponent component, int block, int count)
+    {
+        var end = _mcu + count;
+        if (_scan.High > 0)
+        {
+            var (first, band) = (_mcu, _band);
+            var nonzero = component.Nonzero.AsSpan(block, count);
+            for (var i = 0; i < nonzero.Length; i++)
+            {
+                if ((nonzero[i] & band) != 0)
+                {
+                    _mcu = first + i;
+                    CorrectAll(component, block + i, nonzero[i] & band);
+                }
+            }
+        }
+
+        _mcu = end;
+    }
+
     // T.81, G.1.2.2: the first scan of a band.
     private void DecodeAc(JpegComponent component, int block)
     {
-        if (_run > 0)
-        {
-            _run--;
-            return;
-        }
-
         var coefficients = component.Coefficients.AsSpan(block * InverseDct.BlockSize, InverseDct.BlockSize);
         for (var k = _scan.First; k <= _scan.Last; k++)
         {
@@ -176,54 +228,49 @@ internal ref struct JpegScanDecoder
     private void RefineAc(JpegComponent component, int block)
     {
         ref var nonzero = ref component.Nonzero[block];
-        var k = _scan.First;
-        if (_run == 0)
+        var coefficients = component.Coefficients.AsSpan(block * InverseDct.BlockSize, InverseDct.BlockSize);
+        for (var k = _scan.First; k <= _scan.Last; k++)
         {
-            var coefficients = component.Coefficients.AsSpan(block * InverseDct.BlockSize, InverseDct.BlockSize);
-            for (; k <= _scan.Last; k++)
+            var (run, size) = Math.DivRem(Symbol(component.AcTable!), 16);
+            if (size == 0 && run != 15)
             {
-                var (run, size) = Math.DivRem(Symbol(component.AcTable!), 16);
-                if (size == 0 && run != 15)
-                {
-                    _run = EndOfBand(run);
-                    break;
-                }
-
-                var value = size switch { 0 => 0, 1 => Ac(1), _ => throw WrongCode() };
-                for (; k <= _scan.Last; k++)
-                {
-                    if (((nonzero >> k) & 1) != 0)
-                    {
-                        Correct(ref coefficients[k]);
-                    }
-                    else if (run-- == 0)
-                    {
-                        break;
-                    }
-                }
-
-                if (k > _scan.Last)
-                {
-                    throw OutOfRange();
-                }
-
-                if (value != 0)
-                {
-                    coefficients[k] = (short)value;
-                    nonzero |= 1UL << k;
-                }
-            }
-
-            if (_run == 0)
-            {
+                _run = EndOfBand(run) - 1;
+                CorrectAll(component, block, nonzero & _band & (ulong.MaxValue << k));
                 return;
             }
-        }
 
-        _run--;
-        for (var left = nonzero & _band & (ulong.MaxValue << k); left != 0; left &= left - 1)
+            var value = size switch { 0 => 0, 1 => Ac(1), _ => throw WrongCode() };
+            for (; k <= _scan.Last; k++)
+            {
+                if (((nonzero >> k) & 1) != 0)
+                {
+                    Correct(ref coefficients[k]);
+                }
+                else if (run-- == 0)
+                {
+                    break;
+                }
+            }
+
+            if (k > _scan.Last)
+            {
+                throw OutOfRange();
+            }
+
+            if (value != 0)
+            {
+                coefficients[k] = (short)value;
+                nonzero |= 1UL << k;
+            }
+        }
+    }
+
+    // The next bits of a block's coefficients that aren't 0, given by their places in the mask.
+    private void CorrectAll(JpegComponent component, int block, ulong places)
+    {
+        for (; places != 0; places &= places - 1)
         {
-            Correct(ref component.Coefficients[(block * InverseDct.BlockSize) + BitOperations.TrailingZeroCount(left)]);
+            Correct(ref component.Coefficients[(block * InverseDct.BlockSize) + BitOperations.TrailingZeroCount(places)]);
         }
     }
 

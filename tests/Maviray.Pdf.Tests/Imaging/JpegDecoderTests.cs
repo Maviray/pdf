@@ -8,9 +8,6 @@ namespace Maviray.Pdf.Tests.Imaging;
 /// </summary>
 public sealed class JpegDecoderTests
 {
-    // Pads the payload of an Adobe APP14: version 100, no flags, and a transform of 0.
-    internal static readonly byte[] AdobeWithoutTransform = [0xFF, 0xEE, 0, 14, .. "Adobe"u8, 0, 100, 0, 0, 0, 0, 0];
-
     public static TheoryData<string> Kinds => new()
     {
         "grey", "grey with factors", "cmyk", "rgb", "extended with 16-bit quantizers", "1 x 1", "8 x 8", "9 x 17",
@@ -26,7 +23,7 @@ public sealed class JpegDecoderTests
         {
             "grey with factors" => new TestJpegEncoder(width, height, (1, 2, 2)),
             "cmyk" => Cmyk(),
-            "rgb" => new TestJpegEncoder(width, height, (1, 1, 1), (2, 1, 1), (3, 1, 1)).Prefix(AdobeWithoutTransform),
+            "rgb" => new TestJpegEncoder(width, height, (1, 1, 1), (2, 1, 1), (3, 1, 1)).Adobe(0),
             "extended with 16-bit quantizers" => new TestJpegEncoder(width, height, (1, 1, 1)).Frame(0xC1).Quantizer(0, 300, sixteenBits: true),
             _ => new TestJpegEncoder(width, height, (1, 1, 1)),
         };

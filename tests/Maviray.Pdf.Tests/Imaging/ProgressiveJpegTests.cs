@@ -4,7 +4,7 @@ namespace Maviray.Pdf.Tests.Imaging;
 
 /// <summary>
 /// Progressive JPEGs (spec JD-01; T.81, Annex G). However its scans send them, a file's coefficients are those of the
-/// sequential file, and so are its samples. A script of scans is written as in <see cref="Scans"/>.
+/// sequential file, and so are its samples. A script of scans is written as <see cref="Scans"/> reads it.
 /// </summary>
 public sealed class ProgressiveJpegTests
 {
@@ -103,7 +103,7 @@ public sealed class ProgressiveJpegTests
         file = JpegDamageTests.WithScanData(file, intervals[0]);
         if (intervals.Length > 1)
         {
-            file = [.. file[..^2], 0xFF, 0xD0, .. Bytes(intervals[1]), 0xFF, 0xD9];
+            file = [.. file[..^2], 0xFF, 0xD0, .. JpegDamageTests.Packed(intervals[1]), 0xFF, 0xD9];
         }
 
         Assert.Equal(Sequential(expected), Samples(file));
@@ -156,6 +156,21 @@ public sealed class ProgressiveJpegTests
         Assert.Equal(reason, Problem(JpegDamageTests.WithScanData(file, data)));
     }
 
+    // The run of three blocks starts at the first, and the data's last 7 bits are for the third's 8 coefficients.
+    [Fact]
+    public void DataThatEndsInARunNamesItsBlock()
+    {
+        var encoder = new TestJpegEncoder(24, 8, (1, 1, 1)).Empty().Frame(0xC2);
+        for (var k = 1; k <= 8; k++)
+        {
+            encoder.Coefficient(0, 2, k, 2);
+        }
+
+        var file = Scans(encoder, "0:0-0/00 0:1-63/01 0:1-63/10").Build();
+
+        Assert.Equal("the data of scan 3 ends in MCU 3 of 3", Problem(JpegDamageTests.WithScanData(file, "00010000 1")));
+    }
+
     // -1 sent from Al 12 stands for -4,096 to -1, and the next bit says which half: 0 is below what a DC value may be.
     [Theory]
     [InlineData("0", "scan 2 has a coefficient out of range in MCU 1")]
@@ -184,9 +199,12 @@ public sealed class ProgressiveJpegTests
         _ => new TestJpegEncoder(45, 37, (1, 1, 1), (2, 1, 1), (3, 1, 1), (4, 1, 1)),
     };
 
-    // The scans of a script, apart by spaces. Each is the components' places, the band, and the successive approximation's
-    // high and low as SOS packs them: "012:0-0/01" sends the DC values of three components but for their last bit.
-    private static TestJpegEncoder Scans(TestJpegEncoder encoder, string script)
+    /// <summary>
+    /// Adds the scans of a script, apart by spaces. Each is the components' places, the band, and the successive
+    /// approximation's high and low as SOS packs them: "012:0-0/01" sends the DC values of three components but for their
+    /// last bit.
+    /// </summary>
+    internal static TestJpegEncoder Scans(TestJpegEncoder encoder, string script)
     {
         foreach (var (components, first, last, approximation) in Parsed(script))
         {
@@ -212,8 +230,6 @@ public sealed class ProgressiveJpegTests
         from scan in script.Split(' ', StringSplitOptions.RemoveEmptyEntries)
         let parts = scan.Split(':', '-', '/')
         select (parts[0].Select(place => place - '0').ToArray(), int.Parse(parts[1], null), int.Parse(parts[2], null), Convert.ToInt32(parts[3], 16));
-
-    private static byte[] Bytes(string bits) => JpegDamageTests.WithScanData([0xFF, 0xDA, 0, 2], bits)[4..^2];
 
     private static byte[] Sequential(TestJpegEncoder encoder) => Samples(encoder.Build());
 

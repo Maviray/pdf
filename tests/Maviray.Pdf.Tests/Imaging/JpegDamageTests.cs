@@ -69,9 +69,15 @@ public sealed class JpegDamageTests
     {
         var scan = file.AsSpan().LastIndexOf((ReadOnlySpan<byte>)[0xFF, 0xDA]);
         var data = scan + 2 + ((file[scan + 2] << 8) | file[scan + 3]);
+        return [.. file[..data], .. Packed(bits), 0xFF, 0xD9];
+    }
+
+    /// <summary>A scan's data: the digits of <paramref name="bits"/>, filled with ones, and a 0 stuffed after each FF.</summary>
+    internal static byte[] Packed(string bits)
+    {
         var digits = bits.Replace(" ", "", StringComparison.Ordinal);
         digits = digits.PadRight((digits.Length + 7) / 8 * 8, '1');
-        var bytes = new List<byte>(file[..data]);
+        var bytes = new List<byte>();
         for (var at = 0; at < digits.Length; at += 8)
         {
             bytes.Add(Convert.ToByte(digits.Substring(at, 8), 2));
@@ -81,7 +87,7 @@ public sealed class JpegDamageTests
             }
         }
 
-        return [.. bytes, 0xFF, 0xD9];
+        return [.. bytes];
     }
 
     // The file with one byte of the payload of its first segment of a marker changed.

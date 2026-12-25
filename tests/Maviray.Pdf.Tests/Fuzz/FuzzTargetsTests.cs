@@ -58,6 +58,23 @@ public sealed class FuzzTargetsTests
         Assert.True(FuzzTargets.Run("png", DamagedPngTests.ProfiledFile(grey)));
     }
 
+    // P4.6 plan, Task 6: a JPEG that was read decodes or has a reason why not, never both and never neither. One that
+    // doesn't decode is accepted all the same, since a document takes it as it is.
+    [Fact]
+    public void TheJpegTargetDecodesWhatItReads()
+    {
+        var samples = new JpegSamples(1, 1, JpegColours.AsStored, [new JpegPlane([0], 1, 1, 1, 1, 1)]);
+        FuzzTargets.CheckDecoded(samples, null);
+        FuzzTargets.CheckDecoded(null, "scan 1 is damaged");
+        Assert.Throws<InvalidOperationException>(() => FuzzTargets.CheckDecoded(null, null));
+        Assert.Throws<InvalidOperationException>(() => FuzzTargets.CheckDecoded(samples, "scan 1 is damaged"));
+
+        var damaged = JpegDamageTests.WithScanData(new TestJpegEncoder(8, 8, (1, 1, 1)).Build(), "");
+        Assert.Null(JpegDecoder.Decode(JpegImage.Read(damaged), out _));
+        Assert.True(FuzzTargets.Run("jpeg", damaged));
+        Assert.True(FuzzTargets.Run("jpeg", new TestJpegEncoder(8, 8, (1, 1, 1)).Build()));
+    }
+
     [Fact]
     public void ThePngTargetPutsTheCrcsRight()
     {

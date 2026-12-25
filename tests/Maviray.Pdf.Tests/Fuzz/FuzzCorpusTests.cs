@@ -87,6 +87,14 @@ public sealed class FuzzCorpusTests
         yield return ("jpeg", "seed-rgb-with-matrix-profile", DamagedJpegTests.ProfiledFile(matrix));
         yield return ("jpeg", "seed-grey-with-curve-profile", ProfiledImages.Jpeg(DamagedJpegTests.FileOf("grey baseline"), new TestProfileBuilder("GRAY").Tags(("kTRC", "curv")).Build()));
 
+        // Scans of every kind, small enough for the fuzzer to change each byte, and a real one's (P4.6 plan, Task 6).
+        foreach (var kind in DamagedScanTests.Files)
+        {
+            yield return ("jpeg", Slug("scans " + kind), DamagedScanTests.FileOf(kind));
+        }
+
+        yield return ("jpeg", "seed-texture-420.jpg", TestImages.Bytes("texture-420.jpg"));
+
         foreach (var kind in DamagedPngTests.Kinds)
         {
             yield return ("png", Slug(kind), DamagedPngTests.FileOf(kind));
