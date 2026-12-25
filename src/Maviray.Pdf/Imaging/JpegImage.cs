@@ -21,12 +21,14 @@ internal sealed class JpegImage : RasterImage
         double horizontalResolution,
         double verticalResolution,
         bool holdsRgb,
+        JpegColours colours,
         byte[] data,
         (IccProfile? Profile, string? Reason) profile)
         : base(digest, frame.Width, frame.Height, orientation, horizontalResolution, verticalResolution, profile.Profile, profile.Reason)
     {
         Components = frame.Ids.Length;
         HoldsRgb = holdsRgb;
+        Colours = colours;
         Data = data;
     }
 
@@ -38,6 +40,13 @@ internal sealed class JpegImage : RasterImage
     /// neither a JFIF nor an Adobe marker, which would say otherwise (IM-05).
     /// </summary>
     public bool HoldsRgb { get; }
+
+    /// <summary>
+    /// What its components hold, for the decoder (P4 image downsampling spec, JD-02): the colours a viewer draws from the
+    /// file. An Adobe marker's transform says so, as it does in a PDF, and without one <see cref="HoldsRgb"/> does. Four
+    /// components with a transform other than 0 are YCCK.
+    /// </summary>
+    public JpegColours Colours { get; }
 
     /// <summary>The image's data as the PDF holds it (IM-05).</summary>
     public ReadOnlyMemory<byte> Data { get; }
@@ -63,7 +72,7 @@ internal sealed class JpegImage : RasterImage
         Frame? frame = null;
         var scanned = false;
         Jfif? jfif = null;
-        var adobe = false;
+        byte? adobeTransform = null;
         ExifData? exif = null;
         List<Range>? profileChunks = null;
         var position = 2;
@@ -98,13 +107,15 @@ internal sealed class JpegImage : RasterImage
 
                     // Anything after EOI, such as a motion photo's video, is dropped.
                     output.Write([0xFF, 0xD9]);
+                    var holdsRgb = frame!.HoldsRgbIds && jfif is null && adobeTransform is null;
                     return new JpegImage(
                         Convert.ToHexStringLower(SHA256.HashData(file)),
-                        frame!,
+                        frame,
                         exif?.Orientation ?? 1,
                         Resolution(jfif, exif).Horizontal,
                         Resolution(jfif, exif).Vertical,
-                        frame!.HoldsRgbIds && jfif is null && !adobe,
+                        holdsRgb,
+                        ColoursOf(frame.Ids.Length, holdsRgb, adobeTransform),
                         output.ToArray(),
                         ReadProfile(file, profileChunks, frame.Ids.Length));
                 case 0xD8:
@@ -166,9 +177,9 @@ internal sealed class JpegImage : RasterImage
 
                     break;
                 case 0xEE:
-                    if (!adobe && payload.Length >= 12 && payload.StartsWith("Adobe"u8))
+                    if (adobeTransform is null && payload.Length >= 12 && payload.StartsWith("Adobe"u8))
                     {
-                        adobe = true;
+                        adobeTransform = payload[11];
                         output.Write(segment);
                     }
 
@@ -319,6 +330,13 @@ internal sealed class JpegImage : RasterImage
         output.Write(file.AsSpan(start, position - start));
         return position;
     }
+
+    private static JpegColours ColoursOf(int components, bool holdsRgb, byte? adobeTransform) => components switch
+    {
+        3 when !holdsRgb && adobeTransform != 0 => JpegColours.YCbCr,
+        4 when adobeTransform is not (null or 0) => JpegColours.Ycck,
+        _ => JpegColours.AsStored,
+    };
 
     /// <summary>JFIF's density when its unit is the inch or the centimetre, otherwise Exif's, otherwise 96 (IM-03).</summary>
     private static (double Horizontal, double Vertical) Resolution(Jfif? jfif, ExifData? exif)

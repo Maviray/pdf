@@ -274,6 +274,44 @@ public sealed class JpegImageTests
         Assert.Equal(holdsRgb, JpegImage.Read(file).HoldsRgb);
     }
 
+    // P4.6 plan, ruling 2. An Adobe marker's transform decides, whatever the ids; without one, 3 components are YCbCr
+    // unless they are named R, G and B and there is no JFIF marker.
+    [Theory]
+    [InlineData("1", false, -1, nameof(JpegColours.AsStored))]
+    [InlineData("1", false, 1, nameof(JpegColours.AsStored))]
+    [InlineData("1 2 3", false, -1, nameof(JpegColours.YCbCr))]
+    [InlineData("1 2 3", true, -1, nameof(JpegColours.YCbCr))]
+    [InlineData("0 1 2", false, -1, nameof(JpegColours.YCbCr))]
+    [InlineData("R G B", false, -1, nameof(JpegColours.AsStored))]
+    [InlineData("R G B", true, -1, nameof(JpegColours.YCbCr))]
+    [InlineData("R G B", false, 1, nameof(JpegColours.YCbCr))]
+    [InlineData("1 2 3", false, 0, nameof(JpegColours.AsStored))]
+    [InlineData("1 2 3", true, 0, nameof(JpegColours.AsStored))]
+    [InlineData("1 2 3", false, 1, nameof(JpegColours.YCbCr))]
+    [InlineData("1 2 3", false, 2, nameof(JpegColours.YCbCr))]
+    [InlineData("1 2 3 4", false, -1, nameof(JpegColours.AsStored))]
+    [InlineData("1 2 3 4", false, 0, nameof(JpegColours.AsStored))]
+    [InlineData("1 2 3 4", false, 2, nameof(JpegColours.Ycck))]
+    [InlineData("1 2 3 4", false, 1, nameof(JpegColours.Ycck))]
+    public void TheColoursFollowTheMarkers(string ids, bool jfif, int adobe, string colours)
+    {
+        var builder = new TestJpegBuilder();
+        if (jfif)
+        {
+            builder.Jfif();
+        }
+
+        if (adobe >= 0)
+        {
+            builder.Adobe((byte)adobe);
+        }
+
+        byte[] components = [.. ids.Split(' ').Select(id => char.IsDigit(id[0]) ? (byte)(id[0] - '0') : (byte)id[0])];
+        var file = builder.Tables().Frame(48, 32, components.Length, ids: components).Scan(1).End().Build();
+
+        Assert.Equal(colours, JpegImage.Read(file).Colours.ToString());
+    }
+
     [Theory]
     [InlineData("JFIF in dpi", 72, 144)]
     [InlineData("JFIF in dots per cm", 254, 254)]

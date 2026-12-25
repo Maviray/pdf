@@ -73,6 +73,19 @@ internal static class FuzzTargets
     }
 
     /// <summary>
+    /// Checks what <see cref="JpegDecoder"/> gave for a JPEG that was read (P4.6 plan, Task 6): its samples, or the reason
+    /// why it doesn't decode.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">It gave both, or neither: a finding.</exception>
+    public static void CheckDecoded(JpegSamples? samples, string? problem)
+    {
+        if ((samples is null) == (problem is null))
+        {
+            throw new InvalidOperationException($"the decoder gave {(samples is null ? "neither samples nor a reason" : $"samples and a reason, '{problem}'")}");
+        }
+    }
+
+    /// <summary>
     /// Every lookup of a font that loaded, then a subset of all its glyphs (F-02), or, for a font with CFF outlines, each
     /// glyph's program alone, from one budget (P3.24 plan, ruling 19; see <see cref="ExerciseEachProgram"/>), and then
     /// the program a document embeds, of every glyph in glyph order, read back (P3.25 plan, ruling 17; see
@@ -435,9 +448,33 @@ internal static class FuzzTargets
 
     // The call reads the file as RasterImage.Read does, so the read is that call, and the call in the document reads it
     // again. Drawn with Contain in a fixed box, so no legitimate size can make it a layout error.
-    private static bool Image(byte[] file) => Accepted(
-        () => CheckProfile(RasterImage.Read(file)),
-        () => Document.Create(document => document.Page(page => page.Content().Width(100).Height(100).Image(file, ImageFit.Contain))).ToBytes());
+    // A JPEG is then decoded, as downsampling decodes it.
+    private static bool Image(byte[] file)
+    {
+        RasterImage? image = null;
+        return Accepted(
+            () => CheckProfile(image = RasterImage.Read(file)),
+            () =>
+            {
+                Document.Create(document => document.Page(page => page.Content().Width(100).Height(100).Image(file, ImageFit.Contain))).ToBytes();
+                if (image is JpegImage jpeg)
+                {
+                    Decode(jpeg);
+                }
+            });
+    }
+
+    // Whether it decodes or not, nothing may be thrown, and each row of the samples copies.
+    private static void Decode(JpegImage image)
+    {
+        var samples = JpegDecoder.Decode(image, out var problem);
+        CheckDecoded(samples, problem);
+        var row = new byte[samples is null ? 0 : samples.Width * samples.Channels];
+        for (var y = 0; y < samples?.Height; y++)
+        {
+            samples.CopyRow(y, row);
+        }
+    }
 
     // A colour profile the reader keeps is at most 16 MiB and passes IccProfile.Check again with its components (P4.2
     // plan, ruling 10). A reader that keeps a profile it didn't check is a finding.

@@ -1,6 +1,6 @@
 # Fuzzing the parsers
 
-Status: 2026-12-24
+Status: 2026-12-25
 
 The library reads three kinds of file that come from its users: TrueType and CFF fonts, JPEGs and PNGs. Their parsers are fuzzed, coverage-guided, by [SharpFuzz](https://github.com/Metalnem/sharpfuzz) and libFuzzer, through the driver [libfuzzer-dotnet](https://github.com/Metalnem/libfuzzer-dotnet). This guide describes how that runs and what to do with a finding. The decision behind it is IM-09 in the [P2 Images spec](../../releases/0.4.0/specs/2026-12-03-p2-images-design.md).
 
@@ -9,6 +9,7 @@ The library reads three kinds of file that come from its users: TrueType and CFF
 A file is accepted, or refused with `InvalidDataException` or `NotSupportedException`. Anything else is a finding: another exception, a crash, more than 10 seconds or more than 2 GB on one file.
 
 - **An image** is accepted when the call reads it and a one-page document that draws it is written. Only the read may refuse it. A profile is never the reason an image is refused: one that can't be used is ignored, and a kept one must pass the checks of IC-02 in the [P4 spec](../../releases/0.12.0/specs/2026-12-21-p4-object-streams-colour-design.md) and of IC-06 in the [P4 image downsampling spec](../../releases/0.13.0/specs/2026-12-24-p4-image-downsampling-design.md).
+  - **A JPEG** is then decoded, as downsampling will decode it (JD-01 in the same spec). The decoder gives its samples, whose rows are all read, or one reason why it doesn't decode; a JPEG that doesn't is accepted all the same, because a document takes it as it is. Both, neither, or an exception is a finding.
 - **A font** is accepted when it loads, its layout tables shape a fixed text, every lookup works, and a subset of all its glyphs builds. A damaged glyph may refuse the subset. A damaged layout table is ignored, not refused, so it can't refuse the font; what its lookups give is checked instead.
   - **A file's faces** are listed first, as `FontRegistry.ReadFaces` lists them, and the listing may refuse the file. A single font it refuses must not load. A collection's refusal isn't checked, since the listing refuses a collection for any face's directory, and a face loads without reading the others. Then the first four faces load, each as a font: a collection may list one face many times. A face that loads must be what its listing says: no reason to refuse it, no damage, and the font's family, PostScript name, registered weight and style. A face that loading refuses as unsupported must be listed with that reason, save the `CFF ` table's own refusals, which the listing doesn't read. The file is accepted when one face loaded at least, and each that loaded was. A listing that breaks this is a finding.
   - **A font with CFF outlines** builds its glyphs' programs in place of the subset: each glyph's alone, then the CID-keyed program a document embeds, of every glyph in glyph order. The glyphs built alone spend one budget, the one the embedded program's call has, so a font crafted for every glyph to read the most takes no longer than that call, not a call's time for each glyph. A damaged glyph, or one whose program computes values, may refuse them. A glyph's program that builds must be at most 65,535 bytes, call and return from no subroutine, and end with its one `endchar`, read token by token. The embedded program that builds must read back as a CID-keyed CFF table of every glyph, with no global or local subroutines and no more Font DICTs than its source. A program that breaks either is a finding.
@@ -102,6 +103,7 @@ The two-dash options, `--target_path` and `--target_arg`, are the driver's. The 
 - The damage tests' files, from their builders, two of them CFF fonts, one name-keyed and one CID-keyed;
 - three real JPEGs from the test images;
 - two images with colour profiles beside the damage tests' two: `cmyk-adobe.jpg` with a CMYK press profile in `ICC_PROFILE` segments of 4,096 bytes, and a palette PNG with Display P3;
+- five JPEGs for the decoder: a sequential one with restart markers, a progressive one with two refinements, a YCCK one and a grey progressive one, each of 24 by 16 pixels from the tests' own encoder, and a real 4:2:0 photo-like texture;
 - a PNG whose zlib header asks for a preset dictionary;
 - the four Noto Sans test fonts;
 - DejaVu Sans, for its legacy `kern` table, which no Noto Sans face has;
