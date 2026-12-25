@@ -5,7 +5,8 @@ namespace Maviray.Pdf.Tests.Imaging;
 
 /// <summary>
 /// The decoder against Pillow, which decodes with libjpeg-turbo (spec JD-03): the mean difference is at most 0.5, and the
-/// largest what ruling 13 of P4.6's plan allows. The two round their inverse DCTs, and their chroma, each its own way.
+/// largest what ruling 13 of P4.6's plan allows, or 2 for interpolated samples as stored. The two round their inverse DCTs,
+/// and their chroma, each its own way.
 /// </summary>
 public sealed class JpegPillowTests(ITestOutputHelper output)
 {
@@ -30,7 +31,8 @@ public sealed class JpegPillowTests(ITestOutputHelper output)
     public void EachTestImageMatches(string file) => AssertMatches(Path.GetFileName(file), TestImages.FilePath(file));
 
     // Each component's factors, across and down, in the frame's order; and an Adobe marker's transform. libjpeg isn't the
-    // reference where one axis is at half and the other at a third or a quarter, so no row has both (ruling 11).
+    // reference where one axis is at half and the other at a third or a quarter, so no row has both (ruling 11). The two
+    // rows with quantizers of 16 each have an interpolated sample, as stored, that differs by 2.
     [Theory]
     [InlineData("11 11 11", -1)]
     [InlineData("21 11 11", -1)]
@@ -44,7 +46,10 @@ public sealed class JpegPillowTests(ITestOutputHelper output)
     [InlineData("41 21 11", -1)]
     [InlineData("22 11 11 22", 2)]
     [InlineData("11 11 11 11", 1)]
-    public void EachSamplingFactorMatches(string factors, int adobe)
+    [InlineData("22 11 11 22", 0)]
+    [InlineData("12 11 11 12", 0, 16)]
+    [InlineData("12 11 11", 0, 16)]
+    public void EachSamplingFactorMatches(string factors, int adobe, int quantizer = 3)
     {
         var components = factors.Split(' ').Select((pair, i) => ((byte)(i + 1), pair[0] - '0', pair[1] - '0')).ToArray();
         var encoder = new TestJpegEncoder(45, 37, components);
@@ -53,7 +58,13 @@ public sealed class JpegPillowTests(ITestOutputHelper output)
             encoder.Adobe((byte)adobe);
         }
 
-        AssertMatches(factors, GeneratedFiles.SaveAs(encoder.Build(), ".jpg", name: $"factors-{factors.Replace(' ', '-')}"));
+        for (var component = 0; component < components.Length; component++)
+        {
+            encoder.Quantizer(component, quantizer);
+        }
+
+        var name = $"{factors}{(adobe < 0 ? "" : $" adobe {adobe}")} by {quantizer}";
+        AssertMatches(name, GeneratedFiles.SaveAs(encoder.Build(), ".jpg", name: $"factors-{name.Replace(' ', '-')}"));
     }
 
     private void AssertMatches(string name, string path)
@@ -73,18 +84,14 @@ public sealed class JpegPillowTests(ITestOutputHelper output)
         Assert.InRange(mean, 0, 0.5);
     }
 
-    // As stored, only the inverse DCTs differ. A conversion multiplies chroma by up to 1.772, and interpolated chroma may
-    // differ by 2 before it.
+    // The inverse DCTs differ by 1, and an interpolated sample by 2, as libjpeg rounds down some of the halves that the
+    // decoder rounds up. A conversion multiplies chroma's difference by up to 1.772, and adds luma's.
     private static int Tolerance(JpegColours colours, byte[] file)
     {
-        if (colours == JpegColours.AsStored)
-        {
-            return 1;
-        }
-
         var factors = Factors(file);
         var (widest, highest) = (factors.Max(factor => factor.Horizontal), factors.Max(factor => factor.Vertical));
-        return factors.Exists(factor => widest == 2 * factor.Horizontal || highest == 2 * factor.Vertical) ? 5 : 3;
+        var interpolated = factors.Exists(factor => widest == 2 * factor.Horizontal || highest == 2 * factor.Vertical);
+        return colours == JpegColours.AsStored ? (interpolated ? 2 : 1) : (interpolated ? 5 : 3);
     }
 
     private static List<(int Horizontal, int Vertical)> Factors(byte[] file)
