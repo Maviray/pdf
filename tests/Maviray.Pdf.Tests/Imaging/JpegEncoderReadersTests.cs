@@ -11,7 +11,7 @@ namespace Maviray.Pdf.Tests.Imaging;
 /// </summary>
 public sealed class JpegEncoderReadersTests(ITestOutputHelper output)
 {
-    private static readonly string[] Kinds = ["grey", "4:4:4", "4:2:2", "4:2:0", "cmyk"];
+    private static readonly string[] Kinds = ["grey", "4:4:4", "4:2:2", "4:4:0", "4:2:0", "cmyk"];
 
     public static TheoryData<string, int> KindsAndQualities => new MatrixTheoryData<string, int>(Kinds, [1, 85, 99, 100]);
 
@@ -58,6 +58,7 @@ public sealed class JpegEncoderReadersTests(ITestOutputHelper output)
     [InlineData("grey", "71f3d87afd7dbb3ecaea25e865052d3ff4ee252acddf74322c2fcb489d1b1a33")]
     [InlineData("4:4:4", "080b5805017027f8a6fa5c1bc0eb6f1d52d3cd7098b9899825dbc5914fe3edcd")]
     [InlineData("4:2:2", "e9b81c2c4f558ade31d917be5b73d8fe958bc221c8ac6a5d79792c806dbcb683")]
+    [InlineData("4:4:0", "8d1727f1c7e1f7f0cd105ac769cd19f63826ce1f52f2cffb0f8dc302a068264a")]
     [InlineData("4:2:0", "e124773750a53a6107b9661f3d22091d94fce584b68bada5e7ff8eaa084c6919")]
     [InlineData("cmyk", "3630a1d9519bcad5115bc09ec0aab0f8e39b4453887651864aaa234cc3cdebf8")]
     public void TheBytesAreTheSameEverywhere(string kind, string sha256)
@@ -80,10 +81,18 @@ public sealed class JpegEncoderReadersTests(ITestOutputHelper output)
         var file = Encode(image, kind, quality);
         var path = GeneratedFiles.SaveAs(file, ".jpg", name: string.Create(CultureInfo.InvariantCulture, $"{image.Width}-{kind.Replace(":", "", StringComparison.Ordinal)}-{quality}"));
         var pillows = Path.ChangeExtension(path, ".pillow.jpg");
-        Pillow.WriteJpeg(image, pillows, quality, kind.Contains(':', StringComparison.Ordinal) ? kind : "4:4:4");
+
+        // Pillow writes no 4:4:0, so it gets the image with its rows as columns, at 4:2:2.
+        var (pillowsImage, subsampling) = kind switch
+        {
+            "4:4:0" => (Transposed(image), "4:2:2"),
+            "4:2:2" or "4:2:0" => (image, kind),
+            _ => (image, "4:4:4"),
+        };
+        Pillow.WriteJpeg(pillowsImage, pillows, quality, subsampling);
         var pillowsFile = File.ReadAllBytes(pillows);
 
-        var (error, pillowsError) = (MeanError(image, path), MeanError(image, pillows));
+        var (error, pillowsError) = (MeanError(image, path), MeanError(pillowsImage, pillows));
         output.WriteLine(string.Create(
             CultureInfo.InvariantCulture,
             $"{file.Length} bytes and a mean error of {error:0.000}; Pillow's, {pillowsFile.Length} and {pillowsError:0.000}"));
@@ -100,6 +109,17 @@ public sealed class JpegEncoderReadersTests(ITestOutputHelper output)
         return image.Samples.Zip(read.Samples, (one, other) => Math.Abs(one - other)).Average();
     }
 
+    private static RawImage Transposed(RawImage image)
+    {
+        var pixels = image.Samples.Chunk(image.Samples.Length / (image.Width * image.Height)).ToArray();
+        return image with
+        {
+            Width = image.Height,
+            Height = image.Width,
+            Samples = [.. Enumerable.Range(0, pixels.Length).SelectMany(i => pixels[(i % image.Height * image.Width) + (i / image.Height)])],
+        };
+    }
+
     // Each table by its number, in however many segments.
     private static SortedDictionary<byte, byte[]> Quantizers(byte[] file) =>
         new(JpegEncoderTests.Segments(file)
@@ -112,7 +132,7 @@ public sealed class JpegEncoderReadersTests(ITestOutputHelper output)
 
     private static byte[] Encode(RawImage image, string kind, int quality)
     {
-        var factors = kind switch { "4:2:0" => (2, 2), "4:2:2" => (2, 1), _ => (1, 1) };
+        var factors = kind switch { "4:2:0" => (2, 2), "4:2:2" => (2, 1), "4:4:0" => (1, 2), _ => (1, 1) };
         return JpegEncoder.Encode(image.Samples, image.Width, image.Height, Channels(kind), factors, quality);
     }
 
