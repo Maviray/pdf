@@ -1,6 +1,6 @@
 # P4 image downsampling: design
 
-**Status:** approved, 2026-12-24, in [#230](https://github.com/Maviray/pdf/pull/230); no decision amended since. Release 0.13.0. The second spec for phase P4 of the [design document](../../../design/Maviray.Pdf-Design-Document.md), which this spec amends to draft v0.21. It builds on:
+**Status:** approved, 2026-12-24, in [#230](https://github.com/Maviray/pdf/pull/230); JD-02 amended 2026-12-25. Release 0.13.0. The second spec for phase P4 of the [design document](../../../design/Maviray.Pdf-Design-Document.md), which this spec amends to draft v0.21. It builds on:
 - the [P0 foundations spec](../../0.1.0/specs/2026-11-19-p0-foundations-design.md), for numbers, memory and streams (D-03, D-05, D-08);
 - the [P1 layout spec](../../0.1.0/specs/2026-11-23-p1-layout-design.md), for the settings, deterministic mode, diagnostics and the public API listing (L-11, L-13, L-14, L-16);
 - the [P2 images spec](../../0.4.0/specs/2026-12-03-p2-images-design.md), for how images are read, sized, written and shared, PDF/A's rules for them, and the fuzzing of the parsers (IM-02, IM-03, IM-05 to IM-09, IM-11);
@@ -200,6 +200,8 @@ The decisions have ids, so plans and tests can refer to them. NA is the public n
 - **Three components** are YCbCr, converted to RGB by JFIF 1.02's equations in integers, unless IM-05 says the file holds RGB: ids `R`, `G` and `B` without a JFIF or Adobe marker, or an Adobe marker whose transform is 0. The decoder reads this from the rule `JpegImage` applies today, so the colours decoded are the colours a viewer draws from the file as it is.
 - **Four components** are CMYK as stored, inverted as Adobe's are. An Adobe marker whose transform is 2 means YCCK: Y, Cb and Cr are converted as three components are, and 255 minus each result is the stored C, M or Y; K is as stored.
 - **One component** is grey.
+
+*Amended 2026-12-25, during [P4.6](../execution-logs/2026-12-25-issue-232-jpeg-decoder.md):* four components are YCCK when an Adobe marker's transform is anything but 0, not only 2. Adobe's note gives a transform of 1 no meaning there, but libjpeg, which poppler and Chrome use, reads any transform but 0 as YCCK, so a file read as stored would change colour when it is scaled down.
 
 ### JD-03 Upsampling and the inverse DCT
 

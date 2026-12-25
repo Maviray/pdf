@@ -1,0 +1,84 @@
+# #232 P4.6 The JPEG decoder: execution log
+
+Issue [#232](https://github.com/Maviray/pdf/issues/232). Plan: [2026-12-25-issue-232-jpeg-decoder.md](../plans/2026-12-25-issue-232-jpeg-decoder.md).
+
+- **Approval:** the maintainer approved the plan on 2026-12-25 ("approved. proceed"), and with it the amendment of the spec's JD-02: four components with any Adobe transform but 0 are YCCK.
+- **The branch:** `feature/232-jpeg-decoder`, cut from `develop` at `31dc759`, the merge of [#237](https://github.com/Maviray/pdf/pull/237).
+- **How it was built:** in one session, with one fresh reviewer for the whole branch at the end. Review minors go to the maintainer, with a question.
+- **The baseline** on `31dc759`, in Release on Windows: 4,686 tests, 4,684 passed and 2 skipped, `LinksToFilesAreRead` and `ANamedPipeDoesntHoldUpTheSearch`. The sixteen gate files keep 0.12.0's hashes, and the eighteen files with object streams theirs.
+- **The mutants** ran in copies of the sources, not in the worktree. Every mutant below was caught.
+
+## 2026-12-25
+
+- **Task 1, the tests' encoder and reference** (`c46569b`):
+  - **Red:** with a stub for `Build`, all 14 of `TestJpegEncoderTests` failed.
+  - **What was built:** `TestJpegEncoder` writes a JPEG of chosen quantized coefficients, in any sampling factors and any scans, sequential or progressive. `Pillow.ReadRaw` gives a JPEG's samples as Pillow decodes them. Five textures of 61 by 47 pixels, from `make_images.py`, join the test images: 4:2:0, 4:2:2 with restart markers, 4:4:4, progressive, and progressive CMYK, of 1,688, 1,914, 8,000, 1,524 and 4,262 bytes.
+  - **Green:** `TestJpegEncoderTests`, 14 of 14, where Pillow reads the encoder's files, and `TestImagesTests`, 23 of 23. The 18 older images are byte for byte the same after `make_images.py` ran again.
+  - **Rulings:**
+    - **The encoder also has `Empty`, `Raw`, `ReversedAcTable` and accessors for its blocks,** which the tests of later tasks need. Cost if wrong: none, it is test code.
+    - **`ReadRaw` writes to the temporary folder and deletes its file,** as CI uploads the folder of generated files, and each benchmark image takes 3 MB. Cost if wrong: none.
+
+- **Task 2, the inverse DCT** (`fae507d`):
+  - **Red:** on a stub that writes 0, 13 of `InverseDctTests`' 16 failed; the other 3 expect 0.
+  - **What was built:** ruling 10's transform, in 64-bit integers, rounded once.
+  - **Green:** 16 of 16.
+  - **The mutants:** no rounding term, 32-bit integers between the passes, one constant for another, and one quantizer for all 64 coefficients.
+
+- **Task 3, sequential JPEGs** (`e7491ff`):
+  - **Red:** on stubs, 69 of 75 tests failed. The other 6, five Huffman tables that aren't valid and the huge frame with little data, pass on a stub that gives nothing, so mutants show they can fail.
+  - **What was built:** `JpegDecoder.Decode`, which gives samples or one reason, and never throws for a file; the Huffman tables, the bit reader, the components and the scans; and `JpegImage.Colours`. What `JpegImage` writes doesn't change.
+  - **Green:** 75 of 75, and `JpegImageTests`, `JpegProfileTests` and `DamagedJpegTests` pass unchanged.
+  - **The mutants:** 17. Two passed at first, and showed two gaps in the tests, which are closed:
+    - a DC difference of 12 bits accepted, as the test's value was out of range for another reason too;
+    - a scan of one component that counts the blocks of whole MCUs, as at 45 pixels across both counts are 6.
+  - **Rulings:**
+    - **"Grey with factors" is 37 by 37 pixels, not 45 by 37,** for that second gap. Cost if wrong: none.
+    - **The plan's mutant "the quantizers read at each scan" moved to Task 5.** A sequential component has one scan, and its blocks are transformed as they are read, so the mutant changes nothing here. Cost if wrong: none.
+
+- **Task 4, upsampling and colours** (`330a576`):
+  - **Red:** the 9 tests that interpolate or convert failed. The repeated steps and the colours passed, as Task 3 has them.
+  - **What was built:** rulings 11 and 12, in `JpegSamples.CopyRow`.
+  - **Green:** `JpegSamplesTests` and `JpegImageTests`, 83 of 83.
+  - **The mutants:** 11, among them each axis rounded on its own, the plane's stride for its width, Cb and Cr swapped, and YCCK for a transform of 2 only.
+  - **Rulings:**
+    - **`HalfOfBothIsInterpolatedOnce` has rows of (0, 90) and (198, 32),** not the plan's (0, 100) and (200, 40), where rounding each axis on its own gives the same samples. Cost if wrong: none, as the samples expected are worked out in sixteenths apart from the code.
+    - **Two tests more than the plan's:** `HalfTheHeightIsInterpolated` and `EachPixelIsConvertedFromItsOwnChroma`. Cost if wrong: none.
+
+- **Task 5, progressive JPEGs** (`24be723`):
+  - **Red:** all 55 tests of `ProgressiveJpegTests` failed with "it is progressive".
+  - **What was built:** ruling 7, with each component's coefficients, a mask of the nonzero ones for each block, and the low bits still to come for each coefficient.
+  - **Green:** 55 of 55, after two of the tests were put right: a band of 1 to 16 that a run of 16 zeros fills isn't damaged, and the test's encoder can't send a DC difference of 12 bits.
+  - **The mutants:** 16, among the plan's four and Task 3's.
+  - **Rulings:**
+    - **A refined DC value is checked against ruling 6's range too,** not only the first scan's: -1 sent from Al 12 stands for -4,096 to -1. Cost if wrong: a file whose DC values pass twice what 8-bit samples give is written as it is.
+    - **The end-of-band run that isn't reset at a restart has a test of its own,** `ARunLongerThanItsIntervalEndsWithIt`: the encoder ends its runs before a restart, so the plan's `RefinementsGiveTheSameSamples` can't catch it. Cost if wrong: none.
+    - **`JpegScan`, a record of a scan's header,** is a file more than the plan's. Cost if wrong: none.
+    - **Four tests more than the plan's:** `BandsMaySplitDifferentlyInARefinement`, `TheLargestValuesDecode`, `ALaterQuantizerTableChangesNothing` and `ARefinedDcValueStaysInRange`. Cost if wrong: none.
+
+- **Task 6, Pillow, damage, time and the fuzz target** (`e02d537`):
+  - **Red:** `TheJpegTargetDecodesWhatItReads` didn't build, `TheSeedsAreTheBuildersFiles` missed the first new seed, and `RefinementsAtTheLimitDecodeInTenSeconds` failed: it took 21.3 s.
+  - **The slow refinements:** the file has 882 scans of 1,340,964 blocks each, nearly all in end-of-band runs, and each block went through the loop that counts MCUs, 18 ns at a time. A band's scan now passes a run at once, up to the end of its row or its interval, and in a refinement reads only the blocks' masks.
+  - **Against Pillow** 13.0.0, every file is within ruling 13. The largest difference and the mean:
+
+    | Files | Largest | Mean |
+    | --- | --- | --- |
+    | The 18 older test images | 0 | 0 |
+    | `texture-420.jpg` and `texture-progressive.jpg` | 3 | 0.077 |
+    | `texture-422-restarts.jpg` | 3 | 0.194 |
+    | `texture-444.jpg` | 3 | 0.030 |
+    | `texture-cmyk-progressive.jpg` | 1 | 0.020 |
+    | The ten benchmark JPEGs | 3 | 0.100 to 0.104 |
+    | The encoder's files, luma at 1 by 1, 2 by 2, 4 by 1, 1 by 4, 3 by 1 and 1 by 3 | 2 | 0.019 to 0.075 |
+    | Luma at 2 by 1 and at 1 by 2 | 3 | 0.152 and 0.150 |
+    | 2 by 2 with chroma at 2 by 1 and 1 by 2 | 3 | 0.149 |
+    | 4 by 1 with chroma at 2 by 1 and 1 by 1 | 2 | 0.082 |
+    | YCCK, and four components with a transform of 1 | 2 | 0.058 and 0.016 |
+  - **Damage:** each byte of four files set to 0x00, 0x7F, 0x80 and 0xFF, one at a time: 10,604 changes. Of the changed files that read, 7,360 decode and 2,553 have a reason; none has both or neither, and nothing is thrown.
+  - **Time** (Windows, Release), at the limit of DS-06: the refinements, a file of 276,243 bytes, 0.75 s; the sequential grey of 16,384 by 16,384, 1,048,712 bytes, 0.88 s. The ten benchmark JPEGs, 1,200 by 900 at 4:2:0, decode in 5.1 ms each on average, and their rows take 5.9 ms more.
+  - **The seeds:** `seed-scans-sequential-with-restarts`, `seed-scans-progressive-refined`, `seed-scans-ycck`, `seed-scans-grey-progressive` and `seed-texture-420.jpg`, 464 to 1,688 bytes. No other corpus file changed.
+  - **The fuzz run:** 5 minutes of the `jpeg` target on Windows, 3,166,483 runs, with no finding. The corpus it ended with, 674 files, reaches every reason the decoder gives.
+  - **The mutants:** 16: Task 5's of the scans again, as their code changed, and among the new ones chroma repeated, which 19 comparisons with Pillow catch, and the coefficients read instead of the mask, which only the timing test does. One passed at first, a reason that names the first MCU of a run for damage in a later one; `DataThatEndsInARunNamesItsBlock` catches it now.
+  - **Ruling:** "sequential with restarts" has an interval of 1 MCU, not the plan's 2: the file has 2 MCUs, so an interval of 2 has no marker. Cost if wrong: none.
+  - **The suite:** 4,942 in Release, 4,940 passed and the same 2 skipped: the baseline's 4,686 and 256 new test cases. The solution builds with no warning. The sixteen gate files keep 0.12.0's hashes, and the eighteen files with object streams theirs (RG-01).
+
+- **Task 7, the records:** this log; the release index, with a row for #232 and #231's minors merged; #237's last CI run, in [#231's log](2026-12-24-issue-231-profile-tags.md); and the spec, with JD-02's amendment and its status.
