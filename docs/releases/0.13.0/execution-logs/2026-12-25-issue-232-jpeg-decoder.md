@@ -127,3 +127,9 @@ Issue [#232](https://github.com/Maviray/pdf/issues/232). Plan: [2026-12-25-issue
     - **Red:** with the tolerance of 1, the two rows with quantizers of 16 fail, each with one sample that differs by 2. **Green** with 2.
     - **How the rows were found:** of 960 files of the encoder, with eight sets of factors, four sizes and quantizers of 1 to 30, 11 have a sample that differs by 2, and none more. The first rows tried had MCUs of 11 to 13 blocks, which Pillow refuses, as T.81 allows 10.
   - **The suite:** 4,951 in Release, 4,949 passed and the same 2 skipped on Windows: the baseline's 4,942 and 9 new test cases, so 4,977 are expected on Linux. The solution builds with no warning. The sixteen gate files keep 0.12.0's hashes, and the eighteen files with object streams theirs (RG-01).
+
+- **CI** on pull request [#239](https://github.com/Maviray/pdf/pull/239). It changes only tests and docs, so Fuzz doesn't run:
+
+  | Run | Commit | Result |
+  | --- | --- | --- |
+  | [51827679841](https://github.com/Maviray/pdf/actions/runs/51827679841) | `adbd0dd` | Build passed, restoring veraPDF and Mustang from the cache: 4,977 of 4,977, none skipped, #238's 4,968 and the 9 new test cases, with Pillow 12.1.1; 556 of 556 without ICU; and the allocation guard within its ceilings: invoice 1,246,488 bytes, report 142,062,664, table 328,777,440, catalogue 617,927,496. The sixteen gate files in its `generated-pdfs` artifact keep 0.12.0's hashes, and the eighteen files with object streams theirs |
