@@ -82,3 +82,27 @@ Issue [#232](https://github.com/Maviray/pdf/issues/232). Plan: [2026-12-25-issue
   - **The suite:** 4,942 in Release, 4,940 passed and the same 2 skipped: the baseline's 4,686 and 256 new test cases. The solution builds with no warning. The sixteen gate files keep 0.12.0's hashes, and the eighteen files with object streams theirs (RG-01).
 
 - **Task 7, the records:** this log; the release index, with a row for #232 and #231's minors merged; #237's last CI run, in [#231's log](2026-12-24-issue-231-profile-tags.md); and the spec, with JD-02's amendment and its status.
+
+- **The final review,** by one fresh reviewer on the whole branch, `31dc759..9177523`. It read all the product code, the new tests, the plan, the spec and the rulings, and ran a copy of the sources, on Windows, against Pillow 13.0.0:
+  - **1,500 random files of the tests' encoder,** of 1 to 89 pixels a side, with random factors, intervals, bands and refinements: all decode. In the 1,157 where libjpeg is a fair reference, the largest difference is 4.
+  - **500 files that Pillow wrote,** of quality 1 to 100: all decode, the largest difference 4, save in four files whose chroma is 2 samples wide or less, where ruling 11 says Pillow isn't the reference.
+  - **455 `.jpg` files of programs installed on the machine:** 453 decode, none more than 3 off; the other two aren't JPEGs.
+  - **3.16 million changed files in 50 seconds:** none threw, and none took more than 0.016 s.
+  - **Small hostile files at the limit:** none took over 1 s to decode.
+
+  Its verdict: ready to merge. It didn't run the suite, the gate files or the fuzz harness, and nothing but Windows; those are this log's and CI's.
+  - **Critical:** none.
+  - **Important:** none.
+  - **Rulings on what the reviewer set aside:**
+    - **Two components with one id are refused,** as ruling 5 says. Cost if wrong: such an image is written as it is.
+    - **A progressive file that never sends every bit is refused,** as JD-01 and ruling 7 say. Cost if wrong: as above.
+    - **A file without Huffman tables, as some frames of motion JPEG are, is refused:** T.81 has the file define them. Cost if wrong: as above.
+    - **A damaged table after the last scan refuses the image,** and the reason names the scan after the last, as ruling 5 words it. Cost if wrong: as above, and a reason that reads oddly.
+    - **An MCU of more than 10 blocks is accepted,** as ruling 8 says. Cost if wrong: none, as its samples are known.
+    - **Half along one axis with a third or a quarter along the other** differs from Pillow, as ruling 11 says. Cost if wrong: chroma a little smoother or coarser than a viewer shows, in files no common encoder writes.
+    - **An `OutOfMemoryException` on a machine without 256 MiB isn't caught:** DS-06 sets the limit, and a PNG has the same. Cost if wrong: such a machine can't write the document.
+    - **The limit bounds samples, not pixels,** so a file of 1 MB may have 476 megapixels, 0.9 s to decode and 2.5 s for its rows: DS-06 is written so, and P4.8 counts the scaler's rows and times it. Cost if wrong: a slower image, bounded by the header's 65,535 a side.
+  - **Minors, for the maintainer:**
+    1. **Two things have no test, though the code is right in both:** a `DRI` between scans, which JD-01 names, and Huffman tables 2 and 3, of ruling 9. A mutant of each passes the decoder's tests.
+    2. **"Bytes after the last MCU" doesn't reach the code that skips them:** its three bytes fit in the bit reader's read-ahead. A mutant that doesn't skip a leftover `FF 00` passes, and throws out of `Decode` for a file with 20 leftover bytes and an `FF 00`.
+    3. **The tolerance of 1 for samples as stored is too tight for CMYK with subsampled components,** which are interpolated too: 9 of the reviewer's files differ by 2. No test image is of that kind today, so nothing fails.
