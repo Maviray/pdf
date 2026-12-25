@@ -52,6 +52,18 @@ public sealed class TestJpegEncoderTests
     public void PillowReadsAChangedTableAlike() =>
         Assert.Equal(OneScan.Value, Read(Encoder().Scan([0]).ReversedAcTable().Scan([1, 2]), "changed-table"));
 
+    [Fact]
+    public void PillowReadsChangedIntervalsAlike() =>
+        Assert.Equal(OneScan.Value, Read(Encoder().Scan([0]).NextInterval(4).Scan([1]).NextInterval(0).Scan([2]), "changed-intervals"));
+
+    [Fact]
+    public void PillowReadsEachHuffmanTableAlike()
+    {
+        var encoder = Encoder().Frame(0xC1).HuffmanTables(0, 3, 2).HuffmanTables(1, 2, 3).HuffmanTables(2, 1, 0);
+
+        Assert.Equal(OneScan.Value, Read(encoder, "huffman-tables"));
+    }
+
     [Theory]
     [InlineData("bands")]
     [InlineData("three refinements")]

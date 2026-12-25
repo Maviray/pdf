@@ -67,6 +67,26 @@ public sealed class JpegDecoderTests
         Assert.Equal(Expected(Cmyk(), 45, 37, 4), Rows(Decoded(encoder.Build())));
     }
 
+    // From none to 4 MCUs, to 7, and to none again: an interval of 0 ends them (T.81, B.2.4.4; ruling 9).
+    [Fact]
+    public void AnIntervalCountsForTheScansAfterIt()
+    {
+        var encoder = Cmyk().Scan([0]).NextInterval(4).Scan([1]).NextInterval(7).Scan([2]).NextInterval(0).Scan([3]);
+
+        Assert.Equal(Expected(Cmyk(), 45, 37, 4), Rows(Decoded(encoder.Build())));
+    }
+
+    // T.81 allows tables 2 and 3 in extended and progressive frames only, and ruling 9 reads them in every frame.
+    [Theory]
+    [InlineData(0xC0)]
+    [InlineData(0xC1)]
+    public void EachComponentReadsItsOwnHuffmanTables(byte frame)
+    {
+        var encoder = Cmyk().Frame(frame).HuffmanTables(0, 3, 2).HuffmanTables(1, 2, 3).HuffmanTables(2, 1, 0).HuffmanTables(3, 0, 1);
+
+        Assert.Equal(Expected(Cmyk(), 45, 37, 4), Rows(Decoded(encoder.Build())));
+    }
+
     // P4.6 plan, ruling 8: every coefficient is known all the same.
     [Theory]
     [InlineData("bytes after the last MCU")]

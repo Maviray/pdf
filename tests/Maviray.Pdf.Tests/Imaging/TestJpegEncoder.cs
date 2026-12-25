@@ -8,11 +8,13 @@ namespace Maviray.Pdf.Tests.Imaging;
 /// checks it. Written from ITU-T T.81, Annexes F and G.
 /// <para>
 /// A component's blocks are numbered row by row in its grid of whole MCUs, and a coefficient by its zigzag position. The
-/// Huffman tables are fixed: DC, 12 codes of 4 bits; AC, all 256 symbols, 254 codes of 8 bits and 2 of 9.
+/// Huffman tables are fixed: DC, 12 codes of 4 bits; AC, all 256 symbols, 254 codes of 8 bits and 2 of 9. Table 0 has its
+/// symbols in order, and each table after it starts one symbol earlier, from the end, so no two read alike.
 /// </para>
 /// </summary>
 internal sealed class TestJpegEncoder
 {
+    private const int DcSymbols = 12;
     private const int ShortCodes = 254;
 
     private readonly int _width;
@@ -24,6 +26,9 @@ internal sealed class TestJpegEncoder
     private byte _frame = 0xC0;
     private byte[] _prefix = [];
     private int _interval;
+
+    // The interval at the point the script has got to.
+    private int _scanInterval;
     private bool _scans;
     private bool _reversed;
 
@@ -81,10 +86,28 @@ internal sealed class TestJpegEncoder
         return this;
     }
 
-    /// <summary>The restart interval, in MCUs, of every scan.</summary>
+    /// <summary>The restart interval, in MCUs, of every scan up to a <see cref="NextInterval"/>.</summary>
     public TestJpegEncoder RestartInterval(int mcus)
     {
         _interval = mcus;
+        return this;
+    }
+
+    /// <summary>Another restart interval, in MCUs, for the scans that follow, or 0 for none.</summary>
+    public TestJpegEncoder NextInterval(int mcus)
+    {
+        _script.Add(output =>
+        {
+            _scanInterval = mcus;
+            AddInterval(output, mcus);
+        });
+        return this;
+    }
+
+    /// <summary>The Huffman tables of a component, 0 unless set: <paramref name="dc"/> and <paramref name="ac"/>, up to 3.</summary>
+    public TestJpegEncoder HuffmanTables(int component, int dc, int ac)
+    {
+        (_components[component].DcTable, _components[component].AcTable) = (dc, ac);
         return this;
     }
 
@@ -138,7 +161,7 @@ internal sealed class TestJpegEncoder
         _script.Add(output =>
         {
             _reversed = true;
-            AddSegment(output, 0xC4, AcTable(reversed: true));
+            AddSegment(output, 0xC4, AcTable(0, reversed: true));
         });
         return this;
     }
@@ -162,7 +185,7 @@ internal sealed class TestJpegEncoder
             Scan([.. Enumerable.Range(0, _components.Length)]);
         }
 
-        _reversed = false;
+        (_reversed, _scanInterval) = (false, _interval);
         var output = new List<byte> { 0xFF, 0xD8 };
         output.AddRange(_prefix);
         for (var i = 0; i < _components.Length; i++)
@@ -172,7 +195,8 @@ internal sealed class TestJpegEncoder
             AddSegment(output, 0xDB, [(byte)((sixteen ? 0x10 : 0) | i), .. Enumerable.Repeat(entry, 64).SelectMany(bytes => bytes)]);
         }
 
-        AddSegment(output, 0xC4, [0x00, 0, 0, 0, 12, .. new byte[12], .. Enumerable.Range(0, 12).Select(symbol => (byte)symbol), .. AcTable(reversed: false)]);
+        var tables = _components.SelectMany(component => new[] { component.DcTable, component.AcTable }).Append(0).Distinct().Order();
+        AddSegment(output, 0xC4, [.. tables.SelectMany(table => (byte[])[.. DcTable(table), .. AcTable(table, reversed: false)])]);
         var frame = new List<byte> { 8, (byte)(_height >> 8), (byte)_height, (byte)(_width >> 8), (byte)_width, (byte)_components.Length };
         for (var i = 0; i < _components.Length; i++)
         {
@@ -182,7 +206,7 @@ internal sealed class TestJpegEncoder
         AddSegment(output, _frame, [.. frame]);
         if (_interval > 0)
         {
-            AddSegment(output, 0xDD, [(byte)(_interval >> 8), (byte)_interval]);
+            AddInterval(output, _interval);
         }
 
         foreach (var step in _script)
@@ -215,8 +239,16 @@ internal sealed class TestJpegEncoder
         return coefficients;
     }
 
-    private static byte[] AcTable(bool reversed) =>
-        [0x10, .. new byte[7], ShortCodes, 256 - ShortCodes, .. new byte[7], .. Enumerable.Range(0, 256).Select(i => (byte)(reversed ? 255 - i : i))];
+    private static byte[] DcTable(int number) =>
+        [(byte)number, 0, 0, 0, DcSymbols, .. new byte[12], .. Enumerable.Range(0, DcSymbols).Select(i => (byte)((i + DcSymbols - number) % DcSymbols))];
+
+    private static byte[] AcTable(int number, bool reversed) =>
+    [
+        (byte)(0x10 | number), .. new byte[7], ShortCodes, 256 - ShortCodes, .. new byte[7],
+        .. Enumerable.Range(0, 256).Select(i => (byte)(reversed ? 255 - i : i - number)),
+    ];
+
+    private static void AddInterval(List<byte> output, int mcus) => AddSegment(output, 0xDD, [(byte)(mcus >> 8), (byte)mcus]);
 
     private static void AddSegment(List<byte> output, byte marker, byte[] payload)
     {
@@ -226,21 +258,22 @@ internal sealed class TestJpegEncoder
 
     private void AddScan(List<byte> output, int[] scanned, int first, int last, int high, int low)
     {
-        AddSegment(output, 0xDA, [(byte)scanned.Length, .. scanned.SelectMany(i => new byte[] { _components[i].Id, 0x00 }), (byte)first, (byte)last, (byte)((high << 4) | low)]);
+        AddSegment(output, 0xDA, [(byte)scanned.Length, .. scanned.SelectMany(i => new[] { _components[i].Id, (byte)((_components[i].DcTable << 4) | _components[i].AcTable) }), (byte)first, (byte)last, (byte)((high << 4) | low)]);
         var alone = scanned.Length == 1;
         var (wide, tall) = alone ? (_components[scanned[0]].OwnBlocksWide, _components[scanned[0]].OwnBlocksHigh) : (_mcusWide, _mcusHigh);
         var bits = new ScanWriter(output, _reversed);
         for (var mcu = 0; mcu < wide * tall; mcu++)
         {
-            if (_interval > 0 && mcu > 0 && mcu % _interval == 0)
+            if (_scanInterval > 0 && mcu > 0 && mcu % _scanInterval == 0)
             {
-                bits.Restart(((mcu / _interval) - 1) % 8);
+                bits.Restart(((mcu / _scanInterval) - 1) % 8);
             }
 
             var (y, x) = Math.DivRem(mcu, wide);
             foreach (var i in scanned)
             {
                 var component = _components[i];
+                bits.Use(component.DcTable, component.AcTable);
                 for (var block = 0; block < (alone ? 1 : component.Horizontal * component.Vertical); block++)
                 {
                     var (down, across) = Math.DivRem(block, component.Horizontal);
@@ -300,6 +333,10 @@ internal sealed class TestJpegEncoder
         public ushort Quantizer { get; set; } = 3;
 
         public bool SixteenBits { get; set; }
+
+        public int DcTable { get; set; }
+
+        public int AcTable { get; set; }
     }
 
     /// <summary>A scan's entropy-coded data, with its DC predictions and its end-of-band run.</summary>
@@ -307,9 +344,14 @@ internal sealed class TestJpegEncoder
     {
         private readonly Dictionary<int, int> _predictions = [];
         private readonly List<int> _corrections = [];
+        private int _dcTable;
+        private int _acTable;
         private int _run;
         private int _byte;
         private int _count;
+
+        /// <summary>The numbers of the tables that the blocks to come use.</summary>
+        public void Use(int dcTable, int acTable) => (_dcTable, _acTable) = (dcTable, acTable);
 
         public void Bits(int value, int count)
         {
@@ -334,7 +376,7 @@ internal sealed class TestJpegEncoder
             var difference = value - _predictions.GetValueOrDefault(component);
             _predictions[component] = value;
             var size = Size(difference);
-            Bits(size, 4);
+            Bits((size + _dcTable) % DcSymbols, 4);
             Magnitude(difference, size);
         }
 
@@ -466,7 +508,7 @@ internal sealed class TestJpegEncoder
 
         private void Ac(int symbol)
         {
-            var place = reversed ? 255 - symbol : symbol;
+            var place = reversed && _acTable == 0 ? 255 - symbol : (symbol + _acTable) % 256;
             if (place < ShortCodes)
             {
                 Bits(place, 8);
