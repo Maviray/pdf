@@ -81,3 +81,28 @@ Issue [#233](https://github.com/Maviray/pdf/issues/233). Plan: [2026-12-25-issue
   - **The suite:** 5,059 in Release, 5,057 passed and the same 2 skipped: the baseline's 4,951 and 108 new test cases, so 5,085 are expected on Linux. The solution builds with no warning. The sixteen gate files keep 0.12.0's hashes, and the eighteen files with object streams theirs (RG-01).
 
 - **Task 5, the records:** this log; the release index, with a row for #233 and #232's minors merged; and #239's last CI run, in [#232's log](2026-12-25-issue-232-jpeg-decoder.md).
+
+- **The final review,** by one fresh reviewer on the whole branch, `dbcd1f8..00af0f4`. It read the code, the tests, the plan, the spec and the rulings, and ran a copy of the sources on Windows:
+  - **2,000 random images,** of up to 119 pixels a side, ten kinds of content, every kind of file and qualities of 1 to 100, through a checker of its own that shares no code with the repository: no fault in the segments, the tables, the stuffing, the filling or the sizes of the coefficients. Each of 4.72 million coefficients is within 0.554 of the exact one.
+  - **Pillow 13.0.0's own encoder** on 1,701 of them: the same quantization tables, and 1,184,645 bytes against 1,191,555 without Pillow's JFIF segments. The mean errors average 10.499 and 10.494.
+  - **Windows' own decoder** on 701 files: it reads them all, with the same samples as Pillow.
+  - **An image of 3,552 by 3,552** whose counts need codes of more than 16 bits: it reads back exactly, in the library and in Pillow. Images of 65,535 by 1 and 1 by 65,535 read back in the library.
+
+  Its verdict: ready to merge. It didn't run the suite, the gate files or this log's mutants, and nothing but Windows and Pillow 13.0.0; those are this log's and CI's.
+  - **Critical:** none.
+  - **Important:** none.
+  - **Rulings on what the reviewer set aside:**
+    - **Thin images with subsampled chroma are up to 20 % larger than Pillow's,** 683 bytes against 571 for 1 by 114, as libjpeg sends nearly empty blocks where a whole block is past the edge, and JE-01 repeats the last column and row. Cost if wrong: around a hundred bytes for a thin image.
+    - **No JFIF segment,** as JE-01 says. Pillow, qpdf and Windows read the files without one. Cost if wrong: a reader that took them for RGB would show wrong colours, and in a PDF the filter's default is YCbCr (DS-04).
+    - **A half of a chroma sample is rounded up,** as ruling 3 says, where libjpeg appears to round some down. Cost if wrong: one level in 255.
+    - **CMYK's four components share their Huffman tables,** as ruling 8 says. Cost if wrong: a few percent of a CMYK file.
+    - **An image whose coefficients pass .NET's largest array throws an exception the XML docs don't name.** DS-06's limit of 256 MiB keeps P4.8 well below that, and nothing else calls the encoder. Cost if wrong: an unclear message.
+    - **`JpegHuffmanCodes.Create` with no symbol counted throws,** as its docs ask for at least one, and every image has one. Cost if wrong: none.
+    - **Ruling 12's 0.05 isn't a property of every image:** single tiny random ones go past it both ways. It bounds the tests' own images, which don't change. Cost if wrong: none.
+    - **The block's size stays in `InverseDct`,** where the decoder has it. Cost if wrong: none.
+  - **Minors, for the maintainer:**
+    1. **The output takes several times the file's size while it is written:** the stream grows by doubling, and its bytes are copied once more. For noise at quality 100, a file of 17.5 MB, the encoder allocates 120.7 MB, 36 MB of them coefficients. Its comment and ruling 11 name one output, and P4.8 counts by them for DS-06. For a photo at 85 the file is about 2 % of the samples.
+    2. **Y at 1 by 2 has no pinned hash, and no other program reads it in the tests,** though `LumaFactors` gives it for real files, such as 4:2:2 photos turned without loss. It is right today: Pillow read the reviewer's 299.
+    3. **Writing the scan before its codes are made would give an empty scan, and no error,** as the encoder then counts the symbols again.
+    4. **`LumaFactors`' docs say that the chroma stays as fine as the file has it,** which isn't so for factors like `22 21 12`, where each plane becomes coarser along one axis. The code follows JE-01, whose reason has the same gap.
+    5. **The table against Pillow above doesn't compare like with like:** Pillow's files have a JFIF segment of 18 bytes and more segment headers, which are most of the difference for the small textures. The scans themselves are the same size in practice: 558,324 bytes against 559,030 over the 1,081 images at 1 by 1.
