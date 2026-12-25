@@ -4,8 +4,9 @@ using System.Globalization;
 namespace Maviray.Pdf.Imaging;
 
 /// <summary>
-/// Decodes the JPEGs the library reads (spec JD-01), written from ITU-T T.81: baseline and extended frames, Huffman-coded,
-/// with 8-bit samples. Damage isn't filled in or worked around: a JPEG decodes whole, or not at all, with the reason.
+/// Decodes the JPEGs the library reads (spec JD-01), written from ITU-T T.81: baseline, extended and progressive frames,
+/// Huffman-coded, with 8-bit samples. Damage isn't filled in or worked around: a JPEG decodes whole, or not at all, with
+/// the reason.
 /// </summary>
 internal sealed class JpegDecoder
 {
@@ -14,7 +15,14 @@ internal sealed class JpegDecoder
     /// </summary>
     internal const long MemoryLimit = 268_435_456;
 
+    // For each block, its samples; and for a progressive JPEG its coefficients of 2 bytes, and the mask of the nonzero ones.
+    private const int BytesOfBlock = InverseDct.BlockSize;
+    private const int BytesOfProgressiveBlock = BytesOfBlock + (2 * InverseDct.BlockSize) + 8;
+
     private const int Tables = 4;
+
+    // A progressive scan's Al: T.81, Table B.3.
+    private const int MostLowBits = 13;
 
     private readonly JpegImage _image;
     private readonly ushort[]?[] _quantizers = new ushort[Tables][];
@@ -24,6 +32,7 @@ internal sealed class JpegDecoder
     private int _mcusWide;
     private int _mcusHigh;
     private int _interval;
+    private bool _progressive;
 
     // The scans read so far, so also the number of the last one, from 1.
     private int _scans;
@@ -75,7 +84,8 @@ internal sealed class JpegDecoder
             switch (marker)
             {
                 case 0xC0 or 0xC1 or 0xC2:
-                    ReadFrame(marker, payload);
+                    _progressive = marker == 0xC2;
+                    ReadFrame(payload);
                     break;
                 case 0xC4:
                     ReadHuffmanTables(payload);
@@ -116,13 +126,8 @@ internal sealed class JpegDecoder
     }
 
     // JpegImage has checked the header's length, its precision and the number of components.
-    private void ReadFrame(byte marker, ReadOnlySpan<byte> payload)
+    private void ReadFrame(ReadOnlySpan<byte> payload)
     {
-        if (marker == 0xC2)
-        {
-            throw new InvalidDataException("it is progressive");
-        }
-
         var (widest, highest) = (1, 1);
         for (var at = 6; at < payload.Length; at += 3)
         {
@@ -162,7 +167,7 @@ internal sealed class JpegDecoder
         _mcusHigh = _components[0].BlocksHigh / _components[0].Vertical;
         foreach (var component in _components)
         {
-            component.Allocate();
+            component.Allocate(_progressive);
         }
     }
 
@@ -170,7 +175,7 @@ internal sealed class JpegDecoder
     // takes at least 1 bit, so a small file can't ask for much memory with a large frame (P4.6 plan, rulings 3 and 4).
     private void CheckSize(long blocks, long ownBlocks)
     {
-        var bytes = blocks * InverseDct.BlockSize;
+        var bytes = blocks * (_progressive ? BytesOfProgressiveBlock : BytesOfBlock);
         if (bytes > MemoryLimit)
         {
             throw new InvalidDataException(string.Create(
@@ -236,7 +241,7 @@ internal sealed class JpegDecoder
         }
     }
 
-    // T.81, B.2.3. A sequential scan's band and approximation say nothing it needs, so they aren't checked.
+    // T.81, B.2.3.
     private int ReadScan(ReadOnlySpan<byte> data, int position, ReadOnlySpan<byte> header)
     {
         _scans++;
@@ -246,6 +251,8 @@ internal sealed class JpegDecoder
             throw new InvalidDataException($"the header of scan {_scans} is damaged");
         }
 
+        // What a sequential scan's band and approximation say isn't checked, as it always sends whole blocks.
+        var (first, last, high, low) = _progressive ? (header[^3], header[^2], header[^1] >> 4, header[^1] & 15) : (0, 63, 0, 0);
         var scanned = new JpegComponent[count];
         for (var i = 0; i < count; i++)
         {
@@ -256,18 +263,39 @@ internal sealed class JpegDecoder
                 throw new InvalidDataException($"the header of scan {_scans} is damaged");
             }
 
-            if (component.Quantizers is not null)
+            if (_progressive)
+            {
+                CheckScript(component, count, first, last, high, low);
+            }
+            else if (component.Quantizers is not null)
             {
                 throw new InvalidDataException($"scan {_scans} sends component {id} again");
             }
 
-            component.Quantizers = Table(_quantizers, component.QuantizerTable);
-            component.DcTable = Table(_dcTables, tables >> 4);
-            component.AcTable = Table(_acTables, tables & 15);
+            // A refinement of DC values sends bare bits, and needs no table.
+            component.Quantizers ??= Table(_quantizers, component.QuantizerTable);
+            component.DcTable = first == 0 && high == 0 ? Table(_dcTables, tables >> 4) : null;
+            component.AcTable = last > 0 ? Table(_acTables, tables & 15) : null;
+            component.Low.AsSpan(first..(last + 1)).Fill(low);
             scanned[i] = component;
         }
 
-        return new JpegScanDecoder(data, position, _scans, scanned, _interval, _mcusWide, _mcusHigh).Decode();
+        var scan = new JpegScan(_scans, scanned, _interval, _progressive, first, last, high, low);
+        return new JpegScanDecoder(data, position, scan, _mcusWide, _mcusHigh).Decode();
+    }
+
+    // T.81, G.1.1.1: DC values are sent apart, and before the component's others, which are sent for it alone. A
+    // coefficient's first scan leaves out its low bits, and each scan after it sends one of them.
+    private void CheckScript(JpegComponent component, int count, int first, int last, int high, int low)
+    {
+        var band = first == 0
+            ? last == 0
+            : first <= last && last < InverseDct.BlockSize && count == 1 && component.Low[0] != JpegComponent.NeverSent;
+        if (!band || low > MostLowBits || (high > 0 && low != high - 1)
+            || component.Low.AsSpan(first..(last + 1)).ContainsAnyExcept(high > 0 ? high : JpegComponent.NeverSent))
+        {
+            throw new InvalidDataException($"scan {_scans} breaks the rules of progressive scans");
+        }
     }
 
     private T Table<T>(T?[] tables, int number)
@@ -279,6 +307,20 @@ internal sealed class JpegDecoder
         if (Array.Find(_components, component => component.Quantizers is null) is { } missing)
         {
             throw new InvalidDataException($"its scans never send component {missing.Id}");
+        }
+
+        if (_progressive)
+        {
+            foreach (var component in _components)
+            {
+                var unfinished = component.Low.AsSpan().IndexOfAnyExcept(0);
+                if (unfinished >= 0)
+                {
+                    throw new InvalidDataException($"its scans never send all of component {component.Id}'s coefficient {unfinished}");
+                }
+
+                component.TransformAll();
+            }
         }
 
         return new JpegSamples(_image.PixelWidth, _image.PixelHeight, _image.Colours, [.. _components.Select(component => component.ToPlane())]);

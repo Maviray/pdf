@@ -1,42 +1,53 @@
+using System.Numerics;
+
 namespace Maviray.Pdf.Imaging;
 
 /// <summary>
-/// Decodes the data of one scan, MCU by MCU, into its components (T.81, F.2). Damage throws
-/// <see cref="InvalidDataException"/>, whose message <see cref="JpegDecoder"/> gives as its reason.
+/// Decodes the data of one scan, MCU by MCU, into its components: a sequential scan's blocks into samples (T.81, F.2), and
+/// a progressive scan's into coefficients (G.2). Damage throws <see cref="InvalidDataException"/>, whose message
+/// <see cref="JpegDecoder"/> gives as its reason.
 /// </summary>
 internal ref struct JpegScanDecoder
 {
     // The most that 8-bit samples need: T.81, Tables F.1 and F.2. A DC value may be twice what they give.
     private const int LongestDcDifference = 11;
     private const int LongestAcValue = 10;
+    private const int LargestAc = 1_023;
     private const int LargestDc = 2_047;
     private const int SmallestDc = -2_048;
 
-    private readonly int _scan;
+    private readonly JpegScan _scan;
     private readonly JpegComponent[] _components;
-    private readonly int _interval;
     private readonly int _mcusWide;
-    private readonly int _mcus;
+    private readonly int _mcusHigh;
+
+    // The band's coefficients, a bit for each, as in JpegComponent.Nonzero.
+    private readonly ulong _band;
     private JpegBitReader _reader;
 
-    // The MCU being read, from 0.
+    // The MCU being read, from 0, and the one before which the next restart marker is due.
     private int _mcu;
+    private int _restart;
+
+    // The blocks to come that an end-of-band code has said hold nothing new, the one being read among them (T.81, G.1.2.2).
+    private int _run;
 
     /// <summary>
-    /// The scan numbered <paramref name="scan"/>, from 1, whose data starts at <paramref name="position"/>, of
-    /// <paramref name="components"/> with their tables set, in a frame of <paramref name="mcusWide"/> by
-    /// <paramref name="mcusHigh"/> MCUs, with a restart interval of <paramref name="interval"/> MCUs, or none for 0.
+    /// The scan <paramref name="scan"/>, whose data starts at <paramref name="position"/>, in a frame of
+    /// <paramref name="mcusWide"/> by <paramref name="mcusHigh"/> MCUs.
     /// </summary>
-    public JpegScanDecoder(ReadOnlySpan<byte> data, int position, int scan, JpegComponent[] components, int interval, int mcusWide, int mcusHigh)
+    public JpegScanDecoder(ReadOnlySpan<byte> data, int position, JpegScan scan, int mcusWide, int mcusHigh)
     {
         _reader = new JpegBitReader(data, position);
         _scan = scan;
-        _components = components;
-        _interval = interval;
+        _components = scan.Components;
+        _band = (ulong.MaxValue << scan.First) & (ulong.MaxValue >> (63 - scan.Last));
 
         // A scan of one component sends its own blocks, one an MCU (T.81, A.2.2).
-        _mcusWide = components.Length == 1 ? components[0].OwnBlocksWide : mcusWide;
-        _mcus = _mcusWide * (components.Length == 1 ? components[0].OwnBlocksHigh : mcusHigh);
+        var alone = _components.Length == 1;
+        _mcusWide = alone ? _components[0].OwnBlocksWide : mcusWide;
+        _mcusHigh = alone ? _components[0].OwnBlocksHigh : mcusHigh;
+        _restart = scan.Interval > 0 ? scan.Interval : -1;
     }
 
     /// <summary>Decodes every MCU, and returns a place in the data after them, at the next marker or before it.</summary>
@@ -44,28 +55,30 @@ internal ref struct JpegScanDecoder
     {
         Span<short> coefficients = stackalloc short[InverseDct.BlockSize];
         Reset();
-        for (_mcu = 0; _mcu < _mcus; _mcu++)
+        for (var y = 0; y < _mcusHigh; y++)
         {
-            if (_interval > 0 && _mcu > 0 && _mcu % _interval == 0)
+            for (var x = 0; x < _mcusWide; x++, _mcu++)
             {
-                Restart();
-            }
-
-            var (y, x) = Math.DivRem(_mcu, _mcusWide);
-            if (_components.Length == 1)
-            {
-                DecodeBlock(_components[0], (y * _components[0].BlocksWide) + x, coefficients);
-                continue;
-            }
-
-            foreach (var component in _components)
-            {
-                for (var down = 0; down < component.Vertical; down++)
+                if (_mcu == _restart)
                 {
-                    var first = (((y * component.Vertical) + down) * component.BlocksWide) + (x * component.Horizontal);
-                    for (var across = 0; across < component.Horizontal; across++)
+                    Restart();
+                }
+
+                if (_components.Length == 1)
+                {
+                    DecodeBlock(_components[0], (y * _components[0].BlocksWide) + x, coefficients);
+                    continue;
+                }
+
+                foreach (var component in _components)
+                {
+                    for (var down = 0; down < component.Vertical; down++)
                     {
-                        DecodeBlock(component, first + across, coefficients);
+                        var first = (((y * component.Vertical) + down) * component.BlocksWide) + (x * component.Horizontal);
+                        for (var across = 0; across < component.Horizontal; across++)
+                        {
+                            DecodeBlock(component, first + across, coefficients);
+                        }
                     }
                 }
             }
@@ -76,50 +89,154 @@ internal ref struct JpegScanDecoder
 
     private void DecodeBlock(JpegComponent component, int block, scoped Span<short> coefficients)
     {
-        coefficients.Clear();
-        component.Prediction += Difference(component);
-        if (component.Prediction is < SmallestDc or > LargestDc)
+        if (!_scan.Progressive)
         {
-            throw OutOfRange();
+            DecodeWhole(component, coefficients);
+            component.Transform(block, coefficients);
         }
+        else if (_scan.First > 0 && _scan.High > 0)
+        {
+            RefineAc(component, block);
+        }
+        else if (_scan.First > 0)
+        {
+            DecodeAc(component, block);
+        }
+        else
+        {
+            ref var dc = ref component.Coefficients[block * InverseDct.BlockSize];
+            dc = Dc(_scan.High > 0 ? (dc >> _scan.Low) | Bits(1) : component.Prediction += Difference(component));
+        }
+    }
 
-        coefficients[0] = (short)component.Prediction;
+    // T.81, F.2.2: a sequential block.
+    private void DecodeWhole(JpegComponent component, scoped Span<short> coefficients)
+    {
+        coefficients.Clear();
+        coefficients[0] = Dc(component.Prediction += Difference(component));
         for (var k = 1; k < coefficients.Length; k++)
         {
             var (run, size) = Math.DivRem(Symbol(component.AcTable!), 16);
-            if (size == 0)
+            if (size == 0 && run == 0)
             {
-                if (run == 0)
-                {
-                    break;
-                }
-
-                if (run != 15)
-                {
-                    throw WrongCode();
-                }
-
-                // Sixteen zeros, the last of which the loop counts.
-                k += 15;
-                if (k >= coefficients.Length)
-                {
-                    throw OutOfRange();
-                }
-
-                continue;
+                break;
             }
 
+            if (size == 0 && run != 15)
+            {
+                throw WrongCode();
+            }
+
+            // With a run of 15 and no value, the sixteenth zero is the coefficient at k.
             k += run;
-            if (k >= coefficients.Length || size > LongestAcValue)
+            if (k >= coefficients.Length)
             {
                 throw OutOfRange();
             }
 
-            coefficients[k] = (short)Value(size);
+            coefficients[k] = size == 0 ? (short)0 : Ac(size);
+        }
+    }
+
+    // T.81, G.1.2.2: the first scan of a band.
+    private void DecodeAc(JpegComponent component, int block)
+    {
+        if (_run > 0)
+        {
+            _run--;
+            return;
         }
 
-        component.Transform(block, coefficients);
+        var coefficients = component.Coefficients.AsSpan(block * InverseDct.BlockSize, InverseDct.BlockSize);
+        for (var k = _scan.First; k <= _scan.Last; k++)
+        {
+            var (run, size) = Math.DivRem(Symbol(component.AcTable!), 16);
+            if (size == 0 && run != 15)
+            {
+                _run = EndOfBand(run) - 1;
+                return;
+            }
+
+            k += run;
+            if (k > _scan.Last)
+            {
+                throw OutOfRange();
+            }
+
+            if (size > 0)
+            {
+                coefficients[k] = Ac(size);
+                component.Nonzero[block] |= 1UL << k;
+            }
+        }
     }
+
+    // T.81, G.1.2.3: one more bit of a band. Each coefficient that isn't 0 yet has a new value or is passed as a zero, and
+    // each that already isn't 0 has a bit of its own, sent when a run or the end of the band passes it.
+    private void RefineAc(JpegComponent component, int block)
+    {
+        ref var nonzero = ref component.Nonzero[block];
+        var k = _scan.First;
+        if (_run == 0)
+        {
+            var coefficients = component.Coefficients.AsSpan(block * InverseDct.BlockSize, InverseDct.BlockSize);
+            for (; k <= _scan.Last; k++)
+            {
+                var (run, size) = Math.DivRem(Symbol(component.AcTable!), 16);
+                if (size == 0 && run != 15)
+                {
+                    _run = EndOfBand(run);
+                    break;
+                }
+
+                var value = size switch { 0 => 0, 1 => Ac(1), _ => throw WrongCode() };
+                for (; k <= _scan.Last; k++)
+                {
+                    if (((nonzero >> k) & 1) != 0)
+                    {
+                        Correct(ref coefficients[k]);
+                    }
+                    else if (run-- == 0)
+                    {
+                        break;
+                    }
+                }
+
+                if (k > _scan.Last)
+                {
+                    throw OutOfRange();
+                }
+
+                if (value != 0)
+                {
+                    coefficients[k] = (short)value;
+                    nonzero |= 1UL << k;
+                }
+            }
+
+            if (_run == 0)
+            {
+                return;
+            }
+        }
+
+        _run--;
+        for (var left = nonzero & _band & (ulong.MaxValue << k); left != 0; left &= left - 1)
+        {
+            Correct(ref component.Coefficients[(block * InverseDct.BlockSize) + BitOperations.TrailingZeroCount(left)]);
+        }
+    }
+
+    private void Correct(ref short coefficient)
+    {
+        if (Bits(1) == 1)
+        {
+            coefficient += (short)(coefficient > 0 ? 1 << _scan.Low : -1 << _scan.Low);
+        }
+    }
+
+    // The blocks of an end-of-band run, this one among them.
+    private int EndOfBand(int size) => (1 << size) + Bits(size);
 
     private int Difference(JpegComponent component)
     {
@@ -130,6 +247,17 @@ internal ref struct JpegScanDecoder
             <= LongestDcDifference => Value(size),
             _ => throw OutOfRange(),
         };
+    }
+
+    // A DC value without the scan's low bits. A negative one is rounded down, so -1 may be all that is sent of -2,048.
+    private readonly short Dc(int value) =>
+        value >= SmallestDc >> _scan.Low && value <= LargestDc >> _scan.Low ? (short)(value << _scan.Low) : throw OutOfRange();
+
+    // An AC value of so many bits, without the scan's low bits.
+    private short Ac(int size)
+    {
+        var value = size <= LongestAcValue ? Value(size) << _scan.Low : throw OutOfRange();
+        return value is >= -LargestAc and <= LargestAc ? (short)value : throw OutOfRange();
     }
 
     // A value of so many bits: the lower half of them are the negative ones (T.81, F.2.2.1).
@@ -153,29 +281,32 @@ internal ref struct JpegScanDecoder
 
     private void Restart()
     {
-        var due = ((_mcu / _interval) - 1) % 8;
+        var due = ((_mcu / _scan.Interval) - 1) % 8;
         var found = _reader.Restart();
         if (found != due)
         {
             throw found == JpegBitReader.Ended
                 ? EndsEarly()
-                : new InvalidDataException($"scan {_scan} has restart marker {found} before MCU {_mcu + 1}, where {due} is due");
+                : new InvalidDataException($"scan {_scan.Number} has restart marker {found} before MCU {_mcu + 1}, where {due} is due");
         }
 
+        _restart += _scan.Interval;
         Reset();
     }
 
-    private readonly void Reset()
+    private void Reset()
     {
+        _run = 0;
         foreach (var component in _components)
         {
             component.Prediction = 0;
         }
     }
 
-    private readonly InvalidDataException WrongCode() => new($"scan {_scan} has a wrong Huffman code in MCU {_mcu + 1}");
+    private readonly InvalidDataException WrongCode() => new($"scan {_scan.Number} has a wrong Huffman code in MCU {_mcu + 1}");
 
-    private readonly InvalidDataException OutOfRange() => new($"scan {_scan} has a coefficient out of range in MCU {_mcu + 1}");
+    private readonly InvalidDataException OutOfRange() => new($"scan {_scan.Number} has a coefficient out of range in MCU {_mcu + 1}");
 
-    private readonly InvalidDataException EndsEarly() => new($"the data of scan {_scan} ends in MCU {_mcu + 1} of {_mcus}");
+    private readonly InvalidDataException EndsEarly() =>
+        new($"the data of scan {_scan.Number} ends in MCU {_mcu + 1} of {_mcusWide * _mcusHigh}");
 }

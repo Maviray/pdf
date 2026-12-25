@@ -61,13 +61,13 @@ public sealed class JpegDamageTests
     }
 
     /// <summary>
-    /// The file with its first scan's data replaced by <paramref name="bits"/>, spaces apart, and ones to the end of the
+    /// The file with its last scan's data replaced by <paramref name="bits"/>, spaces apart, and ones to the end of the
     /// last byte. The encoder's codes make them readable: 4 bits for a DC size, and 8 for an AC symbol below 254, the
     /// symbol itself.
     /// </summary>
     internal static byte[] WithScanData(byte[] file, string bits)
     {
-        var scan = file.AsSpan().IndexOf((ReadOnlySpan<byte>)[0xFF, 0xDA]);
+        var scan = file.AsSpan().LastIndexOf((ReadOnlySpan<byte>)[0xFF, 0xDA]);
         var data = scan + 2 + ((file[scan + 2] << 8) | file[scan + 3]);
         var digits = bits.Replace(" ", "", StringComparison.Ordinal);
         digits = digits.PadRight((digits.Length + 7) / 8 * 8, '1');
