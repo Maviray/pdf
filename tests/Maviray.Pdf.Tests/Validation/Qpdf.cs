@@ -68,10 +68,18 @@ internal static class Qpdf
     /// The dictionary and the raw data, as stored and not decoded, of stream object <paramref name="number"/>, through
     /// qpdf's JSON. Fails unless qpdf finds no errors and no warnings.
     /// </summary>
-    public static (JsonElement Dictionary, byte[] RawData) Stream(string path, int number)
+    public static (JsonElement Dictionary, byte[] RawData) Stream(string path, int number) => Stream(path, number, "none");
+
+    /// <summary>
+    /// The data of stream object <paramref name="number"/>, decoded by all of its filters, a JPEG's <c>DCTDecode</c> too.
+    /// Fails unless qpdf finds no errors and no warnings.
+    /// </summary>
+    public static byte[] DecodedData(string path, int number) => Stream(path, number, "all").Data;
+
+    private static (JsonElement Dictionary, byte[] Data) Stream(string path, int number, string decodeLevel)
     {
         var result = ExternalTool.Run(
-            "qpdf", "--json=2", "--json-key=qpdf", $"--json-object={number}", "--json-stream-data=inline", "--decode-level=none", path);
+            "qpdf", "--json=2", "--json-key=qpdf", $"--json-object={number}", "--json-stream-data=inline", $"--decode-level={decodeLevel}", path);
         if (result.ExitCode != 0)
         {
             Assert.Fail($"qpdf --json-object={number} exited with {result.ExitCode} for {path}:\n{result.StandardError}");

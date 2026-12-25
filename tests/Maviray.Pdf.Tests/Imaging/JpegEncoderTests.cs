@@ -4,7 +4,7 @@ namespace Maviray.Pdf.Tests.Imaging;
 
 /// <summary>
 /// The JPEGs the library writes (spec JE-01 and JE-02): their segments, their colours and their edges, and the library's own
-/// decoder reading them back.
+/// decoder reading them back. <see cref="JpegEncoderReadersTests"/> has other programs read them.
 /// </summary>
 public sealed class JpegEncoderTests
 {
@@ -234,7 +234,7 @@ public sealed class JpegEncoderTests
         one.Marker == other.Marker && one.Payload.AsSpan().SequenceEqual(other.Payload) && one.Data.AsSpan().SequenceEqual(other.Data);
 
     /// <summary>The segments between <c>SOI</c> and <c>EOI</c>, and after the last, <c>SOS</c>, the scan's data.</summary>
-    private static List<(byte Marker, byte[] Payload, byte[] Data)> Segments(byte[] file)
+    internal static List<(byte Marker, byte[] Payload, byte[] Data)> Segments(byte[] file)
     {
         Assert.Equal([0xFF, 0xD8], file[..2]);
         Assert.Equal([0xFF, 0xD9], file[^2..]);
