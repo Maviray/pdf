@@ -46,6 +46,18 @@ public sealed class FuzzTargetsTests
         Assert.True(FuzzTargets.Run("png", DamagedPngTests.ProfiledFile(grey)));
     }
 
+    // A profile that only IC-06 ignores, one without its tags and one whose tag is too short to hold its type at the
+    // profile's end, is ignored without an exception, and its image accepted (#231 review, minor 1).
+    [Fact]
+    public void TheImageTargetsAcceptAProfileWithoutItsTags()
+    {
+        var rgb = new TestProfileBuilder("RGB ").Tags(("wtpt", "XYZ ")).Build();
+        var grey = new TestProfileBuilder("GRAY").Tags(("kTRC", "curv")).Tag("kTRC", 164, 0).Build();
+
+        Assert.True(FuzzTargets.Run("jpeg", DamagedJpegTests.ProfiledFile(rgb)));
+        Assert.True(FuzzTargets.Run("png", DamagedPngTests.ProfiledFile(grey)));
+    }
+
     [Fact]
     public void ThePngTargetPutsTheCrcsRight()
     {

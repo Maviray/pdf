@@ -92,8 +92,8 @@ internal sealed class TestProfileBuilder
     /// </summary>
     public TestProfileBuilder ShareData(string signature, string with)
     {
-        var index = IndexOf(signature);
-        var other = _entries[IndexOf(with)];
+        var index = IndexOf(signature, nameof(signature));
+        var other = _entries[IndexOf(with, nameof(with))];
         _entries[index] = (signature, other.Offset, other.Size);
         return this;
     }
@@ -150,12 +150,11 @@ internal sealed class TestProfileBuilder
         return bytes[..length];
     }
 
-    private int IndexOf(string signature)
+    // Where signature's entry is in the table; a missing one is an ArgumentException that names parameter.
+    private int IndexOf(string signature, string parameter)
     {
         var index = _entries.FindIndex(entry => entry.Signature == signature);
-        return index >= 0
-            ? index
-            : throw new ArgumentException($"The tag table has no '{signature}' entry.", nameof(signature));
+        return index >= 0 ? index : throw new ArgumentException($"The tag table has no '{signature}' entry.", parameter);
     }
 
     private static void PutEntry(byte[] bytes, int entry, (string Signature, uint Offset, uint Size) tag)

@@ -21,8 +21,15 @@ internal sealed class IccProfile
     private const int TagTableStart = HeaderLength + 4;
     private const int TagEntryLength = 12;
 
-    // The tags IC-06 reads: A2B0, grey's curve, then RGB's matrix and its curves, in the order their absence is named.
-    private static readonly string[] ColourTagNames = ["A2B0", "kTRC", "rXYZ", "gXYZ", "bXYZ", "rTRC", "gTRC", "bTRC"];
+    // The tags that draw grey and RGB colours without A2B0 (spec IC-06), each list in the order their absence is named,
+    // with whether each is a column of the matrix, of type XYZ, or a curve, of type curv or para.
+    private static readonly (string Name, bool Matrix)[] GreyTags = [("kTRC", false)];
+    private static readonly (string Name, bool Matrix)[] RgbTags =
+        [("rXYZ", true), ("gXYZ", true), ("bXYZ", true), ("rTRC", false), ("gTRC", false), ("bTRC", false)];
+
+    // Every tag IC-06 reads, A2B0 and those above, each found here by its name, so their order doesn't matter.
+    private static readonly string[] ColourTagNames =
+        ["A2B0", .. GreyTags.Select(tag => tag.Name), .. RgbTags.Select(tag => tag.Name)];
     private static readonly byte[][] ColourTags = [.. ColourTagNames.Select(Encoding.ASCII.GetBytes)];
 
     private IccProfile(byte[] bytes, int components)
@@ -148,9 +155,10 @@ internal sealed class IccProfile
             }
         }
 
-        if (entries[0] != 0)
+        var a2b0 = entries[Array.IndexOf(ColourTagNames, "A2B0")];
+        if (a2b0 != 0)
         {
-            var type = TypeOf(bytes, entries[0]);
+            var type = TypeOf(bytes, a2b0);
             return type.IsEmpty ? "the profile's 'A2B0' tag is too short to hold its type"
                 : type.SequenceEqual("mft1"u8) || type.SequenceEqual("mft2"u8) || type.SequenceEqual("mAB "u8) ? null
                 : $"the profile's 'A2B0' tag is of type {Signature(type)}, not 'mft1', 'mft2' or 'mAB'";
@@ -161,22 +169,20 @@ internal sealed class IccProfile
             return "the profile has no 'A2B0' tag to draw its colours";
         }
 
-        var (first, last) = components == 1 ? (1, 1) : (2, 7);
-        for (var slot = first; slot <= last; slot++)
+        foreach (var (name, matrix) in components == 1 ? GreyTags : RgbTags)
         {
-            var name = ColourTagNames[slot];
-            if (entries[slot] == 0)
+            var entry = entries[Array.IndexOf(ColourTagNames, name)];
+            if (entry == 0)
             {
                 return $"the profile has no '{name}' tag, and no 'A2B0' tag, to draw its colours";
             }
 
-            var type = TypeOf(bytes, entries[slot]);
+            var type = TypeOf(bytes, entry);
             if (type.IsEmpty)
             {
                 return $"the profile's '{name}' tag is too short to hold its type, and it has no 'A2B0' tag";
             }
 
-            var matrix = slot is >= 2 and <= 4;
             var allowed = matrix ? type.SequenceEqual("XYZ "u8) : type.SequenceEqual("curv"u8) || type.SequenceEqual("para"u8);
             if (!allowed)
             {
@@ -218,17 +224,13 @@ internal sealed class IccProfile
         : space.SequenceEqual("CMYK"u8) ? "CMYK"
         : Signature(space);
 
-    // A signature in quotes, without its trailing spaces, when it is printable ASCII; otherwise its four bytes in hex.
+    // A signature in quotes, without its trailing spaces, when it is printable ASCII with no quote and more than spaces;
+    // otherwise its four bytes in hex, so that it never reads as '' or breaks its quotes.
     private static string Signature(ReadOnlySpan<byte> signature)
     {
-        foreach (var b in signature)
-        {
-            if (b is < 0x20 or > 0x7E)
-            {
-                return "0x" + Convert.ToHexString(signature);
-            }
-        }
-
-        return "'" + Encoding.ASCII.GetString(signature).TrimEnd(' ') + "'";
+        var text = signature.TrimEnd((byte)' ');
+        return text.IsEmpty || text.ContainsAnyExceptInRange((byte)0x20, (byte)0x7E) || text.Contains((byte)'\'')
+            ? "0x" + Convert.ToHexString(signature)
+            : "'" + Encoding.ASCII.GetString(text) + "'";
     }
 }
