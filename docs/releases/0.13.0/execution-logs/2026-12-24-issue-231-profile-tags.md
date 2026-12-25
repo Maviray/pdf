@@ -88,3 +88,10 @@ Issue [#231](https://github.com/Maviray/pdf/issues/231). Plan: [2026-12-24-issue
     - **Green:** `IccProfileTests`, 42 of 42, `JpegProfileTests`, 15 of 15, `PngProfileTests`, 26 of 26, `ColorProfileDiagnosticTests`, 6 of 6, and `ImageProfileTests`, 17 of 17. The mutant without the quote check failed it alone of `IccProfileTests`' 42. The file was restored from a copy, and touched.
     - **Ruling:** hex, not an escaped quote or a run of spaces in quotes, as the helper already shows a signature that isn't text in hex; IC-02's reasons for a class or connection space of spaces change the same way. Cost if wrong: such a signature reads as hex, which still matches the profile's bytes.
   - **The suite:** 4,686 in Release, 4,684 passed and the same 2 skipped on Windows: the baseline's 4,680 and 6 new test cases, of which 2 are the new seeds' replays. The solution builds with no warning. The sixteen gate files keep 0.12.0's hashes, and the eighteen files with object streams theirs (RG-01).
+
+- **CI** on pull request [#237](https://github.com/Maviray/pdf/pull/237). It changes `src/Maviray.Pdf/Imaging` and the fuzz corpus, so Fuzz runs with Build:
+
+  | Run | Commit | Result |
+  | --- | --- | --- |
+  | [51739595166](https://github.com/Maviray/pdf/actions/runs/51739595166) | `f10d7ff` | Build passed, restoring veraPDF and Mustang from the cache: 4,712 of 4,712, none skipped, #236's 4,706 and the 6 new test cases; 556 of 556 without ICU; and the allocation guard within its ceilings: invoice 1,246,488 bytes, report 142,072,736, table 328,830,296, catalogue 617,948,880. The sixteen gate files in its `generated-pdfs` artifact keep 0.12.0's hashes, and the eighteen files with object streams theirs |
+  | [51739595122](https://github.com/Maviray/pdf/actions/runs/51739595122) | `f10d7ff` | Fuzz passed: `font`, `jpeg` and `png` each an hour, from 06:27 to 07:28 UTC on 2026-12-25, with no finding |
