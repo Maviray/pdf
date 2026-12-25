@@ -93,6 +93,31 @@ public sealed class JpegSamplesTests
         Assert.Equal([254, 0, 0, 128, 128, 128], JpegDecoderTests.Rows(samples));
     }
 
+    // Along each axis Y has the frame's largest factor for the smallest of the chroma's, and at most 2 (spec JE-01).
+    [Theory]
+    [InlineData("11 11 11", 1, 1)]
+    [InlineData("21 11 11", 2, 1)]
+    [InlineData("12 11 11", 1, 2)]
+    [InlineData("22 11 11", 2, 2)]
+    [InlineData("41 11 11", 2, 1)]
+    [InlineData("31 11 11", 2, 1)]
+    [InlineData("22 21 12", 2, 2)]
+    [InlineData("11 22 22", 1, 1)]
+    [InlineData("22 11 11", 1, 1, 0)] // RGB
+    [InlineData("22 11 11 22", 1, 1, 2)] // YCCK
+    [InlineData("11 11 11 11", 1, 1)]
+    [InlineData("22", 1, 1)]
+    public void LumaFactorsFollowTheChroma(string factors, int horizontal, int vertical, int transform = -1)
+    {
+        var encoder = new TestJpegEncoder(20, 20, [.. factors.Split(' ').Select((pair, i) => ((byte)(i + 1), pair[0] - '0', pair[1] - '0'))]);
+        if (transform >= 0)
+        {
+            encoder.Adobe((byte)transform);
+        }
+
+        Assert.Equal((horizontal, vertical), JpegDecoderTests.Decoded(encoder.Build()).LumaFactors);
+    }
+
     private static JpegSamples Grey(int width, int height, JpegPlane plane) => new(width, height, JpegColours.AsStored, [plane]);
 
     private static JpegSamples Pixel(JpegColours colours, byte[] stored) =>

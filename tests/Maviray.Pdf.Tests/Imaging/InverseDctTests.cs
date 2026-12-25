@@ -5,10 +5,6 @@ namespace Maviray.Pdf.Tests.Imaging;
 /// <summary>The inverse DCT in integers, against T.81's definition in doubles (spec JD-03, P4.6 plan, ruling 10).</summary>
 public sealed class InverseDctTests
 {
-    // T.81, Figure 5: the row and column of each zigzag position, written out as a path so the test doesn't share a table
-    // with the library.
-    private static readonly int[] Natural = [.. ZigzagPath()];
-
     [Theory]
     [InlineData(0, 128)]
     [InlineData(8, 129)]
@@ -41,7 +37,7 @@ public sealed class InverseDctTests
                 coefficients[random.Next(64)] = (short)random.Next(-most, most + 1);
             }
 
-            var exact = Exact(coefficients, 1);
+            var exact = ExactDct.Inverse(coefficients, 1);
             var actual = Transform(coefficients, 1);
             for (var i = 0; i < 64; i++)
             {
@@ -69,7 +65,7 @@ public sealed class InverseDctTests
             coefficients[k] = (short)(positive ? 2_047 : -2_048);
         }
 
-        Assert.Equal(Exact(coefficients, 65_535).Select(Nearest), Transform(coefficients, 65_535).Select(sample => (int)sample));
+        Assert.Equal(ExactDct.Inverse(coefficients, 65_535).Select(Nearest), Transform(coefficients, 65_535).Select(sample => (int)sample));
     }
 
     [Fact]
@@ -108,40 +104,4 @@ public sealed class InverseDctTests
     }
 
     private static int Nearest(double value) => (int)Math.Clamp(Math.Floor(value + 0.5), 0, 255);
-
-    // T.81, A.3.3, and the level shift of A.3.1.
-    private static double[] Exact(short[] coefficients, int quantizer)
-    {
-        var exact = new double[64];
-        for (var i = 0; i < 64; i++)
-        {
-            var (y, x) = Math.DivRem(i, 8);
-            var sum = 0.0;
-            for (var k = 0; k < 64; k++)
-            {
-                var (v, u) = Math.DivRem(Natural[k], 8);
-                var scale = (u == 0 ? Math.Sqrt(0.5) : 1) * (v == 0 ? Math.Sqrt(0.5) : 1) / 4;
-                sum += scale * coefficients[k] * quantizer * Math.Cos((((2 * x) + 1) * u * Math.PI) / 16) * Math.Cos((((2 * y) + 1) * v * Math.PI) / 16);
-            }
-
-            exact[i] = sum + 128;
-        }
-
-        return exact;
-    }
-
-    private static IEnumerable<int> ZigzagPath()
-    {
-        for (var diagonal = 0; diagonal < 15; diagonal++)
-        {
-            for (var step = 0; step <= diagonal; step++)
-            {
-                var (row, column) = diagonal % 2 == 0 ? (diagonal - step, step) : (step, diagonal - step);
-                if (row < 8 && column < 8)
-                {
-                    yield return (row * 8) + column;
-                }
-            }
-        }
-    }
 }

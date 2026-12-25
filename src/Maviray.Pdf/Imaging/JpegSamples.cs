@@ -33,6 +33,16 @@ internal sealed class JpegSamples
     /// <summary>The samples of a pixel: 1 for grey, 3 for RGB, 4 for CMYK as Adobe stores it, inverted.</summary>
     public int Channels => _planes.Count;
 
+    /// <summary>
+    /// The sampling factors that Y needs, with Cb and Cr at 1 by 1, to keep the chroma as fine as the file has it (spec
+    /// JE-01): along each axis the larger of the two planes' steps, and at most 2. 1 by 1 for samples that weren't Y, Cb and
+    /// Cr.
+    /// </summary>
+    public (int Horizontal, int Vertical) LumaFactors => Colours != JpegColours.YCbCr
+        ? (1, 1)
+        : (Math.Min(Math.Max(_planes[1].HorizontalStep, _planes[2].HorizontalStep), 2),
+            Math.Min(Math.Max(_planes[1].VerticalStep, _planes[2].VerticalStep), 2));
+
     /// <summary>Writes a row of the image, each pixel's samples together, <see cref="Width"/> pixels.</summary>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="row"/> isn't a row of the image.</exception>
     /// <exception cref="ArgumentException"><paramref name="samples"/> doesn't hold exactly a row.</exception>

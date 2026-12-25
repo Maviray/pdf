@@ -82,6 +82,31 @@ internal static class Pillow
     }
 
     /// <summary>
+    /// Writes <paramref name="image"/>, as <see cref="ReadRaw"/> gives one, to <paramref name="jpegPath"/> with Pillow's own
+    /// encoder: at <paramref name="quality"/>, 1 to 100, with the chroma of <paramref name="subsampling"/>, <c>4:4:4</c>,
+    /// <c>4:2:2</c> or <c>4:2:0</c>, and Huffman tables made for the image. The test fails if Pillow can't (P4.7 plan, Task 4).
+    /// </summary>
+    public static void WriteJpeg(RawImage image, string jpegPath, int quality, string subsampling)
+    {
+        var raw = Path.Combine(Path.GetTempPath(), $"maviray-pdf-raw-{Guid.NewGuid():N}");
+        try
+        {
+            var header = string.Create(CultureInfo.InvariantCulture, $"{image.Mode} {image.Width} {image.Height}\n");
+            File.WriteAllBytes(raw, [.. Encoding.ASCII.GetBytes(header), .. image.Samples]);
+            var result = ExternalTool.RunFile(
+                Python(), "-I", Script, "jpeg", raw, jpegPath, quality.ToString(CultureInfo.InvariantCulture), subsampling);
+            if (result.ExitCode != 0)
+            {
+                Assert.Fail($"Pillow couldn't write {jpegPath} (exit code {result.ExitCode}):\n{result.StandardError}");
+            }
+        }
+        finally
+        {
+            File.Delete(raw);
+        }
+    }
+
+    /// <summary>
     /// The image at <paramref name="imagePath"/> as RGB, written to <paramref name="ppmPath"/> on the way, or
     /// <see langword="null"/> with Pillow's <paramref name="error"/> when Pillow can't read it.
     /// </summary>

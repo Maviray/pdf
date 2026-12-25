@@ -5,6 +5,7 @@ Usage:
     pillow_check.py png <image> <out.png>
     pillow_check.py srgb <image> <out.ppm>
     pillow_check.py raw <jpeg> <out>
+    pillow_check.py jpeg <raw> <out.jpg> <quality> <subsampling>
 
 ppm reads the image, turns it by its Exif orientation (ImageOps.exif_transpose), and writes it as RGB to a binary PPM.
 With --inverted, a CMYK image's values are inverted first: what a reader that takes CMYK JPEGs as stored would show.
@@ -23,6 +24,9 @@ image without a profile is read as ppm reads it. Only srgb imports ImageCms, so 
 raw writes a JPEG's samples as the file stores them, neither turned nor converted, save that a three-component JPEG's
 are RGB: a line with Pillow's mode, the width and the height, then the samples. Pillow inverts every CMYK JPEG as it reads
 it, and raw inverts it back (P4.6 plan, Task 1).
+
+jpeg encodes a file as raw writes it, with Huffman tables made for the image, at a quality from 1 to 100 and a subsampling
+of 4:4:4, 4:2:2 or 4:2:0: Pillow's own encoder, to compare the library's with (P4.7 plan, Task 4).
 
 Any failure is printed to stderr, and the script exits with 1.
 """
@@ -99,12 +103,24 @@ def raw(path, out):
         file.write(image.tobytes())
 
 
+def jpeg(path, out, quality, subsampling):
+    with open(path, 'rb') as file:
+        mode, width, height = file.readline().decode('ascii').split()
+        image = Image.frombytes(mode, (int(width), int(height)), file.read())
+    if mode == 'CMYK':  # Pillow inverts it as it writes it, too
+        image = ImageChops.invert(image)
+    image.save(out, 'JPEG', quality=int(quality), subsampling=subsampling, optimize=True)
+
+
 def main(arguments):
     if len(arguments) == 3 and arguments[0] == 'png':
         png(arguments[1], arguments[2])
         return 0
     if len(arguments) == 3 and arguments[0] == 'raw':
         raw(arguments[1], arguments[2])
+        return 0
+    if len(arguments) == 5 and arguments[0] == 'jpeg':
+        jpeg(*arguments[1:])
         return 0
     if len(arguments) == 3 and arguments[0] == 'srgb':
         srgb(arguments[1], arguments[2])

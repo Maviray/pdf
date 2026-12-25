@@ -1,0 +1,108 @@
+# #233 P4.7 The JPEG encoder: execution log
+
+Issue [#233](https://github.com/Maviray/pdf/issues/233). Plan: [2026-12-25-issue-233-jpeg-encoder.md](../plans/2026-12-25-issue-233-jpeg-encoder.md).
+
+- **Approval:** the maintainer approved the plan on 2026-12-25 ("approved. proceed").
+- **The branch:** `feature/233-jpeg-encoder`, cut from `develop` at `dbcd1f8`, the merge of [#239](https://github.com/Maviray/pdf/pull/239).
+- **How it was built:** in one session, with one fresh reviewer for the whole branch at the end. Review minors go to the maintainer, with a question.
+- **The baseline** on `dbcd1f8`, in Release on Windows: 4,951 tests, 4,949 passed and 2 skipped, `LinksToFilesAreRead` and `ANamedPipeDoesntHoldUpTheSearch`. The sixteen gate files keep 0.12.0's hashes, and the eighteen files with object streams theirs.
+- **The mutants** ran in copies of the sources, not in the worktree. Every mutant below is caught.
+- **Nothing calls the encoder yet:** P4.8 does, so no document changes.
+
+## 2026-12-25
+
+- **Task 1, the forward DCT** (`0ecd07e`):
+  - **Red:** on a stub that writes 0, 8 of the 11 cases of `ForwardDctTests` failed; the other 3 expect 0.
+  - **What was built:** ruling 6's transform, in 64-bit integers, rounded once with the quantization. The constants that it shares with `InverseDct`, and the zigzag order, moved to `DctConstants`.
+  - **Green:** 11 of 11, and `InverseDctTests` and `JpegDecoderTests` pass unchanged but for a helper.
+  - **The mutants:** 6: no half added, a half rounded down, a negative half rounded to 0, two constants swapped, no zigzag, and one quantizer for all 64 coefficients.
+  - **Rulings:**
+    - **`EachCoefficientHasItsOwnQuantizer` compares with the exact transform,** divided by its quantizer, within 0.51, and not with the transform's own output at quantizers of 1: that version passed on the stub. Cost if wrong: none, a test only.
+    - **The exact transform and the zigzag path are a test helper, `ExactDct`,** which the tests of both transforms use. Cost if wrong: none.
+
+- **Task 2, the quantization tables and the Huffman codes** (`56b6916`):
+  - **Red:** on stubs, all 8 cases failed.
+  - **What was built:** `JpegQuantizers`, by ruling 7, and `JpegHuffmanCodes`, by ruling 9.
+  - **Green:** 8 of 8.
+  - **The mutants:** 10. One passed at first, a tie that takes the smallest symbol, which the ruling below is about.
+  - **Ruling:** the plan's hand example for ties gave the same codes whichever symbol a tie takes. It is now counts of 10 for 5, 4 for F0, 2 for 1 and 2, and 1 for 0, where the tie decides which of 1 and 2 has the shorter code, and the plan's table says so. Cost if wrong: none, a test only.
+
+- **Task 3, the encoder** (`83847de`):
+  - **Red:** on stubs, all 59 new cases failed.
+  - **What was built:** `JpegEncoder.Encode`, by rulings 1 to 5, 8, 10 and 11; `JpegBitWriter`; and `JpegSamples.LumaFactors`, the sampling factors that keep a file's own chroma.
+  - **Green:** `JpegEncoderTests`, `JpegSamplesTests`, `JpegDecoderTests` and `JpegImageTests`, 174 of 174. Read back by the library's decoder, smooth images in grey and CMYK are exact at quality 100, and RGB within 3.
+  - **The mutants:** 20. Three passed at first, and showed three gaps in the tests, which are closed:
+    - a Cb or Cr of 256, which the decoder's own limit of 255 hides;
+    - zeros instead of ones to the end of the last byte, which no decoder looks at;
+    - an MCU's blocks of Y taken from the wrong rows, as the test's image hardly changed from row to row.
+  - **Rulings:**
+    - **Two tests more than the plan's,** for the first two gaps: `ChromaIsHeldTo255` compares the files of 255 and 254, which round to the same Y, Cb and Cr, and `TheLastByteIsFilledWithOnes` pins a scan of one byte, `3F`. Cost if wrong: none.
+    - **`EverySizeReadsBack` holds RGB to 3 as well,** and grey and CMYK to 1, not 2, for the third. Cost if wrong: none.
+
+- **Task 4, other readers, and every platform** (`29ef7d7`):
+  - **Red:** the five hashes, as they weren't pinned yet. The other 22 cases passed at once, since they check Tasks 1 to 3 from outside, so mutants show that they can fail.
+  - **Against Pillow** 13.0.0's own encoder, with `optimize=True`, from the same samples: the quantization tables are the same, and every file is within ruling 12. Each cell has the library's and then Pillow's:
+
+    | Image | Quality | Bytes | Mean error |
+    | --- | --- | --- | --- |
+    | Grey, 61 by 47 | 1 | 192, 214 | 14.849, 14.849 |
+    | | 85 | 1,121, 1,142 | 3.846, 3.848 |
+    | | 99 | 2,348, 2,368 | 0.206, 0.220 |
+    | | 100 | 2,419, 2,443 | 0.080, 0.090 |
+    | RGB at 4:4:4 | 1 | 380, 414 | 23.617, 23.617 |
+    | | 85 | 1,863, 1,913 | 6.176, 6.185 |
+    | | 99 | 5,859, 5,912 | 0.600, 0.620 |
+    | | 100 | 6,453, 6,492 | 0.082, 0.095 |
+    | RGB at 4:2:2 | 1 | 350, 384 | 25.725, 25.725 |
+    | | 85 | 1,492, 1,530 | 7.346, 7.348 |
+    | | 99 | 4,118, 4,171 | 4.764, 4.766 |
+    | | 100 | 4,476, 4,511 | 4.731, 4.725 |
+    | RGB at 4:2:0 | 1 | 328, 362 | 27.688, 27.688 |
+    | | 85 | 1,298, 1,334 | 8.443, 8.446 |
+    | | 99 | 3,210, 3,251 | 6.795, 6.792 |
+    | | 100 | 3,434, 3,468 | 6.749, 6.742 |
+    | CMYK | 1 | 411, 415 | 15.791, 15.791 |
+    | | 85 | 3,942, 3,947 | 0.264, 0.264 |
+    | | 99 | 6,669, 6,747 | 0.094, 0.102 |
+    | | 100 | 7,015, 7,177 | 0.054, 0.062 |
+    | `catalogue-01.jpg`, 1,200 by 900 at 4:2:0 | 85 | 58,887, 58,924 | 0.568, 0.567 |
+  - **qpdf** checks a document of three of the files, holds each as it was written, and decodes each within 1 of Pillow.
+  - **The hashes,** of five images of 61 by 47 pixels at quality 85, for both platforms:
+
+    | Image | SHA-256 |
+    | --- | --- |
+    | Grey | `71f3d87afd7dbb3ecaea25e865052d3ff4ee252acddf74322c2fcb489d1b1a33` |
+    | RGB at 4:4:4 | `080b5805017027f8a6fa5c1bc0eb6f1d52d3cd7098b9899825dbc5914fe3edcd` |
+    | RGB at 4:2:2 | `e9b81c2c4f558ade31d917be5b73d8fe958bc221c8ac6a5d79792c806dbcb683` |
+    | RGB at 4:2:0 | `e124773750a53a6107b9661f3d22091d94fce584b68bada5e7ff8eaa084c6919` |
+    | CMYK | `3630a1d9519bcad5115bc09ec0aab0f8e39b4453887651864aaa234cc3cdebf8` |
+  - **Time** (Windows, Release), the best of five runs at quality 85: the ten benchmark photos, 1,200 by 900 at 4:2:0, 16 to 22 ms each; 4,000 by 3,000 pixels, made of copies of the first, 0.18 s at 4:2:0 and 0.35 s at 4:4:4.
+  - **The mutants:** 4: Annex K's two tables swapped; CMYK's samples inverted first; codes for all 256 symbols, whatever the counts; and one more than the plan's, equal counts for every symbol an image has, which gives valid files that only the bound on the bytes catches.
+  - **The suite:** 5,059 in Release, 5,057 passed and the same 2 skipped: the baseline's 4,951 and 108 new test cases, so 5,085 are expected on Linux. The solution builds with no warning. The sixteen gate files keep 0.12.0's hashes, and the eighteen files with object streams theirs (RG-01).
+
+- **Task 5, the records:** this log; the release index, with a row for #233 and #232's minors merged; and #239's last CI run, in [#232's log](2026-12-25-issue-232-jpeg-decoder.md).
+
+- **The final review,** by one fresh reviewer on the whole branch, `dbcd1f8..00af0f4`. It read the code, the tests, the plan, the spec and the rulings, and ran a copy of the sources on Windows:
+  - **2,000 random images,** of up to 119 pixels a side, ten kinds of content, every kind of file and qualities of 1 to 100, through a checker of its own that shares no code with the repository: no fault in the segments, the tables, the stuffing, the filling or the sizes of the coefficients. Each of 4.72 million coefficients is within 0.554 of the exact one.
+  - **Pillow 13.0.0's own encoder** on 1,701 of them: the same quantization tables, and 1,184,645 bytes against 1,191,555 without Pillow's JFIF segments. The mean errors average 10.499 and 10.494.
+  - **Windows' own decoder** on 701 files: it reads them all, with the same samples as Pillow.
+  - **An image of 3,552 by 3,552** whose counts need codes of more than 16 bits: it reads back exactly, in the library and in Pillow. Images of 65,535 by 1 and 1 by 65,535 read back in the library.
+
+  Its verdict: ready to merge. It didn't run the suite, the gate files or this log's mutants, and nothing but Windows and Pillow 13.0.0; those are this log's and CI's.
+  - **Critical:** none.
+  - **Important:** none.
+  - **Rulings on what the reviewer set aside:**
+    - **Thin images with subsampled chroma are up to 20 % larger than Pillow's,** 683 bytes against 571 for 1 by 114, as libjpeg sends nearly empty blocks where a whole block is past the edge, and JE-01 repeats the last column and row. Cost if wrong: around a hundred bytes for a thin image.
+    - **No JFIF segment,** as JE-01 says. Pillow, qpdf and Windows read the files without one. Cost if wrong: a reader that took them for RGB would show wrong colours, and in a PDF the filter's default is YCbCr (DS-04).
+    - **A half of a chroma sample is rounded up,** as ruling 3 says, where libjpeg appears to round some down. Cost if wrong: one level in 255.
+    - **CMYK's four components share their Huffman tables,** as ruling 8 says. Cost if wrong: a few percent of a CMYK file.
+    - **An image whose coefficients pass .NET's largest array throws an exception the XML docs don't name.** DS-06's limit of 256 MiB keeps P4.8 well below that, and nothing else calls the encoder. Cost if wrong: an unclear message.
+    - **`JpegHuffmanCodes.Create` with no symbol counted throws,** as its docs ask for at least one, and every image has one. Cost if wrong: none.
+    - **Ruling 12's 0.05 isn't a property of every image:** single tiny random ones go past it both ways. It bounds the tests' own images, which don't change. Cost if wrong: none.
+    - **The block's size stays in `InverseDct`,** where the decoder has it. Cost if wrong: none.
+  - **Minors, for the maintainer:**
+    1. **The output takes several times the file's size while it is written:** the stream grows by doubling, and its bytes are copied once more. For noise at quality 100, a file of 17.5 MB, the encoder allocates 120.7 MB, 36 MB of them coefficients. Its comment and ruling 11 name one output, and P4.8 counts by them for DS-06. For a photo at 85 the file is about 2 % of the samples.
+    2. **Y at 1 by 2 has no pinned hash, and no other program reads it in the tests,** though `LumaFactors` gives it for real files, such as 4:2:2 photos turned without loss. It is right today: Pillow read the reviewer's 299.
+    3. **Writing the scan before its codes are made would give an empty scan, and no error,** as the encoder then counts the symbols again.
+    4. **`LumaFactors`' docs say that the chroma stays as fine as the file has it,** which isn't so for factors like `22 21 12`, where each plane becomes coarser along one axis. The code follows JE-01, whose reason has the same gap.
+    5. **The table against Pillow above doesn't compare like with like:** Pillow's files have a JFIF segment of 18 bytes and more segment headers, which are most of the difference for the small textures. The scans themselves are the same size in practice: 558,324 bytes against 559,030 over the 1,081 images at 1 by 1.
