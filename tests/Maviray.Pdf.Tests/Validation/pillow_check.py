@@ -4,6 +4,7 @@ Usage:
     pillow_check.py ppm <image> <out.ppm> [--inverted]
     pillow_check.py png <image> <out.png>
     pillow_check.py srgb <image> <out.ppm>
+    pillow_check.py raw <jpeg> <out>
 
 ppm reads the image, turns it by its Exif orientation (ImageOps.exif_transpose), and writes it as RGB to a binary PPM.
 With --inverted, a CMYK image's values are inverted first: what a reader that takes CMYK JPEGs as stored would show.
@@ -18,6 +19,10 @@ and a 16-bit grey as its high byte, as ppm takes it; so grey, RGB and CMYK image
 is refused. The conversion is LittleCMS's, through ImageCms.profileToProfile, at relative colorimetric: the intent a PDF
 without /Intent implies. Transparency, an alpha channel or tRNS, is then composited on white, as a page shows it. An
 image without a profile is read as ppm reads it. Only srgb imports ImageCms, so ppm and png need no LittleCMS.
+
+raw writes a JPEG's samples as the file stores them, neither turned nor converted, save that a three-component JPEG's
+are RGB: a line with Pillow's mode, the width and the height, then the samples. Pillow inverts every CMYK JPEG as it reads
+it, and raw inverts it back (P4.6 plan, Task 1).
 
 Any failure is printed to stderr, and the script exits with 1.
 """
@@ -83,9 +88,23 @@ def png(path, out):
     Image.open(path).convert('RGB').save(out, 'PNG', optimize=True)
 
 
+def raw(path, out):
+    image = Image.open(path)
+    if image.format != 'JPEG' or image.mode not in ('L', 'RGB', 'CMYK'):
+        raise ValueError(f'raw reads grey, RGB and CMYK JPEGs, and {path} is {image.format} {image.mode}')
+    if image.mode == 'CMYK':
+        image = ImageChops.invert(image)
+    with open(out, 'wb') as file:
+        file.write(f'{image.mode} {image.width} {image.height}\n'.encode('ascii'))
+        file.write(image.tobytes())
+
+
 def main(arguments):
     if len(arguments) == 3 and arguments[0] == 'png':
         png(arguments[1], arguments[2])
+        return 0
+    if len(arguments) == 3 and arguments[0] == 'raw':
+        raw(arguments[1], arguments[2])
         return 0
     if len(arguments) == 3 and arguments[0] == 'srgb':
         srgb(arguments[1], arguments[2])

@@ -3,7 +3,13 @@
 or libjpeg may encode the same pixels to other bytes.
 
 The canonical image is 48 x 32 pixels: red, green, blue and yellow quadrants, from the top left in reading order. Every
-file is saved at quality 95 without chroma subsampling, so its flat quadrants decode close to their colours."""
+file is saved at quality 95 without chroma subsampling, so its flat quadrants decode close to their colours.
+
+The textures, for the decoder (P4.6 plan, Task 1), are 61 x 47 pixels, not a whole number of blocks: sines with noise, and
+a flat rectangle with sharp edges."""
+import math
+import random
+
 from PIL import Image, ImageOps
 
 WIDTH, HEIGHT = 48, 32
@@ -95,4 +101,28 @@ canonical.save('metadata.jpg', 'JPEG', dpi=(72, 72), exif=metadata, comment=b'se
 # to the other doesn't clip, where the canonical image's pure colours would.
 tones = quadrants('RGB', [(200, 80, 60), (80, 160, 90), (70, 100, 180), (210, 190, 80)])
 tones.save('tones.jpg', 'JPEG', dpi=(72, 72), **QUALITY)
+
+
+def texture(mode, channels):
+    noise = random.Random(232)
+    image = Image.new(mode, (61, 47))
+    for y in range(47):
+        for x in range(61):
+            if 20 < x < 40 and 10 < y < 25:
+                pixel = [(40 + 90 * channel) % 256 for channel in range(channels)]
+            else:
+                pixel = [
+                    min(max(int(127 + 110 * math.sin((x * (channel + 1) + y * (3 - channel)) / (9 + 4 * channel))
+                                + 30 * noise.random() - 15), 0), 255)
+                    for channel in range(channels)]
+            image.putpixel((x, y), tuple(pixel))
+    return image
+
+
+rgb = texture('RGB', 3)
+rgb.save('texture-420.jpg', 'JPEG', quality=85, subsampling=2)
+rgb.save('texture-422-restarts.jpg', 'JPEG', quality=85, subsampling=1, restart_marker_blocks=3)
+rgb.save('texture-444.jpg', 'JPEG', quality=100, subsampling=0)
+rgb.save('texture-progressive.jpg', 'JPEG', quality=85, subsampling=2, progressive=True)
+texture('CMYK', 4).save('texture-cmyk-progressive.jpg', 'JPEG', quality=85, progressive=True)
 print('ok')

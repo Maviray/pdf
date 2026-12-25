@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Text;
+
 namespace Maviray.Pdf.Tests.Validation;
 
 /// <summary>
@@ -49,6 +52,33 @@ internal static class Pillow
         }
 
         return PpmImage.Parse(File.ReadAllBytes(output));
+    }
+
+    /// <summary>
+    /// The JPEG at <paramref name="imagePath"/> as Pillow decodes it: its samples as the file stores them, neither turned
+    /// nor converted, save that three components are RGB (P4.6 plan, ruling 13). The test fails if Pillow can't read it.
+    /// </summary>
+    public static RawImage ReadRaw(string imagePath)
+    {
+        // Out of the generated folder, which CI uploads: the benchmarks' images take 3 MB each.
+        var output = Path.Combine(Path.GetTempPath(), $"maviray-pdf-raw-{Guid.NewGuid():N}");
+        try
+        {
+            var result = ExternalTool.RunFile(Python(), "-I", Script, "raw", imagePath, output);
+            if (result.ExitCode != 0)
+            {
+                Assert.Fail($"Pillow couldn't read {imagePath} raw (exit code {result.ExitCode}):\n{result.StandardError}");
+            }
+
+            var bytes = File.ReadAllBytes(output);
+            var end = Array.IndexOf(bytes, (byte)'\n');
+            var header = Encoding.ASCII.GetString(bytes, 0, end).Split(' ');
+            return new RawImage(header[0], int.Parse(header[1], CultureInfo.InvariantCulture), int.Parse(header[2], CultureInfo.InvariantCulture), bytes[(end + 1)..]);
+        }
+        finally
+        {
+            File.Delete(output);
+        }
     }
 
     /// <summary>

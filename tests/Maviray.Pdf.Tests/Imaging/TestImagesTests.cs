@@ -4,8 +4,8 @@ namespace Maviray.Pdf.Tests.Imaging;
 
 public sealed class TestImagesTests
 {
-    // The checksums of the files make_images.py wrote with Pillow 13.0.0 and libjpeg-turbo, recorded in the P2.11 log. A
-    // replaced or re-encoded file fails here before any image test can pass for the wrong reason.
+    // The checksums of the files make_images.py wrote with Pillow 13.0.0 and libjpeg-turbo, recorded in the P2.11 log, and
+    // the textures' in #232's. A replaced or re-encoded file fails here before any image test can pass for the wrong reason.
     [Theory]
     [InlineData("cmyk-adobe.jpg", "9105f8a09120200410515edd53ab9cfdf62e91318a9c60585d5c7fa06ab0347c")]
     [InlineData("cmyk-plain.jpg", "14065b699256cb3dc5cac067953edca8ddf8138d4e377c4a565f58c9e951d1e5")]
@@ -24,6 +24,11 @@ public sealed class TestImagesTests
     [InlineData("rgb-144dpi.jpg", "33a4cfdfebe3ca30d7a8d5ec9c541f34a8e4ca4794eab62fe398ac2f48f8cea0")]
     [InlineData("rgb-ids.jpg", "1c059f70ddb22cfba0e9fe9c162f041658aee25540f5d51cc5f9819ecd16deca")]
     [InlineData("rgb.jpg", "b292272cc39ffe12a4fe7bc5d80dae86bb8d348029790e82c189dadf9fa52a10")]
+    [InlineData("texture-420.jpg", "a6b7b7851637266c36ff6fb12151c6a1e91eb665e45231ffde289dec60bd5e22")]
+    [InlineData("texture-422-restarts.jpg", "bf9b99959bdf923a6b832499fe86a661fb05e023e6da393d9cb2ff98d608989a")]
+    [InlineData("texture-444.jpg", "9eb3bf9cbea1a9e1ce44e2fdebc012f597936a838647535edc23e7a070e313ac")]
+    [InlineData("texture-cmyk-progressive.jpg", "a5b33143f62d44052accfaad4d4c4aedb3512333bbf269eefc0a63815f23e29f")]
+    [InlineData("texture-progressive.jpg", "c45dba86e1020a2fe728814fcb06c4dd8e7e707dbac36cab06daeafcb13e4892")]
     [InlineData("tones.jpg", "6d05fb81950ae0c5bcbb7f33f7445d3b1be9d28301f27e9d7662f220fb7a3628")]
     public void ImagesAreTheRecordedOnes(string fileName, string sha256) =>
         Assert.Equal(sha256, Convert.ToHexStringLower(SHA256.HashData(TestImages.Bytes(fileName))));
