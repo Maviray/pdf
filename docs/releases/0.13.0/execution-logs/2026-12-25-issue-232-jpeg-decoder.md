@@ -106,3 +106,10 @@ Issue [#232](https://github.com/Maviray/pdf/issues/232). Plan: [2026-12-25-issue
     1. **Two things have no test, though the code is right in both:** a `DRI` between scans, which JD-01 names, and Huffman tables 2 and 3, of ruling 9. A mutant of each passes the decoder's tests.
     2. **"Bytes after the last MCU" doesn't reach the code that skips them:** its three bytes fit in the bit reader's read-ahead. A mutant that doesn't skip a leftover `FF 00` passes, and throws out of `Decode` for a file with 20 leftover bytes and an `FF 00`.
     3. **The tolerance of 1 for samples as stored is too tight for CMYK with subsampled components,** which are interpolated too: 9 of the reviewer's files differ by 2. No test image is of that kind today, so nothing fails.
+
+- **CI** on pull request [#238](https://github.com/Maviray/pdf/pull/238). It changes `src/Maviray.Pdf/Imaging`, the fuzz harness and the corpus, so Fuzz runs with Build:
+
+  | Run | Commit | Result |
+  | --- | --- | --- |
+  | [51800376160](https://github.com/Maviray/pdf/actions/runs/51800376160) | `5da8588` | Build passed, restoring veraPDF and Mustang from the cache: 4,968 of 4,968, none skipped, #237's 4,712 and the 256 new test cases, with Pillow 12.1.1; 556 of 556 without ICU; and the allocation guard within its ceilings: invoice 1,246,488 bytes, report 142,062,560, table 328,830,304, catalogue 617,937,056. The sixteen gate files in its `generated-pdfs` artifact keep 0.12.0's hashes, and the eighteen files with object streams theirs |
+  | [51800376181](https://github.com/Maviray/pdf/actions/runs/51800376181) | `5da8588` | Fuzz passed: `font`, `jpeg` and `png` each an hour, from 14:33 to 15:34 UTC on 2026-12-25, with no finding. `jpeg`, which now decodes, made 34,089,796 runs |
