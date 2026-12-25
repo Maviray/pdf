@@ -1,6 +1,6 @@
 # P4 image downsampling: design
 
-**Status:** approved, 2026-12-24, in [#230](https://github.com/Maviray/pdf/pull/230); JD-02 amended 2026-12-25. Release 0.13.0. The second spec for phase P4 of the [design document](../../../design/Maviray.Pdf-Design-Document.md), which this spec amends to draft v0.21. It builds on:
+**Status:** approved, 2026-12-24, in [#230](https://github.com/Maviray/pdf/pull/230); JD-02 amended 2026-12-25, and a note added to JE-01 2026-12-26. Release 0.13.0. The second spec for phase P4 of the [design document](../../../design/Maviray.Pdf-Design-Document.md), which this spec amends to draft v0.21. It builds on:
 - the [P0 foundations spec](../../0.1.0/specs/2026-11-19-p0-foundations-design.md), for numbers, memory and streams (D-03, D-05, D-08);
 - the [P1 layout spec](../../0.1.0/specs/2026-11-23-p1-layout-design.md), for the settings, deterministic mode, diagnostics and the public API listing (L-11, L-13, L-14, L-16);
 - the [P2 images spec](../../0.4.0/specs/2026-12-03-p2-images-design.md), for how images are read, sized, written and shared, PDF/A's rules for them, and the fuzzing of the parsers (IM-02, IM-03, IM-05 to IM-09, IM-11);
@@ -214,6 +214,8 @@ The decisions have ids, so plans and tests can refer to them. NA is the public n
 - **Baseline sequential,** Huffman-coded, 8 bits a sample (T.81, Annex F), with the markers `SOI`, `DQT`, `SOF0`, `DHT`, `SOS` and `EOI`, and an `APP14` marker for CMYK, with transform 0. No other markers, and no restart intervals.
 - **Components:** grey has one, at 1 by 1. RGB is converted to YCbCr by JFIF 1.02's equations in integers, with Cb and Cr at 1 by 1, and Y, along each axis, at the source's largest factor divided by its smallest chroma factor, and at most 2: 2 by 2 for a 4:2:0 source, 2 by 1 for 4:2:2, and 1 by 1 for 4:4:4 or a file that holds RGB. Subsampled chroma is the average of each block of samples it covers. *The author's call: keeping the source's chroma never makes colour edges coarser than the source chose to be.* CMYK has four, at 1 by 1, stored inverted, as they were read.
 - **Edges:** an image whose size isn't a whole number of blocks is padded by repeating its last row and column.
+
+*Added 2026-12-26, from [P4.7](../execution-logs/2026-12-25-issue-233-jpeg-encoder.md)'s review:* where Cb and Cr have factors of their own, as `21` and `12` with Y at `22`, the rule gives both the coarser of the two along each axis, so an edge can become coarser than its source there. Hardly any file has them, and the rule stays.
 
 ### JE-02 Quantization and Huffman tables
 
