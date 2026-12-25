@@ -67,9 +67,31 @@ public sealed class JpegDecoderTests
         Assert.Equal(Expected(Cmyk(), 45, 37, 4), Rows(Decoded(encoder.Build())));
     }
 
-    // P4.6 plan, ruling 8: every coefficient is known all the same.
+    // From none to 4 MCUs, to 7, and to none again: an interval of 0 ends them (T.81, B.2.4.4; ruling 9).
+    [Fact]
+    public void AnIntervalCountsForTheScansAfterIt()
+    {
+        var encoder = Cmyk().Scan([0]).NextInterval(4).Scan([1]).NextInterval(7).Scan([2]).NextInterval(0).Scan([3]);
+
+        Assert.Equal(Expected(Cmyk(), 45, 37, 4), Rows(Decoded(encoder.Build())));
+    }
+
+    // T.81 allows tables 2 and 3 in extended and progressive frames only, and ruling 9 reads them in every frame.
+    [Theory]
+    [InlineData(0xC0)]
+    [InlineData(0xC1)]
+    public void EachComponentReadsItsOwnHuffmanTables(byte frame)
+    {
+        var encoder = Cmyk().Frame(frame).HuffmanTables(0, 3, 2).HuffmanTables(1, 2, 3).HuffmanTables(2, 1, 0).HuffmanTables(3, 0, 1);
+
+        Assert.Equal(Expected(Cmyk(), 45, 37, 4), Rows(Decoded(encoder.Build())));
+    }
+
+    // P4.6 plan, ruling 8: every coefficient is known all the same. The bit reader reads up to 8 bytes ahead, so only
+    // bytes past those are left for the decoder to pass over.
     [Theory]
     [InlineData("bytes after the last MCU")]
+    [InlineData("bytes past the read-ahead between two scans")]
     [InlineData("a restart marker after the last MCU")]
     [InlineData("bytes before a restart marker")]
     [InlineData("a band in a sequential scan")]
@@ -79,6 +101,7 @@ public sealed class JpegDecoderTests
         var file = oddity switch
         {
             "bytes after the last MCU" => Cmyk().Scan([0, 1, 2, 3]).Raw(1, 2, 3).Build(),
+            "bytes past the read-ahead between two scans" => Cmyk().Scan([0, 1]).Raw([.. new byte[20], 0xFF, 0x00, 0x12, 0xFF, 0xFF, 0x00, 0x34]).Scan([2, 3]).Build(),
             "a restart marker after the last MCU" => Cmyk().Scan([0, 1, 2, 3]).Raw(0xFF, 0xD0).Build(),
             "bytes before a restart marker" => Inserted(Cmyk().RestartInterval(4).Build(), [0xFF, 0xD0], [0x12, 0x34]),
             "a band in a sequential scan" => Cmyk().Scan([0, 1, 2, 3], 0, 0, 1, 2).Build(),
