@@ -31,4 +31,12 @@ public enum DiagnosticKind
     /// its first one's profile used. Reported once for each image file, the first time it is drawn.
     /// </summary>
     ColorProfileIgnored,
+
+    /// <summary>
+    /// An image that <see cref="SettingsBuilder.DownsampleImages"/> should scale down, and that can't be: a JPEG's data
+    /// can't be decoded, or the image would take more than 256 MiB to decode and scale. It is written as it is, with all
+    /// its pixels, and drawn as without the setting. Reported once for each image file, after the last page, with the page
+    /// and the place where it is first drawn.
+    /// </summary>
+    ImageNotDownsampled,
 }

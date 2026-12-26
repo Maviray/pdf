@@ -295,13 +295,18 @@ public sealed class DownsampledImagesTests
     /// The image objects of <paramref name="file"/>, soft masks among them, by number. Their text is what they hold but for
     /// the numbers, their own and their mask's, which depend on when they are written.
     /// </summary>
-    private static List<(int Number, int Width, int Height, string Text)> Images(byte[] file)
+    internal static List<(int Number, int Width, int Height, string Text)> Images(byte[] file)
     {
         var structure = PdfFileStructure.Parse(file);
+        return Images(Enumerable.Range(1, structure.Offsets.Count - 1).Select(number => (number, structure.ObjectText(number))));
+    }
+
+    /// <summary>The same of <paramref name="objects"/>, each with its number.</summary>
+    internal static List<(int Number, int Width, int Height, string Text)> Images(IEnumerable<(int Number, string Text)> objects)
+    {
         var images = new List<(int, int, int, string)>();
-        for (var number = 1; number < structure.Offsets.Count; number++)
+        foreach (var (number, text) in objects)
         {
-            var text = structure.ObjectText(number);
             var size = Regex.Match(text, "^\\d+ 0 obj\n<</Type /XObject /Subtype /Image /Width (\\d+) /Height (\\d+) ");
             if (size.Success)
             {

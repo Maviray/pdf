@@ -180,13 +180,13 @@ public sealed class DownsampledJpegTests
         (components == 4 ? " /Decode [1 0 1 0 1 0 1 0]>>" : ">>");
 
     /// <summary>The payload of the first segment with <paramref name="marker"/>.</summary>
-    private static byte[] Segment(byte[] file, byte marker)
+    internal static byte[] Segment(byte[] file, byte marker)
     {
         var at = file.AsSpan().IndexOf((ReadOnlySpan<byte>)[0xFF, marker]);
         return file.AsSpan(at + 4, BinaryPrimitives.ReadUInt16BigEndian(file.AsSpan(at + 2)) - 2).ToArray();
     }
 
-    private static byte[] Smooth(int width, int height, int channels) =>
+    internal static byte[] Smooth(int width, int height, int channels) =>
         [.. Enumerable.Range(0, width * height * channels).Select(i => (byte)((((i / channels) % width) + (i / channels / width) + (40 * (i % channels))) % 200))];
 
     private static int[] Luma(int[] rgb) => [.. rgb.Chunk(3).Select(pixel => ((299 * pixel[0]) + (587 * pixel[1]) + (114 * pixel[2]) + 500) / 1_000)];
