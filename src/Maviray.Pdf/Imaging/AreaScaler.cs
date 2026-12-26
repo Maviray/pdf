@@ -23,8 +23,8 @@ internal sealed class AreaScaler
     private readonly ulong[] _across;
     private readonly ulong[] _down;
 
-    // Under DS-06's limit no sum overflows: 2^28 bytes are at most 2^25 pixels with alpha at 16 bits, whose largest sum is
-    // under 2^57.
+    // Under DS-06's limit no sum overflows: 2^28 bytes are at most 2^26 pixels of grey with alpha at 16 bits, whose largest
+    // sum is under 2^58.
     private AreaScaler((int Width, int Height) from, (int Width, int Height) to, SampleFormat format)
     {
         (_from, _to, _format) = (from, to, format);

@@ -202,9 +202,9 @@ internal sealed class PdfDocumentWriter : IDisposable
     }
 
     /// <summary>
-    /// Writes the fonts, the images of a document that scales them down, the page tree, the XMP metadata, the output intent of a conforming file, the attachments, the
-    /// catalog, the document information, the cross-reference table and the trailer. The metadata comes before the
-    /// attachments, because an attached PDF can carry an XMP packet of its own (spec E-05).
+    /// Writes the fonts, the images of a document that scales them down, the page tree, the XMP metadata, the output intent of
+    /// a conforming file, the attachments, the catalog, the document information, the cross-reference table and the trailer.
+    /// The metadata comes before the attachments, because an attached PDF can carry an XMP packet of its own (spec E-05).
     /// </summary>
     /// <exception cref="InvalidOperationException">A page is still open, there are no pages, or the document is closed.</exception>
     public void Close()
