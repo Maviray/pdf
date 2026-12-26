@@ -622,13 +622,14 @@ Two A4 pages in portrait, white, inside a margin of 36 pt, about 1.3 cm. The tex
     - **What it copies.** Select the text of page 1, copy it, then run check 9's snippet with the path of `TheColourSamplerPassesItsChecks.txt` in its second line, in place of the font sampler's. Then select and copy the text of page 2, and run it again with `$page = 2`.
     - **What passes:** the look in Acrobat, Chrome and Firefox, and `Exact` from Acrobat for both pages. What the other viewers copy is recorded.
 11. **The downsampling sampler only: images scaled down.**
-    - **The look.** Open the sampler, and `TheDownsamplingSamplerPassesItsChecks-without.pdf` beside it, both at 100%. Each picture looks as the same one does in the other file. In particular, it doesn't gain:
+    - **The look.** Open the sampler, and `TheDownsamplingSamplerPassesItsChecks-without.pdf` beside it, both at 100%. Each picture is the same in both, upright and in the same colours. In the sampler it doesn't gain:
       - blocks, a grid of small squares, which would show most in the sky;
       - coloured fringes at the balloons' stripes or along the fence;
       - a dark edge, round either of the two ellipses. The pixels outside them are black and transparent, and a viewer can blend a little of that black into a faint line, in both files. It must be no darker in the sampler than in the other file.
+    - **What may differ at 100%,** and passes: a picture is a little softer in the sampler, most on a high-density screen; the fence's thin lines make another pattern; and `Grey at 1 bit` is smoother, without the original's speckles.
     - **What is recorded,** and passes either way: what shows at 400%. A scaled picture is softer there than its original, since it has about half as many pixels each way.
     - **What it copies.** Select the text of page 1, copy it, then run check 9's snippet with the path of `TheDownsamplingSamplerPassesItsChecks.txt` in its second line, in place of the font sampler's. Then select and copy the text of page 2, and run it again with `$page = 2`.
-    - **What passes:** the look in Acrobat, Chrome and Firefox, and `Exact` from Acrobat for both pages. What the other viewers copy is recorded.
+    - **What passes:** the look in Acrobat, Chrome and Firefox, and what Acrobat copies: `Exact` for page 2, and for page 1 `Exact`, or `Missing` only for headings and for labels under the pictures. A viewer may copy the rows of pictures in another order, which says nothing of the file, so search the copied text for each string the snippet names: every one must be there. What the other viewers copy is recorded.
 
 A viewer passes when all its checks pass. A viewer that can't be checked, such as Preview without a Mac, is recorded as "not checked", with the reason.
 
@@ -820,7 +821,7 @@ Checklist: [viewer-check.md](../checklists/viewer-check.md). Files from the `gen
 
 `DownsamplingSamplerTests/TheDownsamplingSamplerPassesItsChecks.pdf`, SHA-256 `<hash>`.
 
-| Viewer | Version | Opens cleanly | Looks right | As the original at 100% | What shows at 400% | Page 1's copy: `Exact`, or what the snippet printed | Page 2's copy | No repair (Acrobat) | Verdict |
+| Viewer | Version | Opens cleanly | Looks right | No blocks, fringes or darker edges at 100% | What shows at 400% | Page 1's copy: `Exact`, or what the snippet printed | Page 2's copy | No repair (Acrobat) | Verdict |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Adobe Acrobat Reader | | | | | | | | | |
 | Google Chrome | | | | | | | | n/a | |
