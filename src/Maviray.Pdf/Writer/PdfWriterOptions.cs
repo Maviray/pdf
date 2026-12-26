@@ -30,6 +30,12 @@ internal sealed class PdfWriterOptions
     /// </summary>
     public bool ObjectStreams { get; init; }
 
+    /// <summary>
+    /// How images with more pixels than their draws need are scaled down (P4 image downsampling spec, DS-01 and DS-02), or
+    /// null to write every image as it is, when it is first drawn.
+    /// </summary>
+    public ImageDownsampling? Downsampling { get; init; }
+
     /// <summary>The values of the document information dictionary (L-12) and the XMP metadata (E-02), or null for the
     /// producer alone.</summary>
     public PdfDocumentInfo? Info { get; init; }
