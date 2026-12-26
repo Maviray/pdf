@@ -111,3 +111,9 @@ Issue [#234](https://github.com/Maviray/pdf/issues/234). Plan: [2026-12-26-issue
     4. **The setting's docs don't say what it costs** in memory and time for each image.
     5. **A line of a doc comment in `PdfDocumentWriter`** is 167 characters long.
   - **The suite,** after the fix: 5,277 in Release, 5,275 passed and the same 2 skipped on Windows, with the 8 new test cases, so 5,303 are expected on Linux. The solution builds with no warning. The sixteen gate files keep 0.12.0's hashes, and the eighteen files with object streams theirs.
+- **CI** on pull request [#242](https://github.com/Maviray/pdf/pull/242):
+
+  | Run | Commit | Result |
+  | --- | --- | --- |
+  | [51918953029](https://github.com/Maviray/pdf/actions/runs/51918953029) | `0e55bb7` | Build passed: 5,303 of 5,303, none skipped, so the pinned hashes of the setting's documents are the same on Linux; 556 of 556 without ICU; and the allocation guard within its ceilings: invoice 1,246,664 bytes, report 142,062,520, table 328,564,624, catalogue 617,933,216. The sixteen gate files in its `generated-pdfs` artifact keep 0.12.0's hashes, and the eighteen files with object streams theirs |
+  | [51918953110](https://github.com/Maviray/pdf/actions/runs/51918953110) | `0e55bb7` | Fuzz passed: `font`, `jpeg` and `png` each an hour, from 08:01 to 09:01 UTC on 2026-12-26, with no finding. The `jpeg` target, which now scales down too, reached 9,174 features in 49,965,788 runs, against 7,025 in [#241's last hour](https://github.com/Maviray/pdf/actions/runs/51872857147) |
