@@ -129,3 +129,9 @@ Issue [#234](https://github.com/Maviray/pdf/issues/234). Plan: [2026-12-26-issue
   - **What the setting costs** (minor 4, `c759404`): its docs say that an image can take up to 256 MiB while it is written, that a JPEG of 12 megapixels takes a few tenths of a second, by the measurement above, and to leave the setting off where there is less memory to spare.
   - **The long line in `PdfDocumentWriter`** (minor 5, `c759404`) is wrapped.
   - **The suite:** 5,279 in Release, 5,277 passed and the same 2 skipped on Windows: the baseline's 5,277 and 2 new test cases, so 5,305 are expected on Linux. The solution builds with no warning. The sixteen gate files keep 0.12.0's hashes, and the eighteen files with object streams theirs (RG-01).
+- **CI** on pull request [#243](https://github.com/Maviray/pdf/pull/243), which merged as `ab67104` once both runs had passed, so it has no run on a CI record:
+
+  | Run | Commit | Result |
+  | --- | --- | --- |
+  | [51939181204](https://github.com/Maviray/pdf/actions/runs/51939181204) | `dc4e6bb` | Build passed: 5,305 of 5,305, none skipped, #242's 5,303 and the 2 new test cases; 556 of 556 without ICU; and the allocation guard within its ceilings: invoice 1,246,664 bytes, report 142,195,712, table 328,827,048, catalogue 617,924,592. The sixteen gate files in its `generated-pdfs` artifact keep 0.12.0's hashes, and the eighteen files with object streams theirs |
+  | [51939181168](https://github.com/Maviray/pdf/actions/runs/51939181168) | `dc4e6bb` | Fuzz passed: `font`, `jpeg` and `png` each an hour, from 11:10 to 12:10 UTC on 2026-12-26, with no finding |
