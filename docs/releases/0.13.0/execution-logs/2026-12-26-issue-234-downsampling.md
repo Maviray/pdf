@@ -74,3 +74,40 @@ Issue [#234](https://github.com/Maviray/pdf/issues/234). Plan: [2026-12-26-issue
   | PNG, a palette of 64 colours | 205,253 bytes, 2 ms | 134,893 bytes, 65 ms | 205,253 bytes, 49 ms |
 
 - **Task 6, the records:** this log; the release index, with a row for #234, #233's minors merged and a line for the release notes; and #241's last CI runs, in [#233's log](2026-12-25-issue-233-jpeg-encoder.md).
+
+- **The final review,** by one fresh reviewer on the whole branch, `443d31a..eba4dbf`. It read the code, the tests, the plan, the spec and the rulings, and ran copies of the sources on Windows:
+  - **An area average of its own,** in rational numbers, on 8 scaled PNGs: all 346,881 samples are the same, and so is every size.
+  - **77 pages of JPEGs,** in all eight orientations and under seven transforms, rendered with and without the setting: the RMS difference is at most 2.9 of 255, along edges.
+  - **16 documents of its own,** without the setting, on `443d31a` and on this branch: the same bytes.
+  - **Thin and tiny images, 4,385 changed PNGs, and 16 saves side by side:** no crash, and the same bytes from each save.
+
+  Its verdict: ready to merge with fixes. It didn't repeat the suite or the gate files, and didn't run an e-invoice.
+  - **Critical:** none.
+  - **Important:** one, fixed.
+    - **The comparison held a transparent PNG twice.** A PNG that PDF can't read as it is is decoded once more to compare its size, and its compressed copy got a buffer as long as its samples. Ruling 6 counts neither, and a document could fail that writes without the setting. An RGBA PNG of 8,000 by 8,000 pixels, 264,642 bytes of one colour, in a document under a heap limit of 300 MiB:
+
+      | | Without the setting | With it |
+      | --- | --- | --- |
+      | Before | written | `OutOfMemoryException`, and under 450 MiB too |
+      | Now | written | written |
+    - **The fix** (`1c7aeb6`)**:** the original only matters while it is no longer than the scaled image, so both of its streams are compressed into one buffer of that length, `BoundedBuffer`, which drops what it holds once more is written. The data is still handed over whole, so no file changes.
+    - **Red:** 8 cases on stubs, `ComparingHoldsNoMoreThanTheScaledImage` for six kinds of PNG among them. A first version, with a buffer for each stream, failed for the palette. **Green:** 169 of 169, with the classes it changes.
+    - **The mutants:** 6: no limit on what is held; a buffer for each stream; a tie that takes the scaled image; streams written as they are left out of the measure; a buffer that is over at its limit; and a mask that starts at the colours.
+  - **Rulings on what the reviewer set aside:**
+    - **Extreme PNGs take seconds:** 1 by 250,000,000 pixels 6.6 s with the setting and 2.5 s without. The limit bounds them. Cost if wrong: a crafted PNG costs seconds.
+    - **An RGBA PNG of noise, 8,000 by 8,000, takes 2.6 GB without the setting,** as the writer's buffer for a stream grows by doubling. It is older than this branch. Cost if wrong: such a PNG can fail a document, as it can today.
+    - **An image too thin to be drawn isn't reported either,** as it isn't written. Cost if wrong: none.
+    - **One draw within 1.5 times keeps the whole file for every draw,** as DS-02 says, and the docs. Cost if wrong: a larger file.
+    - **The ratio is rounded to four decimals,** so 1.50004 counts as 1.5, by ruling 2. Cost if wrong: none that shows.
+    - **A handler that throws stops the save,** as for every other diagnostic. `Save(path)` keeps the old file. Cost if wrong: none new.
+    - **Without compression, a raw scaled PNG is compared with the file's compressed data,** by ruling 5. Cost if wrong: none, the shorter is written.
+    - **The `png` fuzz target doesn't use the setting,** which the spec asks of JPEGs only. A PNG that reads always decodes. Cost if wrong: a PNG that fails only when it is scaled is found later.
+    - **The pinned hash on Linux and the hour of fuzzing** are CI's to show, before the merge.
+    - **The random changes of Task 5 have no record but this log.** CI's Fuzz run is the record. Cost if wrong: none.
+  - **Minors, for the maintainer:**
+    1. **Two mistakes in the sizes would pass the tests:** a side's length taken from the wrong pair of the matrix's numbers, where a scale of its own for each axis is around a turn, and the mean of the two ratios in place of the higher. The code is right in both.
+    2. **A comment in `AreaScaler` gives a bound that is half the real one:** grey with a 16-bit alpha has up to 2^26 pixels, so the largest sum is under 2^58, as ruling 1 says. Nothing overflows.
+    3. **The photos of the measurement above are generated pictures,** and the release notes' "18 KB" comes from one. 27 pictures that come with Windows, scaled to as many pixels with Pillow at 85, came to 1 to 36 KB.
+    4. **The setting's docs don't say what it costs** in memory and time for each image.
+    5. **A line of a doc comment in `PdfDocumentWriter`** is 167 characters long.
+  - **The suite,** after the fix: 5,277 in Release, 5,275 passed and the same 2 skipped on Windows, with the 8 new test cases, so 5,303 are expected on Linux. The solution builds with no warning. The sixteen gate files keep 0.12.0's hashes, and the eighteen files with object streams theirs.
