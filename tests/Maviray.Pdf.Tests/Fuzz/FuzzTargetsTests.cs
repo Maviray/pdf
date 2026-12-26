@@ -6,6 +6,7 @@ using Maviray.Pdf.Imaging;
 using Maviray.Pdf.Tests.Fonts;
 using Maviray.Pdf.Tests.Fonts.Cff;
 using Maviray.Pdf.Tests.Imaging;
+using Maviray.Pdf.Tests.Writer;
 
 namespace Maviray.Pdf.Tests.Fuzz;
 
@@ -73,6 +74,47 @@ public sealed class FuzzTargetsTests
         Assert.Null(JpegDecoder.Decode(JpegImage.Read(damaged), out _));
         Assert.True(FuzzTargets.Run("jpeg", damaged));
         Assert.True(FuzzTargets.Run("jpeg", new TestJpegEncoder(8, 8, (1, 1, 1)).Build()));
+    }
+
+    // P4.8 plan, Task 5: 61 by 47 pixels, whose larger side gets half of its pixels.
+    [Fact]
+    public void ADecodedFileIsWrittenOnceMoreScaled()
+    {
+        var file = TestImages.Bytes("texture-444.jpg");
+
+        var (document, diagnostics) = FuzzTargets.WriteDownsampled(file, JpegImage.Read(file));
+
+        var image = Assert.Single(DownsampledImagesTests.Images(document));
+        Assert.Equal((31, 31), (image.Width, image.Height));
+        Assert.Empty(diagnostics);
+    }
+
+    // The limit counts what is held beside the decoder's own, so a file that decodes may be over it. An image of 1 by 1
+    // pixels has nothing to scale. An ignored colour profile isn't the check's.
+    [Fact]
+    public void AnUndecodedFileMustSaySo()
+    {
+        const string Limit = "it would take 300,000,000 bytes to decode and scale, more than the 268,435,456 the library allows";
+        var image = JpegImage.Read(new TestJpegEncoder(8, 8, (1, 1, 1)).Build());
+        var pixel = JpegImage.Read(new TestJpegEncoder(1, 1, (1, 1, 1)).Build());
+        static Diagnostic Kept(string reason) => new(DiagnosticKind.ImageNotDownsampled, $"The JPEG is written as it is, not downsampled: {reason}.", "Image", 1);
+        var profile = new Diagnostic(DiagnosticKind.ColorProfileIgnored, "The JPEG has a colour profile that is ignored.", "Image", 1);
+
+        FuzzTargets.CheckDownsampled(image, [profile], null);
+        FuzzTargets.CheckDownsampled(image, [profile, Kept("scan 1 is damaged")], "scan 1 is damaged");
+        FuzzTargets.CheckDownsampled(image, [Kept(Limit)], null);
+        FuzzTargets.CheckDownsampled(image, [Kept(Limit)], "scan 1 is damaged");
+        FuzzTargets.CheckDownsampled(pixel, [], "scan 1 is damaged");
+
+        Finding(image, [], "scan 1 is damaged");
+        Finding(image, [profile], "scan 1 is damaged");
+        Finding(image, [Kept("scan 1 is damaged")], null);
+        Finding(image, [Kept("scan 2 is damaged")], "scan 1 is damaged");
+        Finding(image, [Kept("scan 1 is damaged"), Kept("scan 1 is damaged")], "scan 1 is damaged");
+        Finding(pixel, [Kept("scan 1 is damaged")], "scan 1 is damaged");
+
+        static void Finding(JpegImage image, Diagnostic[] diagnostics, string? problem) =>
+            Assert.Throws<InvalidOperationException>(() => FuzzTargets.CheckDownsampled(image, diagnostics, problem));
     }
 
     [Fact]
