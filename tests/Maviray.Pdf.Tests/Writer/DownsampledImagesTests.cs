@@ -46,6 +46,19 @@ public sealed class DownsampledImagesTests(ITestOutputHelper output)
         Assert.Equal((75, 19), Size(canvas => Through(canvas, half, () => Through(canvas, half, () => canvas.DrawImage(image, 0, 0, 144, 144)))));
     }
 
+    // Of two inches by one and a quarter. A scale inside a turn shortens each side by its own factor. Around one, it shortens
+    // each by both: 0.5 and 0.9 times the parts of the side that run across and down the page.
+    [Fact]
+    public void AScaleAroundATurnCountsForBothSides()
+    {
+        var image = Png(800, 500);
+        var (scale, turn) = (Transform.Scaling(0.5, 0.9), Transform.Rotation(30));
+        void Draw(PdfCanvas canvas) => canvas.DrawImage(image, 0, 0, 144, 90);
+
+        Assert.Equal((150, 169), Size(canvas => Through(canvas, turn, () => Through(canvas, scale, () => Draw(canvas)))));
+        Assert.Equal((188, 154), Size(canvas => Through(canvas, scale, () => Through(canvas, turn, () => Draw(canvas)))));
+    }
+
     // At exactly 150 by 75 pixels. Turned and turned back, some draws are longer by a rounding in the last bit, which mustn't
     // ask for one pixel more. The largest size of them all is written.
     [Fact]

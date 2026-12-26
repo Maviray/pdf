@@ -57,15 +57,15 @@ Issue [#234](https://github.com/Maviray/pdf/issues/234). Plan: [2026-12-26-issue
     - **The harness ran only its corpus on this machine,** with no finding. Then an antivirus program removed the unsigned harness, 10 seconds into four runs of a minute, so it wasn't run again. The same contract ran in the tests' own process instead, on 747,508 random changes of the corpus: 671,259 were accepted, 578,793 decoded, the slowest took 29 ms, and there was no finding. Cost if wrong: CI's Fuzz run, coverage-guided and an hour long, finds it instead.
 
 - **The suite:** 5,269 in Release, 5,267 passed and the same 2 skipped on Windows: the baseline's 5,066 and 203 new test cases, so 5,295 are expected on Linux. The solution builds with no warning. The sixteen gate files keep 0.12.0's hashes, and the eighteen files with object streams theirs (RG-01).
-- **The measurement** (Windows, Release), the best of six runs: a one-page document of one photo, 4,000 by 3,000 pixels, drawn 8 cm wide:
+- **The measurement** (Windows, Release), the best of six runs: a one-page document of one picture, 4,000 by 3,000 pixels, drawn 8 cm wide. The picture is a generated one: the benchmarks' `catalogue-01.jpg`, of 1,200 by 900, enlarged with Pillow, with noise added. A photo takes more or less, by its detail: of 27 pictures that come with Windows, scaled to as many pixels with Pillow at 85, each took 1 to 36 KB.
 
-  | Photo | Without | At 150 | At 300 |
+  | Picture | Without | At 150 | At 300 |
   | --- | --- | --- | --- |
   | JPEG, 4:2:0 | 2,964,581 bytes, 6 ms | 18,358 bytes, 224 ms | 50,881 bytes, 245 ms |
   | JPEG, 4:4:4 | 5,306,300 bytes, 11 ms | 26,644 bytes, 285 ms | 78,036 bytes, 336 ms |
   | JPEG, progressive, 4:2:0 | 2,637,427 bytes, 5 ms | 18,358 bytes, 270 ms | 50,881 bytes, 284 ms |
 
-  And the same with PNGs of 2,000 by 1,500. The palette image is kept as it is at 300, where it would take more scaled:
+  And with PNGs of the same picture, at 2,000 by 1,500. The palette image is kept as it is at 300, where it would take more scaled:
 
   | PNG | Without | At 150 | At 300 |
   | --- | --- | --- | --- |
@@ -117,3 +117,15 @@ Issue [#234](https://github.com/Maviray/pdf/issues/234). Plan: [2026-12-26-issue
   | --- | --- | --- |
   | [51918953029](https://github.com/Maviray/pdf/actions/runs/51918953029) | `0e55bb7` | Build passed: 5,303 of 5,303, none skipped, so the pinned hashes of the setting's documents are the same on Linux; 556 of 556 without ICU; and the allocation guard within its ceilings: invoice 1,246,664 bytes, report 142,062,520, table 328,564,624, catalogue 617,933,216. The sixteen gate files in its `generated-pdfs` artifact keep 0.12.0's hashes, and the eighteen files with object streams theirs |
   | [51918953110](https://github.com/Maviray/pdf/actions/runs/51918953110) | `0e55bb7` | Fuzz passed: `font`, `jpeg` and `png` each an hour, from 08:01 to 09:01 UTC on 2026-12-26, with no finding. The `jpeg` target, which now scales down too, reached 9,174 features in 49,965,788 runs, against 7,025 in [#241's last hour](https://github.com/Maviray/pdf/actions/runs/51872857147) |
+  | [51925571234](https://github.com/Maviray/pdf/actions/runs/51925571234) | `130e258` | Build passed, on the CI record: 5,303 of 5,303, none skipped, 556 of 556 without ICU, and the allocation guard within its ceilings: invoice 1,246,664 bytes, report 142,143,992, table 328,826,992, catalogue 617,928,312. The sixteen gate files in its `generated-pdfs` artifact keep 0.12.0's hashes, and the eighteen files with object streams theirs |
+  | [51925571169](https://github.com/Maviray/pdf/actions/runs/51925571169) | `130e258` | Fuzz passed: `font`, `jpeg` and `png` each an hour, from 09:04 to 10:04 UTC on 2026-12-26, with no finding |
+
+- **The review's minors, fixed** at the maintainer's request, after [#242](https://github.com/Maviray/pdf/pull/242) merged as `c5c03e0`, on `feature/234-review-minors`, cut from that merge. The baseline is #242's 5,277 in Release, 2 skipped on Windows: the merge's tree is that of `130e258`. No code changes, only tests, comments and docs.
+  - **The two mistakes in the sizes** (minor 1, `f2be8aa`). The code was right, so mutants show what the new cases hold: each of the two mistakes is now caught, by its new case and by no other of the 64 tests of the sizes and the setting.
+    - **`AScaleAroundATurnCountsForBothSides`:** 800 by 500 pixels on 144 by 90 points, with a scale of 0.5 across and 0.9 down, and a turn of 30 degrees. With the scale inside the turn the image gets 150 by 169 pixels, and with the scale around it 188 by 154. Lengths from the wrong pair of the matrix's numbers fail it.
+    - **`EachAxisIsOnItsOwn`:** 240 by 150 pixels on an inch by an inch, at 1.6 times the resolution across and exactly at it down, become 150 by 150. The mean of the two ratios would keep them all.
+  - **The bound in `AreaScaler`'s comment** (minor 2, `c759404`): 2^26 pixels, and a sum under 2^58, as ruling 1 says.
+  - **What the measured picture is** (minor 3): the measurement above says how it was made, and what 27 others took, and the release notes call it a test picture.
+  - **What the setting costs** (minor 4, `c759404`): its docs say that an image can take up to 256 MiB while it is written, that a JPEG of 12 megapixels takes a few tenths of a second, by the measurement above, and to leave the setting off where there is less memory to spare.
+  - **The long line in `PdfDocumentWriter`** (minor 5, `c759404`) is wrapped.
+  - **The suite:** 5,279 in Release, 5,277 passed and the same 2 skipped on Windows: the baseline's 5,277 and 2 new test cases, so 5,305 are expected on Linux. The solution builds with no warning. The sixteen gate files keep 0.12.0's hashes, and the eighteen files with object streams theirs (RG-01).

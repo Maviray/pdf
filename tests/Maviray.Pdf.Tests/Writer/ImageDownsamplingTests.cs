@@ -36,10 +36,11 @@ public sealed class ImageDownsamplingTests
         }
     }
 
-    // Of the second, only the height is over one and a half times.
+    // Of the second, only the height is over one and a half times. Of the third, only the width, and the two together aren't.
     [Theory]
     [InlineData(1_000, 100, 150, 100)]
     [InlineData(225, 400, 150, 150)]
+    [InlineData(240, 150, 150, 150)]
     public void EachAxisIsOnItsOwn(int width, int height, int neededWidth, int neededHeight) =>
         Assert.Equal((neededWidth, neededHeight), Pixels(width, height, 72, 72));
 
