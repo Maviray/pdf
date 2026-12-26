@@ -6,6 +6,8 @@ Usage:
     pillow_check.py srgb <image> <out.ppm>
     pillow_check.py raw <jpeg> <out>
     pillow_check.py jpeg <raw> <out.jpg> <quality> <subsampling>
+    pillow_check.py area <image> <width> <height> <out>
+    pillow_check.py reduce <image> <across> <down> <out>
 
 ppm reads the image, turns it by its Exif orientation (ImageOps.exif_transpose), and writes it as RGB to a binary PPM.
 With --inverted, a CMYK image's values are inverted first: what a reader that takes CMYK JPEGs as stored would show.
@@ -28,12 +30,25 @@ it, and raw inverts it back (P4.6 plan, Task 1).
 jpeg encodes a file as raw writes it, with Huffman tables made for the image, at a quality from 1 to 100 and a subsampling
 of 4:4:4, 4:2:2 or 4:2:0: Pillow's own encoder, to compare the library's with (P4.7 plan, Task 4).
 
+area writes the image scaled down to the width and height given by an exact area average, the reference for the library's
+own (P4 image downsampling spec, RG-02): each new sample is the average of the stored ones its pixel covers, each weighted
+by the part covered, and a colour also by its alpha, save where the new alpha is 0. The sums are whole numbers, and each
+sample is rounded once, at the end, to the nearest, a half up. It is written as raw writes a JPEG: the mode, L, LA, RGB,
+RGBA, CMYK or, for a 16-bit grey with its samples' high bytes first, L;16; the size; and the samples as stored, a palette
+as its colours and tRNS as an alpha. The image isn't turned, and its profile isn't used. Of PNGs at 16 bits only a grey
+without tRNS is read, as Pillow reads the others at 8.
+
+reduce writes the same for an image without transparency, scaled by whole factors by Pillow's own Image.reduce, to check
+area with.
+
 Any failure is printed to stderr, and the script exits with 1.
 """
 
 import sys
 
 import io
+from array import array
+from itertools import accumulate
 
 from PIL import Image, ImageChops, ImageOps
 
@@ -112,6 +127,88 @@ def jpeg(path, out, quality, subsampling):
     image.save(out, 'JPEG', quality=int(quality), subsampling=subsampling, optimize=True)
 
 
+def stored(path):
+    """The image's mode as area writes it, its size, its colours' planes, its alphas or None, and its largest sample."""
+    image = Image.open(path)
+    deep = image.mode in SIXTEEN_BIT_GREYS
+    if image.format == 'PNG':
+        with open(path, 'rb') as file:
+            if file.read(25)[24] == 16 and (not deep or 'transparency' in image.info):
+                raise ValueError(f'of 16-bit PNGs only a grey without tRNS is read, and {path} is another')
+    if deep:
+        return 'L;16', image.size, [array('i', image.convert('I').tobytes())], None
+    transparent = 'transparency' in image.info
+    if image.mode == '1':
+        image = image.convert('LA' if transparent else 'L')
+    elif image.mode == 'P':
+        image = image.convert('RGBA' if transparent else 'RGB')
+    elif transparent:
+        image = image.convert(f'{image.mode}A')
+    if image.mode == 'CMYK':
+        image = ImageChops.invert(image)
+    planes = [band.tobytes() for band in image.split()]
+    alphas = planes.pop() if image.mode in ('LA', 'RGBA') else None
+    return image.mode, image.size, planes, alphas
+
+
+def averaged(values, size, new):
+    """The averages of one plane, row by row, as numerators over the image's number of pixels."""
+    def along(line, old, count):
+        # Along an axis a stored sample is `count` units long and a new one `old`, so every part is a whole number.
+        sums = [0, *accumulate(line)]
+
+        def upto(units):
+            whole, part = divmod(units, count)
+            return sums[whole] * count + (line[whole] * part if part else 0)
+        ends = [upto(i * old) for i in range(count + 1)]
+        return [end - start for start, end in zip(ends, ends[1:])]
+    rows = [along(values[start:start + size[0]], size[0], new[0]) for start in range(0, len(values), size[0])]
+    columns = [along(column, size[1], new[1]) for column in zip(*rows)]
+    return [column[row] for row in range(new[1]) for column in columns]
+
+
+def nearest(numerator, denominator):
+    return (2 * numerator + denominator) // (2 * denominator)
+
+
+def area(path, width, height, out):
+    mode, size, planes, alphas = stored(path)
+    new, pixels = (int(width), int(height)), size[0] * size[1]
+    if not (1 <= new[0] <= size[0] and 1 <= new[1] <= size[1]):
+        raise ValueError(f'{path} of {size} isn\'t scaled down to {new}')
+    scaled = [[nearest(total, pixels) for total in averaged(plane, size, new)] for plane in planes]
+    if alphas is not None:
+        weights = averaged(alphas, size, new)
+        mask = [nearest(total, pixels) for total in weights]
+        for i, plane in enumerate(planes):
+            weighted = averaged([colour * alpha for colour, alpha in zip(plane, alphas)], size, new)
+            scaled[i] = [nearest(total, weight) if alpha else plain
+                         for total, weight, alpha, plain in zip(weighted, weights, mask, scaled[i])]
+        scaled.append(mask)
+    write(out, mode, new, scaled)
+
+
+def reduce(path, across, down, out):
+    mode, size, planes, alphas = stored(path)
+    factors = (int(across), int(down))
+    if alphas is not None or size[0] % factors[0] or size[1] % factors[1]:
+        raise ValueError(f'reduce takes no transparency, and whole factors of the size, and {path} is {mode} {size}')
+    new = (size[0] // factors[0], size[1] // factors[1])
+    scaled = []
+    for plane in planes:
+        deep = mode == 'L;16'
+        data = Image.frombytes('I' if deep else 'L', size, plane.tobytes() if deep else plane).reduce(factors).tobytes()
+        scaled.append(array('i', data) if deep else data)
+    write(out, mode, new, scaled)
+
+
+def write(out, mode, size, planes):
+    with open(out, 'wb') as file:
+        file.write(f'{mode} {size[0]} {size[1]}\n'.encode('ascii'))
+        samples = (sample for pixel in zip(*planes) for sample in pixel)
+        file.write(b''.join(sample.to_bytes(2, 'big') for sample in samples) if mode == 'L;16' else bytes(samples))
+
+
 def main(arguments):
     if len(arguments) == 3 and arguments[0] == 'png':
         png(arguments[1], arguments[2])
@@ -121,6 +218,9 @@ def main(arguments):
         return 0
     if len(arguments) == 5 and arguments[0] == 'jpeg':
         jpeg(*arguments[1:])
+        return 0
+    if len(arguments) == 5 and arguments[0] in ('area', 'reduce'):
+        (area if arguments[0] == 'area' else reduce)(*arguments[1:])
         return 0
     if len(arguments) == 3 and arguments[0] == 'srgb':
         srgb(arguments[1], arguments[2])

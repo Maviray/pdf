@@ -4,13 +4,21 @@ namespace Maviray.Pdf.Tests.Imaging;
 
 public sealed class TestImagesTests
 {
-    // The checksums of the files make_images.py wrote with Pillow 13.0.0 and libjpeg-turbo, recorded in the P2.11 log, and
-    // the textures' in #232's. A replaced or re-encoded file fails here before any image test can pass for the wrong reason.
+    // The checksums of the files make_images.py wrote with Pillow 13.0.0 and libjpeg-turbo, recorded in the P2.11 log, the
+    // textures' in #232's, and the landscapes' in #235's plan. A replaced or re-encoded file fails here before any image
+    // test can pass for the wrong reason.
     [Theory]
     [InlineData("cmyk-adobe.jpg", "9105f8a09120200410515edd53ab9cfdf62e91318a9c60585d5c7fa06ab0347c")]
     [InlineData("cmyk-plain.jpg", "14065b699256cb3dc5cac067953edca8ddf8138d4e377c4a565f58c9e951d1e5")]
     [InlineData("extended.jpg", "f2b6016a3208bbddb550a7c6811ee2d5b9fa9ad085b22b00f1a5e2b33a93c8fd")]
     [InlineData("grey.jpg", "8ea11c7c93f925a330a512570c34c152580168bec6c9a6998d2b940d9bdb793d")]
+    [InlineData("landscape-420.jpg", "9f29b8d5cf817c4cd7931b3dc20ae6def29fcff074cfffadd8cd96c18ddeec0b")]
+    [InlineData("landscape-444.jpg", "c61d6cd78d91428afe363e0c469008f223bedbdcffea67a364bb3ab108f5bcc1")]
+    [InlineData("landscape-cmyk.jpg", "b079eeb59044ceecd96e231ca04e2850ff8adeb39e6fe86a9eaba1c69c733bfa")]
+    [InlineData("landscape-grey.jpg", "8d4f46e9c4c6d84e46821fb8f30888a92fd736d70a0b0a4bfd92705a4a977e2b")]
+    [InlineData("landscape-orientation-6.jpg", "da698fd0179d22643030bae74c0b878cd7099e2954412faae2b567049790daf3")]
+    [InlineData("landscape-progressive.jpg", "4c000a58d9fd74b156fa8b2548a98b1f5317405fb1ac12193bda696ff6d05005")]
+    [InlineData("landscape-restarts.jpg", "bf83c50af46103594b0e499f2e7019164a9eeca0380cd142fec2df9f97db82de")]
     [InlineData("metadata.jpg", "905b919ecd7a9211d98ab6b2422572304b97b766d84814baebe60f751514a625")]
     [InlineData("orientation-1.jpg", "d21badbe9745e8e3e028cf91b580f6249f93c523b12c771794d138788e16ceed")]
     [InlineData("orientation-2.jpg", "27dcc83d6ef704657e184aca0d19e37fa7d2eb0054a37a5d1d80ca878b612bdb")]

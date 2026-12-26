@@ -58,16 +58,34 @@ internal static class Pillow
     /// The JPEG at <paramref name="imagePath"/> as Pillow decodes it: its samples as the file stores them, neither turned
     /// nor converted, save that three components are RGB (P4.6 plan, ruling 13). The test fails if Pillow can't read it.
     /// </summary>
-    public static RawImage ReadRaw(string imagePath)
+    public static RawImage ReadRaw(string imagePath) => Raw("raw", imagePath);
+
+    /// <summary>
+    /// The image at <paramref name="imagePath"/> scaled down to <paramref name="width"/> by <paramref name="height"/> pixels
+    /// by an exact area average, which the script works out in whole numbers (P4 image downsampling spec, RG-02): as
+    /// stored, a palette as its colours, and a colour weighted by its alpha. The test fails if the script can't.
+    /// </summary>
+    public static RawImage AreaAverage(string imagePath, int width, int height) =>
+        Raw("area", imagePath, width, height);
+
+    /// <summary>
+    /// The image at <paramref name="imagePath"/>, which has no transparency, scaled down by whole factors by Pillow's own
+    /// <c>reduce</c>, to check <see cref="AreaAverage"/> with. The test fails if the script can't.
+    /// </summary>
+    public static RawImage Reduce(string imagePath, int across, int down) =>
+        Raw("reduce", imagePath, across, down);
+
+    private static RawImage Raw(string mode, string imagePath, params int[] sizes)
     {
         // Out of the generated folder, which CI uploads: the benchmarks' images take 3 MB each.
         var output = Path.Combine(Path.GetTempPath(), $"maviray-pdf-raw-{Guid.NewGuid():N}");
         try
         {
-            var result = ExternalTool.RunFile(Python(), "-I", Script, "raw", imagePath, output);
+            var result = ExternalTool.RunFile(
+                Python(), ["-I", Script, mode, imagePath, .. sizes.Select(size => size.ToString(CultureInfo.InvariantCulture)), output]);
             if (result.ExitCode != 0)
             {
-                Assert.Fail($"Pillow couldn't read {imagePath} raw (exit code {result.ExitCode}):\n{result.StandardError}");
+                Assert.Fail($"Pillow couldn't read {imagePath} {mode} (exit code {result.ExitCode}):\n{result.StandardError}");
             }
 
             var bytes = File.ReadAllBytes(output);
