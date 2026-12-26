@@ -10,11 +10,6 @@ namespace Maviray.Pdf.Imaging;
 /// </summary>
 internal sealed class JpegDecoder
 {
-    /// <summary>
-    /// The most bytes that decoding may hold at once (spec DS-06): 256 MiB, the limit at which a PNG is refused when read.
-    /// </summary>
-    internal const long MemoryLimit = 268_435_456;
-
     // For each block, its samples; and for a progressive JPEG its coefficients of 2 bytes, and the mask of the nonzero ones.
     private const int BytesOfBlock = InverseDct.BlockSize;
     private const int BytesOfProgressiveBlock = BytesOfBlock + (2 * InverseDct.BlockSize) + 8;
@@ -25,6 +20,7 @@ internal sealed class JpegDecoder
     private const int MostLowBits = 13;
 
     private readonly JpegImage _image;
+    private readonly long _beside;
     private readonly ushort[]?[] _quantizers = new ushort[Tables][];
     private readonly JpegHuffmanTable?[] _dcTables = new JpegHuffmanTable?[Tables];
     private readonly JpegHuffmanTable?[] _acTables = new JpegHuffmanTable?[Tables];
@@ -37,20 +33,23 @@ internal sealed class JpegDecoder
     // The scans read so far, so also the number of the last one, from 1.
     private int _scans;
 
-    private JpegDecoder(JpegImage image) => _image = image;
+    private JpegDecoder(JpegImage image, long beside) => (_image, _beside) = (image, beside);
 
     /// <summary>
     /// The samples of <paramref name="image"/>, or null and the <paramref name="problem"/> that keeps it from being decoded:
     /// a phrase about the JPEG, such as "scan 1 has a wrong Huffman code in MCU 3". Its scans and MCUs are numbered from 1.
     /// </summary>
+    /// <param name="image">The JPEG.</param>
+    /// <param name="problem">Why it can't be decoded, or null.</param>
+    /// <param name="beside">The bytes that the caller holds beside the decoder's, which count towards the limit of DS-06.</param>
     /// <exception cref="ArgumentNullException"><paramref name="image"/> is null.</exception>
-    public static JpegSamples? Decode(JpegImage image, out string? problem)
+    public static JpegSamples? Decode(JpegImage image, out string? problem, long beside = 0)
     {
         ArgumentNullException.ThrowIfNull(image);
         try
         {
             problem = null;
-            return new JpegDecoder(image).Decode();
+            return new JpegDecoder(image, beside).Decode();
         }
         catch (InvalidDataException error)
         {
@@ -176,10 +175,9 @@ internal sealed class JpegDecoder
     private void CheckSize(long blocks, long ownBlocks)
     {
         var bytes = blocks * (_progressive ? BytesOfProgressiveBlock : BytesOfBlock);
-        if (bytes > MemoryLimit)
+        if (RasterImage.OverTheLimit(bytes + _beside) is { } problem)
         {
-            throw new InvalidDataException(string.Create(
-                CultureInfo.InvariantCulture, $"decoding it takes {bytes:N0} bytes, more than the {MemoryLimit:N0} the library allows"));
+            throw new InvalidDataException(problem);
         }
 
         if (ownBlocks > _image.Data.Length * 8L)

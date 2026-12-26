@@ -90,7 +90,7 @@ internal sealed class ImageResources
             _images.Add(key, entry);
             var colourSpace = new PdfArray(new PdfName("Indexed"), new PdfName(space), new PdfInteger(0), new PdfString(components, PdfStringForm.Hex));
             _file.Write(entry.Reference, new PdfStream(
-                Image(mask.PixelWidth, mask.PixelHeight, colourSpace, bits: 1).Set(new PdfName("SMask"), maskReference),
+                ImageStreams.Dictionary(mask.PixelWidth, mask.PixelHeight, colourSpace, bits: 1).Set(new PdfName("SMask"), maskReference),
                 new byte[(mask.PixelWidth + 7) / 8 * mask.PixelHeight]));
         }
 
@@ -122,21 +122,12 @@ internal sealed class ImageResources
         {
             reference = _file.Reserve();
             _maskObjects.Add(digest, reference);
-            _file.Write(reference, new PdfStream(Image(mask.PixelWidth, mask.PixelHeight, new PdfName("DeviceGray"), bits: 8), pixels));
+            _file.Write(reference, new PdfStream(ImageStreams.Dictionary(mask.PixelWidth, mask.PixelHeight, new PdfName("DeviceGray"), bits: 8), pixels));
         }
 
         _masks.Add(mask, (digest, reference));
         return (digest, reference);
     }
-
-    private static PdfDictionary Image(int width, int height, PdfObject colourSpace, int bits) =>
-        new PdfDictionary()
-            .Set(PdfName.Type, new PdfName("XObject"))
-            .Set(PdfName.Subtype, new PdfName("Image"))
-            .Set(new PdfName("Width"), new PdfInteger(width))
-            .Set(new PdfName("Height"), new PdfInteger(height))
-            .Set(new PdfName("ColorSpace"), colourSpace)
-            .Set(new PdfName("BitsPerComponent"), new PdfInteger(bits));
 
     private static byte Byte(double component) => (byte)Math.Round(component * 255);
 

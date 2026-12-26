@@ -150,6 +150,27 @@ internal sealed class PdfFileWriter : IDisposable
     }
 
     /// <summary>
+    /// <paramref name="stream"/> with its data compressed as <see cref="Write(PdfObject)"/> would compress it, to be
+    /// written later, or <paramref name="stream"/> itself where its data would be written as it is.
+    /// </summary>
+    /// <exception cref="ArgumentNullException"><paramref name="stream"/> is null.</exception>
+    public PdfStream Encoded(PdfStream stream)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        if (!Compresses(stream))
+        {
+            return stream;
+        }
+
+        // As long as the data and what deflate adds to data it can't compress, so that the buffer doesn't grow, which would
+        // hold it more than once.
+        var length = (long)stream.Data.Length;
+        using var compressed = new MemoryStream((int)Math.Min(length + (length >> 10) + 64, Array.MaxLength));
+        Compress(stream, compressed);
+        return new PdfStream(stream.Dictionary, compressed.GetBuffer().AsMemory(0, checked((int)compressed.Length))) { EncodedWith = PdfName.FlateDecode };
+    }
+
+    /// <summary>
     /// Writes the cross-reference table and the trailer with <paramref name="root"/> as the catalog and
     /// <paramref name="info"/> as the document information dictionary, then flushes the output and the destination.
     /// With object streams on, it first writes the object stream being filled, if it holds any object, then the
@@ -212,8 +233,7 @@ internal sealed class PdfFileWriter : IDisposable
         _entries[number] = CrossReferenceEntry.AtOffset(_output.Position);
         _output.WriteInteger(number);
         _output.Write(" 0 obj\n"u8);
-        // Empty data stays as it is: the compressor would write nothing, and nothing isn't zlib data.
-        if (value is PdfStream { Compress: true, EncodedWith: null, Data.IsEmpty: false } stream && _options.CompressionLevel != CompressionLevel.NoCompression)
+        if (value is PdfStream stream && Compresses(stream))
         {
             WriteCompressed(stream);
         }
@@ -344,15 +364,22 @@ internal sealed class PdfFileWriter : IDisposable
         _output.Flush();
     }
 
-    // Flate is zlib (RFC 1950) data, which is what ZLibStream writes (spec D-08).
+    // Empty data stays as it is: the compressor would write nothing, and nothing isn't zlib data.
+    private bool Compresses(PdfStream stream) =>
+        stream is { Compress: true, EncodedWith: null, Data.IsEmpty: false } && _options.CompressionLevel != CompressionLevel.NoCompression;
+
+    // Flate is zlib (RFC 1950) data, which is what ZLibStream writes (spec D-08). The data goes to it whole: in parts it would
+    // be compressed to other bytes.
+    private void Compress(PdfStream stream, MemoryStream compressed)
+    {
+        using var deflater = new ZLibStream(compressed, _options.CompressionLevel, leaveOpen: true);
+        deflater.Write(stream.Data.Span);
+    }
+
     private void WriteCompressed(PdfStream stream)
     {
         using var compressed = new MemoryStream();
-        using (var deflater = new ZLibStream(compressed, _options.CompressionLevel, leaveOpen: true))
-        {
-            deflater.Write(stream.Data.Span);
-        }
-
+        Compress(stream, compressed);
         stream.WriteEncoded(_output, compressed.GetBuffer().AsSpan(0, checked((int)compressed.Length)), PdfName.FlateDecode);
     }
 
