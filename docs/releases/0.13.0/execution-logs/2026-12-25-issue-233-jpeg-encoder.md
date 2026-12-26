@@ -146,3 +146,9 @@ Issue [#233](https://github.com/Maviray/pdf/issues/233). Plan: [2026-12-25-issue
   - **The luma factors' docs** (minor 4, `4fdad2b`). `LumaFactors` says what happens when Cb and Cr have different steps, and the spec's JE-01 has a note that says it too. The rule is the same.
   - **The table against Pillow** (minor 5). It now says how much of the difference is headers.
   - **The suite:** 5,066 in Release, 5,064 passed and the same 2 skipped on Windows: the baseline's 5,059 and 7 new test cases, so 5,092 are expected on Linux. The solution builds with no warning. The sixteen gate files keep 0.12.0's hashes, and the eighteen files with object streams theirs (RG-01).
+- **CI** on pull request [#241](https://github.com/Maviray/pdf/pull/241):
+
+  | Run | Commit | Result |
+  | --- | --- | --- |
+  | [51865993052](https://github.com/Maviray/pdf/actions/runs/51865993052) | `fc0de47` | Build passed, restoring veraPDF and Mustang from the cache: 5,092 of 5,092, none skipped, #240's 5,085 and the 7 new test cases, with Pillow 12.1.1 and the six hashes the same; 556 of 556 without ICU; and the allocation guard within its ceilings: invoice 1,246,488 bytes, report 142,054,376, table 328,851,352, catalogue 617,957,040. The sixteen gate files in its `generated-pdfs` artifact keep 0.12.0's hashes, and the eighteen files with object streams theirs |
+  | [51865993055](https://github.com/Maviray/pdf/actions/runs/51865993055) | `fc0de47` | Fuzz passed: `font`, `jpeg` and `png` each an hour, from 23:43 UTC on 2026-12-25 to 00:44 on 2026-12-26, with no finding |
