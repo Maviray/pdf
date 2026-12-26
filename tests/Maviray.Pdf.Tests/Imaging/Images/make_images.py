@@ -6,11 +6,14 @@ The canonical image is 48 x 32 pixels: red, green, blue and yellow quadrants, fr
 file is saved at quality 95 without chroma subsampling, so its flat quadrants decode close to their colours.
 
 The textures, for the decoder (P4.6 plan, Task 1), are 61 x 47 pixels, not a whole number of blocks: sines with noise, and
-a flat rectangle with sharp edges."""
+a flat rectangle with sharp edges.
+
+The landscape, for the downsampling sampler (P4.9 plan, ruling 1), is one drawn picture of 480 x 360 pixels in seven kinds
+of file, each saved at quality 88."""
 import math
 import random
 
-from PIL import Image, ImageOps
+from PIL import Image, ImageChops, ImageDraw, ImageOps
 
 WIDTH, HEIGHT = 48, 32
 QUALITY = dict(quality=95, subsampling=0)
@@ -125,4 +128,65 @@ rgb.save('texture-422-restarts.jpg', 'JPEG', quality=85, subsampling=1, restart_
 rgb.save('texture-444.jpg', 'JPEG', quality=100, subsampling=0)
 rgb.save('texture-progressive.jpg', 'JPEG', quality=85, subsampling=2, progressive=True)
 texture('CMYK', 4).save('texture-cmyk-progressive.jpg', 'JPEG', quality=85, progressive=True)
+
+
+def landscape():
+    """Hills with grain under a smooth sky, balloons with sharp stripes, a house and a fence of thin lines, 480 x 360."""
+    width, height, scale = 480, 360, 3
+    wide, high = width * scale, height * scale
+    image, land = Image.new('RGB', (wide, high)), Image.new('L', (wide, high))
+    draw, grained = ImageDraw.Draw(image), ImageDraw.Draw(land)
+    for y in range(high):
+        t = y / high
+        draw.line((0, y, wide, y), fill=(int(70 + 150 * t), int(130 + 90 * t), int(215 - 20 * t)))
+    draw.ellipse((1080, 90, 1230, 240), fill=(255, 244, 200))
+    hills = [(610, 70, (96, 120, 150)), (700, 55, (70, 110, 90)), (800, 40, (92, 140, 62))]
+    for i, (base, rise, colour) in enumerate(hills):
+        ridge = [
+            (x, base + rise * math.sin(x / (190 - 40 * i) + i * 2) + rise / 2 * math.sin(x / (83 - 20 * i) + i))
+            for x in range(0, wide + 1, 6)]
+        for hill, fill in ((draw, colour), (grained, 255)):
+            hill.polygon(ridge + [(wide, high), (0, high)], fill=fill)
+
+    for x, y, r, dark, light in [
+            (330, 300, 135, (215, 30, 40), (250, 240, 235)), (720, 215, 90, (20, 60, 170), (250, 200, 20)),
+            (960, 410, 60, (200, 20, 140), (30, 160, 90))]:
+        for i in range(8):
+            draw.pieslice((x - r, y - r, x + r, y + r), 45 * i, 45 * i + 45, fill=dark if i % 2 else light)
+        for side in (-1, 1):
+            draw.line((x + side * r * .6, y + r * .8, x + side * 12, y + r * 1.5), fill=(60, 40, 30), width=4)
+        draw.rectangle((x - 15, y + r * 1.5, x + 15, y + r * 1.5 + 24), fill=(120, 70, 30))
+
+    draw.rectangle((1050, 720, 1290, 900), fill=(235, 225, 205))
+    draw.polygon([(1030, 720), (1170, 610), (1310, 720)], fill=(165, 50, 35))
+    for x in (1080, 1200):
+        draw.rectangle((x, 770, x + 50, 820), fill=(40, 60, 90))
+    for x in range(30, 1000, 18):
+        draw.rectangle((x, 890, x + 7, 1010), fill=(245, 240, 230))
+    for y in (915, 970):
+        draw.rectangle((30, y, 1000, y + 8), fill=(245, 240, 230))
+
+    image, land = (layer.resize((width, height), Image.LANCZOS) for layer in (image, land))
+    noise = random.Random(235)
+    for y in range(height):
+        for x in range(width):
+            grain = noise.randint(-7, 7) if land.getpixel((x, y)) > 127 else noise.randint(-1, 1)
+            image.putpixel((x, y), tuple(min(max(value + grain, 0), 255) for value in image.getpixel((x, y))))
+    return image
+
+
+picture = landscape()
+picture.save('landscape-420.jpg', 'JPEG', quality=88, subsampling=2)
+picture.save('landscape-444.jpg', 'JPEG', quality=88, subsampling=0)
+picture.save('landscape-progressive.jpg', 'JPEG', quality=88, subsampling=2, progressive=True)
+picture.save('landscape-restarts.jpg', 'JPEG', quality=88, subsampling=1, restart_marker_blocks=5)
+picture.convert('L').save('landscape-grey.jpg', 'JPEG', quality=88)
+picture.transpose(Image.Transpose.ROTATE_90).save(
+    'landscape-orientation-6.jpg', 'JPEG', quality=88, subsampling=2, exif=exif(x0112=6))
+
+# Its CMYK is plain: black is what cyan, magenta and yellow share, and they lose it.
+inks = [ImageChops.invert(channel) for channel in picture.split()]
+black = ImageChops.darker(ImageChops.darker(inks[0], inks[1]), inks[2])
+plates = [ImageChops.subtract(ink, black) for ink in inks] + [black]
+Image.merge('CMYK', plates).save('landscape-cmyk.jpg', 'JPEG', quality=88)
 print('ok')
