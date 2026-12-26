@@ -41,7 +41,7 @@ Issue [#233](https://github.com/Maviray/pdf/issues/233). Plan: [2026-12-25-issue
 
 - **Task 4, other readers, and every platform** (`29ef7d7`):
   - **Red:** the five hashes, as they weren't pinned yet. The other 22 cases passed at once, since they check Tasks 1 to 3 from outside, so mutants show that they can fail.
-  - **Against Pillow** 13.0.0's own encoder, with `optimize=True`, from the same samples: the quantization tables are the same, and every file is within ruling 12. Each cell has the library's and then Pillow's:
+  - **Against Pillow** 13.0.0's own encoder, with `optimize=True`, from the same samples: the quantization tables are the same, and every file is within ruling 12. *Added 2026-12-26:* the bytes include the headers, of which Pillow's 21 files have 523 more: a JFIF segment of 18 bytes in all but CMYK, and a segment for each table. Its scans are 331 bytes longer in all, of 111,192, and 237 of those are in CMYK at 99 and 100. Each cell has the library's and then Pillow's:
 
     | Image | Quality | Bytes | Mean error |
     | --- | --- | --- | --- |
@@ -106,3 +106,49 @@ Issue [#233](https://github.com/Maviray/pdf/issues/233). Plan: [2026-12-25-issue
     3. **Writing the scan before its codes are made would give an empty scan, and no error,** as the encoder then counts the symbols again.
     4. **`LumaFactors`' docs say that the chroma stays as fine as the file has it,** which isn't so for factors like `22 21 12`, where each plane becomes coarser along one axis. The code follows JE-01, whose reason has the same gap.
     5. **The table against Pillow above doesn't compare like with like:** Pillow's files have a JFIF segment of 18 bytes and more segment headers, which are most of the difference for the small textures. The scans themselves are the same size in practice: 558,324 bytes against 559,030 over the 1,081 images at 1 by 1.
+
+- **CI** on pull request [#240](https://github.com/Maviray/pdf/pull/240), which merged as `7c1f314` once both runs had passed, so it has no run on a CI record:
+
+  | Run | Commit | Result |
+  | --- | --- | --- |
+  | [51856801311](https://github.com/Maviray/pdf/actions/runs/51856801311) | `56c8b90` | Build passed, restoring veraPDF and Mustang from the cache: 5,085 of 5,085, none skipped, #239's 4,977 and the 108 new test cases, with Pillow 12.1.1 and the five hashes the same; 556 of 556 without ICU; and the allocation guard within its ceilings: invoice 1,246,488 bytes, report 142,085,552, table 328,565,576, catalogue 617,928,448. The sixteen gate files in its `generated-pdfs` artifact keep 0.12.0's hashes, and the eighteen files with object streams theirs |
+  | [51856801281](https://github.com/Maviray/pdf/actions/runs/51856801281) | `56c8b90` | Fuzz passed: `font`, `jpeg` and `png` each an hour, from 22:22 to 23:22 UTC on 2026-12-25, with no finding |
+
+## 2026-12-26
+
+- **The review's minors, fixed** at the maintainer's request, after [#240](https://github.com/Maviray/pdf/pull/240) merged as `7c1f314`, on `feature/233-review-minors`, cut from that merge. The baseline is #240's 5,059 in Release, 2 skipped on Windows: the merge's tree is that of `56c8b90`. The encoder's files keep their bytes: the five pinned hashes are the same.
+  - **The output's memory, and the codes' own step** (minors 1 and 3, `a45d54e`). Once the symbols are counted, the encoder makes the codes, and works out from both how long the scan is, but for the zeros stuffed after bytes of `FF`. The stream starts that long and a 16th more, so it doesn't grow.
+    - **What it allocates** beside the coefficients, for noise at quality 100 and 4:4:4, in files' sizes:
+
+      | Image | File | Before | Now |
+      | --- | --- | --- | --- |
+      | 1,200 by 900 | 3.2 MB | 3.66 | 2.07 |
+      | 2,400 by 2,400 | 16.8 MB | 4.99 | 2.06 |
+      | 4,000 by 3,000 | 35.0 MB | 4.83 | 2.06 |
+
+      The two that are left are the file as it was written and as it is returned. The two larger images take as long as before, 0.4 s and 0.8 s.
+    - **This replaces ruling 11's "besides its output":** P4.8 counts the coefficients, 2 bytes each for whole MCUs, and the file twice. The plan stays as it was, as its work has shipped. The file of noise at quality 100 is 0.98 bytes a sample.
+    - **Red:** `TheFileIsHeldTwice`, on noise and on an image whose scan has many bytes of `FF`, first failed on the old code, at 1,553,080 bytes for noise of 400 by 400, and the first version of the fix took 985,984. **Green** once its bound had room for the tables: 38,000 bytes, measured on an image of 8 by 8, where the first guess was 20,000.
+    - **The 16th:** the first try was a 32nd, as the images tried until then had at most 1.8 % of stuffed zeros. A mutant with a 128th passed, which led to 2,304 more, of stripes, squares, noise and curves. Of the 2,110 whose files are over 20 KB, the worst has 3.5 %. The test's second image is now diagonal stripes with 3.1 %. An image with more than a 16th would cost memory, not a wrong file.
+    - **The codes' own step:** before, a scan written without codes would have been empty, as the encoder counted the symbols again. Now it counts only when it has nothing to write to, and a symbol without codes throws.
+    - **The mutants:** 7: no room for the stuffed zeros; a 64th for them; the values' own bits left out; the first component's tables only; a stream that starts empty; twice the room; and the AC codes not made, which now throws in 65 of the 84 tests it ran.
+  - **Y at 1 by 2** (minor 2, `67c3155`). Its file has a pinned hash, and Pillow reads four, at 1, 85, 99 and 100.
+    - **Against Pillow's own encoder:** Pillow writes no 4:4:0, so it gets the same image with its rows as columns, at 4:2:2. Each cell has the library's and then Pillow's, 13.0.0:
+
+      | Image | Quality | Bytes | Mean error |
+      | --- | --- | --- | --- |
+      | RGB at 4:4:0, 61 by 47 | 1 | 349, 384 | 26.194, 26.189 |
+      | | 85 | 1,503, 1,534 | 7.629, 7.644 |
+      | | 99 | 4,120, 4,161 | 5.325, 5.316 |
+      | | 100 | 4,461, 4,509 | 5.270, 5.261 |
+    - **The hash,** of the same image as the other five: `8d1727f1c7e1f7f0cd105ac769cd19f63826ce1f52f2cffb0f8dc302a068264a`. It is that of the old code too.
+    - **No red but the hash's:** the encoder was right, so mutants show what the new cases hold. Two that go wrong only at 1 by 2 fail all five: its two blocks taken side by side, and its chroma from the upper of two rows only.
+  - **The luma factors' docs** (minor 4, `4fdad2b`). `LumaFactors` says what happens when Cb and Cr have different steps, and the spec's JE-01 has a note that says it too. The rule is the same.
+  - **The table against Pillow** (minor 5). It now says how much of the difference is headers.
+  - **The suite:** 5,066 in Release, 5,064 passed and the same 2 skipped on Windows: the baseline's 5,059 and 7 new test cases, so 5,092 are expected on Linux. The solution builds with no warning. The sixteen gate files keep 0.12.0's hashes, and the eighteen files with object streams theirs (RG-01).
+- **CI** on pull request [#241](https://github.com/Maviray/pdf/pull/241):
+
+  | Run | Commit | Result |
+  | --- | --- | --- |
+  | [51865993052](https://github.com/Maviray/pdf/actions/runs/51865993052) | `fc0de47` | Build passed, restoring veraPDF and Mustang from the cache: 5,092 of 5,092, none skipped, #240's 5,085 and the 7 new test cases, with Pillow 12.1.1 and the six hashes the same; 556 of 556 without ICU; and the allocation guard within its ceilings: invoice 1,246,488 bytes, report 142,054,376, table 328,851,352, catalogue 617,957,040. The sixteen gate files in its `generated-pdfs` artifact keep 0.12.0's hashes, and the eighteen files with object streams theirs |
+  | [51865993055](https://github.com/Maviray/pdf/actions/runs/51865993055) | `fc0de47` | Fuzz passed: `font`, `jpeg` and `png` each an hour, from 23:43 UTC on 2026-12-25 to 00:44 on 2026-12-26, with no finding |

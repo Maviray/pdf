@@ -173,6 +173,26 @@ public sealed class JpegEncoderTests
         Assert.True(runs > 10 && stuffed > 10, $"{runs} files with a run of 16 zeros, and {stuffed} with an FF");
     }
 
+    // P4.8 counts them (spec DS-06): 2 bytes a coefficient, and the file as it is written and as it is returned. The tables
+    // take 38,000 bytes more, whatever the image. Of the stripes' bytes, 3.1 % are FF, each with a zero stuffed after it,
+    // against 0.4 % of noise's.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheFileIsHeldTwice(bool stripes)
+    {
+        var samples = stripes
+            ? [.. Enumerable.Range(0, 600 * 400 * 3).Select(i => (byte)(32 * ((i / 3 % 600) + (i / 3 / 600))))]
+            : Noise(600, 400, 3);
+        JpegEncoder.Encode(samples, 600, 400, 3, (1, 1), 100);
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var file = JpegEncoder.Encode(samples, 600, 400, 3, (1, 1), 100);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.InRange(allocated - (2 * samples.Length), 2 * file.Length, (2.1 * file.Length) + 45_000);
+    }
+
     [Theory]
     [MemberData(nameof(Kinds))]
     public void ThePdfHoldsTheFileItself(int channels, int horizontal, int vertical)

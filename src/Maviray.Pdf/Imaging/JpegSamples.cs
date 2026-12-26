@@ -34,9 +34,10 @@ internal sealed class JpegSamples
     public int Channels => _planes.Count;
 
     /// <summary>
-    /// The sampling factors that Y needs, with Cb and Cr at 1 by 1, to keep the chroma as fine as the file has it (spec
-    /// JE-01): along each axis the larger of the two planes' steps, and at most 2. 1 by 1 for samples that weren't Y, Cb and
-    /// Cr.
+    /// The sampling factors for Y, with Cb and Cr at 1 by 1 (spec JE-01): along each axis the larger of the two planes'
+    /// steps, and at most 2. That keeps the chroma as fine as the file has it when both planes have the same steps, as in
+    /// nearly every file. Otherwise the finer plane becomes as coarse as the other one along that axis. 1 by 1 for samples
+    /// that weren't Y, Cb and Cr.
     /// </summary>
     public (int Horizontal, int Vertical) LumaFactors => Colours != JpegColours.YCbCr
         ? (1, 1)

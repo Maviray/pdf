@@ -11,6 +11,9 @@ internal sealed class JpegEncoder
 {
     private const int LargestSide = 65_535;
 
+    // More than everything in the file but the scan's data: four components, two quantization and four Huffman tables.
+    private const int SegmentBytes = 1_024;
+
     // AC symbols of their own (T.81, F.1.2.2.1): a run of over 15 zeros starts with one or more of 16, and the zeros at a
     // block's end are one symbol.
     private const int SixteenZeros = 0xF0;
@@ -28,7 +31,7 @@ internal sealed class JpegEncoder
     private readonly ushort[][] _quantizers;
 
     // Quantized, 64 a block in zigzag order, and the blocks in the order that the scan sends them. The only buffer of the
-    // image's size beside the file itself.
+    // image's size beside the file itself, which is held twice at the end: as it was written, and as it is returned.
     private readonly short[] _coefficients;
 
     private readonly (HuffmanTable Dc, HuffmanTable Ac)[] _tables;
@@ -182,7 +185,13 @@ internal sealed class JpegEncoder
     private byte[] Write()
     {
         CodeBlocks(data: null);
-        using var file = new MemoryStream();
+        foreach (var (dc, ac) in _tables)
+        {
+            dc.MakeCodes();
+            ac.MakeCodes();
+        }
+
+        using var file = new MemoryStream(Capacity());
         file.Write([0xFF, 0xD8]);
         if (_channels == 4)
         {
@@ -197,7 +206,7 @@ internal sealed class JpegEncoder
             (byte)_channels, .. _components.SelectMany((component, i) => new[] { (byte)(i + 1), component.Factors, (byte)component.Table }),
         ]);
         WriteSegment(file, 0xC4, [
-            .. _tables.SelectMany((table, number) => table.Dc.MakeCodes((byte)number).Concat(table.Ac.MakeCodes((byte)(0x10 | number)))),
+            .. _tables.SelectMany((table, number) => table.Dc.Stored((byte)number).Concat(table.Ac.Stored((byte)(0x10 | number)))),
         ]);
         WriteSegment(file, 0xDA, [
             (byte)_channels, .. _components.SelectMany((component, i) => new[] { (byte)(i + 1), (byte)(component.Table * 0x11) }),
@@ -208,6 +217,14 @@ internal sealed class JpegEncoder
         data.Fill();
         file.Write([0xFF, 0xD9]);
         return file.ToArray();
+    }
+
+    // Enough for the stream not to grow, which would copy the file each time. The codes give the scan's length but for the
+    // zeros stuffed after bytes of FF: 0.4 % more for noise, and 3.5 % for the worst stripes tried, so a 16th is added.
+    private int Capacity()
+    {
+        var scan = _tables.Sum(table => table.Dc.Bits + table.Ac.Bits) / 8;
+        return (int)Math.Min(SegmentBytes + scan + (scan / 16), Array.MaxLength);
     }
 
     private static void WriteSegment(MemoryStream file, byte marker, ReadOnlySpan<byte> payload)
@@ -284,12 +301,16 @@ internal sealed class JpegEncoder
         private readonly int[] _counts = new int[256];
         private JpegHuffmanCodes? _codes;
 
-        /// <summary>Makes the codes, and returns the table as <c>DHT</c> holds it, its class and number first.</summary>
-        public byte[] MakeCodes(byte classAndNumber)
-        {
-            _codes = JpegHuffmanCodes.Create(_counts);
-            return [classAndNumber, .. _codes.Counts, .. _codes.Symbols];
-        }
+        /// <summary>The bits that the symbols counted take in the scan: each one's code, and its value's own bits.</summary>
+        public long Bits => _counts.Select((count, symbol) => (long)count * (Codes[symbol].Length + (symbol & 0x0F))).Sum();
+
+        private JpegHuffmanCodes Codes => _codes ?? throw new InvalidOperationException("The symbols have no codes yet.");
+
+        /// <summary>Makes the codes, once every symbol is counted.</summary>
+        public void MakeCodes() => _codes = JpegHuffmanCodes.Create(_counts);
+
+        /// <summary>The table as <c>DHT</c> holds it, its class and number first.</summary>
+        public byte[] Stored(byte classAndNumber) => [classAndNumber, .. Codes.Counts, .. Codes.Symbols];
 
         /// <summary>
         /// Writes <paramref name="value"/> to <paramref name="data"/>: the code of the symbol made of <paramref name="run"/>
@@ -300,13 +321,13 @@ internal sealed class JpegEncoder
         {
             var length = 32 - BitOperations.LeadingZeroCount((uint)Math.Abs(value));
             var symbol = run | length;
-            if (data is null || _codes is null)
+            if (data is null)
             {
                 _counts[symbol]++;
                 return;
             }
 
-            var (code, codeLength) = _codes[symbol];
+            var (code, codeLength) = Codes[symbol];
             var bits = (uint)(value < 0 ? value - 1 : value) & ((1u << length) - 1);
             data.Write(((uint)code << length) | bits, codeLength + length);
         }
