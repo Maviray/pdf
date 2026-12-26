@@ -625,7 +625,7 @@ Two A4 pages in portrait, white, inside a margin of 36 pt, about 1.3 cm. The tex
     - **The look.** Open the sampler, and `TheDownsamplingSamplerPassesItsChecks-without.pdf` beside it, both at 100%. Each picture looks as the same one does in the other file. In particular, it doesn't gain:
       - blocks, a grid of small squares, which would show most in the sky;
       - coloured fringes at the balloons' stripes or along the fence;
-      - a dark edge, round either of the two ellipses.
+      - a dark edge, round either of the two ellipses. The pixels outside them are black and transparent, and a viewer can blend a little of that black into a faint line, in both files. It must be no darker in the sampler than in the other file.
     - **What is recorded,** and passes either way: what shows at 400%. A scaled picture is softer there than its original, since it has about half as many pixels each way.
     - **What it copies.** Select the text of page 1, copy it, then run check 9's snippet with the path of `TheDownsamplingSamplerPassesItsChecks.txt` in its second line, in place of the font sampler's. Then select and copy the text of page 2, and run it again with `$page = 2`.
     - **What passes:** the look in Acrobat, Chrome and Firefox, and `Exact` from Acrobat for both pages. What the other viewers copy is recorded.
