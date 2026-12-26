@@ -1,6 +1,6 @@
 # P4 image downsampling: design
 
-**Status:** approved, 2026-12-24, in [#230](https://github.com/Maviray/pdf/pull/230); JD-02 amended 2026-12-25, and a note added to JE-01 2026-12-26. Release 0.13.0. The second spec for phase P4 of the [design document](../../../design/Maviray.Pdf-Design-Document.md), which this spec amends to draft v0.21. It builds on:
+**Status:** approved, 2026-12-24, in [#230](https://github.com/Maviray/pdf/pull/230); JD-02 amended 2026-12-25, and notes added to JE-01, DS-06 and DS-07 2026-12-26. Release 0.13.0. The second spec for phase P4 of the [design document](../../../design/Maviray.Pdf-Design-Document.md), which this spec amends to draft v0.21. It builds on:
 - the [P0 foundations spec](../../0.1.0/specs/2026-11-19-p0-foundations-design.md), for numbers, memory and streams (D-03, D-05, D-08);
 - the [P1 layout spec](../../0.1.0/specs/2026-11-23-p1-layout-design.md), for the settings, deterministic mode, diagnostics and the public API listing (L-11, L-13, L-14, L-16);
 - the [P2 images spec](../../0.4.0/specs/2026-12-03-p2-images-design.md), for how images are read, sized, written and shared, PDF/A's rules for them, and the fuzzing of the parsers (IM-02, IM-03, IM-05 to IM-09, IM-11);
@@ -183,9 +183,13 @@ The decisions have ids, so plans and tests can refer to them. NA is the public n
 - **One image at a time:** an image is decoded, scaled and encoded when it is written, and its buffers are dropped before the next is written.
 - **A limit for every image:** before anything is allocated, the bytes that decoding and scaling would hold at once are worked out from the header: a JPEG's samples, and for a progressive one its coefficients; a PNG's samples once expanded to 8 or 16 bits and to RGB from a palette (DS-05), which can be many times its packed size; and the scaler's rows and the new image. Over 256 MiB, the image is written as it is, with the diagnostic. *The author's call: no buffer then nears .NET's 2 GiB limit on an array, and a PNG that IM-02 accepts can't make the document fail.*
 
+*Noted 2026-12-26, during [P4.8](../execution-logs/2026-12-26-issue-234-downsampling.md):* what is counted is added up as if it were all held at once. For a JPEG that is also the encoder's coefficients and the new file, and for a PNG the compressed copy of the new image. A palette, or a grey PNG under 8 bits, is held packed and expanded a row at a time, so it takes less memory than is counted; the limit then bounds the time that a small file can take. A PNG that PDF can't read as it is is decoded again to compare the two (DS-02), after the scaler's buffers are dropped, and its compressed copy is held only while it is no longer than the scaled image's. So comparing takes no more than what is counted.
+
 ### DS-07 The diagnostic
 
 `ImageNotDownsampled` is raised once for each image file whose draws all need downsampling and that is written as it is instead, when the document closes, with the page and element path of its first draw (L-14). Its message gives the format and the size in pixels, and why: the image would take more than 256 MiB to decode and scale, or its data can't be decoded, with what was wrong and where. An image kept because it is smaller as it is (DS-02), or under the threshold (DS-01), raises none.
+
+*Noted 2026-12-26, during [P4.8](../execution-logs/2026-12-26-issue-234-downsampling.md):* two draws that each need fewer pixels than the image has, along different axes, can together need all of them (DS-02). The image is then written as it is, and raises none either.
 
 ### JD-01 What the decoder reads
 

@@ -33,7 +33,7 @@ internal sealed class PdfDocumentWriter : IDisposable
         _options = options ?? new PdfWriterOptions();
         _file = new PdfFileWriter(output, _options);
         _fonts = new FontResources(_file);
-        _images = new ImageResources(_file);
+        _images = new ImageResources(_file, _options.Downsampling);
 
         // Reserved first, so every page dictionary can name its /Parent as soon as it is written.
         _pageTree = _file.Reserve();
@@ -202,7 +202,7 @@ internal sealed class PdfDocumentWriter : IDisposable
     }
 
     /// <summary>
-    /// Writes the fonts, the page tree, the XMP metadata, the output intent of a conforming file, the attachments, the
+    /// Writes the fonts, the images of a document that scales them down, the page tree, the XMP metadata, the output intent of a conforming file, the attachments, the
     /// catalog, the document information, the cross-reference table and the trailer. The metadata comes before the
     /// attachments, because an attached PDF can carry an XMP packet of its own (spec E-05).
     /// </summary>
@@ -222,6 +222,7 @@ internal sealed class PdfDocumentWriter : IDisposable
 
         // Shared resources come first, once each (spec D-05).
         _fonts.WriteAll();
+        _images.WriteAll();
 
         _file.Write(_pageTree, new PdfDictionary()
             .Set(PdfName.Type, PdfName.Pages)

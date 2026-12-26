@@ -205,22 +205,69 @@ internal sealed class JpegImage : RasterImage
     }
 
     /// <summary>
-    /// Writes the image XObject (IM-05): the frame's size and colour space at 8 bits, or its profile's (IC-03), CMYK
+    /// The image as its file gives it (IM-05): the frame's size and colour space at 8 bits, or its profile's (IC-03), CMYK
     /// inverted by its <c>/Decode</c>, RGB held as such with <c>/ColorTransform 0</c>, and <see cref="Data"/> with
     /// <c>/DCTDecode</c>.
     /// </summary>
-    public override void Write(PdfFileWriter file, PdfReference reference, PdfReference? profile)
+    public override ImageStreams AsItIs(PdfReference? profile)
     {
-        ArgumentNullException.ThrowIfNull(file);
-        var dictionary = new PdfDictionary()
-            .Set(PdfName.Type, new PdfName("XObject"))
-            .Set(PdfName.Subtype, new PdfName("Image"))
-            .Set(new PdfName("Width"), new PdfInteger(PixelWidth))
-            .Set(new PdfName("Height"), new PdfInteger(PixelHeight))
-            .Set(new PdfName("ColorSpace"), profile is null
-                ? new PdfName(Components switch { 1 => "DeviceGray", 3 => "DeviceRGB", _ => "DeviceCMYK" })
-                : new PdfArray(new PdfName("ICCBased"), profile))
-            .Set(new PdfName("BitsPerComponent"), new PdfInteger(8));
+        var dictionary = Dictionary(PixelWidth, PixelHeight, profile);
+        if (HoldsRgb)
+        {
+            dictionary.Set(new PdfName("DecodeParms"), new PdfDictionary().Set(new PdfName("ColorTransform"), new PdfInteger(0)));
+        }
+
+        return Streams(dictionary, Data);
+    }
+
+    /// <summary>
+    /// The image scaled down (P4 image downsampling spec, DS-04): decoded, averaged and encoded again, with as many
+    /// components, and its chroma as fine as the file has it. A file that holds RGB becomes YCbCr, as the encoder writes,
+    /// which PDF reads without <c>/ColorTransform</c>.
+    /// </summary>
+    public override ImageStreams? Downsampled(int width, int height, int quality, PdfReference? profile, out string? problem)
+    {
+        if (JpegDecoder.Decode(this, out problem, BytesBeside(width, height)) is not { } samples)
+        {
+            return null;
+        }
+
+        var stored = new byte[PixelWidth * Components];
+        var (colour, _) = AreaScaler.Scale(
+            (row, colours, _) =>
+            {
+                samples.CopyRow(row, stored);
+                for (var i = 0; i < stored.Length; i++)
+                {
+                    colours[i] = stored[i];
+                }
+            },
+            (PixelWidth, PixelHeight),
+            (width, height),
+            new SampleFormat(Components, ColourBytes: 1, MaskBytes: 0));
+        var data = JpegEncoder.Encode(colour, width, height, Components, samples.LumaFactors, quality);
+        return Streams(Dictionary(width, height, profile), data);
+    }
+
+    // What scaling holds beside the decoder's blocks (DS-06; P4.8 plan, ruling 6): the scaler's rows and the row it reads;
+    // the new image; and the encoder's file twice, at a byte a sample, and its coefficients, 2 bytes each, for whole blocks
+    // at most 16 pixels a side.
+    private long BytesBeside(int width, int height)
+    {
+        var format = new SampleFormat(Components, ColourBytes: 1, MaskBytes: 0);
+        return ((long)PixelWidth * Components) + AreaScaler.RowBytes(PixelWidth, width, format)
+            + (3 * format.Size(width, height)) + (sizeof(short) * format.Size((width + 15) & ~15, (height + 15) & ~15));
+    }
+
+    private static ImageStreams Streams(PdfDictionary dictionary, ReadOnlyMemory<byte> data) =>
+        new(new PdfStream(dictionary, data) { EncodedWith = new PdfName("DCTDecode") }, null);
+
+    private PdfDictionary Dictionary(int width, int height, PdfReference? profile)
+    {
+        PdfObject colourSpace = profile is null
+            ? new PdfName(Components switch { 1 => "DeviceGray", 3 => "DeviceRGB", _ => "DeviceCMYK" })
+            : new PdfArray(new PdfName("ICCBased"), profile);
+        var dictionary = ImageStreams.Dictionary(width, height, colourSpace, bits: 8);
         if (IsCmyk)
         {
             // CMYK JPEGs store their values inverted, as Adobe's do, and browsers and Pillow read every one so.
@@ -229,12 +276,7 @@ internal sealed class JpegImage : RasterImage
             dictionary.Set(new PdfName("Decode"), new PdfArray(one, zero, one, zero, one, zero, one, zero));
         }
 
-        if (HoldsRgb)
-        {
-            dictionary.Set(new PdfName("DecodeParms"), new PdfDictionary().Set(new PdfName("ColorTransform"), new PdfInteger(0)));
-        }
-
-        file.Write(reference, new PdfStream(dictionary, Data) { EncodedWith = new PdfName("DCTDecode") });
+        return dictionary;
     }
 
     /// <summary>

@@ -12,10 +12,11 @@ namespace Maviray.Pdf.Fuzz;
 /// The fuzz targets and their contract (spec IM-09): a file is accepted, or refused with
 /// <see cref="InvalidDataException"/> or <see cref="NotSupportedException"/>, and anything else escapes as a finding.
 /// For an image, accepted means that the call reads it, a colour profile it keeps passes the check again, and a one-page
-/// document that draws it is written. For a font,
-/// that its faces are listed, and each of the first four loads, or is refused, as its listing says, the text engine
-/// shapes a fixed text with it, every lookup works, and a subset of its glyphs builds, or, for a font with CFF outlines,
-/// its glyphs' programs and the program a document embeds (P3.26 plan, ruling 11).
+/// document that draws it is written; a JPEG is also written in one that scales it down, which reports it only when it
+/// doesn't decode or is over the limit (P4.8 plan, Task 5). For a font, that its faces are listed, and each of the first
+/// four loads, or is refused, as its listing says, the text engine shapes a fixed text with it, every lookup works, and a
+/// subset of its glyphs builds, or, for a font with CFF outlines, its glyphs' programs and the program a document embeds
+/// (P3.26 plan, ruling 11).
 /// A target tells whether its file was accepted, so the tests can tell an accepted file from a refused one. The test
 /// project compiles this file too, so its corpus replay applies the same contract.
 /// </summary>
@@ -82,6 +83,50 @@ internal static class FuzzTargets
         if ((samples is null) == (problem is null))
         {
             throw new InvalidOperationException($"the decoder gave {(samples is null ? "neither samples nor a reason" : $"samples and a reason, '{problem}'")}");
+        }
+    }
+
+    /// <summary>
+    /// A document that scales a JPEG down (P4.8 plan, Task 5): stretched over 100 by 100 points, at the resolution that gives
+    /// its larger side half of its pixels. So whatever its density it is drawn, and over 1 by 1 pixels it has some to spare.
+    /// </summary>
+    /// <param name="file">The JPEG.</param>
+    /// <param name="image"><paramref name="file"/>, read.</param>
+    /// <returns>The document, and the diagnostics it raised.</returns>
+    internal static (byte[] Document, IReadOnlyList<Diagnostic> Diagnostics) WriteDownsampled(byte[] file, JpegImage image)
+    {
+        ArgumentNullException.ThrowIfNull(image);
+        var diagnostics = new List<Diagnostic>();
+        var bytes = Document.Create(document =>
+        {
+            document.Settings(settings => settings.DownsampleImages(0.36 * Math.Max(image.PixelWidth, image.PixelHeight)).OnDiagnostic(diagnostics.Add));
+            document.Page(page => page.Content().Width(100).Height(100).Image(file, ImageFit.Stretch));
+        }).ToBytes();
+        return (bytes, diagnostics);
+    }
+
+    /// <summary>
+    /// Checks the diagnostics of <see cref="WriteDownsampled"/> against <paramref name="problem"/>, the reason why
+    /// <paramref name="image"/> doesn't decode, if any. A file over the limit is reported for that whether it decodes or not,
+    /// as the limit counts more than the decoder holds, and one of 1 by 1 pixels has nothing to scale, so it isn't reported.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The file isn't reported and should be, or is and shouldn't be, or is for
+    /// another reason, or twice: a finding.</exception>
+    internal static void CheckDownsampled(JpegImage image, IReadOnlyList<Diagnostic> diagnostics, string? problem)
+    {
+        ArgumentNullException.ThrowIfNull(image);
+        var expected = image is { PixelWidth: 1, PixelHeight: 1 } ? null : problem;
+        string[] reported = [.. diagnostics.Where(diagnostic => diagnostic.Kind == DiagnosticKind.ImageNotDownsampled).Select(diagnostic => diagnostic.Message)];
+        var right = reported switch
+        {
+            [] => expected is null,
+            [var message] => (expected is not null && message.EndsWith($": {expected}.", StringComparison.Ordinal))
+                || message.EndsWith(" bytes to decode and scale, more than the 268,435,456 the library allows.", StringComparison.Ordinal),
+            _ => false,
+        };
+        if (!right)
+        {
+            throw new InvalidOperationException($"the JPEG {(problem is null ? "decodes" : $"doesn't decode, '{problem}'")}, and was reported as [{string.Join(" | ", reported)}]");
         }
     }
 
@@ -448,7 +493,7 @@ internal static class FuzzTargets
 
     // The call reads the file as RasterImage.Read does, so the read is that call, and the call in the document reads it
     // again. Drawn with Contain in a fixed box, so no legitimate size can make it a layout error.
-    // A JPEG is then decoded, as downsampling decodes it.
+    // A JPEG is then decoded, as downsampling decodes it, and drawn in a document that scales it down.
     private static bool Image(byte[] file)
     {
         RasterImage? image = null;
@@ -459,13 +504,14 @@ internal static class FuzzTargets
                 Document.Create(document => document.Page(page => page.Content().Width(100).Height(100).Image(file, ImageFit.Contain))).ToBytes();
                 if (image is JpegImage jpeg)
                 {
-                    Decode(jpeg);
+                    var problem = Decode(jpeg);
+                    CheckDownsampled(jpeg, WriteDownsampled(file, jpeg).Diagnostics, problem);
                 }
             });
     }
 
-    // Whether it decodes or not, nothing may be thrown, and each row of the samples copies.
-    private static void Decode(JpegImage image)
+    // Whether it decodes or not, nothing may be thrown, and each row of the samples copies. It returns why it doesn't, if so.
+    private static string? Decode(JpegImage image)
     {
         var samples = JpegDecoder.Decode(image, out var problem);
         CheckDecoded(samples, problem);
@@ -474,6 +520,8 @@ internal static class FuzzTargets
         {
             samples.CopyRow(y, row);
         }
+
+        return problem;
     }
 
     // A colour profile the reader keeps is at most 16 MiB and passes IccProfile.Check again with its components (P4.2

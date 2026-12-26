@@ -101,13 +101,16 @@ public sealed class ImageElementTests
     }
 
     // P4.2 review, minor 1: an image with no ignored colour profile draws without building the element path that only
-    // the diagnostic needs (IC-05).
-    [Fact]
-    public void ADrawWithNoIgnoredProfileAllocatesNothing()
+    // the diagnostic needs (IC-05). In a document that scales images down, only a file's first draw does (P4.8 plan,
+    // ruling 8).
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ADrawWithNoIgnoredProfileAllocatesNothing(bool keepsImagePlaces)
     {
         SkipUnlessOptimized();
         var element = new ImageElement(Jpeg(), ImageFit.Width);
-        var page = new PageContext(1, 1, isRenderPass: true, new DiagnosticSink(_ => { }));
+        var page = new PageContext(1, 1, isRenderPass: true, new DiagnosticSink(_ => { }, keepsImagePlaces: keepsImagePlaces));
         element.Draw(new Size(100, 70), NullCanvas.Instance, page);
 
         var before = GC.GetAllocatedBytesForCurrentThread();

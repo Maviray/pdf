@@ -132,7 +132,7 @@ public sealed class JpegDecoderTests
 
     // DS-06: 64 bytes for each block of whole MCUs. 16,384 by 16,384 takes exactly the limit.
     [Theory]
-    [InlineData(16_392, 16_384, "decoding it takes 268,566,528 bytes, more than the 268,435,456 the library allows")]
+    [InlineData(16_392, 16_384, "it would take 268,566,528 bytes to decode and scale, more than the 268,435,456 the library allows")]
     [InlineData(16_384, 16_384, "its data is too short for its 4,194,304 blocks")]
     public void TheLimitIsWorkedOutFromTheHeader(int width, int height, string reason)
     {

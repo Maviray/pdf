@@ -184,7 +184,7 @@ public sealed class ProgressiveJpegTests
 
     // DS-06: 200 bytes for each block, its samples, its coefficients and the mask of those that aren't 0.
     [Theory]
-    [InlineData(5_352, "decoding it takes 268,536,600 bytes, more than the 268,435,456 the library allows")]
+    [InlineData(5_352, "it would take 268,536,600 bytes to decode and scale, more than the 268,435,456 the library allows")]
     [InlineData(5_344, "its data is too short for its 1,340,676 blocks")]
     public void TheLimitCountsTheCoefficients(int width, string reason) =>
         Assert.Equal(reason, Problem(new TestJpegBuilder().Tables().Frame(width, 5_352, marker: 0xC2).Scan(1, 2, 3).End().Build()));

@@ -2,7 +2,8 @@ using System.IO.Compression;
 
 namespace Maviray.Pdf;
 
-/// <summary>How a document is generated: deterministic output, compression, its fonts, and where diagnostics go.</summary>
+/// <summary>How a document is generated: deterministic output, compression, its images' resolution, its fonts, and where
+/// diagnostics go.</summary>
 public sealed class SettingsBuilder
 {
     internal SettingsBuilder()
@@ -16,6 +17,8 @@ public sealed class SettingsBuilder
     internal PdfConformance ConformanceLevel { get; private set; }
 
     internal bool UsesObjectStreams { get; private set; }
+
+    internal (double Resolution, int Quality)? Downsampling { get; private set; }
 
     internal FontRegistry Registry { get; private set; } = FontRegistry.Default;
 
@@ -72,6 +75,35 @@ public sealed class SettingsBuilder
     public SettingsBuilder ObjectStreams(bool value = true)
     {
         UsesObjectStreams = value;
+        return this;
+    }
+
+    /// <summary>
+    /// Scales down the images that have more pixels than their size on the page needs, which makes a document of photos much
+    /// smaller. An image drawn at more than 1.5 times <paramref name="resolution"/> gets the pixels that
+    /// <paramref name="resolution"/> asks for: a JPEG is written as a JPEG of <paramref name="quality"/>, and a PNG
+    /// losslessly. An image that is smaller as it is stays as it is. An image file is still written once, at the largest size
+    /// that its draws need. One that can't be scaled is written as it is, with a
+    /// <see cref="DiagnosticKind.ImageNotDownsampled"/> diagnostic. Off unless set, and the last call counts.
+    /// </summary>
+    /// <param name="resolution">The pixels per inch to scale down to, for example 150, or 300 for print.</param>
+    /// <param name="quality">The quality of a JPEG that is scaled down, from 1, the smallest file, to 100, which quantizes
+    /// least.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="resolution"/> isn't a finite number above 0, or
+    /// <paramref name="quality"/> isn't from 1 to 100.</exception>
+    public SettingsBuilder DownsampleImages(double resolution, int quality = 85)
+    {
+        if (!(double.IsFinite(resolution) && resolution > 0))
+        {
+            throw new ArgumentOutOfRangeException(nameof(resolution), resolution, "A resolution is a finite number of pixels per inch above 0.");
+        }
+
+        if (quality is < 1 or > 100)
+        {
+            throw new ArgumentOutOfRangeException(nameof(quality), quality, "A JPEG's quality runs from 1 to 100.");
+        }
+
+        Downsampling = (resolution, quality);
         return this;
     }
 

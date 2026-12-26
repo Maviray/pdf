@@ -1,3 +1,4 @@
+using System.Globalization;
 using Maviray.Pdf.Writer;
 
 namespace Maviray.Pdf.Imaging;
@@ -10,6 +11,10 @@ internal abstract class RasterImage
 {
     /// <summary>The message for a file that is neither format.</summary>
     internal const string NeitherJpegNorPng = "The image is neither a JPEG nor a PNG file.";
+
+    // The most bytes that decoding an image and scaling it may hold at once (spec DS-06): 256 MiB, the limit at which a PNG
+    // is refused when read.
+    private const long MemoryLimit = 268_435_456;
 
     private static ReadOnlySpan<byte> PngSignature => [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 
@@ -88,8 +93,34 @@ internal abstract class RasterImage
     }
 
     /// <summary>
+    /// The problem of an image that would take <paramref name="bytes"/> to decode and scale, or null where DS-06's limit lets
+    /// it. It is asked before anything is allocated.
+    /// </summary>
+    internal static string? OverTheLimit(long bytes) => bytes <= MemoryLimit
+        ? null
+        : string.Create(CultureInfo.InvariantCulture, $"it would take {bytes:N0} bytes to decode and scale, more than the {MemoryLimit:N0} the library allows");
+
+    /// <summary>
     /// Writes the image's XObject under <paramref name="reference"/>, and any object it needs, with its colours in the
     /// <c>ICCBased</c> space of <paramref name="profile"/> when it is given (IC-03).
     /// </summary>
-    public abstract void Write(PdfFileWriter file, PdfReference reference, PdfReference? profile);
+    /// <exception cref="ArgumentNullException"><paramref name="file"/> or <paramref name="reference"/> is null.</exception>
+    public void Write(PdfFileWriter file, PdfReference reference, PdfReference? profile) => AsItIs(profile).Write(file, reference);
+
+    /// <summary>
+    /// The image as its file gives it, with its colours in the <c>ICCBased</c> space of <paramref name="profile"/> when it is
+    /// given (IC-03).
+    /// </summary>
+    public abstract ImageStreams AsItIs(PdfReference? profile);
+
+    /// <summary>
+    /// The image scaled down (spec DS-03 to DS-05), or null and the <paramref name="problem"/> that keeps it from being
+    /// scaled: a phrase about the image, as DS-07's message gives it.
+    /// </summary>
+    /// <param name="width">Its new width in pixels, at least 1, and at most <see cref="PixelWidth"/>.</param>
+    /// <param name="height">Its new height in pixels, at least 1, and at most <see cref="PixelHeight"/>.</param>
+    /// <param name="quality">The quality a JPEG is written with, 1 to 100. A PNG is written without loss.</param>
+    /// <param name="profile">The object of its colour profile, as for <see cref="AsItIs"/>.</param>
+    /// <param name="problem">Why it can't be scaled, or null.</param>
+    public abstract ImageStreams? Downsampled(int width, int height, int quality, PdfReference? profile, out string? problem);
 }
