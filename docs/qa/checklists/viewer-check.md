@@ -1,6 +1,6 @@
 # Viewer check
 
-Status: 2026-12-26
+Status: 2026-12-27
 
 A check by hand that the gate files open cleanly and read correctly in the viewers CI can't run. It is repeated for each release (design document, Testing and validation).
 - **The hello-world file** is the P0 gate.
@@ -424,7 +424,7 @@ Two A4 pages in portrait, white, inside a margin of 36 pt, about 1.3 cm. The tex
   - under `JPEGs`, nine: `RGB, with chroma at 4:2:0`, `RGB at 4:4:4`, `Progressive`, `Extended`, `4:2:2, with restart intervals`, `Grey`, `CMYK, with a press profile`, `In Display P3` and `Turned, by orientation 6`. They look alike, but that the grey one is grey, the CMYK one is duller, and the P3 one is a little more vivid where a viewer applies profiles. The last one is upright, as the others are;
   - under `PNGs`, five: `RGB`; `RGB with an alpha channel` and `A palette with tRNS`, each an ellipse on a pale yellow ground, with a ring at its edge that the ground shows through: the picture itself in the first, and white in the second; `Grey at 16 bits`; and `Grey at 1 bit`, a grey picture with some grain.
 - **Page 2:** five bold headings, each with its images under it:
-  - `One file at two sizes, written once at the larger`: the picture twice, side by side, 60 and 120 pt wide;
+  - `One file at two sizes, written once at the larger`: the picture twice, side by side, 120 and 60 pt wide;
   - `One file at two sizes, kept as it is for the larger`: twice, 60 and 168 pt wide;
   - `Within 1.5 times the resolution, kept as it is`: once, 168 pt wide;
   - `Inside a scale of 0.5`: once, 120 pt wide;
@@ -627,7 +627,7 @@ Two A4 pages in portrait, white, inside a margin of 36 pt, about 1.3 cm. The tex
       - coloured fringes at the balloons' stripes or along the fence;
       - a dark edge, round either of the two ellipses. The pixels outside them are black and transparent, and a viewer can blend a little of that black into a faint line, in both files. It must be no darker in the sampler than in the other file.
     - **What may differ at 100%,** and passes: a picture is a little softer in the sampler, most on a high-density screen; the fence's thin lines make another pattern; and `Grey at 1 bit` is smoother, without the original's speckles.
-    - **What is recorded,** and passes either way: what shows at 400%. A scaled picture is softer there than its original, since it has about half as many pixels each way.
+    - **What is recorded,** and passes either way: what shows at 400%. A scaled picture is softer there than its original, since it has fewer pixels: about half as many each way, and about a quarter for `A palette with tRNS` and `Grey at 1 bit`. The pictures that page 2 keeps as they are look the same in both files.
     - **What it copies.** Select the text of page 1, copy it, then run check 9's snippet with the path of `TheDownsamplingSamplerPassesItsChecks.txt` in its second line, in place of the font sampler's. Then select and copy the text of page 2, and run it again with `$page = 2`.
     - **What passes:** the look in Acrobat, Chrome and Firefox, and what Acrobat copies: `Exact` for page 2, and for page 1 `Exact`, or `Missing` only for headings and for labels under the pictures. A viewer may copy the rows of pictures in another order, which says nothing of the file, so search the copied text for each string the snippet names: every one must be there. What the other viewers copy is recorded.
 

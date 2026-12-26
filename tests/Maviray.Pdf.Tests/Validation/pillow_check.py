@@ -36,7 +36,8 @@ by the part covered, and a colour also by its alpha, save where the new alpha is
 sample is rounded once, at the end, to the nearest, a half up. It is written as raw writes a JPEG: the mode, L, LA, RGB,
 RGBA, CMYK or, for a 16-bit grey with its samples' high bytes first, L;16; the size; and the samples as stored, a palette
 as its colours and tRNS as an alpha. The image isn't turned, and its profile isn't used. Of PNGs at 16 bits only a grey
-without tRNS is read, as Pillow reads the others at 8.
+without tRNS is read: Pillow reads those with more channels at 8 bits, and a grey with tRNS needs an alpha, which none of
+these modes has at 16.
 
 reduce writes the same for an image without transparency, scaled by whole factors by Pillow's own Image.reduce, to check
 area with.

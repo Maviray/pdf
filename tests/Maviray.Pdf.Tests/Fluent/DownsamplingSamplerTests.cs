@@ -8,10 +8,11 @@ using Maviray.Pdf.Tests.Validation;
 namespace Maviray.Pdf.Tests.Fluent;
 
 // The downsampling sampler of RG-02 (P4 image downsampling spec; P4.9 plan, rulings 1 to 4), on two A4 pages with margins
-// of 36, written with DownsampleImages(150). Page 1 draws one landscape of 480 by 360 pixels from fourteen files, nine
-// JPEGs and five PNGs, each scaled down. Page 2 draws the rules: one file at two sizes, scaled once and kept, one within
-// 1.5 times the resolution, one inside a scale, and one that is smaller as it is. Each scaled image is compared with an
-// exact area average of its file, which the gate's own script makes: a reference that doesn't come from the library.
+// of 36, written with DownsampleImages(150). Page 1 draws one landscape from fourteen files, nine JPEGs and five PNGs, of
+// 480 by 360 pixels or twice that each way, each scaled down. Page 2 draws the rules: one file at two sizes, scaled once
+// and kept, one within 1.5 times the resolution, one inside a scale, and one that is smaller as it is. Each scaled image is
+// compared with an exact area average of its file, which the gate's own script makes: a reference that doesn't come from
+// the library.
 public sealed class DownsamplingSamplerTests
 {
     private const int Margin = 36;
@@ -26,7 +27,7 @@ public sealed class DownsamplingSamplerTests
     private const int RendersDiffer = 3;
 
     private const string Title = "Downsampling sampler";
-    private const string Intro = "One picture of 480 by 360 pixels in many kinds of file, each scaled down to 150 pixels an inch.";
+    private const string Intro = "One picture in many kinds of file, each scaled down to 150 pixels an inch.";
 
     private static readonly FontRegistry Fonts = new FontRegistry().RegisterNotoSans();
     private static readonly Color Ink = Color.FromHex("#1F2937");
@@ -300,7 +301,9 @@ public sealed class DownsamplingSamplerTests
                     Grid(column, "JPEGs", Jpegs);
                     Grid(column, "PNGs", Pngs);
                     column.Item().PageBreak();
-                    AtTwoSizes(column, TwoSizes, 60, 120);
+
+                    // The larger first, then last: neither the first draw's size alone nor the last's is enough.
+                    AtTwoSizes(column, TwoSizes, 120, 60);
                     AtTwoSizes(column, OneNear, 60, 168);
                     Heading(column, Near.Label);
                     column.Item().Width(168).Image(Near.Bytes);

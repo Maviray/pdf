@@ -4,9 +4,10 @@ using Maviray.Pdf.Imaging;
 namespace Maviray.Pdf.Tests.Imaging;
 
 /// <summary>
-/// The downsampling sampler's images (P4.9 plan, ruling 1): one landscape of 480 by 360 pixels, in every kind of file. The
-/// PNGs are made from the pixels of its 4:4:4 JPEG, as the library's decoder reads them. That only makes the files: what
-/// they are compared with is read from each file by Pillow.
+/// The downsampling sampler's images (P4.9 plan, ruling 1): one landscape in every kind of file, of 480 by 360 pixels, or
+/// of 960 by 720 as a palette and at 1 bit, and a PNG of two flat colours. The landscape's PNGs are made from the pixels of
+/// its 4:4:4 JPEG, as the library's decoder reads them. That only makes the files: what they are compared with is read from
+/// each file by Pillow.
 /// </summary>
 internal static class DownsamplingImages
 {
