@@ -171,6 +171,25 @@ internal sealed class PdfFileWriter : IDisposable
     }
 
     /// <summary>
+    /// The same, with the compressed data added to <paramref name="buffer"/>, or null once that is more than it keeps. So
+    /// streams can be compared with shorter ones without holding copies as long as themselves.
+    /// </summary>
+    /// <exception cref="ArgumentNullException">An argument is null.</exception>
+    public PdfStream? Encoded(PdfStream stream, BoundedBuffer buffer)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        ArgumentNullException.ThrowIfNull(buffer);
+        if (!Compresses(stream))
+        {
+            return stream;
+        }
+
+        var start = buffer.Written;
+        Compress(stream, buffer);
+        return buffer.IsOver ? null : new PdfStream(stream.Dictionary, buffer.From(start)) { EncodedWith = PdfName.FlateDecode };
+    }
+
+    /// <summary>
     /// Writes the cross-reference table and the trailer with <paramref name="root"/> as the catalog and
     /// <paramref name="info"/> as the document information dictionary, then flushes the output and the destination.
     /// With object streams on, it first writes the object stream being filled, if it holds any object, then the
@@ -370,7 +389,7 @@ internal sealed class PdfFileWriter : IDisposable
 
     // Flate is zlib (RFC 1950) data, which is what ZLibStream writes (spec D-08). The data goes to it whole: in parts it would
     // be compressed to other bytes.
-    private void Compress(PdfStream stream, MemoryStream compressed)
+    private void Compress(PdfStream stream, Stream compressed)
     {
         using var deflater = new ZLibStream(compressed, _options.CompressionLevel, leaveOpen: true);
         deflater.Write(stream.Data.Span);

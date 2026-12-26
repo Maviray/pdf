@@ -31,6 +31,31 @@ internal sealed record ImageStreams(PdfStream Colours, PdfStream? Mask)
     }
 
     /// <summary>
+    /// The same, or null where that takes more than <paramref name="most"/> bytes. Of compressed copies it holds no more than
+    /// that many bytes, for both streams together.
+    /// </summary>
+    /// <exception cref="ArgumentNullException"><paramref name="file"/> is null.</exception>
+    public ImageStreams? Encoded(PdfFileWriter file, long most)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        using var buffer = new BoundedBuffer((int)Math.Min(most, Array.MaxLength));
+        if (file.Encoded(Colours, buffer) is not { } colours)
+        {
+            return null;
+        }
+
+        var mask = Mask is null ? null : file.Encoded(Mask, buffer);
+        if (Mask is not null && mask is null)
+        {
+            return null;
+        }
+
+        // Streams that are written as they are aren't in the buffer.
+        var encoded = new ImageStreams(colours, mask);
+        return encoded.Length <= most ? encoded : null;
+    }
+
+    /// <summary>
     /// Writes the image under <paramref name="reference"/>, and before it its soft mask, whose object is reserved now.
     /// </summary>
     /// <exception cref="ArgumentNullException"><paramref name="file"/> or <paramref name="reference"/> is null.</exception>

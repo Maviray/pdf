@@ -106,8 +106,9 @@ internal sealed class ImageResources
             return;
         }
 
-        var asItIs = image.AsItIs(profile).Encoded(_file);
-        (scaled.Length < asItIs.Length ? scaled : asItIs).Write(_file, reference);
+        // The image as it is may have to be decoded again, and its compressed copy is held only while it isn't longer. So
+        // comparing takes no more than scaling did (DS-06).
+        (image.AsItIs(profile).Encoded(_file, scaled.Length) ?? scaled).Write(_file, reference);
     }
 
     private PdfReference? ProfileOf(RasterImage image) => image.Profile is { } profile ? UseProfile(profile) : null;

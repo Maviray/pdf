@@ -254,6 +254,46 @@ public sealed class PdfFileWriterTests
         Assert.InRange(file.Encoded(streams[0]).Data.Length, 1, text.Length / 2);
     }
 
+    // #234's review: streams that are compared with shorter ones are held in one buffer, no longer than those.
+    [Fact]
+    public void EncodedKeepsWhatTheBufferHolds()
+    {
+        var random = new Random(234);
+        byte[] noise = new byte[300_000];
+        random.NextBytes(noise);
+        using var file = new PdfFileWriter(new MemoryStream(), new PdfWriterOptions());
+        var stream = new PdfStream(new PdfDictionary(), noise);
+        var encoded = file.Encoded(stream);
+        var length = encoded.Data.Length;
+
+        using var both = new BoundedBuffer(2 * length);
+        foreach (var same in new[] { file.Encoded(stream, both), file.Encoded(stream, both) })
+        {
+            Assert.Equal(encoded.Data.ToArray(), same!.Data.ToArray());
+            Assert.Equal((PdfName.FlateDecode, stream.Dictionary), (same.EncodedWith, same.Dictionary));
+        }
+
+        foreach (var most in new[] { (2 * length) - 1, length })
+        {
+            using var one = new BoundedBuffer(most);
+            Assert.Equal(length, file.Encoded(stream, one)!.Data.Length);
+            Assert.Null(file.Encoded(stream, one));
+            Assert.True(one.IsOver);
+            Assert.Throws<InvalidOperationException>(() => one.From(0));
+        }
+
+        foreach (var most in new[] { length - 1, 1, 0 })
+        {
+            using var none = new BoundedBuffer(most);
+            Assert.Null(file.Encoded(stream, none));
+        }
+
+        var asItIs = new PdfStream(new PdfDictionary(), noise) { EncodedWith = new PdfName("DCTDecode") };
+        using var empty = new BoundedBuffer(1);
+        Assert.Same(asItIs, file.Encoded(asItIs, empty));
+        Assert.Equal(0, empty.Written);
+    }
+
     [Fact]
     public void RefusesAnUndefinedCompressionLevel()
     {

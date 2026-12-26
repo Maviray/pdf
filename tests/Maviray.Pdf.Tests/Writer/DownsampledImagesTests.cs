@@ -14,7 +14,7 @@ namespace Maviray.Pdf.Tests.Writer;
 /// The images of a document that scales them down (P4 image downsampling spec, DS-01 and DS-02): each is written once, when
 /// the document closes, at the largest size that its draws need. The setting is 150 pixels per inch.
 /// </summary>
-public sealed class DownsampledImagesTests
+public sealed class DownsampledImagesTests(ITestOutputHelper output)
 {
     // As seen the box is an inch by two. Turned by a quarter, the image's stored width covers the two.
     [Theory]
@@ -186,6 +186,59 @@ public sealed class DownsampledImagesTests
             Assert.Equal(asItIs.Count, written.Count);
             return asItIs.Select(one => one.Text).Order(StringComparer.Ordinal).SequenceEqual(written.Select(one => one.Text).Order(StringComparer.Ordinal));
         }
+    }
+
+    // #234's review: a PNG that PDF can't read as it is is decoded once more, to compare. Of its compressed streams no more is
+    // held than the scaled image takes, or a document could fail that is written without the setting (DS-06).
+    [Theory]
+    [InlineData(0, 16, true, false)]
+    [InlineData(2, 8, false, true)]
+    [InlineData(3, 8, false, true)]
+    [InlineData(4, 8, false, false)]
+    [InlineData(6, 8, false, false)]
+    [InlineData(6, 16, true, false)]
+    public void ComparingHoldsNoMoreThanTheScaledImage(int type, int depth, bool interlaced, bool transparency)
+    {
+        var image = RasterImage.Read(PngSamplesTests.Builder(type, depth, interlaced, transparency, 800, 600).Build());
+        using var file = new PdfFileWriter(Stream.Null, new PdfWriterOptions());
+        long scaled = 0;
+        long Allocated(Action write)
+        {
+            write();
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            write();
+            return GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+
+        var scaling = Allocated(() => scaled = image.Downsampled(500, 400, 85, null, out _)!.Encoded(file).Length);
+        var decoding = Allocated(() => image.AsItIs(null));
+        var writing = Allocated(() =>
+        {
+            var images = new ImageResources(file, To(72));
+            images.Use(image, (500, 400));
+            images.WriteAll();
+        });
+
+        // What is left is the streams' dictionaries and the deflaters.
+        output.WriteLine($"{writing - scaling - decoding:N0} beside {scaling:N0} and {decoding:N0}, for {scaled:N0}");
+        Assert.InRange(writing - scaling - decoding, 0, scaled + 100_000);
+    }
+
+    // A limit for both streams: an image is as long as its colours and its soft mask.
+    [Fact]
+    public void AnImagesStreamsShareTheMost()
+    {
+        var image = RasterImage.Read(PngSamplesTests.Builder(6, 8, false, false, 60, 40).Build());
+        using var file = new PdfFileWriter(new MemoryStream(), new PdfWriterOptions());
+        var encoded = image.AsItIs(null).Encoded(file);
+
+        var same = image.AsItIs(null).Encoded(file, encoded.Length);
+
+        Assert.Equal(encoded.Colours.Data.ToArray(), same!.Colours.Data.ToArray());
+        Assert.Equal(encoded.Mask!.Data.ToArray(), same.Mask!.Data.ToArray());
+        Assert.Null(image.AsItIs(null).Encoded(file, encoded.Length - 1));
+        Assert.Null(image.AsItIs(null).Encoded(file, encoded.Colours.Data.Length));
+        Assert.Null(image.AsItIs(null).Encoded(file, encoded.Colours.Data.Length - 1));
     }
 
     // Without compression, a palette's index and alpha take 2 bytes a pixel, and RGB and alpha 4 bytes for half as many.
