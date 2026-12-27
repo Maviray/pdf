@@ -6,7 +6,7 @@ Issue [#250](https://github.com/Maviray/pdf/issues/250). Plan: [2026-12-27-issue
 - **The branch:** `feature/250-images-package`, cut from `develop` at `f736fcb`, the merge of [#249](https://github.com/Maviray/pdf/pull/249).
 - **How it was built:** in one session, with one fresh reviewer for the whole branch at the end. Review minors go to the maintainer, with a question.
 - **The baseline** on `f736fcb`, in Release on Windows: 5,310 tests, 5,308 passed and 2 skipped, `LinksToFilesAreRead` and `ANamedPipeDoesntHoldUpTheSearch`. The eighteen gate files keep 0.13.0's hashes, and the twenty files with object streams theirs.
-- **The mutants** ran in copies of the sources, not in the worktree. Every mutant below was caught, one of Task 5's by Task 2's tests.
+- **The mutants** ran in copies of the sources, not in the worktree. Every mutant of the build and of the fixes was caught, one of Task 5's by Task 2's tests. Two of the final review's weren't, and are its minor finding.
 
 ## 2026-12-27
 
@@ -61,3 +61,26 @@ Issue [#250](https://github.com/Maviray/pdf/issues/250). Plan: [2026-12-27-issue
   - **The suite:** 5,549 in Release, 5,547 passed and the same 2 skipped: the baseline's 5,310 and 239 new test cases. The solution builds with no warning. The eighteen gate files keep 0.13.0's hashes, and the twenty files with object streams theirs (RG-01).
 
 - **Task 6, the records:** this log, the plan, and the release index, with a row for #250 and the spec's approval.
+
+- **The final review,** by a fresh reviewer for the whole branch, at `1f6ffd7`: nothing critical, two important findings and one minor. Its verdict was to merge once they are fixed.
+  - **What it ran,** on its own copy: 18,000 random files, each against the pixels it was made from, with no difference; 1,489 GIF and BMP files found on the machine; 937 PNG and JPEG files, which give the same PDFs as `develop`, byte for byte; 240 documents through qpdf and pdfimages; 3.12 million damaged files, the slowest 0.45 s, and 260,000 more with both libraries instrumented, with no finding; and 12 mutants, of which the tests caught 10.
+  - **Finding 1, important: a GIF was refused with all its pixels there.** Tk's demo picture `earth.gif` ends inside its last block, after the end code. Ruling 6 walked the blocks to their end, and called that damage.
+  - **Finding 2, important: a BMP was refused for its profile.** Ruling 7 called a profile that runs past the end of the file damage. By IC-05 a profile is never the reason an image is refused.
+  - **Both are fixed** in `ba24428`, with their tests first: seven cases failed, of `AFileCutAfterTheLastPixelIsRead`, `EachDamageHasItsMessage` and `AProfilePastTheEndOfTheFileIsIgnored`.
+    - **The GIF:** what the file holds of its image data is decoded, and only a pixel that it lacks is damage, by its number. `earth.gif` now has Pillow's pixels, and so do three GIFs of the reviewer's: without a trailer, without the empty block too, and cut inside padding.
+    - **The BMP:** it is drawn without the profile, and the `ColorProfileIgnored` diagnostic says that the profile runs past the end of the file.
+    - **Mutants:** 6, all caught. Among them a cut block left out, a block's length not bounded, and a profile that ends with the file ignored.
+    - **A note in IF-02,** and one at each of the plan's rulings 6, 7 and 9, say so.
+  - **The suite,** after the fixes: 5,554 in Release, 5,552 passed and the same 2 skipped: the 5,549 and 5 new test cases, so 5,580 are expected on Linux. The eighteen gate files keep 0.13.0's hashes, and the twenty files with object streams theirs (RG-01).
+  - **The minor, deferred to the maintainer:** a pixel offset of 0 is tested only for a palette of 8 bits. Two mutants pass the tests: the masks after a 40-byte header not counted, and the palette of a 24-bit file not counted. The code is right.
+  - **What the reviewer left to judge stands,** by these rulings:
+    - **Files that end before the last pixel, or have an index past the palette,** stay refused, as IF-02 says. Cost if wrong: a caller must repair a file that a browser draws in part.
+    - **A BMP whose palette is shorter than its header says** stays refused, except with a 12-byte header (ruling 7). Cost if wrong: a rare file with too large a number of colours is refused.
+    - **A GIF's code size of 1, a graphic control extension that isn't 4 bytes long, and stray bytes between blocks** stay refused, since GIF89a allows none of them. Cost if wrong: a rare broken file is refused that some viewers draw.
+    - **OS/2's headers of 16 and 64 bytes, and `BI_ALPHABITFIELDS`,** stay refused by name, since BP-01 lists what is read. Cost if wrong: files from OS/2 and Windows CE must be converted.
+    - **A 32-bit BMP without an alpha mask** stays opaque, as BP-01 says. Pillow writes a picture with transparency that way. Cost if wrong: such a picture loses its transparency.
+    - **"Without loss"** stays in the docs, though channels of more than 8 bits are rounded to 8 (BP-01). Cost if wrong: a sentence is too strong for a rare kind of file.
+    - **Different resolutions across and down** stretch a BMP, as they do a PNG (IM-03). Cost if wrong: a file with careless numbers looks stretched.
+    - **A WebP or TIFF file** still gets the message to add the package, until P4.11 and P4.13 (ruling 2). No release comes between.
+    - **The README** doesn't list the package yet, since it changes on release branches only. 0.14.0's must add it.
+    - **The field that holds a registered reader** isn't volatile. It is one reference, written whole. Cost if wrong: a thread that races `Register` sees the message to add the package once.

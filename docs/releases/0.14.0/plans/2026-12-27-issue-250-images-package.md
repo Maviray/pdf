@@ -73,7 +73,7 @@ Throwaway scripts in `scratchpad/p250` wrote each kind of file from known pixels
    - **The version** doesn't matter: a `GIF87a` with a graphic control extension is transparent, as browsers draw it.
    - **The last graphic control extension before the first image** counts. Every other extension is skipped, plain text too.
    - **The code size** goes from 2 to 8. The table starts as after a clear code. When it holds 4,096 codes it stays as it is until a clear code.
-   - **After the last pixel** nothing of the image data counts, not even an end code. The data's blocks are still walked to their end.
+   - **After the last pixel** nothing of the image data counts, not even an end code. The data's blocks are still walked to their end. *Changed 2026-12-27 by the [final review](../execution-logs/2026-12-27-issue-250-images-package.md): a file that ends inside its data gives what it holds, and only a pixel that it lacks is damage.*
    - **A transparent pixel's index** isn't looked up, so it may be past the palette. It is stored as 0 there, and as it is otherwise.
    - **What the frame doesn't cover** is stored as index 0.
 7. **BMP, what is read** (BP-01):
@@ -85,7 +85,7 @@ Throwaway scripts in `scratchpad/p250` wrote each kind of file from known pixels
    - **To 8 bits:** `(510 * value + top) / (2 * top)`, with `top` the mask's largest value.
    - **Run lengths** go with 8 and 4 bits only, and with rows stored from the bottom only, as Microsoft's documentation says. An end-of-bitmap code may come early. The data may lack it once the last pixel is reached.
    - **The resolution** counts when both numbers are above 0, as a PNG's does.
-   - **An embedded profile that runs past the end of the file** is damage (IF-02), not a profile to ignore: the file was cut short. One inside the file goes through `IccProfile.Check`, as RGB.
+   - **An embedded profile that runs past the end of the file** is damage (IF-02), not a profile to ignore: the file was cut short. One inside the file goes through `IccProfile.Check`, as RGB. *Changed 2026-12-27 by the [final review](../execution-logs/2026-12-27-issue-250-images-package.md): it is ignored with a diagnostic, as any profile that can't be used, since IC-05 lets no profile refuse an image.*
    - **`BI_ALPHABITFIELDS`** (6), of Windows CE, is refused by its number, as any other compression.
 8. **What counts as damage in a GIF,** after `The GIF is damaged: ` and before a full stop:
 
@@ -106,7 +106,7 @@ Throwaway scripts in `scratchpad/p250` wrote each kind of file from known pixels
 
    | What is wrong | Problem |
    | --- | --- |
-   | A part past the end of the file | `its {part} runs past the end of the file`, with `header`, `palette`, `pixels` or `colour profile` |
+   | A part past the end of the file | `its {part} runs past the end of the file`, with `header`, `palette`, `pixels` or, until the final review, `colour profile` |
    | A width under 1, or a height of 0 | `it is {w} by {h} pixels` |
    | Bits that don't go with the compression | `it is compressed as {RLE8, RLE4 or BITFIELDS}, which doesn't go with {n} bits a pixel` |
    | Run lengths stored from the top | `it is compressed as {RLE8 or RLE4}, which doesn't go with rows stored from the top` |
