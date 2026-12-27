@@ -5,6 +5,7 @@ Usage:
     pillow_check.py png <image> <out.png>
     pillow_check.py srgb <image> <out.ppm>
     pillow_check.py raw <jpeg> <out>
+    pillow_check.py rgba <image> <out>
     pillow_check.py jpeg <raw> <out.jpg> <quality> <subsampling>
     pillow_check.py area <image> <width> <height> <out>
     pillow_check.py reduce <image> <across> <down> <out>
@@ -26,6 +27,9 @@ image without a profile is read as ppm reads it. Only srgb imports ImageCms, so 
 raw writes a JPEG's samples as the file stores them, neither turned nor converted, save that a three-component JPEG's
 are RGB: a line with Pillow's mode, the width and the height, then the samples. Pillow inverts every CMYK JPEG as it reads
 it, and raw inverts it back (P4.6 plan, Task 1).
+
+rgba writes an image's first frame as raw writes a JPEG, in the mode RGBA: neither turned nor converted by its profile, a
+palette as its colours, and an alpha of 255 where the image has none (P4.10 plan, Task 2).
 
 jpeg encodes a file as raw writes it, with Huffman tables made for the image, at a quality from 1 to 100 and a subsampling
 of 4:4:4, 4:2:2 or 4:2:0: Pillow's own encoder, to compare the library's with (P4.7 plan, Task 4).
@@ -114,6 +118,13 @@ def raw(path, out):
         raise ValueError(f'raw reads grey, RGB and CMYK JPEGs, and {path} is {image.format} {image.mode}')
     if image.mode == 'CMYK':
         image = ImageChops.invert(image)
+    with open(out, 'wb') as file:
+        file.write(f'{image.mode} {image.width} {image.height}\n'.encode('ascii'))
+        file.write(image.tobytes())
+
+
+def rgba(path, out):
+    image = Image.open(path).convert('RGBA')
     with open(out, 'wb') as file:
         file.write(f'{image.mode} {image.width} {image.height}\n'.encode('ascii'))
         file.write(image.tobytes())
@@ -216,6 +227,9 @@ def main(arguments):
         return 0
     if len(arguments) == 3 and arguments[0] == 'raw':
         raw(arguments[1], arguments[2])
+        return 0
+    if len(arguments) == 3 and arguments[0] == 'rgba':
+        rgba(arguments[1], arguments[2])
         return 0
     if len(arguments) == 5 and arguments[0] == 'jpeg':
         jpeg(*arguments[1:])

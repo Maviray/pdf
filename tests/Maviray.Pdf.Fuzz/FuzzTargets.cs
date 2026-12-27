@@ -13,7 +13,8 @@ namespace Maviray.Pdf.Fuzz;
 /// <see cref="InvalidDataException"/> or <see cref="NotSupportedException"/>, and anything else escapes as a finding.
 /// For an image, accepted means that the call reads it, a colour profile it keeps passes the check again, and a one-page
 /// document that draws it is written; a JPEG is also written in one that scales it down, which reports it only when it
-/// doesn't decode or is over the limit (P4.8 plan, Task 5). For a font, that its faces are listed, and each of the first
+/// doesn't decode or is over the limit (P4.8 plan, Task 5), and so is a GIF or BMP, which is never reported, each up to a
+/// number of pixels (P4.10 plan, ruling 10). For a font, that its faces are listed, and each of the first
 /// four loads, or is refused, as its listing says, the text engine shapes a fixed text with it, every lookup works, and a
 /// subset of its glyphs builds, or, for a font with CFF outlines, its glyphs' programs and the program a document embeds
 /// (P3.26 plan, ruling 11).
@@ -31,8 +32,17 @@ internal static class FuzzTargets
     /// </summary>
     internal const int MostFaces = 4;
 
+    /// <summary>
+    /// The most pixels of a GIF or BMP that is written as it is (P4.10 plan, ruling 10). A few bytes can hold the 268 million
+    /// that the library's limit allows, and writing them would take the fuzzer's time without reaching new code.
+    /// </summary>
+    internal const long MostPixels = 16_777_216;
+
+    /// <summary>The most pixels of a GIF or BMP that is also written scaled down (P4.10 plan, ruling 10).</summary>
+    internal const long MostScaledPixels = 4_194_304;
+
     /// <summary>The targets, as the harness and the corpus folders name them.</summary>
-    public static IReadOnlyList<string> Names { get; } = ["font", "jpeg", "png"];
+    public static IReadOnlyList<string> Names { get; } = ["font", "jpeg", "png", "gif", "bmp"];
 
     /// <summary>Applies <paramref name="target"/>'s contract to <paramref name="data"/>.</summary>
     /// <returns>Whether the file was accepted; <see langword="false"/> means refused with a documented exception.</returns>
@@ -47,6 +57,7 @@ internal static class FuzzTargets
 
             // The CRCs are put right first, so the fuzzer's changes reach the data.
             "png" => Image(WithRightCrcs(data)),
+            "gif" or "bmp" => AddedImage(data.ToArray()),
             _ => throw new ArgumentException($"'{target}' isn't a fuzz target; they are {string.Join(", ", Names)}.", nameof(target)),
         };
     }
@@ -87,13 +98,13 @@ internal static class FuzzTargets
     }
 
     /// <summary>
-    /// A document that scales a JPEG down (P4.8 plan, Task 5): stretched over 100 by 100 points, at the resolution that gives
+    /// A document that scales an image down (P4.8 plan, Task 5): stretched over 100 by 100 points, at the resolution that gives
     /// its larger side half of its pixels. So whatever its density it is drawn, and over 1 by 1 pixels it has some to spare.
     /// </summary>
-    /// <param name="file">The JPEG.</param>
+    /// <param name="file">The image file.</param>
     /// <param name="image"><paramref name="file"/>, read.</param>
     /// <returns>The document, and the diagnostics it raised.</returns>
-    internal static (byte[] Document, IReadOnlyList<Diagnostic> Diagnostics) WriteDownsampled(byte[] file, JpegImage image)
+    internal static (byte[] Document, IReadOnlyList<Diagnostic> Diagnostics) WriteDownsampled(byte[] file, RasterImage image)
     {
         ArgumentNullException.ThrowIfNull(image);
         var diagnostics = new List<Diagnostic>();
@@ -109,10 +120,11 @@ internal static class FuzzTargets
     /// Checks the diagnostics of <see cref="WriteDownsampled"/> against <paramref name="problem"/>, the reason why
     /// <paramref name="image"/> doesn't decode, if any. A file over the limit is reported for that whether it decodes or not,
     /// as the limit counts more than the decoder holds, and one of 1 by 1 pixels has nothing to scale, so it isn't reported.
+    /// A GIF or BMP has decoded when it was read, and is scaled only when it is far under the limit, so it is never reported.
     /// </summary>
     /// <exception cref="InvalidOperationException">The file isn't reported and should be, or is and shouldn't be, or is for
     /// another reason, or twice: a finding.</exception>
-    internal static void CheckDownsampled(JpegImage image, IReadOnlyList<Diagnostic> diagnostics, string? problem)
+    internal static void CheckDownsampled(RasterImage image, IReadOnlyList<Diagnostic> diagnostics, string? problem)
     {
         ArgumentNullException.ThrowIfNull(image);
         var expected = image is { PixelWidth: 1, PixelHeight: 1 } ? null : problem;
@@ -121,12 +133,12 @@ internal static class FuzzTargets
         {
             [] => expected is null,
             [var message] => (expected is not null && message.EndsWith($": {expected}.", StringComparison.Ordinal))
-                || message.EndsWith(" bytes to decode and scale, more than the 268,435,456 the library allows.", StringComparison.Ordinal),
+                || (image is JpegImage && message.EndsWith(" bytes to decode and scale, more than the 268,435,456 the library allows.", StringComparison.Ordinal)),
             _ => false,
         };
         if (!right)
         {
-            throw new InvalidOperationException($"the JPEG {(problem is null ? "decodes" : $"doesn't decode, '{problem}'")}, and was reported as [{string.Join(" | ", reported)}]");
+            throw new InvalidOperationException($"the {image.Format} {(problem is null ? "decodes" : $"doesn't decode, '{problem}'")}, and was reported as [{string.Join(" | ", reported)}]");
         }
     }
 
@@ -491,9 +503,17 @@ internal static class FuzzTargets
         return loaded > 0 && accepted;
     }
 
+    // The images package's formats, which the call reads once it is registered (P4 image formats spec, IF-01).
+    private static bool AddedImage(byte[] file)
+    {
+        ImageFormats.Register();
+        return Image(file);
+    }
+
     // The call reads the file as RasterImage.Read does, so the read is that call, and the call in the document reads it
     // again. Drawn with Contain in a fixed box, so no legitimate size can make it a layout error.
-    // A JPEG is then decoded, as downsampling decodes it, and drawn in a document that scales it down.
+    // A JPEG is then decoded, as downsampling decodes it, and drawn in a document that scales it down. A GIF or BMP is
+    // written both ways too, up to the sizes above, so that each run stays short.
     private static bool Image(byte[] file)
     {
         RasterImage? image = null;
@@ -501,11 +521,22 @@ internal static class FuzzTargets
             () => CheckProfile(image = RasterImage.Read(file)),
             () =>
             {
+                var added = image is GifImage or BmpImage;
+                var pixels = (long)image!.PixelWidth * image.PixelHeight;
+                if (added && pixels > MostPixels)
+                {
+                    return;
+                }
+
                 Document.Create(document => document.Page(page => page.Content().Width(100).Height(100).Image(file, ImageFit.Contain))).ToBytes();
                 if (image is JpegImage jpeg)
                 {
                     var problem = Decode(jpeg);
                     CheckDownsampled(jpeg, WriteDownsampled(file, jpeg).Diagnostics, problem);
+                }
+                else if (added && pixels <= MostScaledPixels)
+                {
+                    CheckDownsampled(image, WriteDownsampled(file, image).Diagnostics, null);
                 }
             });
     }

@@ -1,4 +1,4 @@
-# Fuzzes the TrueType, JPEG and PNG parsers, coverage-guided, with SharpFuzz and libFuzzer (spec IM-09).
+# Fuzzes the font, JPEG, PNG, GIF and BMP parsers, coverage-guided, with SharpFuzz and libFuzzer (spec IM-09).
 # The parsers' contract: a file is accepted, or refused with InvalidDataException or NotSupportedException. Anything
 # else is a finding: another exception, a crash, more than 10 seconds or 2 GB on one file. A finding fails its target
 # and is uploaded as the artifact fuzz-findings-<target>. It's fixed test first, with its file minimised into
@@ -13,6 +13,7 @@ on:
     paths:
       - src/Maviray.Pdf/Fonts/**
       - src/Maviray.Pdf/Imaging/**
+      - src/Maviray.Pdf.Images/**
       - tests/Maviray.Pdf.Fuzz/**
       - tests/Maviray.Pdf.Tests/Fuzz/**
       - .github/workflows/fuzz.yml
@@ -50,7 +51,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [font, jpeg, png]
+        target: [font, jpeg, png, gif, bmp]
     env:
       MINUTES: ${{ github.event_name == 'pull_request' && 60 || inputs.minutes || 30 }}
 
@@ -70,12 +71,14 @@ jobs:
 
       # The tool takes the SharpFuzz package's version from Directory.Packages.props, so the instrumented code calls the
       # runtime it was instrumented for.
-      - name: Instrument Maviray.Pdf.dll
+      - name: Instrument the libraries
         run: |
           version=$(sed -n 's/.*<PackageVersion Include="SharpFuzz" Version="\([^"]*\)".*/\1/p' Directory.Packages.props)
           test -n "$version"
           dotnet tool install SharpFuzz.CommandLine --version "$version" --tool-path "$RUNNER_TEMP/sharpfuzz"
-          "$RUNNER_TEMP/sharpfuzz/sharpfuzz" "$HARNESS_OUTPUT/Maviray.Pdf.dll"
+          for library in Maviray.Pdf.dll Maviray.Pdf.Images.dll; do
+            "$RUNNER_TEMP/sharpfuzz/sharpfuzz" "$HARNESS_OUTPUT/$library"
+          done
 
       - name: Download the libFuzzer driver
         run: |

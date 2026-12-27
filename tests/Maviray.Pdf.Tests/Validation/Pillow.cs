@@ -61,6 +61,13 @@ internal static class Pillow
     public static RawImage ReadRaw(string imagePath) => Raw("raw", imagePath);
 
     /// <summary>
+    /// The first frame of the image at <paramref name="imagePath"/> as Pillow decodes it: as RGBA, neither turned nor
+    /// converted by its profile, with an alpha of 255 where the image has none (P4.10 plan, Task 2). The test fails if
+    /// Pillow can't read it.
+    /// </summary>
+    public static RawImage ReadRgba(string imagePath) => Raw("rgba", imagePath);
+
+    /// <summary>
     /// The image at <paramref name="imagePath"/> scaled down to <paramref name="width"/> by <paramref name="height"/> pixels
     /// by an exact area average, which the script works out in whole numbers (P4 image downsampling spec, RG-02): as
     /// stored, a palette as its colours, and a colour weighted by its alpha. The test fails if the script can't.

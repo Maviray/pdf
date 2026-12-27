@@ -81,7 +81,7 @@ public sealed class SettingsBuilder
     /// <summary>
     /// Scales down the images that have more pixels than their size on the page needs, which makes a document of photos much
     /// smaller. An image drawn at more than 1.5 times <paramref name="resolution"/> gets the pixels that
-    /// <paramref name="resolution"/> asks for: a JPEG is written as a JPEG of <paramref name="quality"/>, and a PNG
+    /// <paramref name="resolution"/> asks for: a JPEG is written as a JPEG of <paramref name="quality"/>, and any other image
     /// losslessly. An image that is smaller as it is stays as it is. An image file is still written once, at the largest size
     /// that its draws need. One that can't be scaled is written as it is, with a
     /// <see cref="DiagnosticKind.ImageNotDownsampled"/> diagnostic. Off unless set, and the last call counts.

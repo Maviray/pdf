@@ -189,4 +189,18 @@ inks = [ImageChops.invert(channel) for channel in picture.split()]
 black = ImageChops.darker(ImageChops.darker(inks[0], inks[1]), inks[2])
 plates = [ImageChops.subtract(ink, black) for ink in inks] + [black]
 Image.merge('CMYK', plates).save('landscape-cmyk.jpg', 'JPEG', quality=88)
+
+# The texture as GIF and BMP files, whose encoders are Pillow's own (P4.10 plan, Task 1): the transparent GIF loses the
+# colour of its rectangle, and Pillow writes RGBA as 32 bits without an alpha mask, so that BMP is opaque.
+palette = rgb.quantize(64)
+palette.save('texture.gif', 'GIF')
+palette.save('texture-transparent.gif', 'GIF', transparency=palette.getpixel((30, 15)))
+palette.save('texture-frames.gif', 'GIF', save_all=True, append_images=[palette.rotate(180)], duration=500, loop=0)
+rgb.convert('1').save('texture-1-bit.bmp', 'BMP')
+rgb.convert('L').save('texture-grey.bmp', 'BMP')
+palette.save('texture-palette.bmp', 'BMP')
+rgb.save('texture-rgb.bmp', 'BMP', dpi=(144, 144))
+rgba = rgb.convert('RGBA')
+rgba.putalpha(128)
+rgba.save('texture-32-bit.bmp', 'BMP')
 print('ok')

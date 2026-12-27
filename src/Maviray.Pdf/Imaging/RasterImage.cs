@@ -9,7 +9,7 @@ namespace Maviray.Pdf.Imaging;
 /// </summary>
 internal abstract class RasterImage
 {
-    /// <summary>The message for a file that is neither format.</summary>
+    /// <summary>The message for a file of no known format while no <see cref="ImageFormat"/> has a reader.</summary>
     internal const string NeitherJpegNorPng = "The image is neither a JPEG nor a PNG file.";
 
     // The most bytes that decoding an image and scaling it may hold at once (spec DS-06): 256 MiB, the limit at which a PNG
@@ -17,6 +17,9 @@ internal abstract class RasterImage
     private const long MemoryLimit = 268_435_456;
 
     private static ReadOnlySpan<byte> PngSignature => [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+
+    // A start of image marker, and the start of the marker that follows it.
+    private static ReadOnlySpan<byte> JpegSignature => [0xFF, 0xD8, 0xFF];
 
     /// <param name="digest">The file's SHA-256, in lowercase hex.</param>
     /// <param name="pixelWidth">The width in pixels, as stored.</param>
@@ -73,7 +76,7 @@ internal abstract class RasterImage
     /// </summary>
     public string? IgnoredProfileReason { get; }
 
-    /// <summary>The file's format, as messages name it: <c>JPEG</c> or <c>PNG</c>.</summary>
+    /// <summary>The file's format, as messages name it: <c>JPEG</c>, <c>PNG</c> or an <see cref="ImageFormat"/>'s name.</summary>
     public abstract string Format { get; }
 
     /// <summary>Whether its colours are CMYK, which PDF/A refuses unless it has a usable colour profile (IM-08, IC-04).</summary>
@@ -82,14 +85,27 @@ internal abstract class RasterImage
     /// <summary>Whether it is written with a soft mask, so a page that draws it needs a transparency group (IM-07).</summary>
     public virtual bool HasSoftMask => false;
 
-    /// <summary>Reads <paramref name="file"/>, a JPEG or a PNG, recognised by its signature.</summary>
+    /// <summary>
+    /// Reads <paramref name="file"/>, recognised by its signature: a JPEG or a PNG, or an <see cref="ImageFormat"/> that has a
+    /// reader (spec IF-01).
+    /// </summary>
     /// <exception cref="ArgumentNullException"><paramref name="file"/> is null.</exception>
-    /// <exception cref="NotSupportedException">The file is neither format, or a kind of it that PDF can't hold.</exception>
+    /// <exception cref="NotSupportedException">The file is of no format that is read, or a kind of it that isn't.</exception>
     /// <exception cref="InvalidDataException">The file is damaged.</exception>
     public static RasterImage Read(byte[] file)
     {
         ArgumentNullException.ThrowIfNull(file);
-        return file.AsSpan().StartsWith(PngSignature) ? PngImage.Read(file) : JpegImage.Read(file);
+        if (file.AsSpan().StartsWith(PngSignature))
+        {
+            return PngImage.Read(file);
+        }
+
+        if (file.AsSpan().StartsWith(JpegSignature))
+        {
+            return JpegImage.Read(file);
+        }
+
+        return ImageFormat.Of(file) is { } format ? format.Read(file) : throw ImageFormat.Unknown();
     }
 
     /// <summary>
@@ -119,7 +135,7 @@ internal abstract class RasterImage
     /// </summary>
     /// <param name="width">Its new width in pixels, at least 1, and at most <see cref="PixelWidth"/>.</param>
     /// <param name="height">Its new height in pixels, at least 1, and at most <see cref="PixelHeight"/>.</param>
-    /// <param name="quality">The quality a JPEG is written with, 1 to 100. A PNG is written without loss.</param>
+    /// <param name="quality">The quality a JPEG is written with, 1 to 100. Any other image is written without loss.</param>
     /// <param name="profile">The object of its colour profile, as for <see cref="AsItIs"/>.</param>
     /// <param name="problem">Why it can't be scaled, or null.</param>
     public abstract ImageStreams? Downsampled(int width, int height, int quality, PdfReference? profile, out string? problem);

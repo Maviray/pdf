@@ -34,7 +34,7 @@ public sealed class ImageTests
     [Fact]
     public void ItChecksItsArguments()
     {
-        var gif = "GIF89a\x01\x00\x01\x00"u8.ToArray();
+        var heic = ImageFormatsTests.HeicStart();
 
         Assert.Throws<ArgumentNullException>(() => new ContainerSlot().Image((byte[])null!));
         Assert.Throws<ArgumentNullException>(() => new ContainerSlot().Image((string)null!));
@@ -45,11 +45,11 @@ public sealed class ImageTests
 
         // At the call, before any save: the slot records nothing.
         var slot = new ContainerSlot();
-        Assert.Equal(RasterImage.NeitherJpegNorPng, Assert.Throws<NotSupportedException>(() => slot.Image(gif)).Message);
+        Assert.Equal("The image isn't a JPEG, PNG, GIF or BMP file.", Assert.Throws<NotSupportedException>(() => slot.Image(heic)).Message);
         Assert.Null(slot.Child);
 
         // And out of Save, whose callback makes the call.
-        Assert.Throws<NotSupportedException>(() => Document.Create(d => d.Page(page => page.Content().Image(gif))).ToBytes());
+        Assert.Throws<NotSupportedException>(() => Document.Create(d => d.Page(page => page.Content().Image(heic))).ToBytes());
     }
 
     [Fact]

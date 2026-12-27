@@ -1,6 +1,6 @@
 # P4 image formats: design
 
-**Status:** approved, 2026-12-27, in [#249](https://github.com/Maviray/pdf/pull/249). Release 0.14.0. The third and last spec for phase P4 of the [design document](../../../design/Maviray.Pdf-Design-Document.md), which this spec amends to draft v0.22. It builds on:
+**Status:** approved, 2026-12-27, in [#249](https://github.com/Maviray/pdf/pull/249); a note added to IF-02 the same day. Release 0.14.0. The third and last spec for phase P4 of the [design document](../../../design/Maviray.Pdf-Design-Document.md), which this spec amends to draft v0.22. It builds on:
 - the [P0 foundations spec](../../0.1.0/specs/2026-11-19-p0-foundations-design.md), for numbers, memory and streams (D-03, D-05, D-08);
 - the [P1 layout spec](../../0.1.0/specs/2026-11-23-p1-layout-design.md), for the settings, deterministic mode, diagnostics, the packages and the public API listing (L-11, L-13 to L-16);
 - the [P2 images spec](../../0.4.0/specs/2026-12-03-p2-images-design.md), for how images are read, sized, written and shared, PDF/A's rules for them, and the fuzzing of the parsers (IM-01 to IM-09). This spec adds to its IM-02 (IF-01);
@@ -186,6 +186,8 @@ This adds to IM-02, whose "Anything else throws `NotSupportedException`" then ho
 
 - **The whole image, at the call.** The file is walked and its image data decoded to its last pixel, without keeping the pixels, so damage is found there (IM-09). What the PDF needs later is copied: the compressed data of the image drawn, its palette and its profile. Changing the array afterwards changes nothing, as IM-01 has it.
 - **Damage is refused** with `InvalidDataException`: a structure that runs past the end of the file, a value the format doesn't allow, compressed data that is wrong or ends early, and an index past the end of its palette. *The author's call: some viewers fill in what is missing. This library refuses it, as it does for a PNG, so a caller never sends out half a picture unknowingly.*
+
+  *Noted 2026-12-27, from [P4.10](../execution-logs/2026-12-27-issue-250-images-package.md)'s review:* that is about the picture. A GIF that ends inside its image data, after its last pixel, is read: it lacks only the end code, padding, the empty block or the trailer, and nothing of the picture. A colour profile that runs past the end of the file is ignored with a diagnostic, as every profile that can't be used (IC-05).
 - **A kind that this spec doesn't accept** is refused with `NotSupportedException`, whose message names the kind.
 - **A limit:** an image whose decoded samples and soft mask take more than 256 MiB is refused with `NotSupportedException`, from its header, before anything is allocated, as a PNG is (IM-02). The samples are counted as IF-03 writes them, and a lossy WebP's as RGB. JPEG data that goes into the PDF unchanged (TF-05) isn't decoded, so it isn't counted, as a JPEG file's isn't.
 - **What follows the image drawn** is read for its structure only. A WebP's chunks and a TIFF's chain of pages are walked to their end, for the Exif data and the number of pages, and a broken one is damage. The other frames and pages aren't read. A GIF is read to the end of its first frame. *The author's call: a TIFF whose chain breaks has lost pages, which mustn't go unnoticed.*

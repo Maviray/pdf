@@ -2,7 +2,7 @@
 
 Status: 2026-12-27
 
-This page covers how the four NuGet packages, `Maviray.Pdf`, `Maviray.Pdf.Fonts.Default`, `Maviray.Pdf.Hyphenation` and `Maviray.Pdf.Fonts.System`, are built, versioned and published. All four are packed from the same commit and carry the same version. `Maviray.Pdf.Fonts.Default`, `Maviray.Pdf.Hyphenation` and `Maviray.Pdf.Fonts.System` each depend on exactly that version of `Maviray.Pdf`, so they are always upgraded together. The workflow is [`.github/workflows/publish-nuget.yml`](../.github/workflows/publish-nuget.yml), and the version rules are in [`GitVersion.yml`](../GitVersion.yml).
+This page covers how the five NuGet packages, `Maviray.Pdf`, `Maviray.Pdf.Fonts.Default`, `Maviray.Pdf.Hyphenation`, `Maviray.Pdf.Fonts.System` and `Maviray.Pdf.Images`, are built, versioned and published. All five are packed from the same commit and carry the same version. `Maviray.Pdf.Fonts.Default`, `Maviray.Pdf.Hyphenation`, `Maviray.Pdf.Fonts.System` and `Maviray.Pdf.Images` each depend on exactly that version of `Maviray.Pdf`, so they are always upgraded together. The workflow is [`.github/workflows/publish-nuget.yml`](../.github/workflows/publish-nuget.yml), and the version rules are in [`GitVersion.yml`](../GitVersion.yml).
 
 ## Where packages go
 
