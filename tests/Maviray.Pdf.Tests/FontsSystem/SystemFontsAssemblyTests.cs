@@ -57,14 +57,14 @@ public sealed class SystemFontsAssemblyTests
         Assert.True(isTrimmable);
     }
 
-    // So the package can reach only the core's public API.
+    // So the package can reach only the core's public API. The images package's decoders are the core's RasterImages (IF-01).
     [Fact]
-    public void TheCoreSharesItsInternalsOnlyWithItsTests()
+    public void TheCoreSharesItsInternalsOnlyWithItsTestsAndTheImagesPackage()
     {
         var friends = typeof(FontRegistry).Assembly.GetCustomAttributes<InternalsVisibleToAttribute>()
             .Select(attribute => attribute.AssemblyName)
             .Order(StringComparer.Ordinal);
 
-        Assert.Equal(["Maviray.Pdf.Fuzz", "Maviray.Pdf.Tests"], friends);
+        Assert.Equal(["Maviray.Pdf.Fuzz", "Maviray.Pdf.Images", "Maviray.Pdf.Tests"], friends);
     }
 }

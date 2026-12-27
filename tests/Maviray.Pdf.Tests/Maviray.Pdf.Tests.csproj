@@ -14,6 +14,7 @@
     <ProjectReference Include="..\..\src\Maviray.Pdf.Fonts.Default\Maviray.Pdf.Fonts.Default.csproj" />
     <ProjectReference Include="..\..\src\Maviray.Pdf.Fonts.System\Maviray.Pdf.Fonts.System.csproj" />
     <ProjectReference Include="..\..\src\Maviray.Pdf.Hyphenation\Maviray.Pdf.Hyphenation.csproj" />
+    <ProjectReference Include="..\..\src\Maviray.Pdf.Images\Maviray.Pdf.Images.csproj" />
   </ItemGroup>
 
   <ItemGroup>
