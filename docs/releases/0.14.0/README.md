@@ -6,7 +6,7 @@ Release 0.14.0 is the third and last part of phase P4 of the [design document](.
 
 | Work item | Scope | Status |
 | --- | --- | --- |
-| P4 image formats spec | Design of 0.14.0 and its six work items | In review, 2026-12-27, in [#249](https://github.com/Maviray/pdf/pull/249). Design: [P4 image formats](specs/2026-12-27-p4-image-formats-design.md) |
+| P4 image formats spec | Design of 0.14.0 and its six work items | In review, 2026-12-27, in [#249](https://github.com/Maviray/pdf/pull/249), whose CI run [52096528019](https://github.com/Maviray/pdf/actions/runs/52096528019) passed. Design: [P4 image formats](specs/2026-12-27-p4-image-formats-design.md) |
 
 ## Layout
 
