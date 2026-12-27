@@ -5,7 +5,8 @@ namespace Maviray.Pdf.Tests.Validation;
 /// <summary>
 /// The version of a build that sets none, as pull requests and local runs build. Every PDF's <c>/Producer</c> and XMP name
 /// the version, so a file's bytes, and a hash pinned from them, hold only for a build of this version. The publish
-/// workflow builds with the release's version, and writes other bytes (issue #147).
+/// workflow builds with the release's version, and writes other bytes (issue #147). So does the build workflow's job that
+/// tests a pull request into <c>main</c> as a release build.
 /// </summary>
 internal static class DevelopmentBuild
 {
