@@ -85,3 +85,18 @@ Issue [#250](https://github.com/Maviray/pdf/issues/250). Plan: [2026-12-27-issue
     - **A WebP or TIFF file** still gets the message to add the package, until P4.11 and P4.13 (ruling 2). No release comes between.
     - **The README** doesn't list the package yet, since it changes on release branches only. 0.14.0's must add it.
     - **The field that holds a registered reader** isn't volatile. It is one reference, written whole. Cost if wrong: a thread that races `Register` sees the message to add the package once.
+
+- **CI** on pull request [#256](https://github.com/Maviray/pdf/pull/256):
+
+  | Run | Commit | Result |
+  | --- | --- | --- |
+  | [52149639059](https://github.com/Maviray/pdf/actions/runs/52149639059) | `d8daf0c` | Build failed on one test: 5,581 of 5,582 passed, none skipped, all but `EachKindMatchesPillow` for "RLE4, absolute". The tests without ICU didn't run. The allocation guard was within its ceilings: invoice 1,246,664 bytes, report 142,006,880, table 328,570,384, catalogue 617,957,928. The eighteen gate files in its `generated-pdfs` artifact keep 0.13.0's hashes, and the twenty files with object streams theirs |
+  | [52149638927](https://github.com/Maviray/pdf/actions/runs/52149638927) | `d8daf0c` | Fuzz passed: `font`, `jpeg`, `png`, `gif` and `bmp` each an hour, from 18:06 to 19:06 UTC on 2026-12-27, with no finding. The two new targets reached 4,618 features in 2,339,476 runs (`gif`) and 6,084 in 6,194,312 (`bmp`) |
+
+- **The test that failed in CI** was wrong, not the reader:
+  - **The cause:** Pillow 12.1.1, which CI has from Ubuntu, loses the last pixel of an absolute run in `RLE4` whose count is odd. Pillow 13.0.0, with which the plan's measurements and the tests were made on Windows, doesn't. Files written by hand, with runs of 3 to 9 pixels, show it: 12.1.1 can't read the four with odd counts, and reads the three with even ones. On the test's own file, Windows' own decoder and Pillow 13.0.0 give the reader's pixels, all 247; 12.1.1 differs from them in 59.
+  - **Red:** the test classes run on Windows with 12.1.1 failed in the same one case.
+  - **The fix** (`6536d1b`), in the tests only: Pillow still checks `RLE4`'s absolute runs, in even counts. `AnAbsoluteRunOfAnOddCountHasItsLastPixel` checks runs of 3, 5 and 7, with their bytes and pixels written out. Their padding holds a colour past the palette, which would be damage if it were read.
+  - **Green:** 197 of 197 with each of the two versions.
+  - **The mutants:** 3, each caught by the new test alone: an odd run without its last pixel, one with too few bytes, and one that reads its padding.
+  - **The suite:** 5,557 in Release, 5,555 passed and the same 2 skipped, so 5,583 are expected on Linux. The gate files and those with object streams keep their hashes.

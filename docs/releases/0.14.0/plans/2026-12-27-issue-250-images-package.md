@@ -41,6 +41,7 @@ Throwaway scripts in `scratchpad/p250` wrote each kind of file from known pixels
   | 32 bits with an alpha mask and no masks for colours in use (`BI_RGB`) | ignores the alpha |
   | Other masks, such as 10-10-10-2 or 4-4-4-4 | refuses |
   | A palette of 300 colours; skipped pixels in `RLE8` | refuses |
+  | An absolute run of an odd count in `RLE4` (added on 2026-12-27, after CI's first run) | 12.1.1, as CI has it, loses the last pixel; 13.0.0 reads it |
 
 - **Speed:** a GIF of 107 KB can hold 268,435,456 pixels, the limit. A prototype reads one, checking every index, in 0.4 s (`spk`).
 - **A second copy of the core** loads beside the first in an `AssemblyLoadContext` of its own, with a package that uses the copy (`alc`). So a test can see the core as a process without the package has it.
