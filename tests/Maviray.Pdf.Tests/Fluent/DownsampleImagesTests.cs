@@ -57,7 +57,8 @@ public sealed class DownsampleImagesTests
         static byte[] Quantizers(int quality) => DownsampledJpegTests.Segment(JpegEncoder.Encode(new byte[192], 8, 8, 3, (1, 1), quality), 0xDB);
     }
 
-    // The hash is of the file that the library wrote before it had the setting, at 443d31a.
+    // The hash is of the file that the library wrote before it had the setting, at 443d31a, in a development build (issue
+    // #147).
     [Fact]
     public void WithoutItNothingChanges()
     {
@@ -66,6 +67,7 @@ public sealed class DownsampleImagesTests
         var structure = PdfFileStructure.Parse(bytes);
         var lastPage = structure.Text.LastIndexOf("/Type /Page /Parent ", StringComparison.Ordinal);
         Assert.All(DownsampledImagesTests.Images(bytes), image => Assert.True(structure.Offsets[image.Number] < lastPage, $"Image {image.Number} is written after the last page."));
+        DevelopmentBuild.SkipUnless();
         Assert.Equal("74d75003342ae5b0fc1cb0cf09d6ae949e0a8fd358fff651c2372899d92998a8", Convert.ToHexStringLower(SHA256.HashData(bytes)));
     }
 
@@ -100,6 +102,7 @@ public sealed class DownsampleImagesTests
         Assert.Equal([(100, 75), (400, 300), (200, 150), (150, 113)], DownsampledImagesTests.Images(bytes).Select(image => (image.Width, image.Height)));
     }
 
+    // The hash is a development build's (issue #147).
     [Fact]
     public void TheBytesAreTheSameOnEveryPlatform()
     {
@@ -108,6 +111,7 @@ public sealed class DownsampleImagesTests
         Assert.Equal(
             [(21, 17), (21, 17), (30, 20), (30, 20), (30, 20), (30, 20)],
             DownsampledImagesTests.Images(bytes).Select(image => (image.Width, image.Height)));
+        DevelopmentBuild.SkipUnless();
         Assert.Equal("3e7d4bab6b8b9e189092adbb4b1cd04ceccfda1c6ed28e9b1a5f2f41667082d8", Convert.ToHexStringLower(SHA256.HashData(bytes)));
     }
 
