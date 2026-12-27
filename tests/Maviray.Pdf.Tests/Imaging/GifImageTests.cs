@@ -166,6 +166,25 @@ public sealed class GifImageTests
         Assert.Equal([0, 1, 2, 3, 2, 1], image.Decode().Colour);
     }
 
+    // The last pixel is in the third of the data's four bytes. Then come the end code, the empty block and the trailer, and in
+    // the last file 300 bytes of padding. Nothing of the picture is missing, so the file isn't damaged (IF-02's note).
+    [Theory]
+    [InlineData("the trailer", 1)]
+    [InlineData("the empty block", 2)]
+    [InlineData("the end code", 3)]
+    [InlineData("a block of padding", 100)]
+    [InlineData("all the padding", 303)]
+    public void AFileCutAfterTheLastPixelIsRead(string cut, int bytes)
+    {
+        var codes = TestGifBuilder.Codes(2, 4, 0, 1, 2, 3, 2, 1, 5);
+        Assert.Equal(4, codes.Length);
+        var file = new TestGifBuilder(3, 2, FourColours).ImageData(bytes < 100 ? codes : [.. codes, .. new byte[300]]).Build();
+
+        var image = GifImage.Read(file[..^bytes]);
+
+        Assert.True(image.Decode().Colour is [0, 1, 2, 3, 2, 1], cut);
+    }
+
     public static TheoryData<string, string> Damages => new()
     {
         { "screen cut", "its screen descriptor runs past the end of the file" },
@@ -177,8 +196,8 @@ public sealed class GifImageTests
         { "descriptor cut", "its image descriptor runs past the end of the file" },
         { "local table cut", "its local colour table runs past the end of the file" },
         { "no code size", "its image data runs past the end of the file" },
-        { "data cut", "its image data runs past the end of the file" },
-        { "data without its end", "its image data runs past the end of the file" },
+        { "no data after the code size", "its image data ends at pixel 0 of 6" },
+        { "data cut before the last pixel", "its image data ends at pixel 4 of 6" },
         { "nothing after the table", "it has no image" },
         { "trailer before an image", "it has no image" },
         { "unknown block", "its block at byte 25 is of an unknown kind, 0x07" },
@@ -218,8 +237,8 @@ public sealed class GifImageTests
             "descriptor cut" => whole[..34],
             "local table cut" => new TestGifBuilder(3, 2, FourColours).LocalTable().Pixels(0, 1, 2, 3, 2, 1).Build()[..30],
             "no code size" => whole[..35],
-            "data cut" => whole[..^3],
-            "data without its end" => whole[..^2],
+            "no data after the code size" => whole[..36],
+            "data cut before the last pixel" => whole[..^4],
             "nothing after the table" => whole[..25],
             "trailer before an image" => Extension(0x3B, 1, 2, 3),
             "unknown block" => Extension(0x07, 0),

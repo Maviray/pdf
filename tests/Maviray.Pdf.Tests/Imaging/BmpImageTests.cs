@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using Maviray.Pdf.Imaging;
 using Maviray.Pdf.Tests.Validation;
 using Maviray.Pdf.Tests.Writer;
@@ -189,6 +190,41 @@ public sealed class BmpImageTests
         }
     }
 
+    // A profile is never the reason an image is refused (IC-05): a file cut inside it still has every pixel, and
+    // some writers count its place from the start of the file, not of the header.
+    [Fact]
+    public void AProfilePastTheEndOfTheFileIsIgnored()
+    {
+        const string Reason = "the profile is damaged: it runs past the end of the file";
+        var whole = new TestBmpBuilder(2, 1, 24).Header(124).Values(1, 2).Profile(TestProfiles.DisplayP3V2).Build();
+        byte[] With(int at, uint value)
+        {
+            var file = (byte[])whole.Clone();
+            BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(at), value);
+            return file;
+        }
+
+        var start = BinaryPrimitives.ReadUInt32LittleEndian(whole.AsSpan(14 + 112));
+        foreach (var file in new[] { whole[..^1], whole[..^TestProfiles.DisplayP3V2.Length], With(14 + 112, start + 14), With(14 + 112, uint.MaxValue), With(14 + 116, uint.MaxValue) })
+        {
+            var image = BmpImage.Read(file);
+
+            Assert.Null(image.Profile);
+            Assert.Equal(Reason, image.IgnoredProfileReason);
+            Assert.Equal([0, 0, 1, 0, 0, 2], image.Decode().Colour);
+        }
+
+        var diagnostics = new List<Diagnostic>();
+        _ = Document.Create(document =>
+        {
+            document.Settings(settings => settings.OnDiagnostic(diagnostics.Add));
+            document.Page(page => page.Content().Width(100).Image(whole[..^1]));
+        }).ToBytes();
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Equal(DiagnosticKind.ColorProfileIgnored, diagnostic.Kind);
+        Assert.EndsWith($"has a colour profile that is ignored: {Reason}.", diagnostic.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void TheResolutionIsRead()
     {
@@ -215,7 +251,6 @@ public sealed class BmpImageTests
         { "pixels cut", "its pixels run past the end of the file" },
         { "pixels after the end", "its pixels run past the end of the file" },
         { "run lengths after the end", "its pixels run past the end of the file" },
-        { "profile cut", "its colour profile runs past the end of the file" },
         { "width 0", "it is 0 by 2 pixels" },
         { "width -3", "it is -3 by 2 pixels" },
         { "height 0", "it is 3 by 0 pixels" },
@@ -261,7 +296,6 @@ public sealed class BmpImageTests
         byte[] Runs(int bits, params byte[] data) => Of(bits).Compression(bits == 8 ? 1u : 2u).Data(data).Build();
         byte[] Masked(int bits, params uint[] masks) => Of(bits).Header(masks.Length > 3 ? 56 : 40).Masks(masks).Values(new uint[6]).Build();
         var eight = Of(8).Values(0, 1, 2, 3, 4, 4).Build();
-        var profiled = Of(24).Header(124).Values(new uint[6]).Profile(TestProfiles.DisplayP3V2).Build();
         var file = damage switch
         {
             "no header" => eight[..17],
@@ -271,7 +305,6 @@ public sealed class BmpImageTests
             "pixels cut" => eight[..^2],
             "pixels after the end" => Of(8).Offset(1_000).Values(new uint[6]).Build(),
             "run lengths after the end" => Of(8).Compression(1).Offset(1_000).Data(0, 1).Build(),
-            "profile cut" => profiled[..^1],
             "width 0" => Of(8, width: 0).Build(),
             "width -3" => Of(8, width: -3).Build(),
             "height 0" => Of(8, height: 0).Build(),

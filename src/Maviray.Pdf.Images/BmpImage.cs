@@ -181,7 +181,8 @@ internal sealed class BmpImage : DecodedImage
         return any != 0 && all != alpha;
     }
 
-    // The profile embedded in the file. A linked one, or calibrated colours, are ignored (BP-01).
+    // The profile embedded in the file. A linked one, or calibrated colours, are ignored (BP-01). One that can't be used gives
+    // the reason, and the image is drawn without it.
     private static (IccProfile? Profile, string? Reason) ReadProfile(ReadOnlySpan<byte> file, BmpHeader header)
     {
         if (header.Profile is not { } place)
@@ -191,7 +192,7 @@ internal sealed class BmpImage : DecodedImage
 
         if (place.Start + place.Length > file.Length)
         {
-            throw Damaged("its colour profile runs past the end of the file");
+            return (null, "the profile is damaged: it runs past the end of the file");
         }
 
         var profile = IccProfile.Check(file.Slice((int)place.Start, (int)place.Length).ToArray(), 3, out var problem);

@@ -63,7 +63,7 @@ internal sealed class GifImage : DecodedImage
             throw Damaged($"its code size is {codeSize}, not 2 to 8");
         }
 
-        var frame = new Frame(x, y, width, height, (descriptor[8] & 0x40) != 0, transparent, codeSize, JoinBlocks(file, ref position));
+        var frame = new Frame(x, y, width, height, (descriptor[8] & 0x40) != 0, transparent, codeSize, JoinBlocks(file, position));
         var seen = HasTransparentPixel(frame, palette.Length / 3);
         return new GifImage(
             Convert.ToHexStringLower(SHA256.HashData(file)), frame, layout with { MaskBits = seen || !covered ? 8 : 0 });
@@ -200,19 +200,20 @@ internal sealed class GifImage : DecodedImage
     private static byte[]? ReadTable(byte[] file, ref int position, byte flags, string part) =>
         (flags & 0x80) == 0 ? null : Take(file, ref position, 3 << ((flags & 7) + 1), part).ToArray();
 
-    private static byte[] JoinBlocks(byte[] file, ref int position)
+    // The image data's blocks, joined. Some files leave out the empty block, the trailer or the end code, so a file that ends
+    // inside its data gives what it holds, and only a pixel that it lacks is damage.
+    private static byte[] JoinBlocks(byte[] file, int position)
     {
         using var data = new MemoryStream();
-        while (true)
+        while (position < file.Length && file[position] is var length and not 0)
         {
-            var block = TakeBlock(file, ref position, "image data");
-            if (block.IsEmpty)
-            {
-                return data.ToArray();
-            }
-
-            data.Write(block);
+            position++;
+            var held = Math.Min(length, file.Length - position);
+            data.Write(file, position, held);
+            position += held;
         }
+
+        return data.ToArray();
     }
 
     // A data block: its length in a byte, and its bytes. An empty one ends them.
