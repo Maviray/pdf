@@ -9,17 +9,28 @@ namespace Maviray.Pdf.Layout;
 /// document: a missing glyph once per font and code point, a substituted face once per requested family, weight and
 /// style, a font's unreadable layout table once per font and table, an image's colour profile that can't be used once
 /// per image file, and content that couldn't be kept together once per element, which the element itself sees to
-/// (TB-08). Without a handler they are dropped.
+/// (TB-08). An image that can't be scaled down is reported when the document closes, once per file (P4 image downsampling
+/// spec, DS-07). Without a handler they are dropped.
 /// </summary>
 /// <param name="handler">Receives the diagnostics, or null.</param>
 /// <param name="refusesMissingGlyphs">Whether a missing glyph is an error instead, as PDF/A asks (E-04).</param>
 /// <param name="refusesCmykColors">Whether a CMYK colour that is drawn is an error, as PDF/A asks (CM-03).</param>
-internal sealed class DiagnosticSink(Action<Diagnostic>? handler, bool refusesMissingGlyphs = false, bool refusesCmykColors = false)
+/// <param name="keepsImagePlaces">Whether to keep where each image file is first drawn, for
+/// <see cref="ImageNotDownsampled"/>.</param>
+internal sealed class DiagnosticSink(
+    Action<Diagnostic>? handler,
+    bool refusesMissingGlyphs = false,
+    bool refusesCmykColors = false,
+    bool keepsImagePlaces = false)
 {
     private readonly HashSet<(TrueTypeFont Font, int CodePoint)> _missing = [];
     private readonly HashSet<(string Family, int Weight, bool Italic)> _substituted = [];
     private readonly HashSet<(TrueTypeFont Font, string Table)> _ignoredTables = [];
     private readonly HashSet<string> _ignoredProfiles = new(StringComparer.Ordinal);
+
+    // Where each image file is first drawn, by its digest, or null where nobody will ask.
+    private readonly Dictionary<string, (string Path, int Page)>? _imagePlaces =
+        keepsImagePlaces && handler is not null ? new(StringComparer.Ordinal) : null;
 
     /// <summary>Whether a character its font doesn't have stops the document, with an error from the element that would
     /// draw it, instead of being reported. <see cref="MissingGlyph"/> drops it then.</summary>
@@ -60,6 +71,35 @@ internal sealed class DiagnosticSink(Action<Diagnostic>? handler, bool refusesMi
                 string.Create(
                     CultureInfo.InvariantCulture,
                     $"The {image.Format} of {image.PixelWidth} × {image.PixelHeight} pixels has a colour profile that is ignored: {reason}."),
+                path,
+                page));
+        }
+    }
+
+    /// <summary>
+    /// <paramref name="element"/> draws <paramref name="image"/>. A file's first draw is kept, and its path is built only
+    /// then (P4.8 plan, ruling 8).
+    /// </summary>
+    public void ImageDrawn(RasterImage image, Element element, int page)
+    {
+        if (_imagePlaces is not null && !_imagePlaces.ContainsKey(image.Digest))
+        {
+            _imagePlaces.Add(image.Digest, ($"Page {page} > {element.Path}", page));
+        }
+    }
+
+    /// <summary>An image that should be scaled down, and is written as it is for <paramref name="reason"/> (DS-07). It
+    /// is reported where <see cref="ImageDrawn"/> first saw its file.</summary>
+    public void ImageNotDownsampled(RasterImage image, string reason)
+    {
+        if (_imagePlaces is not null)
+        {
+            var (path, page) = _imagePlaces[image.Digest];
+            handler?.Invoke(new Diagnostic(
+                DiagnosticKind.ImageNotDownsampled,
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"The {image.Format} of {image.PixelWidth} × {image.PixelHeight} pixels is written as it is, not downsampled: {reason}."),
                 path,
                 page));
         }

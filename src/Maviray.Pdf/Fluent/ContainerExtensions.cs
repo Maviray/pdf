@@ -501,6 +501,7 @@ public static class ContainerExtensions
     /// as it is where PDF can read it, and is decoded where it can't, keeping its transparency. A file drawn many times
     /// is embedded once. A colour profile the file carries goes into the PDF with it, once however many images carry
     /// it; one that can't be used is left out, with a <see cref="DiagnosticKind.ColorProfileIgnored"/> diagnostic.
+    /// <see cref="SettingsBuilder.DownsampleImages"/> scales an image down that has more pixels than its draws need.
     /// </summary>
     /// <param name="container">The container to fill.</param>
     /// <param name="data">The image file.</param>
@@ -527,6 +528,7 @@ public static class ContainerExtensions
     /// as it is where PDF can read it, and is decoded where it can't, keeping its transparency. A file drawn many times
     /// is embedded once. A colour profile the file carries goes into the PDF with it, once however many images carry
     /// it; one that can't be used is left out, with a <see cref="DiagnosticKind.ColorProfileIgnored"/> diagnostic.
+    /// <see cref="SettingsBuilder.DownsampleImages"/> scales an image down that has more pixels than its draws need.
     /// </summary>
     /// <param name="container">The container to fill.</param>
     /// <param name="path">The image file's path.</param>

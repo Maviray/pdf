@@ -4,13 +4,21 @@ namespace Maviray.Pdf.Tests.Imaging;
 
 public sealed class TestImagesTests
 {
-    // The checksums of the files make_images.py wrote with Pillow 13.0.0 and libjpeg-turbo, recorded in the P2.11 log. A
-    // replaced or re-encoded file fails here before any image test can pass for the wrong reason.
+    // The checksums of the files make_images.py wrote with Pillow 13.0.0 and libjpeg-turbo, recorded in the P2.11 log, the
+    // textures' in #232's, and the landscapes' in #235's plan. A replaced or re-encoded file fails here before any image
+    // test can pass for the wrong reason.
     [Theory]
     [InlineData("cmyk-adobe.jpg", "9105f8a09120200410515edd53ab9cfdf62e91318a9c60585d5c7fa06ab0347c")]
     [InlineData("cmyk-plain.jpg", "14065b699256cb3dc5cac067953edca8ddf8138d4e377c4a565f58c9e951d1e5")]
     [InlineData("extended.jpg", "f2b6016a3208bbddb550a7c6811ee2d5b9fa9ad085b22b00f1a5e2b33a93c8fd")]
     [InlineData("grey.jpg", "8ea11c7c93f925a330a512570c34c152580168bec6c9a6998d2b940d9bdb793d")]
+    [InlineData("landscape-420.jpg", "9f29b8d5cf817c4cd7931b3dc20ae6def29fcff074cfffadd8cd96c18ddeec0b")]
+    [InlineData("landscape-444.jpg", "c61d6cd78d91428afe363e0c469008f223bedbdcffea67a364bb3ab108f5bcc1")]
+    [InlineData("landscape-cmyk.jpg", "b079eeb59044ceecd96e231ca04e2850ff8adeb39e6fe86a9eaba1c69c733bfa")]
+    [InlineData("landscape-grey.jpg", "8d4f46e9c4c6d84e46821fb8f30888a92fd736d70a0b0a4bfd92705a4a977e2b")]
+    [InlineData("landscape-orientation-6.jpg", "da698fd0179d22643030bae74c0b878cd7099e2954412faae2b567049790daf3")]
+    [InlineData("landscape-progressive.jpg", "4c000a58d9fd74b156fa8b2548a98b1f5317405fb1ac12193bda696ff6d05005")]
+    [InlineData("landscape-restarts.jpg", "bf83c50af46103594b0e499f2e7019164a9eeca0380cd142fec2df9f97db82de")]
     [InlineData("metadata.jpg", "905b919ecd7a9211d98ab6b2422572304b97b766d84814baebe60f751514a625")]
     [InlineData("orientation-1.jpg", "d21badbe9745e8e3e028cf91b580f6249f93c523b12c771794d138788e16ceed")]
     [InlineData("orientation-2.jpg", "27dcc83d6ef704657e184aca0d19e37fa7d2eb0054a37a5d1d80ca878b612bdb")]
@@ -24,6 +32,11 @@ public sealed class TestImagesTests
     [InlineData("rgb-144dpi.jpg", "33a4cfdfebe3ca30d7a8d5ec9c541f34a8e4ca4794eab62fe398ac2f48f8cea0")]
     [InlineData("rgb-ids.jpg", "1c059f70ddb22cfba0e9fe9c162f041658aee25540f5d51cc5f9819ecd16deca")]
     [InlineData("rgb.jpg", "b292272cc39ffe12a4fe7bc5d80dae86bb8d348029790e82c189dadf9fa52a10")]
+    [InlineData("texture-420.jpg", "a6b7b7851637266c36ff6fb12151c6a1e91eb665e45231ffde289dec60bd5e22")]
+    [InlineData("texture-422-restarts.jpg", "bf9b99959bdf923a6b832499fe86a661fb05e023e6da393d9cb2ff98d608989a")]
+    [InlineData("texture-444.jpg", "9eb3bf9cbea1a9e1ce44e2fdebc012f597936a838647535edc23e7a070e313ac")]
+    [InlineData("texture-cmyk-progressive.jpg", "a5b33143f62d44052accfaad4d4c4aedb3512333bbf269eefc0a63815f23e29f")]
+    [InlineData("texture-progressive.jpg", "c45dba86e1020a2fe728814fcb06c4dd8e7e707dbac36cab06daeafcb13e4892")]
     [InlineData("tones.jpg", "6d05fb81950ae0c5bcbb7f33f7445d3b1be9d28301f27e9d7662f220fb7a3628")]
     public void ImagesAreTheRecordedOnes(string fileName, string sha256) =>
         Assert.Equal(sha256, Convert.ToHexStringLower(SHA256.HashData(TestImages.Bytes(fileName))));

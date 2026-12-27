@@ -113,11 +113,15 @@ internal sealed class ContentStreamBuilder : IDisposable
     }
 
     /// <summary>
-    /// Writes <c>Do</c> for <paramref name="image"/>, which the document writes at its first use (spec IM-07). The image
-    /// fills the unit square of the current transformation, so a <see cref="Transform"/> places it first.
+    /// Writes <c>Do</c> for <paramref name="image"/>, which the document writes at its first use (spec IM-07), or when it
+    /// closes if it scales images down. The image fills the unit square of the current transformation, so a
+    /// <see cref="Transform"/> places it first.
     /// </summary>
+    /// <param name="image">The image.</param>
+    /// <param name="area">The points that its stored width and height cover on the page, which say how many of its pixels the
+    /// draw needs (P4 image downsampling spec, DS-01). Without them it needs them all.</param>
     /// <exception cref="InvalidOperationException">This builder has no image resources, or a path or text object is open.</exception>
-    public ContentStreamBuilder DrawImage(Imaging.RasterImage image)
+    public ContentStreamBuilder DrawImage(Imaging.RasterImage image, (double Width, double Height)? area = null)
     {
         ArgumentNullException.ThrowIfNull(image);
         ThrowIfPathOpenOrInText("DrawImage (Do)");
@@ -126,7 +130,7 @@ internal sealed class ContentStreamBuilder : IDisposable
             throw new InvalidOperationException("This content stream has no image resources, so it can't draw an image.");
         }
 
-        var used = _images.Use(image);
+        var used = _images.Use(image, area);
         NeedsTransparencyGroup |= image.HasSoftMask;
         if (!_imagesUsed.Contains(used))
         {

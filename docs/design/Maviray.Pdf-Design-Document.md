@@ -1,6 +1,6 @@
 # Maviray.Pdf — Fully Managed .NET PDF Generation Library
 
-**Design Document · Draft v0.20** · Dec 21, 2026 · Yan Doldonov
+**Design Document · Draft v0.21** · Dec 24, 2026 · Yan Doldonov
 
 ## Summary
 
@@ -15,7 +15,7 @@ Why fully managed:
 
 The trade-off is that we own the hard parts that Skia and HarfBuzz would otherwise provide: font subsetting, text shaping and line breaking. Scope control is therefore the main risk, and the roadmap is built around it.
 
-This is draft v0.20. Draft v0.2 recorded four decisions: the name Maviray.Pdf, a revenue-gated licence, a public source repository, and net10.0 as the only target framework. Draft v0.3 settled the questions that were still open:
+This is draft v0.21. Draft v0.2 recorded four decisions: the name Maviray.Pdf, a revenue-gated licence, a public source repository, and net10.0 as the only target framework. Draft v0.3 settled the questions that were still open:
 
 - the one document that defines v1;
 - API naming, the default unit and a default font;
@@ -55,6 +55,8 @@ Draft v0.18 takes in the [P3 CFF fonts, collections and system fonts spec](../re
 Draft v0.19 records P3's gate as met, by release 0.11.0's [benchmark run](../qa/reports/2026-12-20-benchmark-run.md) of 2026-12-20 on the maintainer's development machine (P3 CFF fonts, collections and system fonts spec, RG-03). Each of the four scenarios meets its three targets: its mean time and file size in the run, and its allocations in CI's guard on the same code. The table's time is the closest, 9% under its target.
 
 Draft v0.20 takes in the [P4 object streams, colour profiles and CMYK spec](../releases/0.12.0/specs/2026-12-21-p4-object-streams-colour-design.md), and P4's order, which the maintainer chose on 2026-12-21. Release 0.12.0 adds a setting that packs a file's small objects into object streams, indexed by a cross-reference stream, off by default. The ICC profile a JPEG or PNG carries reaches the PDF, so PDF/A accepts a CMYK JPEG that has one. `Color.FromCmyk` gives CMYK colours, in percent, which PDF/A refuses. A document that uses none of it doesn't change.
+
+Draft v0.21 takes in the [P4 image downsampling spec](../releases/0.13.0/specs/2026-12-24-p4-image-downsampling-design.md). Release 0.13.0 adds a setting, off unless set, that scales down each image drawn at more than 1.5 times a target resolution, once, to the largest size its draws need. A JPEG is decoded and encoded again as a JPEG, by a decoder and an encoder of the library's own, and a PNG stays lossless. A colour profile is used only when it has the tags that draw its colours. A document without the setting doesn't change, except an image whose profile lacks those tags.
 
 It is the input for the functional specification and, later, the implementation plan. Open questions records every answer, and the questions deferred to the phase that needs them.
 
@@ -248,7 +250,7 @@ Document.Create(doc =>
 - **Fonts.** `FontRegistry.Register` takes TrueType fonts and, from P3, OpenType fonts with CFF outlines, and a face of a collection by its index. `FontRegistry.ReadFaces` lists a file's faces, and the `Maviray.Pdf.Fonts.System` package's `RegisterSystemFamily(family)` registers an installed family (P3 CFF fonts, collections and system fonts spec, NA-01).
 - **Units.** Points (1/72 inch) are the default in the public API and the only unit inside the library. Every size parameter also has an overload that takes a `Unit`: millimetres, centimetres or inches.
 - **Colours.** A `Color` struct for RGB with hex parsing, and from P4 for CMYK, in percent: `Color.FromCmyk(c, m, y, k)`. `IsCmyk` says which kind a colour is, and `R`, `G` and `B`, or `C`, `M`, `Y` and `K`, give its components (P4 object streams, colour profiles and CMYK spec, NA-01).
-- **Settings.** Document-level options: PDF version, conformance level, compression level, deterministic mode, layout diagnostics, and from P4 object streams.
+- **Settings.** Document-level options: PDF version, conformance level, compression level, deterministic mode, layout diagnostics, and from P4 object streams and image downsampling, `DownsampleImages(resolution, quality)`, under which an image that should be scaled but is kept as it is raises `ImageNotDownsampled` (P4 image downsampling spec, NA-01).
 - **Output.** `Save(Stream)`, `Save(string path)` and `byte[] ToBytes()`. Generation is synchronous and CPU-bound. An async overload only wraps stream writes.
 - **Errors.** Content that can never fit throws `LayoutException` with the element path, for example `Page 3 > Content > Column[2] > Table > Row 14`.
 
@@ -419,7 +421,7 @@ The writer streams. Each indirect object goes to the output as soon as it is com
 
 1. Header (`%PDF-1.7` plus a binary comment line).
 2. Per page: the content stream, then the page dictionary with a reference to the page tree, reserved up front.
-3. Shared resources written once at the end: subset fonts, images on first use, graphics states.
+3. Shared resources written once at the end: subset fonts, images on first use, or, with downsampling on, at the end, once every size they are drawn at is known, graphics states.
 4. Page tree (balanced for large documents), catalog, info dictionary and XMP metadata.
 5. Cross-reference table and trailer with `/ID`, or, with object streams on, the last object stream and a cross-reference stream with `/ID`.
 
@@ -446,10 +448,11 @@ Images are passed through in their original encoding wherever PDF allows it. Dec
 | PNG, no transparency (grey, RGB, palette) | IDAT data embedded as-is with FlateDecode and the PNG predictor (`/Predictor 15`); palettes become an `/Indexed` colour space | P2 |
 | PNG with an alpha channel or `tRNS` | Decoded, then split into a colour image and an `/SMask` alpha image, both Flate-compressed | P2 |
 | PNG, 16-bit or interlaced | 16-bit kept at 16 bits per component; Adam7 interlacing decoded fully | P2 |
-| Embedded ICC profile | A JPEG's `APP2` chunks or a PNG's `iCCP` chunk, when its header says it is a profile of the image's colour space, written once as an `ICCBased` colour space. One that can't be used is ignored, with a diagnostic. PDF/A accepts a CMYK JPEG with a profile, and refuses one without, because it doesn't match the sRGB OutputIntent (P4 object streams, colour profiles and CMYK spec, IC-01 to IC-05) | P4 |
+| Embedded ICC profile | A JPEG's `APP2` chunks or a PNG's `iCCP` chunk, when its header says it is a profile of the image's colour space, written once as an `ICCBased` colour space. One that can't be used, or whose tag table lacks the tags that draw its colours, is ignored, with a diagnostic. PDF/A accepts a CMYK JPEG with a profile, and refuses one without, because it doesn't match the sRGB OutputIntent (P4 object streams, colour profiles and CMYK spec, IC-01 to IC-05; P4 image downsampling spec, IC-06) | P4 |
+| Downsampling, when set | An image drawn at more than 1.5 times the setting's resolution is written once, at the largest size its draws need: a JPEG decoded by the library's own decoder, scaled by an area average and encoded again as a baseline JPEG of the setting's quality; a PNG decoded, scaled and written as a decoded PNG is. One kept smaller as it is, or that can't be decoded within 256 MiB, is written as it is (P4 image downsampling spec, DS-01 to DS-07) | P4 |
 | BMP, GIF, WebP, TIFF | Optional decoder packages, not in the core (FR-35) | P4 |
 
-**Image options.** Fit modes are `Width`, `Contain` and `Stretch` (P2 images spec, IM-03). An image without a resolution of its own is drawn at 96 pixels to the inch. A PNG whose decoded samples and soft mask take more than 256 MiB is refused. An optional target DPI for downsampling large photos needs a managed JPEG encoder, so it comes in P4 (FR-34).
+**Image options.** Fit modes are `Width`, `Contain` and `Stretch` (P2 images spec, IM-03). An image without a resolution of its own is drawn at 96 pixels to the inch. A PNG whose decoded samples and soft mask take more than 256 MiB is refused. From P4, `DownsampleImages(resolution, quality)` scales large photos down to a target resolution, with the quality 85 unless given, and is off unless set (FR-34; P4 image downsampling spec, NA-01).
 
 **Vector drawing (P2).** The canvas API covers lines, rectangles, rounded rectangles, ellipses and arcs (converted to Bezier curves), and arbitrary paths. It also supports fill and stroke, dashes, caps and joins, opacity through ExtGState, and clipping. Users get it through a `Canvas` element with a fixed size, which records shapes through `CanvasBuilder`, `PathBuilder` and `CanvasShape`, and clips them to its box. Opacity belongs to each fill and stroke; a page that uses it gets a transparency group in RGB (VG-01 to VG-04). Gradients (axial and radial shadings) come later. From P3, a `Shadow` with a blur is drawn through a greyscale mask image, blurred with integers only so its bytes are the same on every platform, and shadows with the same pixels share one mask (P3 transformations and layouts spec, DC-02).
 
@@ -530,7 +533,8 @@ Every layer is tested on its own, and every generated file is checked by tools w
 | Text engine | NFC normalization and line-break opportunities | Unicode's `NormalizationTest.txt` and `LineBreakTest.txt`, every test, in both globalization modes |
 | Text extraction | ToUnicode correctness for German, Turkish, Cyrillic, Greek | `pdftotext` output compared to the source strings |
 | Conformance | PDF/A and PDF/UA rules; Factur-X metadata and XML | veraPDF in CI from P2, and Mustang for e-invoices |
-| Untrusted input | Font and image parsers do not crash or hang | Damage tests in every build; fuzzing with SharpFuzz and libFuzzer on every change to a parser and weekly, its findings replayed in every build |
+| Untrusted input | Font and image parsers, and from P4 the JPEG decoder, do not crash or hang | Damage tests in every build; fuzzing with SharpFuzz and libFuzzer on every change to a parser and weekly, its findings replayed in every build. From P4, both also write each JPEG with downsampling on |
+| Image codecs | From P4, the JPEG decoder's samples, the encoder's output and downsampled images | Every test JPEG decoded and compared with Pillow; the encoder's output read by Pillow and qpdf; the gate's downsampled images compared with an exact area average of their files |
 | Platforms | Same output everywhere | CI matrix: Windows, Linux, macOS; x64 and ARM64; Native AOT publish; Blazor WebAssembly smoke test |
 
 A manual check on every release covers the viewers that cannot run in CI: Adobe Acrobat and macOS Preview. Preview needs a Mac, so a release checked without one says in its report that Preview wasn't checked.

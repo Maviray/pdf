@@ -151,6 +151,14 @@ public sealed class Document
         // Everything that can be refused without laying out is, before the writer touches the output (spec E-08).
         var conformance = ConformanceRules.Resolve(settings.ConformanceLevel, invoice);
         ConformanceRules.Check(conformance, sets, info, metadata.LanguageTag, attachments, invoice, images.Images);
+
+        // Made before the options: when the writer closes, it reports to it the images that it couldn't scale down (DS-07).
+        var downsampling = settings.Downsampling;
+        var diagnostics = new DiagnosticSink(
+            settings.Handler,
+            refusesMissingGlyphs: conformance != PdfConformance.None,
+            refusesCmykColors: conformance != PdfConformance.None,
+            keepsImagePlaces: downsampling is not null);
         var options = new PdfWriterOptions
         {
             CompressionLevel = settings.CompressionLevel,
@@ -161,14 +169,13 @@ public sealed class Document
             Conformance = conformance,
             Attachments = attachments,
             FacturX = invoice,
+            Downsampling = downsampling is { } asked
+                ? new ImageDownsampling(asked.Resolution, asked.Quality, diagnostics.ImageNotDownsampled)
+                : null,
         };
 
         // The writer opens after the layout passes, so a document that can't be laid out writes nothing (P2.15 plan,
         // ruling 2).
-        var diagnostics = new DiagnosticSink(
-            settings.Handler,
-            refusesMissingGlyphs: conformance != PdfConformance.None,
-            refusesCmykColors: conformance != PdfConformance.None);
         PdfDocumentWriter? writer = null;
         try
         {

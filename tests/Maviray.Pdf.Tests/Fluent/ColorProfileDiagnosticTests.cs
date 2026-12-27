@@ -60,6 +60,35 @@ public sealed class ColorProfileDiagnosticTests
         Assert.All(seen, diagnostic => Assert.Equal(DiagnosticKind.ColorProfileIgnored, diagnostic.Kind));
     }
 
+    // A profile without the tags that draw its colours (spec IC-06) is reported as a damaged one is, once for each file.
+    [Fact]
+    public void AProfileWithoutItsTagsIsReported()
+    {
+        var jpeg = ProfiledImages.Jpeg(Jpeg(3), TestProfiles.RenameTag(TestProfiles.DisplayP3V2, "bTRC", "bTRX"));
+        var png = ProfiledImages.Png(new TestPngBuilder(4, 2, 0, 8).Build(), new TestProfileBuilder("GRAY").Tags(("wtpt", "XYZ ")).Build());
+        var seen = new List<Diagnostic>();
+
+        Document.Create(d =>
+        {
+            d.Settings(settings => settings.OnDiagnostic(seen.Add));
+            d.Page(page => page.Content().Column(column =>
+            {
+                column.Item().Image(jpeg);
+                column.Item().Image(png);
+                column.Item().Image(jpeg);
+                column.Item().Image(png);
+            }));
+        }).ToBytes();
+
+        Assert.Equal(
+            [
+                "The JPEG of 16 \u00D7 8 pixels has a colour profile that is ignored: the profile has no 'bTRC' tag, and no 'A2B0' tag, to draw its colours.",
+                "The PNG of 4 \u00D7 2 pixels has a colour profile that is ignored: the profile has no 'kTRC' tag, and no 'A2B0' tag, to draw its colours.",
+            ],
+            seen.Select(diagnostic => diagnostic.Message));
+        Assert.All(seen, diagnostic => Assert.Equal(DiagnosticKind.ColorProfileIgnored, diagnostic.Kind));
+    }
+
     [Fact]
     public void AKeptProfileIsntReported()
     {

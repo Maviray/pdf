@@ -133,7 +133,17 @@ internal sealed class PdfCanvas : ICanvas
             8 => (0d, h, -w, 0d, left + w, bottom),
             _ => (w, 0d, 0d, h, left, bottom),
         };
-        page.Content.SaveState().Transform(a, b, c, d, e, f).DrawImage(image).RestoreState();
+        page.Content.SaveState().Transform(a, b, c, d, e, f).DrawImage(image, Area(image, width, height)).RestoreState();
+    }
+
+    // The points that the image's stored width and height cover on the page: the lengths of its box's sides through the
+    // transforms around it, which its orientation swaps (P4 image downsampling spec, DS-01).
+    private (double Width, double Height) Area(RasterImage image, double width, double height)
+    {
+        var map = _transforms?.Current ?? Transform.Identity;
+        var across = width * Math.Sqrt((map.A * map.A) + (map.B * map.B));
+        var down = height * Math.Sqrt((map.C * map.C) + (map.D * map.D));
+        return image.Orientation >= 5 ? (down, across) : (across, down);
     }
 
     public void FillRectangle(double x, double y, double width, double height, DeviceColor color)

@@ -212,57 +212,66 @@ internal sealed class PngImage : RasterImage
     }
 
     /// <summary>
-    /// Writes the image XObject (IM-06): the image data as it is, with the PNG predictor, where PDF reads it, and
-    /// otherwise the decoded colour samples, with a soft mask written first when the image has transparency. Its colours
-    /// are in its profile's <c>ICCBased</c> space when it has one (IC-03); a soft mask's stay grey.
+    /// The image as its file gives it (IM-06): the image data as it is, with the PNG predictor, where PDF reads it, and
+    /// otherwise the decoded colour samples, with a soft mask when the image has transparency. Its colours are in its
+    /// profile's <c>ICCBased</c> space when it has one (IC-03); a soft mask's stay grey.
     /// </summary>
-    public override void Write(PdfFileWriter file, PdfReference reference, PdfReference? profile)
+    public override ImageStreams AsItIs(PdfReference? profile)
     {
-        ArgumentNullException.ThrowIfNull(file);
-        var dictionary = new PdfDictionary()
-            .Set(PdfName.Type, new PdfName("XObject"))
-            .Set(PdfName.Subtype, new PdfName("Image"))
-            .Set(new PdfName("Width"), new PdfInteger(Header.Width))
-            .Set(new PdfName("Height"), new PdfInteger(Header.Height))
-            .Set(new PdfName("ColorSpace"), ColourSpace(profile))
-            .Set(new PdfName("BitsPerComponent"), new PdfInteger(Header.BitDepth));
-        if (PassesThrough)
+        var (size, colours) = ((Header.Width, Header.Height), ColourSpace(profile));
+        if (!PassesThrough)
         {
-            dictionary.Set(new PdfName("DecodeParms"), new PdfDictionary()
+            var (colour, mask, maskBits) = PngDecoder.Decode(this);
+            return Streams(size, colours, Header.BitDepth, colour, mask, maskBits);
+        }
+
+        var dictionary = ImageStreams.Dictionary(Header.Width, Header.Height, colours, Header.BitDepth)
+            .Set(new PdfName("DecodeParms"), new PdfDictionary()
                 .Set(new PdfName("Predictor"), new PdfInteger(15))
                 .Set(new PdfName("Colors"), new PdfInteger(Header.Channels))
                 .Set(new PdfName("BitsPerComponent"), new PdfInteger(Header.BitDepth))
                 .Set(new PdfName("Columns"), new PdfInteger(Header.Width)));
-            file.Write(reference, new PdfStream(dictionary, ImageData) { EncodedWith = PdfName.FlateDecode });
-            return;
-        }
-
-        var (colour, mask, maskBits) = PngDecoder.Decode(this);
-        if (mask is not null)
-        {
-            var maskReference = file.Reserve();
-            file.Write(maskReference, new PdfStream(
-                new PdfDictionary()
-                    .Set(PdfName.Type, new PdfName("XObject"))
-                    .Set(PdfName.Subtype, new PdfName("Image"))
-                    .Set(new PdfName("Width"), new PdfInteger(Header.Width))
-                    .Set(new PdfName("Height"), new PdfInteger(Header.Height))
-                    .Set(new PdfName("ColorSpace"), new PdfName("DeviceGray"))
-                    .Set(new PdfName("BitsPerComponent"), new PdfInteger(maskBits)),
-                mask));
-            dictionary.Set(new PdfName("SMask"), maskReference);
-        }
-
-        file.Write(reference, new PdfStream(dictionary, colour));
+        return new ImageStreams(new PdfStream(dictionary, ImageData) { EncodedWith = PdfName.FlateDecode }, null);
     }
 
-    // Grey, RGB, or a palette on RGB whose string holds PLTE's bytes (IM-06); with a profile, its ICCBased space in place
-    // of grey or RGB, a palette's base among them (IC-03).
+    /// <summary>
+    /// The image scaled down (P4 image downsampling spec, DS-05): grey or RGB, which a palette image becomes, at 8 or 16
+    /// bits, with a soft mask when the image has transparency.
+    /// </summary>
+    public override ImageStreams? Downsampled(int width, int height, int quality, PdfReference? profile, out string? problem)
+    {
+        // The stored samples as if all were expanded at once, the scaler's rows, and the new image and its compressed copy
+        // (DS-06; P4.8 plan, ruling 6).
+        var format = PngSamples.FormatOf(this);
+        problem = OverTheLimit(format.Size(PixelWidth, PixelHeight) + AreaScaler.RowBytes(PixelWidth, width, format) + (2 * format.Size(width, height)));
+        if (problem is not null)
+        {
+            return null;
+        }
+
+        var (colour, mask) = AreaScaler.Scale(PngSamples.Decode(this).CopyRow, (PixelWidth, PixelHeight), (width, height), format);
+        return Streams((width, height), Colours(profile), 8 * format.ColourBytes, colour, mask, 8 * format.MaskBytes);
+    }
+
+    // The colours' image and, of the same size, its soft mask's.
+    private static ImageStreams Streams(
+        (int Width, int Height) size, PdfObject colourSpace, int bits, byte[] colour, byte[]? mask, int maskBits)
+    {
+        PdfStream Image(PdfObject space, int depth, byte[] samples) =>
+            new(ImageStreams.Dictionary(size.Width, size.Height, space, depth), samples);
+
+        return new ImageStreams(Image(colourSpace, bits, colour), mask is null ? null : Image(new PdfName("DeviceGray"), maskBits, mask));
+    }
+
+    // The colours of a pixel, grey or RGB, or the ICCBased space of a profile, in their place (IC-03).
+    private PdfObject Colours(PdfReference? profile) => profile is not null
+        ? new PdfArray(new PdfName("ICCBased"), profile)
+        : new PdfName(Header.ColourType is 0 or 4 ? "DeviceGray" : "DeviceRGB");
+
+    // Those colours, or for a palette image a palette on them, whose string holds PLTE's bytes (IM-06).
     private PdfObject ColourSpace(PdfReference? profile)
     {
-        PdfObject colours = profile is not null
-            ? new PdfArray(new PdfName("ICCBased"), profile)
-            : new PdfName(Header.ColourType is 0 or 4 ? "DeviceGray" : "DeviceRGB");
+        var colours = Colours(profile);
         return Header.ColourType == 3
             ? new PdfArray(new PdfName("Indexed"), colours, new PdfInteger((Palette.Length / 3) - 1), new PdfString(Palette, PdfStringForm.Hex))
             : colours;

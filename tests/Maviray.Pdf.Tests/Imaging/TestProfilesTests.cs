@@ -20,4 +20,19 @@ public sealed class TestProfilesTests
         Assert.Equal(length, bytes.Length);
         Assert.Equal(sha256, Convert.ToHexStringLower(SHA256.HashData(bytes)));
     }
+
+    [Fact]
+    public void RenameTagChangesOneSignature()
+    {
+        var file = TestProfiles.DisplayP3V2;
+
+        var renamed = TestProfiles.RenameTag(file, "bTRC", "bTRX");
+
+        // bTRC's entry is the ninth, at 228.
+        Assert.Equal(file.Length, renamed.Length);
+        Assert.Equal("bTRX"u8.ToArray(), renamed[228..232]);
+        Assert.Equal(file[..228], renamed[..228]);
+        Assert.Equal(file[232..], renamed[232..]);
+        Assert.Throws<ArgumentException>(() => TestProfiles.RenameTag(file, "A2B0", "A2B1"));
+    }
 }

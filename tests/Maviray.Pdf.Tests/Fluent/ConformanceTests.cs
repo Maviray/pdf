@@ -65,6 +65,29 @@ public sealed class ConformanceTests
         Assert.Equal(0, output.Length); // refused before anything is written (E-08)
     }
 
+    // A CMYK profile without A2B0 can't draw its colours (spec IC-06), so the JPEG has no usable profile.
+    [Theory]
+    [InlineData(PdfConformance.PdfA2b, "PDF/A-2b")]
+    [InlineData(PdfConformance.PdfA3b, "PDF/A-3b")]
+    public void ACmykJpegWhoseProfileHasNoA2B0IsRefused(PdfConformance conformance, string name)
+    {
+        var plain = new TestJpegBuilder().Adobe().Tables().Frame(48, 32, 4).Scan(1).End().Build();
+        var cmyk = ProfiledImages.Jpeg(plain, TestProfiles.RenameTag(TestProfiles.Cmyk, "A2B0", "A2B1"));
+        var output = new MemoryStream();
+        var document = Document.Create(d =>
+        {
+            d.Settings(settings => settings.Fonts(Fonts).Conformance(conformance));
+            d.Page(page => page.Content().Image(cmyk));
+        });
+
+        var error = Assert.Throws<InvalidOperationException>(() => document.Save(output));
+
+        Assert.Equal(
+            $"{name} doesn't allow the CMYK JPEG of 48 \u00D7 32 pixels: it has no usable colour profile, and PDF/A needs its colours to match the document's sRGB profile or a profile of their own. The colour profile it carries is ignored: the profile has no 'A2B0' tag to draw its colours. Convert the image to RGB, give it a colour profile, or leave the conformance unset.",
+            error.Message);
+        Assert.Equal(0, output.Length);
+    }
+
     [Theory]
     [MemberData(nameof(Conforming))]
     public void PdfAAcceptsGreyAndRgbJpegs(PdfConformance conformance)

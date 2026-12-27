@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Text;
+
 namespace Maviray.Pdf.Tests.Validation;
 
 /// <summary>
@@ -49,6 +52,76 @@ internal static class Pillow
         }
 
         return PpmImage.Parse(File.ReadAllBytes(output));
+    }
+
+    /// <summary>
+    /// The JPEG at <paramref name="imagePath"/> as Pillow decodes it: its samples as the file stores them, neither turned
+    /// nor converted, save that three components are RGB (P4.6 plan, ruling 13). The test fails if Pillow can't read it.
+    /// </summary>
+    public static RawImage ReadRaw(string imagePath) => Raw("raw", imagePath);
+
+    /// <summary>
+    /// The image at <paramref name="imagePath"/> scaled down to <paramref name="width"/> by <paramref name="height"/> pixels
+    /// by an exact area average, which the script works out in whole numbers (P4 image downsampling spec, RG-02): as
+    /// stored, a palette as its colours, and a colour weighted by its alpha. The test fails if the script can't.
+    /// </summary>
+    public static RawImage AreaAverage(string imagePath, int width, int height) =>
+        Raw("area", imagePath, width, height);
+
+    /// <summary>
+    /// The image at <paramref name="imagePath"/>, which has no transparency, scaled down by whole factors by Pillow's own
+    /// <c>reduce</c>, to check <see cref="AreaAverage"/> with. The test fails if the script can't.
+    /// </summary>
+    public static RawImage Reduce(string imagePath, int across, int down) =>
+        Raw("reduce", imagePath, across, down);
+
+    private static RawImage Raw(string mode, string imagePath, params int[] sizes)
+    {
+        // Out of the generated folder, which CI uploads: the benchmarks' images take 3 MB each.
+        var output = Path.Combine(Path.GetTempPath(), $"maviray-pdf-raw-{Guid.NewGuid():N}");
+        try
+        {
+            var result = ExternalTool.RunFile(
+                Python(), ["-I", Script, mode, imagePath, .. sizes.Select(size => size.ToString(CultureInfo.InvariantCulture)), output]);
+            if (result.ExitCode != 0)
+            {
+                Assert.Fail($"Pillow couldn't read {imagePath} {mode} (exit code {result.ExitCode}):\n{result.StandardError}");
+            }
+
+            var bytes = File.ReadAllBytes(output);
+            var end = Array.IndexOf(bytes, (byte)'\n');
+            var header = Encoding.ASCII.GetString(bytes, 0, end).Split(' ');
+            return new RawImage(header[0], int.Parse(header[1], CultureInfo.InvariantCulture), int.Parse(header[2], CultureInfo.InvariantCulture), bytes[(end + 1)..]);
+        }
+        finally
+        {
+            File.Delete(output);
+        }
+    }
+
+    /// <summary>
+    /// Writes <paramref name="image"/>, as <see cref="ReadRaw"/> gives one, to <paramref name="jpegPath"/> with Pillow's own
+    /// encoder: at <paramref name="quality"/>, 1 to 100, with the chroma of <paramref name="subsampling"/>, <c>4:4:4</c>,
+    /// <c>4:2:2</c> or <c>4:2:0</c>, and Huffman tables made for the image. The test fails if Pillow can't (P4.7 plan, Task 4).
+    /// </summary>
+    public static void WriteJpeg(RawImage image, string jpegPath, int quality, string subsampling)
+    {
+        var raw = Path.Combine(Path.GetTempPath(), $"maviray-pdf-raw-{Guid.NewGuid():N}");
+        try
+        {
+            var header = string.Create(CultureInfo.InvariantCulture, $"{image.Mode} {image.Width} {image.Height}\n");
+            File.WriteAllBytes(raw, [.. Encoding.ASCII.GetBytes(header), .. image.Samples]);
+            var result = ExternalTool.RunFile(
+                Python(), "-I", Script, "jpeg", raw, jpegPath, quality.ToString(CultureInfo.InvariantCulture), subsampling);
+            if (result.ExitCode != 0)
+            {
+                Assert.Fail($"Pillow couldn't write {jpegPath} (exit code {result.ExitCode}):\n{result.StandardError}");
+            }
+        }
+        finally
+        {
+            File.Delete(raw);
+        }
     }
 
     /// <summary>
