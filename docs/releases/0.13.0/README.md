@@ -1,6 +1,6 @@
 # Release 0.13.0: Image downsampling
 
-**Status:** in progress, updated 2026-12-26.
+**Status:** being released from `release/v0.13.0`, updated 2026-12-27.
 
 Release 0.13.0 is the second part of phase P4 of the [design document](../../design/Maviray.Pdf-Design-Document.md). It adds a setting, off unless set, that scales down each image drawn at more than 1.5 times a target resolution, so a file holds the pixels its pages can show. A JPEG is decoded and encoded again as a JPEG, by a decoder and an encoder of the library's own, and a PNG stays lossless. A colour profile is used only when it has the tags that draw its colours. Work items are GitHub issues in the milestone v0.13.0, created once the spec is approved.
 
@@ -11,7 +11,13 @@ Release 0.13.0 is the second part of phase P4 of the [design document](../../des
 | [#232](https://github.com/Maviray/pdf/issues/232) P4.6 | The JPEG decoder | Merged, 2026-12-25, in [#238](https://github.com/Maviray/pdf/pull/238) as `2a4de80`. The review's minors merged, 2026-12-25, in [#239](https://github.com/Maviray/pdf/pull/239) as `dbcd1f8`. Plan: [issue 232](plans/2026-12-25-issue-232-jpeg-decoder.md). Log: [issue 232](execution-logs/2026-12-25-issue-232-jpeg-decoder.md) |
 | [#233](https://github.com/Maviray/pdf/issues/233) P4.7 | The JPEG encoder | Merged, 2026-12-26, in [#240](https://github.com/Maviray/pdf/pull/240) as `7c1f314`. The review's minors merged, 2026-12-26, in [#241](https://github.com/Maviray/pdf/pull/241) as `443d31a`. Plan: [issue 233](plans/2026-12-25-issue-233-jpeg-encoder.md). Log: [issue 233](execution-logs/2026-12-25-issue-233-jpeg-encoder.md) |
 | [#234](https://github.com/Maviray/pdf/issues/234) P4.8 | Downsampling | Merged, 2026-12-26, in [#242](https://github.com/Maviray/pdf/pull/242) as `c5c03e0`. The review's minors merged, 2026-12-26, in [#243](https://github.com/Maviray/pdf/pull/243) as `ab67104`. Plan: [issue 234](plans/2026-12-26-issue-234-downsampling.md). Log: [issue 234](execution-logs/2026-12-26-issue-234-downsampling.md) |
-| [#235](https://github.com/Maviray/pdf/issues/235) P4.9 | The 0.13.0 gate | In review, 2026-12-26, in [#244](https://github.com/Maviray/pdf/pull/244). Plan: [issue 235](plans/2026-12-26-issue-235-gate.md). Log: [issue 235](execution-logs/2026-12-26-issue-235-gate.md) |
+| [#235](https://github.com/Maviray/pdf/issues/235) P4.9 | The 0.13.0 gate | Merged, 2026-12-27, in [#244](https://github.com/Maviray/pdf/pull/244) as `517c62e`, with the review's minors fixed. Plan: [issue 235](plans/2026-12-26-issue-235-gate.md). Log: [issue 235](execution-logs/2026-12-26-issue-235-gate.md) |
+
+Before the release:
+
+- **Done, 2026-12-27:** `release/v0.13.0` is cut from `develop` at `517c62e`. `main` is an ancestor of `develop`, so no merge of `main` is needed. `next-version` is 0.13.0 already.
+- **Done, 2026-12-27:** the README's status names downsampling, as RG-03 asks, its list of the image codecs has the JPEG decoder and encoder, and it cites the design document's draft v0.21.
+- **Not run yet:** the [viewer check](../../qa/checklists/viewer-check.md), on the downsampling sampler, with its check 11. The files of the earlier checks keep the SHA-256 values that passed, so those verdicts cover them: the colour sampler and the invoice with object streams [0.12.0's](../../qa/reports/2026-12-24-viewer-check-run.md), the font sampler [0.11.0's](../../qa/reports/2026-12-21-viewer-check-run.md), the layout sampler [0.10.0's](../../qa/reports/2026-12-17-viewer-check-run.md), the paragraph sampler [0.9.0's](../../qa/reports/2026-12-14-viewer-check-run.md), and the ten other gate files and the navigation sampler [0.8.0's](../../qa/reports/2026-12-08-viewer-check-run.md).
 
 ## For the release notes
 
