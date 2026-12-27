@@ -38,9 +38,9 @@ public sealed class PngSamplesTests
         var image = PngImage.Read(builder.Build());
         var (colours, alphas, format) = Expanded(builder, depth, transparency);
 
-        var samples = PngSamples.Decode(image);
+        var samples = image.Samples();
 
-        Assert.Equal(format, PngSamples.FormatOf(image));
+        Assert.Equal(format, image.Layout.Expanded);
         for (var row = 0; row < builder.Height; row++)
         {
             var colour = new ushort[builder.Width * format.Channels];
