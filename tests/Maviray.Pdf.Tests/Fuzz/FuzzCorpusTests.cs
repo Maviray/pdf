@@ -106,6 +106,21 @@ public sealed class FuzzCorpusTests
         // A zlib header that asks for a preset dictionary, which escaped as zlib's own exception before (P2.12 review).
         yield return ("png", "seed-preset-dictionary", new TestPngBuilder(4, 3, 0, 8).ImageData([0x78, 0xBB, 0, 0, 0, 1, 1, 2, 3]).Build());
 
+        // The damage tests' files of the images package, and a real one of each format (P4.10 plan, Task 5).
+        foreach (var kind in DamagedGifTests.Kinds)
+        {
+            yield return ("gif", Slug(kind), DamagedGifTests.FileOf(kind));
+        }
+
+        yield return ("gif", "seed-texture-transparent.gif", TestImages.Bytes("texture-transparent.gif"));
+
+        foreach (var kind in DamagedBmpTests.Kinds)
+        {
+            yield return ("bmp", Slug(kind), DamagedBmpTests.FileOf(kind));
+        }
+
+        yield return ("bmp", "seed-texture-palette.bmp", TestImages.Bytes("texture-palette.bmp"));
+
         foreach (var kind in new[] { "format 4", "format 12", "layout", "legacy kern", "cff name-keyed", "cff cid-keyed" })
         {
             yield return ("font", Slug(kind), DamagedFontTests.FontOf(kind));

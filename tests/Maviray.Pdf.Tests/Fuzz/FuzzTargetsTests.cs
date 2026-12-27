@@ -17,7 +17,7 @@ public sealed class FuzzTargetsTests
     [Fact]
     public void EachTargetAcceptsItsKind()
     {
-        Assert.Equal(["font", "jpeg", "png"], FuzzTargets.Names);
+        Assert.Equal(["font", "jpeg", "png", "gif", "bmp"], FuzzTargets.Names);
         Assert.All(FuzzTargets.Names, target => Assert.True(FuzzTargets.Run(target, Seed(target)), $"the {target} target refused its seed"));
     }
 
@@ -25,6 +25,8 @@ public sealed class FuzzTargetsTests
     [InlineData("font")]
     [InlineData("jpeg")]
     [InlineData("png")]
+    [InlineData("gif")]
+    [InlineData("bmp")]
     public void EachTargetRefusesTheStartOfAFile(string target)
     {
         var seed = Seed(target);
@@ -115,6 +117,40 @@ public sealed class FuzzTargetsTests
 
         static void Finding(JpegImage image, Diagnostic[] diagnostics, string? problem) =>
             Assert.Throws<InvalidOperationException>(() => FuzzTargets.CheckDownsampled(image, diagnostics, problem));
+    }
+
+    // P4.10 plan, ruling 10: a GIF or BMP that reads decodes, and one small enough to be written scaled is far under the
+    // limit, so a report that it wasn't scaled is a finding, whatever the reason.
+    [Fact]
+    public void ADecodedImageThatIsReportedIsAFinding()
+    {
+        var gif = RasterImage.Read(TestImages.Bytes("texture.gif"));
+        var profile = new Diagnostic(DiagnosticKind.ColorProfileIgnored, "The BMP has a colour profile that is ignored.", "Image", 1);
+        var kept = new Diagnostic(
+            DiagnosticKind.ImageNotDownsampled,
+            "The GIF is written as it is, not downsampled: it would take 300,000,000 bytes to decode and scale, more than the 268,435,456 the library allows.",
+            "Image",
+            1);
+
+        FuzzTargets.CheckDownsampled(gif, [], null);
+        FuzzTargets.CheckDownsampled(gif, [profile], null);
+
+        var error = Assert.Throws<InvalidOperationException>(() => FuzzTargets.CheckDownsampled(gif, [profile, kept], null));
+        Assert.StartsWith("the GIF decodes, and was reported as [The GIF is written as it is", error.Message, StringComparison.Ordinal);
+    }
+
+    // P4.10 plan, ruling 10: 268 million pixels in 60 bytes are read, and not written, so that a run stays short.
+    [Fact]
+    public void AHugeImageIsReadAndNotWritten()
+    {
+        var file = new TestBmpBuilder(16_384, 16_384, 8).Palette((255, 0, 0)).Compression(1).Data(0, 1).Build();
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var accepted = FuzzTargets.Run("bmp", file);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.True(accepted);
+        Assert.True(allocated < 1 << 20, $"{allocated:N0} bytes were allocated.");
     }
 
     [Fact]
@@ -361,7 +397,7 @@ public sealed class FuzzTargetsTests
     }
 
     [Fact]
-    public void AnUnknownTargetThrows() => Assert.Throws<ArgumentException>(() => FuzzTargets.Run("gif", []));
+    public void AnUnknownTargetThrows() => Assert.Throws<ArgumentException>(() => FuzzTargets.Run("svg", []));
 
     // The program a document embeds for a font that may not be subset, of every glyph in glyph order.
     private static byte[] EveryGlyph(TrueTypeFont font) =>
@@ -381,6 +417,8 @@ public sealed class FuzzTargetsTests
     {
         "jpeg" => TestImages.Bytes("grey.jpg"),
         "png" => new TestPngBuilder(4, 3, 2, 8).Build(),
+        "gif" => TestImages.Bytes("texture-transparent.gif"),
+        "bmp" => TestImages.Bytes("texture-palette.bmp"),
         _ => new TestFontBuilder().Build(),
     };
 }
