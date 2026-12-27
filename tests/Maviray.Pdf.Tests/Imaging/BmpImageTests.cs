@@ -145,6 +145,22 @@ public sealed class BmpImageTests
         Assert.Equal([2, 2, 2, 1, 1, 1], image.Decode().Colour);
     }
 
+    // The pixels then follow what comes before them: the masks after a header of 40 bytes, or a palette that 24 bits don't use.
+    [Theory]
+    [InlineData("masks")]
+    [InlineData("palette")]
+    public void AnOffsetOf0IsWhereThePixelsFollow(string before)
+    {
+        TestBmpBuilder Make() => before == "masks"
+            ? new TestBmpBuilder(5, 3, 16).Masks(0xF800, 0x7E0, 0x1F).Values(Random(15, 0x10000))
+            : new TestBmpBuilder(5, 3, 24).Palette(FiveColours).Values(Random(15, 0x1000000));
+
+        var expected = BmpImage.Read(Make().Build()).Decode().Colour;
+        var colour = BmpImage.Read(Make().Offset(0).Build()).Decode().Colour;
+
+        Assert.Equal(expected, colour);
+    }
+
     [Fact]
     public void ThePaletteIsWhatTheFileHolds()
     {
