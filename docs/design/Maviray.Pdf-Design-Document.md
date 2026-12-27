@@ -1,6 +1,6 @@
 # Maviray.Pdf — Fully Managed .NET PDF Generation Library
 
-**Design Document · Draft v0.21** · Dec 24, 2026 · Yan Doldonov
+**Design Document · Draft v0.22** · Dec 27, 2026 · Yan Doldonov
 
 ## Summary
 
@@ -15,7 +15,7 @@ Why fully managed:
 
 The trade-off is that we own the hard parts that Skia and HarfBuzz would otherwise provide: font subsetting, text shaping and line breaking. Scope control is therefore the main risk, and the roadmap is built around it.
 
-This is draft v0.21. Draft v0.2 recorded four decisions: the name Maviray.Pdf, a revenue-gated licence, a public source repository, and net10.0 as the only target framework. Draft v0.3 settled the questions that were still open:
+This is draft v0.22. Draft v0.2 recorded four decisions: the name Maviray.Pdf, a revenue-gated licence, a public source repository, and net10.0 as the only target framework. Draft v0.3 settled the questions that were still open:
 
 - the one document that defines v1;
 - API naming, the default unit and a default font;
@@ -57,6 +57,8 @@ Draft v0.19 records P3's gate as met, by release 0.11.0's [benchmark run](../qa/
 Draft v0.20 takes in the [P4 object streams, colour profiles and CMYK spec](../releases/0.12.0/specs/2026-12-21-p4-object-streams-colour-design.md), and P4's order, which the maintainer chose on 2026-12-21. Release 0.12.0 adds a setting that packs a file's small objects into object streams, indexed by a cross-reference stream, off by default. The ICC profile a JPEG or PNG carries reaches the PDF, so PDF/A accepts a CMYK JPEG that has one. `Color.FromCmyk` gives CMYK colours, in percent, which PDF/A refuses. A document that uses none of it doesn't change.
 
 Draft v0.21 takes in the [P4 image downsampling spec](../releases/0.13.0/specs/2026-12-24-p4-image-downsampling-design.md). Release 0.13.0 adds a setting, off unless set, that scales down each image drawn at more than 1.5 times a target resolution, once, to the largest size its draws need. A JPEG is decoded and encoded again as a JPEG, by a decoder and an encoder of the library's own, and a PNG stays lossless. A colour profile is used only when it has the tags that draw its colours. A document without the setting doesn't change, except an image whose profile lacks those tags.
+
+Draft v0.22 takes in the [P4 image formats spec](../releases/0.14.0/specs/2026-12-27-p4-image-formats-design.md). Release 0.14.0 adds an optional package, `Maviray.Pdf.Images`, whose own decoders read WebP, GIF, BMP and TIFF files. One call at startup switches it on, and `Image` then takes every format. A lossy WebP is written as a JPEG of quality 90, or without loss when the document asks for it, and any page of a TIFF can be drawn. It ends P4, whose gate leaves object streams off unless set. A document that draws only JPEG and PNG files doesn't change.
 
 It is the input for the functional specification and, later, the implementation plan. Open questions records every answer, and the questions deferred to the phase that needs them.
 
@@ -142,7 +144,7 @@ There are 35 starting requirements, each with an ID that the spec and the tests 
 | FR-32 | Page numbers in other formats, such as Roman numerals, and counted per section | Should | P3 |
 | FR-33 | Installed system fonts, found by the `Maviray.Pdf.Fonts.System` package | Could | P3 |
 | FR-34 | Images downsampled to a target resolution and compressed again as JPEG | Could | P4 |
-| FR-35 | WebP, GIF, BMP and TIFF images, in optional decoder packages | Could | P4 |
+| FR-35 | WebP, GIF, BMP and TIFF images, in the optional `Maviray.Pdf.Images` package | Could | P4 |
 | FR-36 | Colour fonts and emoji | Could | P5 |
 | FR-37 | Operations on existing PDFs: merge, overlay and underlay, select pages, encrypt and decrypt, in a separate package with a managed reader | Could | P6 |
 | FR-38 | Output other than PDF: pages as PNG images, SVG and XPS, drawn from the element tree through new canvases, in a separate package | Could | P6 |
@@ -248,6 +250,7 @@ Document.Create(doc =>
 - **Typography.** `Language(tag)` names a span's language, and the patterns registered for it hyphenate the span unless `Hyphenate(false)` says otherwise. `ParagraphSpacing`, `FirstLineIndent`, `MaxLines` and `Inline(alignment)` shape one text, and `Superscript`, `Subscript`, `BackgroundColor` and the styled `Underline` and `Strikethrough` shape a span (P3 hyphenation spec, NA-01).
 - **Layout.** `Rotate`, `Translate` and the flips change how an element is drawn, and `TurnLeft`, `TurnRight`, `Scale`, `ShrinkToFit` and `AspectRatio` also how it is laid out. `CornerRadius` and `Shadow` decorate a box. A page's `Background()` and `Foreground()` cover the whole page, and `AutoHeight()` makes each page as tall as its content. `Columns(count, gap)` flows content through columns, and `Wrap` places items as words (P3 transformations and layouts spec, NA-01).
 - **Fonts.** `FontRegistry.Register` takes TrueType fonts and, from P3, OpenType fonts with CFF outlines, and a face of a collection by its index. `FontRegistry.ReadFaces` lists a file's faces, and the `Maviray.Pdf.Fonts.System` package's `RegisterSystemFamily(family)` registers an installed family (P3 CFF fonts, collections and system fonts spec, NA-01).
+- **Images.** `Image` takes a JPEG or PNG file, as bytes or by its path. From P4, after `ImageFormats.Register()` in the `Maviray.Pdf.Images` package, it takes WebP, GIF, BMP and TIFF files too. The package's `Tiff(data, page)` draws one page of a TIFF, `TiffFile.PageCount(data)` counts them, and `ImagePagesLeftOut` reports the pages that `Image` left out. `ExactPixels()` writes without loss what the package would otherwise compress again as a JPEG, such as a lossy WebP (P4 image formats spec, NA-01 and IF-04).
 - **Units.** Points (1/72 inch) are the default in the public API and the only unit inside the library. Every size parameter also has an overload that takes a `Unit`: millimetres, centimetres or inches.
 - **Colours.** A `Color` struct for RGB with hex parsing, and from P4 for CMYK, in percent: `Color.FromCmyk(c, m, y, k)`. `IsCmyk` says which kind a colour is, and `R`, `G` and `B`, or `C`, `M`, `Y` and `K`, give its components (P4 object streams, colour profiles and CMYK spec, NA-01).
 - **Settings.** Document-level options: PDF version, conformance level, compression level, deterministic mode, layout diagnostics, and from P4 object streams and image downsampling, `DownsampleImages(resolution, quality)`, under which an image that should be scaled but is kept as it is raises `ImageNotDownsampled` (P4 image downsampling spec, NA-01).
@@ -434,7 +437,7 @@ The writer streams. Each indirect object goes to the output as soon as it is com
 **Versions and structure options**
 
 - PDF 1.7 by default; PDF 2.0 as an opt-in.
-- A classic cross-reference table by default. From P4, the `ObjectStreams()` setting packs every object that isn't a stream into object streams of up to 100 objects, each written when it fills, and indexes the file with a cross-reference stream (P4 object streams, colour profiles and CMYK spec, OS-01 and OS-02). It typically shrinks files with many small objects, but readers older than PDF 1.5 can't open them, so it is off by default until P4's gate.
+- A classic cross-reference table by default. From P4, the `ObjectStreams()` setting packs every object that isn't a stream into object streams of up to 100 objects, each written when it fills, and indexes the file with a cross-reference stream (P4 object streams, colour profiles and CMYK spec, OS-01 and OS-02). It typically shrinks files with many small objects, but readers older than PDF 1.5 can't open them, so it is off unless set, which the maintainer confirmed for P4's gate (P4 image formats spec, OS-03).
 - Images are de-duplicated by content hash, and fonts are shared across pages.
 - The document ID is random by default and derived from a content hash in deterministic mode.
 
@@ -450,7 +453,9 @@ Images are passed through in their original encoding wherever PDF allows it. Dec
 | PNG, 16-bit or interlaced | 16-bit kept at 16 bits per component; Adam7 interlacing decoded fully | P2 |
 | Embedded ICC profile | A JPEG's `APP2` chunks or a PNG's `iCCP` chunk, when its header says it is a profile of the image's colour space, written once as an `ICCBased` colour space. One that can't be used, or whose tag table lacks the tags that draw its colours, is ignored, with a diagnostic. PDF/A accepts a CMYK JPEG with a profile, and refuses one without, because it doesn't match the sRGB OutputIntent (P4 object streams, colour profiles and CMYK spec, IC-01 to IC-05; P4 image downsampling spec, IC-06) | P4 |
 | Downsampling, when set | An image drawn at more than 1.5 times the setting's resolution is written once, at the largest size its draws need: a JPEG decoded by the library's own decoder, scaled by an area average and encoded again as a baseline JPEG of the setting's quality; a PNG decoded, scaled and written as a decoded PNG is. One kept smaller as it is, or that can't be decoded within 256 MiB, is written as it is (P4 image downsampling spec, DS-01 to DS-07) | P4 |
-| BMP, GIF, WebP, TIFF | Optional decoder packages, not in the core (FR-35) | P4 |
+| GIF, BMP, lossless WebP, and TIFF without fax or JPEG compression | Read by the `Maviray.Pdf.Images` package, not the core (FR-35). Decoded, and written without loss, with an `/SMask` where a pixel isn't opaque (P4 image formats spec, IF-01 to IF-03) | P4 |
+| Lossy WebP | Read by the package. Decoded, and written as a JPEG of quality 90, or without loss with `ExactPixels` (P4 image formats spec, IF-04 and WP-03) | P4 |
+| Fax-compressed and JPEG-compressed TIFF pages | Read by the package. Their compressed data goes into the PDF unchanged where one PDF image can hold it. Otherwise the page is made into one image, as Group 4 for fax, and as a JPEG joined from its strips or encoded again (P4 image formats spec, TF-04 and TF-05) | P4 |
 
 **Image options.** Fit modes are `Width`, `Contain` and `Stretch` (P2 images spec, IM-03). An image without a resolution of its own is drawn at 96 pixels to the inch. A PNG whose decoded samples and soft mask take more than 256 MiB is refused. From P4, `DownsampleImages(resolution, quality)` scales large photos down to a target resolution, with the quality 85 unless given, and is off unless set (FR-34; P4 image downsampling spec, NA-01).
 
@@ -533,8 +538,8 @@ Every layer is tested on its own, and every generated file is checked by tools w
 | Text engine | NFC normalization and line-break opportunities | Unicode's `NormalizationTest.txt` and `LineBreakTest.txt`, every test, in both globalization modes |
 | Text extraction | ToUnicode correctness for German, Turkish, Cyrillic, Greek | `pdftotext` output compared to the source strings |
 | Conformance | PDF/A and PDF/UA rules; Factur-X metadata and XML | veraPDF in CI from P2, and Mustang for e-invoices |
-| Untrusted input | Font and image parsers, and from P4 the JPEG decoder, do not crash or hang | Damage tests in every build; fuzzing with SharpFuzz and libFuzzer on every change to a parser and weekly, its findings replayed in every build. From P4, both also write each JPEG with downsampling on |
-| Image codecs | From P4, the JPEG decoder's samples, the encoder's output and downsampled images | Every test JPEG decoded and compared with Pillow; the encoder's output read by Pillow and qpdf; the gate's downsampled images compared with an exact area average of their files |
+| Untrusted input | Font and image parsers, and from P4 the JPEG decoder and the `Maviray.Pdf.Images` package's decoders, do not crash or hang | Damage tests in every build; fuzzing with SharpFuzz and libFuzzer on every change to a parser and weekly, its findings replayed in every build. From P4, both also write each JPEG with downsampling on |
+| Image codecs | From P4, the JPEG decoder's samples, the encoder's output and downsampled images | Every test JPEG decoded and compared with Pillow; the encoder's output read by Pillow and qpdf; the gate's downsampled images compared with an exact area average of their files; each kind of WebP, GIF, BMP and TIFF file decoded and compared with Pillow, and a lossy WebP's samples with those of libwebp's `dwebp` |
 | Platforms | Same output everywhere | CI matrix: Windows, Linux, macOS; x64 and ARM64; Native AOT publish; Blazor WebAssembly smoke test |
 
 A manual check on every release covers the viewers that cannot run in CI: Adobe Acrobat and macOS Preview. Preview needs a Mac, so a release checked without one says in its report that Preview wasn't checked.
@@ -549,7 +554,8 @@ Maviray.Pdf ships as one core NuGet package with no runtime dependencies. Option
 - `Maviray.Pdf.Fonts.System`: optional discovery of installed system fonts, for desktop and server only. It arrives with release 0.11.0 in P3 (FR-33). It reads the standard font folders of Windows, macOS and Linux, in managed code, lists the installed families, and registers a family by its name (P3 CFF fonts, collections and system fonts spec, SF-01 to SF-04).
 - `Maviray.Pdf.Fonts.Default`: optional Noto Sans in regular, bold, italic and bold italic, under the SIL Open Font License, with the licence file in the package. A first document then works with zero setup. It arrives with P1.
 - `Maviray.Pdf.Hyphenation`: optional hyphenation patterns for German, British and American English, Russian and Turkish: hyph-utf8's files, unchanged, with their MIT, LPPL and permissive notices. It arrives with P3 (FR-18).
-- Later: `Maviray.Pdf.Svg` (P5), extra image decoders (P4), and a previewer tool with hot reload (P5).
+- `Maviray.Pdf.Images`: optional decoders for WebP, GIF, BMP and TIFF files, in managed code, which `ImageFormats.Register()` switches on. It arrives with release 0.14.0 in P4 (FR-35; P4 image formats spec, IF-01).
+- Later: `Maviray.Pdf.Svg` (P5), and a previewer tool with hot reload (P5).
 - After v1, in P6: `Maviray.Pdf.Operations`, which reads existing PDFs with its own managed, fuzzed parser to merge, overlay, select and encrypt them (FR-37), and `Maviray.Pdf.Export`, which draws a document's pages as PNG, SVG or XPS through canvases of its own (FR-38).
 
 Every package carries `THIRD-PARTY-NOTICES.md`. It holds the Unicode License for the Unicode data that the text engine's tables are generated from.

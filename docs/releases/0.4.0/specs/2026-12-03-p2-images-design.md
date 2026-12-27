@@ -1,6 +1,6 @@
 # P2 Images: design
 
-**Status:** approved, 2026-12-03. Release 0.4.0. The third spec for phase P2 of the [design document](../../../design/Maviray.Pdf-Design-Document.md) (draft v0.9). It builds on the [P0 foundations spec](../../0.1.0/specs/2026-11-19-p0-foundations-design.md), the [P1 layout spec](../../0.1.0/specs/2026-11-23-p1-layout-design.md), the [P2 e-invoices spec](../../0.2.0/specs/2026-11-30-p2-e-invoices-design.md) and the [P2 tables spec](../../0.3.0/specs/2026-12-02-p2-tables-design.md).
+**Status:** approved, 2026-12-03; IM-02 amended 2026-12-27, by IF-01 of the [P4 image formats spec](../../0.14.0/specs/2026-12-27-p4-image-formats-design.md). Release 0.4.0. The third spec for phase P2 of the [design document](../../../design/Maviray.Pdf-Design-Document.md) (draft v0.9). It builds on the [P0 foundations spec](../../0.1.0/specs/2026-11-19-p0-foundations-design.md), the [P1 layout spec](../../0.1.0/specs/2026-11-23-p1-layout-design.md), the [P2 e-invoices spec](../../0.2.0/specs/2026-11-30-p2-e-invoices-design.md) and the [P2 tables spec](../../0.3.0/specs/2026-12-02-p2-tables-design.md).
 
 ## Intent
 
@@ -150,6 +150,8 @@ There is no overload for a stream. Each save runs the compose callback again, po
 ### IM-02 What the call reads
 
 The format is known by its signature: `FF D8 FF` for JPEG, and PNG's eight bytes. Anything else throws `NotSupportedException`.
+
+*Amended 2026-12-27, by [P4 image formats, IF-01](../../0.14.0/specs/2026-12-27-p4-image-formats-design.md):* once `ImageFormats.Register()` has been called, the call also reads WebP, GIF, BMP and TIFF files, and without it the message for such a file names the package that reads it.
 
 **JPEG.** The call walks the file's markers from `SOI` to `EOI`, without decoding the compressed data.
 
