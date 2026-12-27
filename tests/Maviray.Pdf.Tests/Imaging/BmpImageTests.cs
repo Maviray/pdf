@@ -133,6 +133,20 @@ public sealed class BmpImageTests
         Assert.Equal(Expected((0, 3, [1, 2, 1, 2]), (7, 2, [2, 3]), (0, 1, [3, 4, 3, 4, 3])), Indices(ofFour));
     }
 
+    // Pillow 12.1.1, which CI has, loses the last pixel of such a run at 4 bits, so the pixels are written out here. The bits
+    // that pad a run hold a colour past the palette, which would be damage if it were read.
+    [Fact]
+    public void AnAbsoluteRunOfAnOddCountHasItsLastPixel()
+    {
+        byte[] three = [0, 3, 0x12, 0x3F, 5, 0x44, 0, 0];
+        byte[] five = [0, 5, 0x12, 0x34, 0x1F, 0xFF, 3, 0x22, 0, 0];
+        byte[] seven = [0, 7, 0x43, 0x21, 0x43, 0x2F, 1, 0x1F, 0, 1];
+
+        var image = BmpImage.Read(new TestBmpBuilder(8, 3, 4).Palette(FiveColours).Compression(2).Data([.. three, .. five, .. seven]).Build());
+
+        Assert.Equal([4, 3, 2, 1, 4, 3, 2, 1, 1, 2, 3, 4, 1, 2, 2, 2, 1, 2, 3, 4, 4, 4, 4, 4], Indices(image));
+    }
+
     // What follows, here a run that would be damage, doesn't count.
     [Theory]
     [InlineData(new byte[] { 3, 1, 0, 0, 3, 2 })]
@@ -539,7 +553,7 @@ public sealed class BmpImageTests
         kinds.Add("RLE8, runs", () => Runs(8, absolute: false));
         kinds.Add("RLE8, absolute", () => Runs(8, absolute: true));
         kinds.Add("RLE4, runs", () => Runs(4, absolute: false));
-        kinds.Add("RLE4, absolute", () => Runs(4, absolute: true));
+        kinds.Add("RLE4, absolute in even counts", () => Runs(4, absolute: true));
         return kinds;
 
         byte[] Runs(int bits, bool absolute)
@@ -548,7 +562,7 @@ public sealed class BmpImageTests
             var noise = Random(Count, 5);
             byte[] indices = [.. Enumerable.Range(0, Count).Select(i => i / Width % 2 == 0 ? (byte)(((i % Width / 4) + (i / Width)) % 5) : (byte)noise[i])];
             return Of(bits).Palette(FiveColours).Compression(bits == 8 ? 1u : 2u)
-                .Data(TestBmpBuilder.RunLengths(bits, Width, indices, absolute)).Build();
+                .Data(TestBmpBuilder.RunLengths(bits, Width, indices, absolute, even: bits == 4)).Build();
         }
     }
 

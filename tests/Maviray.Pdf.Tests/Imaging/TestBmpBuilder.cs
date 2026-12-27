@@ -170,9 +170,9 @@ internal sealed class TestBmpBuilder
 
     /// <summary>
     /// Indices coded as <c>RLE8</c> or <c>RLE4</c>, from the bottom row: in runs, or with <paramref name="absolute"/> as they
-    /// are wherever a row has three left that don't repeat.
+    /// are wherever a row has three left that don't repeat, and with <paramref name="even"/> only in even counts.
     /// </summary>
-    public static byte[] RunLengths(int bits, int width, byte[] indices, bool absolute)
+    public static byte[] RunLengths(int bits, int width, byte[] indices, bool absolute, bool even = false)
     {
         var data = new List<byte>();
         foreach (var row in indices.Chunk(width).Reverse())
@@ -186,9 +186,11 @@ internal sealed class TestBmpBuilder
                     length++;
                 }
 
-                if (absolute && length <= period && width - x >= 3)
+                var most = Math.Min(width - x, even ? 6 : 7);
+                most -= even ? most % 2 : 0;
+                if (absolute && length <= period && most >= 3)
                 {
-                    length = Math.Min(width - x, 7);
+                    length = most;
                     var bytes = bits == 4 ? Packed(row.AsSpan(x, length)) : row[x..(x + length)];
                     data.AddRange([0, (byte)length, .. bytes, .. new byte[bytes.Length % 2]]);
                 }
