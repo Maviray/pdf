@@ -6,7 +6,7 @@ Issue [#250](https://github.com/Maviray/pdf/issues/250). Plan: [2026-12-27-issue
 - **The branch:** `feature/250-images-package`, cut from `develop` at `f736fcb`, the merge of [#249](https://github.com/Maviray/pdf/pull/249).
 - **How it was built:** in one session, with one fresh reviewer for the whole branch at the end. Review minors go to the maintainer, with a question.
 - **The baseline** on `f736fcb`, in Release on Windows: 5,310 tests, 5,308 passed and 2 skipped, `LinksToFilesAreRead` and `ANamedPipeDoesntHoldUpTheSearch`. The eighteen gate files keep 0.13.0's hashes, and the twenty files with object streams theirs.
-- **The mutants** ran in copies of the sources, not in the worktree. Every mutant of the build and of the fixes was caught, one of Task 5's by Task 2's tests. Two of the final review's weren't, and are its minor finding.
+- **The mutants** ran in copies of the sources, not in the worktree. Every mutant of the build and of the fixes was caught, one of Task 5's by Task 2's tests. Two of the final review's weren't, and were its minor finding, which is fixed too.
 
 ## 2026-12-27
 
@@ -72,7 +72,8 @@ Issue [#250](https://github.com/Maviray/pdf/issues/250). Plan: [2026-12-27-issue
     - **Mutants:** 6, all caught. Among them a cut block left out, a block's length not bounded, and a profile that ends with the file ignored.
     - **A note in IF-02,** and one at each of the plan's rulings 6, 7 and 9, say so.
   - **The suite,** after the fixes: 5,554 in Release, 5,552 passed and the same 2 skipped: the 5,549 and 5 new test cases, so 5,580 are expected on Linux. The eighteen gate files keep 0.13.0's hashes, and the twenty files with object streams theirs (RG-01).
-  - **The minor, deferred to the maintainer:** a pixel offset of 0 is tested only for a palette of 8 bits. Two mutants pass the tests: the masks after a 40-byte header not counted, and the palette of a 24-bit file not counted. The code is right.
+  - **The minor, fixed** in `1354022` at the maintainer's request, before the pull request was opened. A pixel offset of 0 was tested only for a palette of 8 bits. The code was right, but two mutants passed the tests: the masks after a 40-byte header not counted, and the palette of a 24-bit file not counted. `AnOffsetOf0IsWhereThePixelsFollow` has a case for each, which compares the file with its twin that gives the true offset. Each case catches its mutant, and no other test does.
+  - **The suite,** with those two cases: 5,556 in Release, 5,554 passed and the same 2 skipped, so 5,582 are expected on Linux. The gate files and those with object streams keep their hashes.
   - **What the reviewer left to judge stands,** by these rulings:
     - **Files that end before the last pixel, or have an index past the palette,** stay refused, as IF-02 says. Cost if wrong: a caller must repair a file that a browser draws in part.
     - **A BMP whose palette is shorter than its header says** stays refused, except with a 12-byte header (ruling 7). Cost if wrong: a rare file with too large a number of colours is refused.
