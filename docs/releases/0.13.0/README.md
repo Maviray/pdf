@@ -1,6 +1,6 @@
 # Release 0.13.0: Image downsampling
 
-**Status:** being released from `release/v0.13.0`, updated 2026-12-27.
+**Status:** released 2026-12-27, as `v0.13.0`, from [#245](https://github.com/Maviray/pdf/pull/245) and [#246](https://github.com/Maviray/pdf/pull/246), updated 2026-12-27.
 
 Release 0.13.0 is the second part of phase P4 of the [design document](../../design/Maviray.Pdf-Design-Document.md). It adds a setting, off unless set, that scales down each image drawn at more than 1.5 times a target resolution, so a file holds the pixels its pages can show. A JPEG is decoded and encoded again as a JPEG, by a decoder and an encoder of the library's own, and a PNG stays lossless. A colour profile is used only when it has the tags that draw its colours. Work items are GitHub issues in the milestone v0.13.0, created once the spec is approved.
 
@@ -21,7 +21,10 @@ Before the release:
 - **Merged into `main`, 2026-12-27,** as `53372a3`, from [#245](https://github.com/Maviray/pdf/pull/245), whose tree is `30e05db`'s.
   - Its CI run, [52030857353](https://github.com/Maviray/pdf/actions/runs/52030857353), on `30e05db`, passed 5,336 of 5,336, with none skipped, and 556 of 556 without ICU. The allocation guard was within its ceilings: invoice 1,246,664 bytes, report 142,083,552, table 328,603,088, catalogue 617,933,432. Its fuzz run, [52030857324](https://github.com/Maviray/pdf/actions/runs/52030857324), passed for fonts, PNG and JPEG.
   - GitVersion 6.8.2 gave `0.13.0-rc.78` on `release/v0.13.0`, and `0.13.0` on `main` after either a merge commit or a squash.
-- **Not published by that merge.** Its publish run, [52066591614](https://github.com/Maviray/pdf/actions/runs/52066591614), computed `0.13.0` and failed at Test, so nothing was packed, published or tagged. Two of `DownsampleImagesTests`' tests, from [#234](https://github.com/Maviray/pdf/issues/234), compare pinned hashes of a development build's files, which name the package version, as in [#147](https://github.com/Maviray/pdf/issues/147). The fix goes into `main`, whose next publish run publishes 0.13.0.
+- **Not published by that merge.** Its publish run, [52066591614](https://github.com/Maviray/pdf/actions/runs/52066591614), computed `0.13.0` and failed at Test, so nothing was packed, published or tagged. Two of `DownsampleImagesTests`' tests, from [#234](https://github.com/Maviray/pdf/issues/234), compare pinned hashes of a development build's files, which name the package version, as in [#147](https://github.com/Maviray/pdf/issues/147).
+- **The fix merged into `main`, 2026-12-27,** as `c0b7b78`, from [#246](https://github.com/Maviray/pdf/pull/246), whose tree is `845e699`'s. The two tests now compare their hashes only in a development build. The library isn't changed.
+  - Its CI run, [52069888083](https://github.com/Maviray/pdf/actions/runs/52069888083), on `845e699`, passed 5,336 of 5,336, with none skipped, and 556 of 556 without ICU. The allocation guard was within its ceilings: invoice 1,246,664 bytes, report 142,155,384, table 328,830,472, catalogue 617,933,432. Every gate file keeps its SHA-256 value, so the viewer check's verdict covers it.
+- **Released, 2026-12-27:** the publish run, [52071797746](https://github.com/Maviray/pdf/actions/runs/52071797746), computed `0.13.0`, passed its tests, 5,303 of 5,310, and tagged `v0.13.0` on `c0b7b78`. The seven tests it skipped compare pinned hashes, which only a development build gives. It pushed the packages to GitHub Packages and made the GitHub release, with `Maviray.Pdf.0.13.0.nupkg`, `Maviray.Pdf.Fonts.Default.0.13.0.nupkg`, `Maviray.Pdf.Fonts.System.0.13.0.nupkg` and `Maviray.Pdf.Hyphenation.0.13.0.nupkg`. Milestone v0.13.0 is closed.
 
 ## For the release notes
 
