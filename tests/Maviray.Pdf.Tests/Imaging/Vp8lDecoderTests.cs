@@ -224,6 +224,43 @@ public sealed class Vp8lDecoderTests
         AssertSame(pixels, Decode(data));
     }
 
+    // As most photos, it has over 1,048,576 pixels, which is what the decoder keeps, in rows that don't divide them evenly: so
+    // a row, the source of a copy and its target each lie across the end of what is kept.
+    [Fact]
+    public void APictureLargerThanWhatIsKeptIsRight()
+    {
+        const int Kept = 1 << 20;
+        const int Length = 600;
+        var pixels = Noise(1_100 * 1_000);
+        (int At, int Distance)[] copies = [(Kept - 100, 3_000), (Kept + 700, 900)];
+        foreach (var (at, distance) in copies)
+        {
+            pixels.AsSpan(at - distance, Length).CopyTo(pixels.AsSpan(at));
+        }
+
+        var data = new TestVp8lWriter(1_100, 1_000, pixels)
+            .Copies(i => copies.FirstOrDefault(copy => copy.At == i) is { At: > 0 } copy ? (Length, 120 + copy.Distance) : null)
+            .Build();
+
+        AssertSame(pixels, Decode(data));
+    }
+
+    // The first pixel's colour comes back at the last, from the cache, when the pixel itself isn't kept any more.
+    [Fact]
+    public void TheCacheHoldsAColourThatIsNotKept()
+    {
+        var pixels = new uint[1_100 * 1_000];
+        Array.Fill(pixels, Plain);
+        pixels[0] = pixels[^1] = 0xFF102030;
+
+        var data = new TestVp8lWriter(1_100, 1_000, pixels)
+            .Cache(4)
+            .Copies(i => i > 1 && i < pixels.Length - 1 ? (Math.Min(pixels.Length - 1 - i, 4_096), 121) : null)
+            .Build();
+
+        AssertSame(pixels, Decode(data));
+    }
+
     [Theory]
     [MemberData(nameof(CodeNames))]
     public void EachCodeIsReadAsTheRfcSays(string name)
