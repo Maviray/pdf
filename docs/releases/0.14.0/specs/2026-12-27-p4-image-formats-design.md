@@ -1,6 +1,6 @@
 # P4 image formats: design
 
-**Status:** approved, 2026-12-27, in [#249](https://github.com/Maviray/pdf/pull/249); a note added to IF-02 the same day. Release 0.14.0. The third and last spec for phase P4 of the [design document](../../../design/Maviray.Pdf-Design-Document.md), which this spec amends to draft v0.22. It builds on:
+**Status:** approved, 2026-12-27, in [#249](https://github.com/Maviray/pdf/pull/249); a note added to IF-02 the same day, and one to WP-02 on 2026-12-28. Release 0.14.0. The third and last spec for phase P4 of the [design document](../../../design/Maviray.Pdf-Design-Document.md), which this spec amends to draft v0.22. It builds on:
 - the [P0 foundations spec](../../0.1.0/specs/2026-11-19-p0-foundations-design.md), for numbers, memory and streams (D-03, D-05, D-08);
 - the [P1 layout spec](../../0.1.0/specs/2026-11-23-p1-layout-design.md), for the settings, deterministic mode, diagnostics, the packages and the public API listing (L-11, L-13 to L-16);
 - the [P2 images spec](../../0.4.0/specs/2026-12-03-p2-images-design.md), for how images are read, sized, written and shared, PDF/A's rules for them, and the fuzzing of the parsers (IM-01 to IM-09). This spec adds to its IM-02 (IF-01);
@@ -232,6 +232,8 @@ This adds to IM-02, whose "Anything else throws `NotSupportedException`" then ho
 
 - **All of RFC 9649's lossless format:** the four transforms, in any order the format allows, meta prefix codes, the colour cache and backward references.
 - **Written** as RGB at 8 bits, with its alpha as a soft mask. *The author's call: a file that holds a palette is written as RGB too, since Flate makes up for most of it.*
+
+  *Noted 2026-12-28, from [P4.11](../execution-logs/2026-12-28-issue-251-webp-lossless.md):* an index past the end of a WebP's colour table is transparent black, as RFC 9649 says. IF-02's damage is for the formats that don't say what such an index means.
 
 ### WP-03 Lossy WebP
 
