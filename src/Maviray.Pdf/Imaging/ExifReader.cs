@@ -4,9 +4,9 @@ namespace Maviray.Pdf.Imaging;
 
 /// <summary>
 /// Reads the orientation and the resolution from an Exif <c>APP1</c> block (spec IM-02, IM-03): the TIFF structure after
-/// <c>Exif\0\0</c>, and only its IFD0. The block is metadata of an image that is whole without it, so it never throws: a
-/// block whose structure is damaged, its header, IFD0's offset or its entry count, gives orientation 1 and no
-/// resolution (P2.11 plan, ruling 8). A value that means nothing, such as a resolution of 0/0 or one outside the block,
+/// <c>Exif\0\0</c>, which a WebP has alone, and only its IFD0. The block is metadata of an image that is whole without
+/// it, so it never throws: a block whose structure is damaged, its header, IFD0's offset or its entry count, gives
+/// orientation 1 and no resolution (P2.11 plan, ruling 8). A value that means nothing, such as a resolution of 0/0 or one outside the block,
 /// gives only no resolution, so an intact orientation still counts, as browsers read it (P2.11 review).
 /// </summary>
 internal static class ExifReader
@@ -21,14 +21,12 @@ internal static class ExifReader
     private static readonly ExifData None = new(1, null, null);
 
     /// <summary>What <paramref name="app1Payload"/>, an <c>APP1</c> segment's payload, says.</summary>
-    public static ExifData Read(ReadOnlySpan<byte> app1Payload)
-    {
-        if (!app1Payload.StartsWith("Exif\0\0"u8))
-        {
-            return None;
-        }
+    public static ExifData Read(ReadOnlySpan<byte> app1Payload) =>
+        app1Payload.StartsWith("Exif\0\0"u8) ? ReadTiff(app1Payload[6..]) : None;
 
-        var tiff = app1Payload[6..];
+    /// <summary>What <paramref name="tiff"/>, the TIFF structure without <c>Exif\0\0</c> before it, says.</summary>
+    public static ExifData ReadTiff(ReadOnlySpan<byte> tiff)
+    {
         if (tiff.Length < 8)
         {
             return None;
