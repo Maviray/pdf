@@ -7,7 +7,7 @@ Issue [#251](https://github.com/Maviray/pdf/issues/251). Plan: [2026-12-28-issue
 - **How it was built:** in one session, with one fresh reviewer for the whole branch at the end. Review minors go to the maintainer, with a question.
 - **Its source** is RFC 9649 alone. No other decoder's source was read. Pillow is run as an outside check, and its answers on what the RFC leaves open are in the plan.
 - **The baseline** on `789dd48`, in Release on Windows: 5,557 tests, 5,555 passed and 2 skipped, `LinksToFilesAreRead` and `ANamedPipeDoesntHoldUpTheSearch`. The eighteen gate files keep 0.13.0's hashes, and the twenty files with object streams theirs.
-- **The mutants** ran in copies of the sources, not in the worktree. Every one was caught, one of Task 2's only after its test was made stronger, and one of Task 4's by Task 1's tests.
+- **The mutants** ran in copies of the sources, not in the worktree. Every mutant of the build was caught, one of Task 2's only after its test was made stronger, and one of Task 4's by Task 1's tests. Three of the final review's weren't, and were its important finding, which is fixed.
 
 ## 2026-12-28
 
@@ -67,3 +67,18 @@ Issue [#251](https://github.com/Maviray/pdf/issues/251). Plan: [2026-12-28-issue
   - **The suite:** 5,796 in Release, 5,794 passed and the same 2 skipped: the baseline's 5,557 and 239 new test cases, so 5,822 are expected on Linux. The solution builds with no warning. The eighteen gate files keep 0.13.0's hashes, and the twenty files with object streams theirs (RG-01).
 
 - **Task 5, the records:** this log, the plan, #256's last CI runs in [#250's log](2026-12-27-issue-250-images-package.md), the release index, and a note in the spec under WP-02.
+
+- **The final review,** by a fresh reviewer for the whole branch, at `29b98dc`: nothing critical, one important finding and two minors. Its verdict was to merge once the important one is fixed.
+  - **What it ran,** on its own copy: 32,216 files from its own generator, written from the RFC, and 382 from five encoders and a browser, all exact; 22 odd containers, of which Pillow and Chrome refuse every one that is refused here; 46 million changed files, with no finding, the slowest 0.22 s; five documents through qpdf and pdfimages; and seven mutants, of which the tests caught four.
+  - **The finding, important: no test read a picture of over 1,048,576 pixels in rows that don't divide that number evenly,** as most photos are. The decoder keeps that many pixels, so there a row and a copy lie across the end of what is kept. The code was right, but the reviewer's three mutants of it passed.
+  - **Fixed** in `0c73d0f`, in the tests only. `APictureLargerThanWhatIsKeptIsRight` has a row, a copy's source and a copy's target across that end. `TheCacheHoldsAColourThatIsNotKept` takes a colour from the cache whose pixel isn't kept any more. The three mutants, and two more of the same code, now fail, each by these two tests alone.
+  - **The suite,** after the fix: 5,798 in Release, 5,796 passed and the same 2 skipped, so 5,824 are expected on Linux. The solution builds with no warning. The eighteen gate files keep 0.13.0's hashes, and the twenty files with object streams theirs (RG-01).
+  - **The minors** go to the maintainer, with a question:
+    - **A file that lost its last padding byte is refused where `RIFF`'s size still counts that byte.** Ruling 1 and the plan's Review Focus say that such a file is read, and only one whose size leaves the byte out is. Pillow and Chrome refuse both.
+    - **Comments:** one in `Vp8lDecoderTests` names section 4.4 of the RFC for 3.5.4, two name WP-02 for WP-01, and one line in `ExifReader` is too long.
+  - **What the reviewer left to judge stands,** by these rulings:
+    - **An opaque picture of 67 to 89 megapixels whose alpha bit is set** is refused, since the limit is worked out from the header (IF-02, ruling 5). Cost if wrong: so large a picture must be saved without the bit.
+    - **The codes and the samples have 256 MiB each.** Cost if wrong: a file made for it takes up to twice the limit.
+    - **A broken later frame or metadata chunk refuses the file** (IF-02, ruling 6). Pillow and Chrome do the same. Cost if wrong: an animation cut off by a stopped download must be repaired.
+    - **A WebP is turned by its Exif orientation** (WP-01), as a JPEG is. The reviewer didn't check whether browsers do so. Cost if wrong: a file looks different there.
+    - **The README** doesn't list the package yet, since it changes on release branches only. 0.14.0's must add it.
