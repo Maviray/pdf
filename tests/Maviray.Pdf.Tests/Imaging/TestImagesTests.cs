@@ -5,8 +5,8 @@ namespace Maviray.Pdf.Tests.Imaging;
 public sealed class TestImagesTests
 {
     // The checksums of the files make_images.py wrote with Pillow 13.0.0 and libjpeg-turbo, recorded in the P2.11 log, the
-    // textures' in #232's, the landscapes' in #235's plan, and the GIFs' and BMPs' in #250's. A replaced or re-encoded file
-    // fails here before any image test can pass for the wrong reason.
+    // textures' in #232's, the landscapes' in #235's plan, the GIFs' and BMPs' in #250's, and the WebPs' in #251's. A
+    // replaced or re-encoded file fails here before any image test can pass for the wrong reason.
     [Theory]
     [InlineData("cmyk-adobe.jpg", "9105f8a09120200410515edd53ab9cfdf62e91318a9c60585d5c7fa06ab0347c")]
     [InlineData("cmyk-plain.jpg", "14065b699256cb3dc5cac067953edca8ddf8138d4e377c4a565f58c9e951d1e5")]
@@ -40,6 +40,10 @@ public sealed class TestImagesTests
     [InlineData("texture-cmyk-progressive.jpg", "a5b33143f62d44052accfaad4d4c4aedb3512333bbf269eefc0a63815f23e29f")]
     [InlineData("texture-frames.gif", "7bfdb64f31d7b268f643a6f75727c2157b990b78c6d541b134f538e535d43c90")]
     [InlineData("texture-grey.bmp", "a66c8329a9166c826ab080da0032c8de1bfe2f36a9962f1e27379c2fa25af452")]
+    [InlineData("texture-lossless-alpha.webp", "56f2782fa427f4fd23ddf824f9afc0e5e598a7ace77c593d576e09924d3a179d")]
+    [InlineData("texture-lossless-frames.webp", "03c0bd3463c8dfc5912a095d9cc616fa68c5235841f4ab703b72fda9f766e9a6")]
+    [InlineData("texture-lossless-palette.webp", "a212a6acf7a242a1ffc80c11a80f8ffdc91b84f0660c2d2199c87a2a89068eeb")]
+    [InlineData("texture-lossless.webp", "1febe96fb601dc05efcd965fb6402c2d9c85a05c62ec1a7f9349f0c5bb4e918d")]
     [InlineData("texture-palette.bmp", "0a08933b57065677b7c64c93538cc007471d4640c793cf991fb0407c1c6ebf72")]
     [InlineData("texture-progressive.jpg", "c45dba86e1020a2fe728814fcb06c4dd8e7e707dbac36cab06daeafcb13e4892")]
     [InlineData("texture-rgb.bmp", "981dd07d3bc5653c2e76a6121a044e40c52ce2851e558d460c6c7b0bd6e59028")]

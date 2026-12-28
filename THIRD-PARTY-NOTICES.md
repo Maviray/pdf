@@ -150,3 +150,43 @@ notice and this notice are preserved.
 - **Use:** compiled into `Maviray.Pdf.Hyphenation.dll` as an embedded resource, unchanged.
 - **Copyright:** Copyright (C) 1987 Pierre A. MacKay, 2008, 2011 TUG.
 - **Licence:** the LaTeX Project Public License (LPPL), version 1.0 or later, at <https://latex-project.org/lppl/lppl-1-0.html>.
+
+## RFC 9649, WebP Image Format
+
+- **Files:** `Vp8lCode.cs`, in [`src/Maviray.Pdf.Images/`](src/Maviray.Pdf.Images/), and `TestBitWriter.cs`, in [`tests/Maviray.Pdf.Tests/Imaging/`](tests/Maviray.Pdf.Tests/Imaging/). Each has one array from the RFC: the order in which a prefix code gives the lengths of its own code (section 3.7.2.1.2). The rest of the reader is written from the RFC's text.
+- **Version:** [RFC 9649](https://www.rfc-editor.org/rfc/rfc9649), November 2024.
+- **Use:** compiled into `Maviray.Pdf.Images.dll`.
+- **Copyright:** Copyright (c) 2024 IETF Trust and the persons identified as authors of the code. All rights reserved.
+- **Licence:** Revised BSD License, as section 4.c of the [IETF Trust's Legal Provisions](https://trustee.ietf.org/documents/trust-legal-provisions/tlp-5/) gives it for code taken from an RFC:
+
+```text
+Copyright (c) 2024 IETF Trust and the persons identified as authors of
+the code. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+- Redistributions of source code must retain the above copyright notice,
+  this list of conditions and the following disclaimer.
+
+- Redistributions in binary form must reproduce the above copyright
+  notice, this list of conditions and the following disclaimer in the
+  documentation and/or other materials provided with the distribution.
+
+- Neither the name of Internet Society, IETF or IETF Trust, nor the names
+  of specific contributors, may be used to endorse or promote products
+  derived from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED
+TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR
+CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
+PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
+PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
+LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
+NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```

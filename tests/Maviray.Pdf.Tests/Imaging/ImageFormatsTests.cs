@@ -11,6 +11,9 @@ namespace Maviray.Pdf.Tests.Imaging;
 /// </summary>
 public sealed class ImageFormatsTests
 {
+    private static readonly byte[] WebP = TestWebP.File(TestWebP.Chunk(
+        "VP8L", new TestVp8lWriter(8, 4, [.. Stripes().Select(stripe => stripe == 0 ? 0xFF0000FF : 0x80FF0000)]).Build()));
+
     private static readonly byte[] Gif = new TestGifBuilder(8, 4, (255, 0, 0), (0, 0, 255)).Transparent(1).Pixels(Stripes()).Build();
     private static readonly byte[] Bmp = new TestBmpBuilder(8, 4, 24).Values([.. Stripes().Select(stripe => stripe * 0xFFu)]).Build();
 
@@ -69,6 +72,7 @@ public sealed class ImageFormatsTests
 
         Assert.All(read, name => Assert.Equal("GifImage", name));
         Assert.Equal("BmpImage", copy.Read(Bmp).GetType().Name);
+        Assert.Equal("WebPImage", copy.Read(WebP).GetType().Name);
     });
 
     [Fact]
@@ -76,6 +80,7 @@ public sealed class ImageFormatsTests
     {
         var bmpPath = GeneratedFiles.SaveAs(Bmp, ".bmp");
         var gifPath = GeneratedFiles.SaveAs(Gif, ".gif");
+        var webPPath = GeneratedFiles.SaveAs(WebP, ".webp");
 
         var path = GeneratedFiles.Save(Document.Create(document => document.Page(page => page.Content().Column(column =>
         {
@@ -83,18 +88,21 @@ public sealed class ImageFormatsTests
             {
                 column.Item().Width(100).Height(60).Image(Gif, fit);
                 column.Item().Width(100).Height(60).Image(bmpPath, fit);
+                column.Item().Width(100).Height(60).Image(WebP, fit);
             }
 
             column.Item().Width(100).Image(gifPath);
             column.Item().Width(100).Image(Bmp);
+            column.Item().Width(100).Image(webPPath);
         }))).ToBytes());
 
         Qpdf.CheckStructure(path);
         var images = Poppler.ListImages(path);
         (string, int, int, string, int, int, string)[] gif = [("image", 8, 4, "index", 1, 8, "image"), ("smask", 8, 4, "gray", 1, 8, "image")];
         (string, int, int, string, int, int, string)[] bmp = [("image", 8, 4, "rgb", 3, 8, "image")];
+        (string, int, int, string, int, int, string)[] webP = [("image", 8, 4, "rgb", 3, 8, "image"), ("smask", 8, 4, "gray", 1, 8, "image")];
         Assert.Equal(
-            Enumerable.Repeat<(string, int, int, string, int, int, string)[]>([.. gif, .. bmp], 4).SelectMany(both => both),
+            Enumerable.Repeat<(string, int, int, string, int, int, string)[]>([.. gif, .. bmp, .. webP], 4).SelectMany(all => all),
             images.Select(image => (image.Type, image.Width, image.Height, image.Color, image.Components, image.BitsPerComponent, image.Encoding)));
     }
 

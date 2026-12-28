@@ -4,7 +4,7 @@ namespace Maviray.Pdf.Tests.Imaging;
 
 public sealed class RasterImageTests
 {
-    private const string NotRead = "The image isn't a JPEG, PNG, GIF or BMP file.";
+    private const string NotRead = "The image isn't a JPEG, PNG, WebP, GIF or BMP file.";
 
     [Fact]
     public void ItKnowsTheFormatBySignature()
@@ -15,11 +15,13 @@ public sealed class RasterImageTests
         var png = new TestPngBuilder(4, 2, 2, 8).Build();
         Assert.IsType<PngImage>(RasterImage.Read(png));
 
+        var webP = TestWebP.File(TestWebP.Chunk("VP8L", TestVp8lWriter.OneColour(1, 1, 0xFF336699)));
+        Assert.Equal("WebPImage", RasterImage.Read(webP).GetType().Name);
         var gif = new TestGifBuilder(1, 1, (255, 0, 0), (0, 0, 255)).Pixels(1).Build();
         Assert.Equal("GifImage", RasterImage.Read(gif).GetType().Name);
         Assert.Equal("BmpImage", RasterImage.Read(new TestBmpBuilder(1, 1, 24).Values(0xFF0000).Build()).GetType().Name);
 
-        foreach (var file in new byte[][] { [], png[..7], [0xFF, 0xD8], gif[..5], [(byte)'B'], ImageFormatsTests.HeicStart() })
+        foreach (var file in new byte[][] { [], png[..7], [0xFF, 0xD8], webP[..11], gif[..5], [(byte)'B'], ImageFormatsTests.HeicStart() })
         {
             Assert.Equal(NotRead, Assert.Throws<NotSupportedException>(() => RasterImage.Read(file)).Message);
         }
