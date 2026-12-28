@@ -300,16 +300,29 @@ public sealed class KerningTests
         Assert.Equal(0, Glyphs(layout.Lines[0])[0].ExtraAdvance);
     }
 
-    // KL-04: text that doesn't kern is cut as 0.6.0 cut it, even under letter spacing more negative than a narrow glyph,
-    // where a longer prefix can be narrower (the review's finding 1). Dotless i is the 3 pt hyphen-minus glyph.
+    // T-09, #258: a cut takes the most clusters that fit, in text that doesn't kern too. Under letter spacing more negative
+    // than a narrow glyph, a longer prefix can be narrower: aW is 10 pt here, and with a dotless i, the 3 pt hyphen-minus
+    // glyph, it is 9.
     [Fact]
-    public void ACutWithoutKerningIsAsBefore()
+    public void ACutTakesTheMostClustersThatFit()
     {
-        var font = LayoutTestFont.Create(b => b.Map(0x0131, LayoutTestFont.HyphenMinus));
+        var layout = Fill("aW\u0131aaaaaaaa", WithNarrowGlyph(), kerning: false, 9.5, letterSpacing: -4);
 
-        var layout = Fill("aW\u0131aaaaaaaa", font, kerning: false, 9.5, letterSpacing: -4);
+        Assert.Equal(["aW\u0131", "aaaaa", "aaa"], Lines(layout));
+    }
 
-        Assert.Equal(["a", "W\u0131a", "aaaaa", "aa"], layout.Lines.Select(line => layout.Source.Text.Substring(line.Start, line.Length)));
+    // T-09, #258: the cut lines are 9, 8 and 9 pt wide, and at 9 pt aW alone doesn't fit.
+    [Fact]
+    public void ACutWordKeepsItsLinesAtItsMeasuredWidth()
+    {
+        const string Text = "aW\u0131W\u0131W";
+        var layout = Fill(Text, WithNarrowGlyph(), kerning: false, 10, letterSpacing: -4);
+
+        var again = Fill(Text, WithNarrowGlyph(), kerning: false, layout.Width, letterSpacing: -4);
+
+        Assert.Equal(["aW\u0131", "W\u0131", "W"], Lines(layout));
+        Assert.Equal(9, layout.Width, 9);
+        Assert.Equal(Lines(layout), Lines(again));
     }
 
     // PA-02, Review Focus 5: a kerns with W by -1 pt, and before the ellipsis it gives that back. In "aWa bb" at 20 pt
@@ -334,6 +347,11 @@ public sealed class KerningTests
     // a then W, prepared by hand as preparation would, in a span that kerns in font.
     private static (TextSpan[] Spans, int[] CodePointSpans, int[] CodePointFonts, int[] GlyphStarts, PreparedGlyph[] Glyphs) TwoLetters(TrueTypeFont font) =>
         ([new TextSpan("aW", LayoutTestFont.Style(font: font, kerning: true))], [0, 0, 0], [0, 0, 0], [0, 1, 2], [new(Letter, 'a', 5), new(W, 'W', 9)]);
+
+    private static TrueTypeFont WithNarrowGlyph() => LayoutTestFont.Create(b => b.Map(0x0131, LayoutTestFont.HyphenMinus));
+
+    private static IEnumerable<string> Lines(TextLayout layout) =>
+        layout.Lines.Select(line => layout.Source.Text.Substring(line.Start, line.Length));
 
     private static void SkipUnlessOptimized() =>
         Assert.SkipWhen(

@@ -142,12 +142,14 @@ public sealed class FillTests
     }
 
     // Every line of a word too wide for any line is a cut. If a cut looked at the rest of the word each time, this
-    // would take about 2 * 10^10 steps.
-    [Fact(Timeout = 10_000)]
-    public async Task ALongWordAtATinyWidthStaysLinear()
+    // would take about 2 * 10^10 steps. It doesn't either under letter spacing that is less than the letters' 5 pt.
+    [Theory(Timeout = 10_000)]
+    [InlineData(0)]
+    [InlineData(-4)]
+    public async Task ALongWordAtATinyWidthStaysLinear(double letterSpacing)
     {
         const int Letters = 200_000;
-        var prepared = Prepare(new string('a', Letters));
+        var prepared = Prepare(new string('a', Letters), LayoutTestFont.Style(letterSpacing: letterSpacing));
 
         var layout = await Task.Run(() => prepared.Fill(1), TestContext.Current.CancellationToken);
 

@@ -384,12 +384,12 @@ internal sealed class PreparedParagraph
     /// <summary>
     /// When no segment end fits, the first segment is cut between clusters (T-09): the whole segment when it fits
     /// without its hyphen, which a cut doesn't draw, and otherwise the most clusters that fit, at least one, which may
-    /// then overflow. In a kerned paragraph the scan stops once no longer prefix can fit, by the bound a line's fill uses,
-    /// since kerning can make a prefix narrower than a shorter one. Without kerning it stops at the first prefix that doesn't
-    /// fit, as in 0.6.0, so text that doesn't kern is cut as before (KL-04); a long word at a tiny width stays linear. The
-    /// shortest cut takes the whole ligature its first cluster starts, since a line never ends inside one (KL-02). A longer
-    /// cut never ends inside one either: the clusters that continue a ligature add no width, so the end after it ties with
-    /// any end inside it, and the scan keeps the later (P3.4 plan, ruling 5).
+    /// then overflow. The scan stops once no longer prefix can fit, by the bound a line's fill uses, since kerning and
+    /// negative letter spacing can make a prefix narrower than a shorter one (#258). While both are less than the clusters are
+    /// wide, the bound passes the limit soon after the first prefix that doesn't fit, so a long word at a tiny width stays
+    /// linear. The shortest cut takes the whole ligature its first cluster starts, since a line never ends inside one
+    /// (KL-02). A longer cut never ends inside one either: the clusters that continue a ligature add no width, so the end
+    /// after it ties with any end inside it, and the scan keeps the later (P3.4 plan, ruling 5).
     /// </summary>
     private (int End, double Width, bool Cut) Cut(int start, int segmentEnd, double limit)
     {
@@ -406,15 +406,9 @@ internal sealed class PreparedParagraph
         }
 
         var width = PlainWidth(start, end);
-        var kerned = _clusterKerning.Length > 0;
-        for (var x = start + 2; x < segmentEnd; x++)
+        for (var x = start + 2; x < segmentEnd && LowestWidthFrom(start, x) <= limit; x++)
         {
             var candidate = PlainWidth(start, x);
-            if (kerned ? LowestWidthFrom(start, x) > limit : candidate > limit)
-            {
-                break;
-            }
-
             if (candidate <= limit)
             {
                 (end, width) = (x, candidate);
