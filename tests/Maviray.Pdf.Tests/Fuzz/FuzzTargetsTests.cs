@@ -141,15 +141,19 @@ public sealed class FuzzTargetsTests
     }
 
     // P4.10 plan, ruling 10: 268 million pixels in 60 bytes are read, and not written, so that a run stays short. So are the
-    // 89 million that a WebP may have, whose reader keeps the 4 MiB that a copy can reach (P4.11 plan, ruling 11).
+    // 89 million that a WebP may have, whose lossless reader keeps the 4 MiB that a copy can reach (P4.11 plan, ruling 11).
     [Theory]
-    [InlineData("bmp", 1)]
-    [InlineData("webp", 5)]
-    public void AHugeImageIsReadAndNotWritten(string target, int mebibytes)
+    [InlineData("bmp", "bmp", 1)]
+    [InlineData("webp", "lossless", 5)]
+    [InlineData("webp", "lossy", 5)]
+    public void AHugeImageIsReadAndNotWritten(string target, string kind, int mebibytes)
     {
-        var file = target == "bmp"
-            ? new TestBmpBuilder(16_384, 16_384, 8).Palette((255, 0, 0)).Compression(1).Data(0, 1).Build()
-            : TestWebP.File(TestWebP.Chunk("VP8L", TestVp8lWriter.OneColour(16_384, 5_461, 0xFF336699)));
+        var file = kind switch
+        {
+            "bmp" => new TestBmpBuilder(16_384, 16_384, 8).Palette((255, 0, 0)).Compression(1).Data(0, 1).Build(),
+            "lossless" => TestWebP.File(TestWebP.Chunk("VP8L", TestVp8lWriter.OneColour(16_384, 5_461, 0xFF336699))),
+            _ => TestWebP.File(TestWebP.Chunk("VP8 ", new TestVp8Writer(16_383, 5_461) { IsSkipped = _ => true }.Build())),
+        };
 
         var before = GC.GetAllocatedBytesForCurrentThread();
         var accepted = FuzzTargets.Run(target, file);

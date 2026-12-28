@@ -8,7 +8,7 @@ namespace Maviray.Pdf.Tests.Imaging;
 /// <summary>
 /// What the damage tests of the images package do with each file they change (P4.10 plan, Task 5): reading it works, or
 /// throws <see cref="InvalidDataException"/> or <see cref="NotSupportedException"/>, and a file that reads is written as it
-/// is and scaled down, up to the fuzzing's sizes. qpdf parses every 50th. Anything else is an escape, which it keeps.
+/// is and scaled down, up to the fuzzing's sizes, and a lossy WebP both ways again with exact pixels. qpdf parses every 50th. Anything else is an escape, which it keeps.
 /// </summary>
 internal sealed class DamageCheck(string name)
 {
@@ -38,16 +38,20 @@ internal sealed class DamageCheck(string name)
         {
             var checkStructure = _read++ % 50 == 0;
             var pixels = (long)image.PixelWidth * image.PixelHeight;
-            if (pixels <= FuzzTargets.MostPixels)
+            foreach (var exact in FuzzTargets.ExactPixelsFor(image))
             {
-                Parse(Document.Create(document => document.Page(page => page.Content().Width(100).Height(100).Image(file, ImageFit.Contain))).ToBytes(), "");
-            }
+                var kind = exact ? "x" : "";
+                if (pixels <= FuzzTargets.MostPixels)
+                {
+                    Parse(FuzzTargets.WriteAsItIs(file, exact), kind);
+                }
 
-            if (pixels <= FuzzTargets.MostScaledPixels)
-            {
-                var (document, diagnostics) = FuzzTargets.WriteDownsampled(file, image);
-                FuzzTargets.CheckDownsampled(image, diagnostics, null);
-                Parse(document, "s");
+                if (pixels <= FuzzTargets.MostScaledPixels)
+                {
+                    var (document, diagnostics) = FuzzTargets.WriteDownsampled(file, image, exact);
+                    FuzzTargets.CheckDownsampled(image, diagnostics, null);
+                    Parse(document, kind + "s");
+                }
             }
 
             void Parse(byte[] document, string suffix)

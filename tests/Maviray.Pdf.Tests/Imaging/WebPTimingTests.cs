@@ -6,10 +6,11 @@ namespace Maviray.Pdf.Tests.Imaging;
 
 /// <summary>
 /// A WebP as large as the limit allows is read at the call within IM-09's 10 seconds, though a file of 50 bytes can hold one:
-/// every pixel is decoded there, to find damage and transparency. It is timed as <see cref="PngTimingTests"/> times a PNG.
+/// every pixel is decoded there, to find damage and transparency. It is timed as <see cref="PngTimingTests"/> times a PNG. A
+/// lossy one is also written, since its JPEG takes the memory that the other formats' samples would (P4.12 plan, Task 6).
 /// </summary>
 [Collection(nameof(TimingCollection))]
-public sealed class WebPTimingTests
+public sealed class WebPTimingTests(ITestOutputHelper output)
 {
     // 89,473,024 pixels, the most that 256 MiB holds at 3 bytes.
     private const int Width = 16_384;
@@ -21,10 +22,7 @@ public sealed class WebPTimingTests
     [MemberData(nameof(Files))]
     public void AnImageAtTheLimitReadsInTenSeconds(string kind)
     {
-        var debuggable = typeof(WebPImage).Assembly.GetCustomAttribute<DebuggableAttribute>();
-        Assert.SkipWhen(
-            debuggable?.IsJITOptimizerDisabled == true,
-            "Maviray.Pdf.Images was built without optimization; run the tests with -c Release to time a WebP.");
+        SkipWithoutOptimization();
         var writer = new TestBitWriter();
         _ = kind == "cache codes" ? PutCacheCodes(writer) : PutEveryTransform(writer);
         var file = TestWebP.File(TestWebP.Chunk("VP8L", [.. TestWebP.Header(Width, Height), .. writer.ToArray()]));
@@ -36,6 +34,32 @@ public sealed class WebPTimingTests
         Assert.Equal((Width, Height), (image.PixelWidth, image.PixelHeight));
         Assert.True(file.Length < 100, $"The file has {file.Length} bytes.");
         Assert.True(clock.Elapsed < TimeSpan.FromSeconds(10), $"It took {clock.Elapsed.TotalSeconds:0.0} s.");
+    }
+
+    // The largest that a lossy image's 16,383 pixels across allow, of mixed modes and coefficients.
+    [Fact]
+    public void TheLargestLossyImageIsWritten()
+    {
+        const int LossyWidth = 16_383;
+        SkipWithoutOptimization();
+        var file = TestWebP.File(TestWebP.Chunk("VP8 ", ManyMacroblocks(LossyWidth, Height)));
+
+        var clock = Stopwatch.StartNew();
+        var image = WebPImage.Read(file);
+        var read = clock.Elapsed;
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        clock.Restart();
+        var streams = image.AsItIs(null);
+        var written = clock.Elapsed;
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        output.WriteLine(
+            $"{file.Length:N0} bytes, read in {read.TotalSeconds:0.0} s, written in {written.TotalSeconds:0.0} s as {streams.Length:N0}, {allocated:N0} allocated");
+        Assert.Equal((LossyWidth, Height), (image.PixelWidth, image.PixelHeight));
+        Assert.Equal("DCTDecode", streams.Colours.EncodedWith?.Value);
+        Assert.True(read < TimeSpan.FromSeconds(10), $"Reading took {read.TotalSeconds:0.0} s.");
+        Assert.True(written < TimeSpan.FromSeconds(30), $"Writing took {written.TotalSeconds:0.0} s.");
+        Assert.True(allocated < 400L << 20, $"{allocated:N0} bytes were allocated.");
     }
 
     // The codes are the one part that a file can make large beside its pixels (P4.11 plan, ruling 9).
@@ -50,6 +74,28 @@ public sealed class WebPTimingTests
 
         Assert.Equal((1_024, 1_024), (image.PixelWidth, image.PixelHeight));
         Assert.True(allocated < DecodedImage.DecodedLimit, $"{allocated:N0} bytes were allocated.");
+    }
+
+    private static void SkipWithoutOptimization()
+    {
+        var debuggable = typeof(WebPImage).Assembly.GetCustomAttribute<DebuggableAttribute>();
+        Assert.SkipWhen(
+            debuggable?.IsJITOptimizerDisabled == true,
+            "Maviray.Pdf.Images was built without optimization; run the tests with -c Release to time a WebP.");
+    }
+
+    // The coefficients of a few macroblocks over and over, as making each one up takes long. One macroblock in 16 has
+    // subblocks, since the modes of more don't fit the first partition.
+    private static byte[] ManyMacroblocks(int width, int height)
+    {
+        const int Count = 97;
+        var mixed = Vp8Kinds.Mixed(width, height, most: 12);
+        var coefficients = Enumerable.Range(0, Count).Select(index => Enumerable.Range(0, 25).Select(block => mixed.Coefficients(index, block)).ToArray()).ToArray();
+        return (mixed with
+        {
+            Luma = index => index % 16 == 0 ? Vp8Mode.Subblocks : (Vp8Mode)Vp8Kinds.Noise(4, index),
+            Coefficients = (index, block) => coefficients[index % Count][block],
+        }).Build();
     }
 
     // Every pixel is the colour cache's, which holds nothing but 0, on the opaque black that predictor 0 gives.

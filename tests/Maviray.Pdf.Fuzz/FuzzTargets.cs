@@ -14,7 +14,8 @@ namespace Maviray.Pdf.Fuzz;
 /// For an image, accepted means that the call reads it, a colour profile it keeps passes the check again, and a one-page
 /// document that draws it is written; a JPEG is also written in one that scales it down, which reports it only when it
 /// doesn't decode or is over the limit (P4.8 plan, Task 5), and so is a WebP, GIF or BMP, which is never reported, each up
-/// to a number of pixels (P4.10 plan, ruling 10). For a font, that its faces are listed, and each of the first four loads,
+/// to a number of pixels (P4.10 plan, ruling 10). A lossy WebP is written both ways again with exact pixels (P4.12 plan,
+/// Task 6). For a font, that its faces are listed, and each of the first four loads,
 /// or is refused, as its listing says, the text engine shapes a fixed text with it, every lookup works, and a subset of its
 /// glyphs builds, or, for a font with CFF outlines, its glyphs' programs and the program a document embeds (P3.26 plan,
 /// ruling 11).
@@ -98,19 +99,40 @@ internal static class FuzzTargets
     }
 
     /// <summary>
+    /// The settings of exact pixels that an image is written with: without it, and for a lossy WebP, the only kind that they
+    /// change, with it too (P4.12 plan, Task 6).
+    /// </summary>
+    internal static bool[] ExactPixelsFor(RasterImage image) => image is LossyWebPImage ? [false, true] : [false];
+
+    /// <summary>
+    /// A document that draws an image with Contain in a fixed box, so no legitimate size can make it a layout error.
+    /// </summary>
+    /// <param name="file">The image file.</param>
+    /// <param name="exactPixels">Whether the document asks for exact pixels.</param>
+    internal static byte[] WriteAsItIs(byte[] file, bool exactPixels = false) => Document.Create(document =>
+    {
+        document.Settings(settings => settings.ExactPixels(exactPixels));
+        document.Page(page => page.Content().Width(100).Height(100).Image(file, ImageFit.Contain));
+    }).ToBytes();
+
+    /// <summary>
     /// A document that scales an image down (P4.8 plan, Task 5): stretched over 100 by 100 points, at the resolution that gives
     /// its larger side half of its pixels. So whatever its density it is drawn, and over 1 by 1 pixels it has some to spare.
     /// </summary>
     /// <param name="file">The image file.</param>
     /// <param name="image"><paramref name="file"/>, read.</param>
+    /// <param name="exactPixels">Whether the document asks for exact pixels.</param>
     /// <returns>The document, and the diagnostics it raised.</returns>
-    internal static (byte[] Document, IReadOnlyList<Diagnostic> Diagnostics) WriteDownsampled(byte[] file, RasterImage image)
+    internal static (byte[] Document, IReadOnlyList<Diagnostic> Diagnostics) WriteDownsampled(byte[] file, RasterImage image, bool exactPixels = false)
     {
         ArgumentNullException.ThrowIfNull(image);
         var diagnostics = new List<Diagnostic>();
         var bytes = Document.Create(document =>
         {
-            document.Settings(settings => settings.DownsampleImages(0.36 * Math.Max(image.PixelWidth, image.PixelHeight)).OnDiagnostic(diagnostics.Add));
+            document.Settings(settings => settings
+                .DownsampleImages(0.36 * Math.Max(image.PixelWidth, image.PixelHeight))
+                .OnDiagnostic(diagnostics.Add)
+                .ExactPixels(exactPixels));
             document.Page(page => page.Content().Width(100).Height(100).Image(file, ImageFit.Stretch));
         }).ToBytes();
         return (bytes, diagnostics);
@@ -511,9 +533,9 @@ internal static class FuzzTargets
     }
 
     // The call reads the file as RasterImage.Read does, so the read is that call, and the call in the document reads it
-    // again. Drawn with Contain in a fixed box, so no legitimate size can make it a layout error.
+    // again.
     // A JPEG is then decoded, as downsampling decodes it, and drawn in a document that scales it down. A WebP, GIF or BMP
-    // is written both ways too, up to the sizes above, so that each run stays short.
+    // is written both ways too, up to the sizes above, so that each run stays short, and a lossy WebP with exact pixels too.
     private static bool Image(byte[] file)
     {
         RasterImage? image = null;
@@ -528,15 +550,18 @@ internal static class FuzzTargets
                     return;
                 }
 
-                Document.Create(document => document.Page(page => page.Content().Width(100).Height(100).Image(file, ImageFit.Contain))).ToBytes();
-                if (image is JpegImage jpeg)
+                foreach (var exact in ExactPixelsFor(image))
                 {
-                    var problem = Decode(jpeg);
-                    CheckDownsampled(jpeg, WriteDownsampled(file, jpeg).Diagnostics, problem);
-                }
-                else if (added && pixels <= MostScaledPixels)
-                {
-                    CheckDownsampled(image, WriteDownsampled(file, image).Diagnostics, null);
+                    WriteAsItIs(file, exact);
+                    if (image is JpegImage jpeg)
+                    {
+                        var problem = Decode(jpeg);
+                        CheckDownsampled(jpeg, WriteDownsampled(file, jpeg).Diagnostics, problem);
+                    }
+                    else if (added && pixels <= MostScaledPixels)
+                    {
+                        CheckDownsampled(image, WriteDownsampled(file, image, exact).Diagnostics, null);
+                    }
                 }
             });
     }

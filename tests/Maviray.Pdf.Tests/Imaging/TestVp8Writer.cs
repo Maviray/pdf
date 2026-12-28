@@ -8,6 +8,9 @@ namespace Maviray.Pdf.Tests.Imaging;
 /// </summary>
 internal sealed record TestVp8Writer(int Width, int Height)
 {
+    // Its size has 19 bits.
+    private const int LongestFirstPartition = (1 << 19) - 1;
+
     private static readonly int[] NoDeltas = new int[5];
 
     /// <summary>The version, 0 to 3, which says what the reconstruction could leave out.</summary>
@@ -78,6 +81,7 @@ internal sealed record TestVp8Writer(int Width, int Height)
     /// <summary>The data of a <c>VP8 </c> chunk of these partitions.</summary>
     public byte[] Join(byte[] first, params byte[][] others)
     {
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(first.Length, LongestFirstPartition);
         var data = TestWebP.LossyHeader(Width, Height, Version, first.Length);
         if (SetsIgnoredBits)
         {
