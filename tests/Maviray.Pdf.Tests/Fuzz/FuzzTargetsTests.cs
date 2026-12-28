@@ -17,7 +17,7 @@ public sealed class FuzzTargetsTests
     [Fact]
     public void EachTargetAcceptsItsKind()
     {
-        Assert.Equal(["font", "jpeg", "png", "gif", "bmp"], FuzzTargets.Names);
+        Assert.Equal(["font", "jpeg", "png", "webp", "gif", "bmp"], FuzzTargets.Names);
         Assert.All(FuzzTargets.Names, target => Assert.True(FuzzTargets.Run(target, Seed(target)), $"the {target} target refused its seed"));
     }
 
@@ -25,6 +25,7 @@ public sealed class FuzzTargetsTests
     [InlineData("font")]
     [InlineData("jpeg")]
     [InlineData("png")]
+    [InlineData("webp")]
     [InlineData("gif")]
     [InlineData("bmp")]
     public void EachTargetRefusesTheStartOfAFile(string target)
@@ -119,7 +120,7 @@ public sealed class FuzzTargetsTests
             Assert.Throws<InvalidOperationException>(() => FuzzTargets.CheckDownsampled(image, diagnostics, problem));
     }
 
-    // P4.10 plan, ruling 10: a GIF or BMP that reads decodes, and one small enough to be written scaled is far under the
+    // P4.10 plan, ruling 10: a WebP, GIF or BMP that reads decodes, and one small enough to be written scaled is far under the
     // limit, so a report that it wasn't scaled is a finding, whatever the reason.
     [Fact]
     public void ADecodedImageThatIsReportedIsAFinding()
@@ -139,18 +140,23 @@ public sealed class FuzzTargetsTests
         Assert.StartsWith("the GIF decodes, and was reported as [The GIF is written as it is", error.Message, StringComparison.Ordinal);
     }
 
-    // P4.10 plan, ruling 10: 268 million pixels in 60 bytes are read, and not written, so that a run stays short.
-    [Fact]
-    public void AHugeImageIsReadAndNotWritten()
+    // P4.10 plan, ruling 10: 268 million pixels in 60 bytes are read, and not written, so that a run stays short. So are the
+    // 89 million that a WebP may have, whose reader keeps the 4 MiB that a copy can reach (P4.11 plan, ruling 11).
+    [Theory]
+    [InlineData("bmp", 1)]
+    [InlineData("webp", 5)]
+    public void AHugeImageIsReadAndNotWritten(string target, int mebibytes)
     {
-        var file = new TestBmpBuilder(16_384, 16_384, 8).Palette((255, 0, 0)).Compression(1).Data(0, 1).Build();
+        var file = target == "bmp"
+            ? new TestBmpBuilder(16_384, 16_384, 8).Palette((255, 0, 0)).Compression(1).Data(0, 1).Build()
+            : TestWebP.File(TestWebP.Chunk("VP8L", TestVp8lWriter.OneColour(16_384, 5_461, 0xFF336699)));
 
         var before = GC.GetAllocatedBytesForCurrentThread();
-        var accepted = FuzzTargets.Run("bmp", file);
+        var accepted = FuzzTargets.Run(target, file);
         var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
 
         Assert.True(accepted);
-        Assert.True(allocated < 1 << 20, $"{allocated:N0} bytes were allocated.");
+        Assert.True(allocated < mebibytes << 20, $"{allocated:N0} bytes were allocated.");
     }
 
     [Fact]
@@ -417,6 +423,7 @@ public sealed class FuzzTargetsTests
     {
         "jpeg" => TestImages.Bytes("grey.jpg"),
         "png" => new TestPngBuilder(4, 3, 2, 8).Build(),
+        "webp" => TestImages.Bytes("texture-lossless-palette.webp"),
         "gif" => TestImages.Bytes("texture-transparent.gif"),
         "bmp" => TestImages.Bytes("texture-palette.bmp"),
         _ => new TestFontBuilder().Build(),

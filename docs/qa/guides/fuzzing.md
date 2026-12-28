@@ -1,8 +1,8 @@
 # Fuzzing the parsers
 
-Status: 2026-12-27
+Status: 2026-12-28
 
-The library reads files that come from its users: TrueType and CFF fonts, JPEGs and PNGs, and with the `Maviray.Pdf.Images` package GIFs and BMPs. Their parsers are fuzzed, coverage-guided, by [SharpFuzz](https://github.com/Metalnem/sharpfuzz) and libFuzzer, through the driver [libfuzzer-dotnet](https://github.com/Metalnem/libfuzzer-dotnet). This guide describes how that runs and what to do with a finding. The decision behind it is IM-09 in the [P2 Images spec](../../releases/0.4.0/specs/2026-12-03-p2-images-design.md).
+The library reads files that come from its users: TrueType and CFF fonts, JPEGs and PNGs, and with the `Maviray.Pdf.Images` package lossless WebPs, GIFs and BMPs. Their parsers are fuzzed, coverage-guided, by [SharpFuzz](https://github.com/Metalnem/sharpfuzz) and libFuzzer, through the driver [libfuzzer-dotnet](https://github.com/Metalnem/libfuzzer-dotnet). This guide describes how that runs and what to do with a finding. The decision behind it is IM-09 in the [P2 Images spec](../../releases/0.4.0/specs/2026-12-03-p2-images-design.md).
 
 ## The contract
 
@@ -11,7 +11,7 @@ A file is accepted, or refused with `InvalidDataException` or `NotSupportedExcep
 - **An image** is accepted when the call reads it and a one-page document that draws it is written. Only the read may refuse it. A profile is never the reason an image is refused: one that can't be used is ignored, and a kept one must pass the checks of IC-02 in the [P4 spec](../../releases/0.12.0/specs/2026-12-21-p4-object-streams-colour-design.md) and of IC-06 in the [P4 image downsampling spec](../../releases/0.13.0/specs/2026-12-24-p4-image-downsampling-design.md).
   - **A JPEG** is then decoded, as downsampling decodes it (JD-01 in the same spec). The decoder gives its samples, whose rows are all read, or one reason why it doesn't decode; a JPEG that doesn't is accepted all the same, because a document takes it as it is. Both, neither, or an exception is a finding.
   - **It is also written in a document that scales it down** to half the pixels of its larger side (DS-07). A JPEG that decodes must raise no `ImageNotDownsampled` diagnostic, unless it is over the memory limit, and one that doesn't decode must raise one, with the decoder's reason. Anything else is a finding. One of 1 by 1 pixels has nothing to scale, so it raises none.
-  - **A GIF or a BMP** is read by the images package, which the target registers first. It is decoded when it is read, so a document that scales it down, as a JPEG's does, must raise no `ImageNotDownsampled` diagnostic. A few bytes of a BMP can hold 268 million pixels, and writing them would take the fuzzer's time without reaching new code. So one of more than 16,777,216 pixels is only read, and one of more than 4,194,304 isn't written scaled down.
+  - **A WebP, a GIF or a BMP** is read by the images package, which the target registers first. It is decoded when it is read, so a document that scales it down, as a JPEG's does, must raise no `ImageNotDownsampled` diagnostic. A few bytes of a BMP can hold 268 million pixels, and of a WebP 89 million, and writing them would take the fuzzer's time without reaching new code. So one of more than 16,777,216 pixels is only read, and one of more than 4,194,304 isn't written scaled down.
 - **A font** is accepted when it loads, its layout tables shape a fixed text, every lookup works, and a subset of all its glyphs builds. A damaged glyph may refuse the subset. A damaged layout table is ignored, not refused, so it can't refuse the font; what its lookups give is checked instead.
   - **A file's faces** are listed first, as `FontRegistry.ReadFaces` lists them, and the listing may refuse the file. A single font it refuses must not load. A collection's refusal isn't checked, since the listing refuses a collection for any face's directory, and a face loads without reading the others. Then the first four faces load, each as a font: a collection may list one face many times. A face that loads must be what its listing says: no reason to refuse it, no damage, and the font's family, PostScript name, registered weight and style. A face that loading refuses as unsupported must be listed with that reason, save the `CFF ` table's own refusals, which the listing doesn't read. The file is accepted when one face loaded at least, and each that loaded was. A listing that breaks this is a finding.
   - **A font with CFF outlines** builds its glyphs' programs in place of the subset: each glyph's alone, then the CID-keyed program a document embeds, of every glyph in glyph order. The glyphs built alone spend one budget, the one the embedded program's call has, so a font crafted for every glyph to read the most takes no longer than that call, not a call's time for each glyph. A damaged glyph, or one whose program computes values, may refuse them. A glyph's program that builds must be at most 65,535 bytes, call and return from no subroutine, and end with its one `endchar`, read token by token. The embedded program that builds must read back as a CID-keyed CFF table of every glyph, with no global or local subroutines and no more Font DICTs than its source. A program that breaks either is a finding.
@@ -21,7 +21,7 @@ A file is accepted, or refused with `InvalidDataException` or `NotSupportedExcep
 | What | Where |
 | --- | --- |
 | The harness, which hands each input to one target | `tests/Maviray.Pdf.Fuzz`, outside the solution and never packed |
-| The targets `font`, `jpeg`, `png`, `gif` and `bmp`, and the contract | `tests/Maviray.Pdf.Fuzz/FuzzTargets.cs`, which the test project compiles too |
+| The targets `font`, `jpeg`, `png`, `webp`, `gif` and `bmp`, and the contract | `tests/Maviray.Pdf.Fuzz/FuzzTargets.cs`, which the test project compiles too |
 | The corpus: seeds (`seed-*`) and findings (`finding-*`) | `tests/Maviray.Pdf.Tests/Fuzz/Corpus/<target>` |
 | The replay of every corpus file, in every build | `FuzzCorpusTests` |
 | The CI runs | `.github/workflows/fuzz.yml` |
@@ -38,7 +38,7 @@ A file is accepted, or refused with `InvalidDataException` or `NotSupportedExcep
   - by hand, from Actions → Fuzz → Run workflow, for 1 to 300 minutes per target.
 
   GitHub runs the weekly and the manual runs only from the default branch, `main`.
-- **How:** the five targets run side by side on `ubuntu-latest`. Each job does the following:
+- **How:** the six targets run side by side on `ubuntu-latest`. Each job does the following:
   1. builds the harness in Release;
   2. instruments `Maviray.Pdf.dll` and `Maviray.Pdf.Images.dll`;
   3. downloads the driver and checks its hash;
@@ -55,7 +55,7 @@ This works on Linux and on Windows, in Git Bash. Keep the work folder outside th
 ```bash
 FUZZ=~/maviray-fuzz
 OUT=tests/Maviray.Pdf.Fuzz/bin/Release/net10.0
-TARGET=png   # or font, jpeg, gif, bmp
+TARGET=png   # or font, jpeg, webp, gif, bmp
 
 dotnet build tests/Maviray.Pdf.Fuzz -c Release
 dotnet tool install SharpFuzz.CommandLine --version 2.3.0 --tool-path "$FUZZ/tools"   # once
@@ -108,7 +108,7 @@ The two-dash options, `--target_path` and `--target_arg`, are the driver's. The 
 - two images with colour profiles beside the damage tests' two: `cmyk-adobe.jpg` with a CMYK press profile in `ICC_PROFILE` segments of 4,096 bytes, and a palette PNG with Display P3;
 - five JPEGs for the decoder: a sequential one with restart markers, a progressive one with two refinements, a YCCK one and a grey progressive one, each of 24 by 16 pixels from the tests' own encoder, and a real 4:2:0 photo-like texture;
 - a PNG whose zlib header asks for a preset dictionary;
-- four GIFs and six BMPs, the damage tests' files, each under 1 KB, and one real image of each format. The seeds of these two are under 4 KB, so the fuzzer's own files stay small, and with them the images it makes;
+- five WebPs, four GIFs and six BMPs, the damage tests' files, each under 1 KB, and one real image of each format. The seeds of these three are under 4 KB, so the fuzzer's own files stay small, and with them the images it makes;
 - the four Noto Sans test fonts;
 - DejaVu Sans, for its legacy `kern` table, which no Noto Sans face has;
 - Noto Serif Regular, a name-keyed CFF font, and the cut Noto Sans CJK SC, a CID-keyed one;

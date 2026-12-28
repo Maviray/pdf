@@ -73,10 +73,13 @@ internal sealed class DamageCheck(string name)
     /// Checks <paramref name="valid"/> cut to each length. The formats are read from the start, so a file that reads still
     /// does with more of it.
     /// </summary>
-    public void EveryTruncation(byte[] valid)
+    /// <param name="valid">A file, or the part of one that is cut.</param>
+    /// <param name="file">Makes a file of the part, or is null for a whole file.</param>
+    public void EveryTruncation(byte[] valid, Func<byte[], byte[]>? file = null)
     {
         ArgumentNullException.ThrowIfNull(valid);
-        var read = Enumerable.Range(0, valid.Length + 1).Select(length => Reads(valid[..length], $"cut {length}")).ToList();
+        file ??= part => part;
+        var read = Enumerable.Range(0, valid.Length + 1).Select(length => Reads(file(valid[..length]), $"cut {length}")).ToList();
 
         NothingEscaped();
         Assert.False(read[0]);
