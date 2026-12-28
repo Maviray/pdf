@@ -220,6 +220,8 @@ Shaping happens when a paragraph is prepared (T-14), after each cluster has its 
 ### KL-04 What doesn't change
 
 - **A document whose default style sets `Kerning(false)` and `Ligatures(false)`,** and that no span turns back on, is written as in 0.6.0, byte for byte. The invoice and text gates are built that way in a test, and keep 0.6.0's hashes.
+
+  *Amended 2026-12-28, by [#258](https://github.com/Maviray/pdf/issues/258):* one thing changes in 0.14.0. Under letter spacing more negative than a narrow glyph is wide, a word too wide for its line is cut after the most clusters that fit, as T-09 of the P1 text spec asks and as kerned text always was. 0.6.0 could cut it earlier.
 - **Every other document drawn by the text engine changes,** once P3.5 turns the defaults on (RG-01). RG-01 records the gate files' new hashes.
 - A font without layout tables draws as before.
 
