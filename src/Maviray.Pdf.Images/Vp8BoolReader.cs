@@ -20,6 +20,10 @@ internal struct Vp8BoolReader(ReadOnlyMemory<byte> data)
     /// <summary>Whether a bit was read that the data has too few bytes to decide. From there on, the data reads as 0.</summary>
     public bool IsPastEnd { get; private set; }
 
+    /// <summary>Whether a bit was read of data that starts with 0xFF. The range starts at 255 and what the data holds is always
+    /// under it, so no encoder writes that, and decoders differ in what they read from it.</summary>
+    public readonly bool IsImpossible => _next > 0 && _data.Span[0] == byte.MaxValue;
+
     /// <summary>Reads a bit that is 0 with a probability of <paramref name="probability"/> in 256.</summary>
     public bool Read(int probability)
     {

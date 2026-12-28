@@ -86,6 +86,45 @@ public sealed class Vp8DecoderTests
         Assert.Equal(EndsEarly, Assert.Throws<InvalidDataException>(() => new Vp8Decoder(data)).Message);
     }
 
+    // The range starts at 255, and the value that the data holds is always under it (section 7.3), so no encoder writes this.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void APartitionThatStartsWithFFIsDamage(int partition)
+    {
+        const string Message = "The WebP is damaged: one of its image's partitions starts with 0xFF.";
+        var writer = Vp8Kinds.Mixed(40, 32) with { PartitionCount = 2 };
+        var (first, others) = writer.Partitions();
+        byte[][] all = [first, .. others];
+        all[partition][0] = 0xFE;
+        var highest = writer.Join(all[0], all[1..]);
+        all[partition][0] = 0xFF;
+        var data = writer.Join(all[0], all[1..]);
+
+        Assert.NotEqual(Message, Record.Exception(() => Vp8Decoder.Check(highest))?.Message);
+        Assert.Equal(Message, Assert.Throws<InvalidDataException>(() => Vp8Decoder.Check(data)).Message);
+        Assert.Equal(Message, Assert.Throws<InvalidDataException>(() => Samples(data)).Message);
+    }
+
+    // The second row has only macroblocks without coefficients, so nothing of its partition is read.
+    [Fact]
+    public void APartitionThatNothingReadsIsNotDamage()
+    {
+        var writer = Vp8Kinds.Mixed(40, 32) with { PartitionCount = 2, IsSkipped = macroblock => macroblock >= 3 };
+        var (first, others) = writer.Partitions();
+        var expected = Digest(writer.Build());
+
+        Assert.All(
+            new byte[][] { [], [0xFF], [0xFF, 0xFF, 0xFF] },
+            second =>
+            {
+                var data = writer.Join(first, others[0], second);
+                Vp8Decoder.Check(data);
+                Assert.Equal(expected, Digest(data));
+            });
+    }
+
     // One row of macroblocks, so the second partition has no use.
     [Fact]
     public void WhatIsNotDamage()
@@ -102,6 +141,7 @@ public sealed class Vp8DecoderTests
             [
                 tooLong,
                 writer.Join(first, others[0], []),
+                writer.Join(first, others[0], [0xFF]),
                 writer.Join(first, others[0], [.. others[1], .. more]),
                 writer.Join(first, [.. others[0], .. more], others[1]),
                 writer.Join([.. first, .. more], others),

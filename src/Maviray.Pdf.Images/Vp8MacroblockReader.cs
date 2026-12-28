@@ -21,6 +21,7 @@ internal sealed class Vp8MacroblockReader
         data = data[Vp8Header.Length..];
         _first = new Vp8BoolReader(data[..size.FirstPartition]);
         Header = new Vp8FrameHeader(ref _first);
+        ThrowIfImpossible(_first);
         _partitions = Partitions(data[size.FirstPartition..], Header.PartitionCount);
         _modes = new Vp8Modes(Header, Columns);
         _coefficients = new Vp8Coefficients(Header, Columns);
@@ -50,15 +51,25 @@ internal sealed class Vp8MacroblockReader
     }
 
     /// <summary>Reads the next macroblock of the row, which is in <paramref name="column"/>.</summary>
-    /// <exception cref="InvalidDataException">The data ends before the macroblock's end.</exception>
+    /// <exception cref="InvalidDataException">The data ends before the macroblock's end, or isn't what an encoder
+    /// writes.</exception>
     public void Read(int column, Vp8Macroblock macroblock)
     {
         ref var partition = ref _partitions[_partition];
         _modes.Read(ref _first, column, macroblock);
         _coefficients.Read(ref partition, column, macroblock);
+        ThrowIfImpossible(partition);
         if (_first.IsPastEnd || partition.IsPastEnd)
         {
             throw WebPFile.EndsEarly();
+        }
+    }
+
+    private static void ThrowIfImpossible(in Vp8BoolReader partition)
+    {
+        if (partition.IsImpossible)
+        {
+            throw WebPFile.Damaged("one of its image's partitions starts with 0xFF");
         }
     }
 
