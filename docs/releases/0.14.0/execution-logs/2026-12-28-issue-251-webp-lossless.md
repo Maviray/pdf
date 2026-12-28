@@ -86,3 +86,10 @@ Issue [#251](https://github.com/Maviray/pdf/issues/251). Plan: [2026-12-28-issue
     - **A broken later frame or metadata chunk refuses the file** (IF-02, ruling 6). Pillow and Chrome do the same. Cost if wrong: an animation cut off by a stopped download must be repaired.
     - **A WebP is turned by its Exif orientation** (WP-01), as a JPEG is. The reviewer didn't check whether browsers do so. Cost if wrong: a file looks different there.
     - **The README** doesn't list the package yet, since it changes on release branches only. 0.14.0's must add it.
+
+- **CI** on pull request [#257](https://github.com/Maviray/pdf/pull/257), which was merged on 2026-12-28 as `c442856`:
+
+  | Run | Commit | Result |
+  | --- | --- | --- |
+  | [52265428475](https://github.com/Maviray/pdf/actions/runs/52265428475) | `ec192a5` | Build passed: 5,831 of 5,831, none skipped; 556 of 556 without ICU; and the allocation guard within its ceilings: invoice 1,246,664 bytes, report 142,096,248, table 328,569,600, catalogue 617,944,808. The eighteen gate files in its `generated-pdfs` artifact keep 0.13.0's hashes, and the twenty files with object streams theirs |
+  | [52265428474](https://github.com/Maviray/pdf/actions/runs/52265428474) | `ec192a5` | Fuzz passed: `font`, `jpeg`, `png`, `gif`, `bmp` and `webp` each an hour, from 09:24 to 10:24 UTC on 2026-12-28, with no finding. The new target, `webp`, reached 7,686 features in 2,007,170 runs |
