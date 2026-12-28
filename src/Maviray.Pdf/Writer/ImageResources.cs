@@ -21,6 +21,7 @@ internal sealed class ImageResources
 {
     private readonly PdfFileWriter _file;
     private readonly ImageDownsampling? _downsampling;
+    private readonly bool _exactPixels;
     private readonly Dictionary<string, (PdfName Name, PdfReference Reference)> _images = new(StringComparer.Ordinal);
     private readonly Dictionary<string, PdfReference> _profiles = new(StringComparer.Ordinal);
     private readonly Dictionary<(ShadowMask Mask, DeviceColor Color), (PdfName Name, PdfReference Reference)> _shadows = [];
@@ -33,11 +34,13 @@ internal sealed class ImageResources
 
     /// <param name="file">The document's file.</param>
     /// <param name="downsampling">How its images are scaled down, or null to write each as it is on its first use.</param>
-    public ImageResources(PdfFileWriter file, ImageDownsampling? downsampling = null)
+    /// <param name="exactPixels">Whether none is compressed again as a JPEG (P4 image formats spec, IF-04).</param>
+    public ImageResources(PdfFileWriter file, ImageDownsampling? downsampling = null, bool exactPixels = false)
     {
         ArgumentNullException.ThrowIfNull(file);
         _file = file;
         _downsampling = downsampling;
+        _exactPixels = exactPixels;
     }
 
     /// <summary>
@@ -50,6 +53,11 @@ internal sealed class ImageResources
     public (PdfName Name, PdfReference Reference) Use(RasterImage image, (double Width, double Height)? area = null)
     {
         ArgumentNullException.ThrowIfNull(image);
+        if (_exactPixels)
+        {
+            image = image.WithExactPixels;
+        }
+
         if (!_images.TryGetValue(image.Digest, out var entry))
         {
             entry = (new PdfName(string.Create(CultureInfo.InvariantCulture, $"Im{_images.Count + 1}")), _file.Reserve());

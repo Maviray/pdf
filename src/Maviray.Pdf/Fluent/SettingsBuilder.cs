@@ -20,6 +20,9 @@ public sealed class SettingsBuilder
 
     internal (double Resolution, int Quality)? Downsampling { get; private set; }
 
+    /// <summary>Whether no image is compressed again as a JPEG, which the <c>Maviray.Pdf.Images</c> package sets.</summary>
+    internal bool UsesExactPixels { get; set; }
+
     internal FontRegistry Registry { get; private set; } = FontRegistry.Default;
 
     internal HyphenationRegistry Hyphenations { get; private set; } = HyphenationRegistry.Default;

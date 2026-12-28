@@ -4,12 +4,16 @@ namespace Maviray.Pdf.Imaging;
 
 /// <summary>
 /// A lossy WebP, or an animation whose first frame is lossy (spec WP-03). It is written as a JPEG of quality 90 from its own
-/// luma and chroma, with its alphas as a soft mask without loss. A picture that no JPEG can be as large as is written as RGB.
+/// luma and chroma, with its alphas as a soft mask without loss. In a document that asks for exact pixels, or where no JPEG
+/// can be as large, it is written as RGB (IF-04).
 /// </summary>
-internal sealed class LossyWebPImage(string digest, WebPFile file, SampleLayout layout) : WebPImage(digest, file, layout)
+internal sealed class LossyWebPImage(string digest, WebPFile file, SampleLayout layout, bool isExact = false)
+    : WebPImage(digest, file, layout)
 {
     private const int Quality = 90;
     private const int MostOfAJpeg = 65_535;
+
+    public override RasterImage WithExactPixels => new LossyWebPImage(Digest, File, Layout, isExact: true);
 
     /// <summary>The canvas's colours and alphas.</summary>
     public override (byte[] Colour, byte[]? Mask) Decode()
@@ -27,7 +31,7 @@ internal sealed class LossyWebPImage(string digest, WebPFile file, SampleLayout 
 
     public override ImageStreams AsItIs(PdfReference? profile)
     {
-        if (!FitsAJpeg(PixelWidth, PixelHeight))
+        if (!IsWrittenAsAJpeg(PixelWidth, PixelHeight))
         {
             return base.AsItIs(profile);
         }
@@ -39,7 +43,7 @@ internal sealed class LossyWebPImage(string digest, WebPFile file, SampleLayout 
 
     public override ImageStreams? Downsampled(int width, int height, int quality, PdfReference? profile, out string? problem)
     {
-        if (!FitsAJpeg(width, height))
+        if (!IsWrittenAsAJpeg(width, height))
         {
             return base.Downsampled(width, height, quality, profile, out problem);
         }
@@ -84,10 +88,10 @@ internal sealed class LossyWebPImage(string digest, WebPFile file, SampleLayout 
         return isOpaque;
     }
 
-    private static bool FitsAJpeg(int width, int height) => Math.Max(width, height) <= MostOfAJpeg;
-
     // The side of the whole blocks of 16 that hold it.
     private static int Whole(int side) => (side + 15) / 16 * 16;
+
+    private bool IsWrittenAsAJpeg(int width, int height) => !isExact && Math.Max(width, height) <= MostOfAJpeg;
 
     private SampleRow SampleRows()
     {
