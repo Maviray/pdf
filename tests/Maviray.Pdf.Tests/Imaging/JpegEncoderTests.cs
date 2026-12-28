@@ -1,4 +1,5 @@
 using Maviray.Pdf.Imaging;
+using Maviray.Pdf.Tests.Validation;
 
 namespace Maviray.Pdf.Tests.Imaging;
 
@@ -132,6 +133,87 @@ public sealed class JpegEncoderTests
         Assert.InRange(largest, 0, channels == 3 ? 3 : 1);
     }
 
+    // Grey's luma is the grey itself, and its chroma 128.
+    [Theory]
+    [InlineData(1, 1)]
+    [InlineData(16, 16)]
+    [InlineData(17, 33)]
+    [InlineData(61, 47)]
+    public void PlanesMakeTheSameFileAsRgb(int width, int height)
+    {
+        var grey = Noise(width, height, 1);
+        byte[] rgb = [.. grey.SelectMany(sample => new[] { sample, sample, sample })];
+
+        var file = JpegEncoder.Encode(Planes((component, x, y) => component == 0 ? grey[(y * width) + x] : 128), width, height, 85);
+
+        Assert.Equal(JpegEncoder.Encode(rgb, width, height, 3, (2, 2), 85), file);
+    }
+
+    // Each of 3 by 3 MCUs has colours of its own. Beside its edges, Pillow mixes the chroma of two.
+    [Fact]
+    public void PlanesKeepTheirPlaces()
+    {
+        static int Colour(int component, int across, int down) => component switch
+        {
+            0 => 40 + (20 * ((3 * down) + across)),
+            1 => 200 - (15 * ((3 * across) + down)),
+            _ => 60 + (18 * (((15 * down) + (5 * across)) % 9)),
+        };
+
+        var file = JpegEncoder.Encode(
+            Planes((component, x, y) => Colour(component, x / (component == 0 ? 16 : 8), y / (component == 0 ? 16 : 8))), 48, 48, 100);
+
+        var read = Pillow.ReadRaw(GeneratedFiles.SaveAs(WithoutConversion(file), ".jpg"));
+        Assert.Equal((48, 48, 48 * 48 * 3), (read.Width, read.Height, read.Samples.Length));
+        for (var i = 0; i < read.Samples.Length; i++)
+        {
+            var (x, y, component) = (i / 3 % 48, i / 3 / 48, i % 3);
+            if (x % 16 is > 1 and < 14 && y % 16 is > 1 and < 14)
+            {
+                Assert.InRange(read.Samples[i] - Colour(component, x / 16, y / 16), -2, 2);
+            }
+        }
+    }
+
+    // The decoder's interpolation moves a chroma sample by up to a quarter of the way to each neighbour.
+    [Fact]
+    public void EverySizeOfPlanesReadsBack()
+    {
+        static int Ramp(int component, int x, int y) =>
+            component == 0 ? 40 + (3 * x) + (2 * y) : component == 1 ? 40 + (4 * x) + (4 * y) : 230 - (4 * x) - (4 * y);
+
+        foreach (var (width, height) in Enumerable.Range(1, 33).SelectMany(width => Enumerable.Range(1, 33).Select(height => (width, height))))
+        {
+            var read = JpegDecoderTests.Decoded(WithoutConversion(
+                JpegEncoder.Encode(Planes(Ramp), width, height, 100)));
+
+            Assert.Equal((width, height, 3), (read.Width, read.Height, read.Channels));
+            var samples = JpegDecoderTests.Rows(read);
+            for (var i = 0; i < samples.Length; i++)
+            {
+                var (x, y, component) = (i / 3 % width, i / 3 / width, i % 3);
+                var (expected, most) = component == 0 ? (Ramp(0, x, y), 1) : (Ramp(component, x / 2, y / 2), 3);
+                Assert.True(Math.Abs(samples[i] - expected) <= most, $"{width} by {height}, {component} at ({x}, {y}): {samples[i]}, not {expected}");
+            }
+        }
+    }
+
+    [Fact]
+    public void RowsAreAskedForInOrder()
+    {
+        var asked = new List<(int Component, int Row, int Length)>();
+
+        JpegEncoder.Encode((component, row, samples) => asked.Add((component, row, samples.Length)), 33, 35, 85);
+
+        Assert.Equal(
+            Enumerable.Range(0, 3).SelectMany(mcu => Enumerable.Range(0, 3).SelectMany(component =>
+            {
+                var (rows, all, length) = component == 0 ? (16, 35, 33) : (8, 18, 17);
+                return Enumerable.Range(mcu * rows, Math.Min(rows, all - (mcu * rows))).Select(row => (component, row, length));
+            })),
+            asked);
+    }
+
     // A DC difference of 0 and an end of block, each the only symbol of its table: two codes of one bit, 0, and then ones.
     [Fact]
     public void TheLastByteIsFilledWithOnes()
@@ -224,6 +306,19 @@ public sealed class JpegEncoderTests
         Assert.Throws<ArgumentOutOfRangeException>(name, () => JpegEncoder.Encode(new byte[length], width, height, channels, (horizontal, vertical), quality));
 
     [Theory]
+    [InlineData("width", 0, 1, 85)]
+    [InlineData("width", 65_536, 1, 85)]
+    [InlineData("height", 1, 0, 85)]
+    [InlineData("height", 1, 65_536, 85)]
+    [InlineData("quality", 1, 1, 0)]
+    [InlineData("quality", 1, 1, 101)]
+    public void WhatIsOutOfRangeForPlanes(string name, int width, int height, int quality)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(name, () => JpegEncoder.Encode((_, _, _) => { }, width, height, quality));
+        Assert.Throws<ArgumentNullException>("read", () => JpegEncoder.Encode(null!, 1, 1, 85));
+    }
+
+    [Theory]
     [InlineData("samples", 1, 1, 1, 0)]
     [InlineData("samples", 1, 1, 1, 7)]
     [InlineData("samples", 3, 2, 2, 19)]
@@ -240,6 +335,15 @@ public sealed class JpegEncoderTests
         new Random(seed).NextBytes(samples);
         return samples;
     }
+
+    /// <summary>The rows of an image whose components' samples are worked out from their places.</summary>
+    private static PlaneRow Planes(Func<int, int, int, int> sample) => (component, row, samples) =>
+    {
+        for (var x = 0; x < samples.Length; x++)
+        {
+            samples[x] = (byte)sample(component, x, row);
+        }
+    };
 
     private static int WholeMcus(int size, int factor) => (size + (8 * factor) - 1) / (8 * factor) * 8 * factor;
 
