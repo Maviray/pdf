@@ -59,6 +59,12 @@ internal sealed class LossyWebPImage(string digest, WebPFile file, SampleLayout 
         }
 
         var (colour, mask) = AreaScaler.Scale(SampleRows(), (PixelWidth, PixelHeight), (width, height), format);
+        if (mask is not null)
+        {
+            // The scaler leaves the hidden colours as they were, and the JPEG would mix them into the edge of what is visible.
+            HiddenColours.Spread(colour, mask, width);
+        }
+
         return Streams(width, height, profile, JpegEncoder.Encode(colour, width, height, 3, (2, 2), quality), mask);
     }
 

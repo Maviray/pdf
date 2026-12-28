@@ -183,6 +183,45 @@ public sealed class LossyWebPImageTests(ITestOutputHelper output)
         }
     }
 
+    // The size on the page is seldom one where an edge lies between two blocks of the JPEG. The hidden colour is far from the
+    // visible one, and starts a macroblock away from it, so that the WebP itself has none of it at the edge. The same picture
+    // scaled without loss shows how it should look over white and over black.
+    [Theory]
+    [InlineData("a light square on blue")]
+    [InlineData("a yellow disc on black")]
+    public void TransparentEdgesStayCleanAtEverySize(string name)
+    {
+        const int Side = 160;
+        var isDisc = name.Contains("disc", StringComparison.Ordinal);
+        var vp8 = Flat(Side, Side, index => (isDisc, Math.Max(Math.Abs((2 * (index % 10)) - 9), Math.Abs((2 * (index / 10)) - 9)) < 9) switch
+        {
+            (true, true) => (210, 16, 146),
+            (true, false) => (16, 128, 128),
+            (false, true) => (200, 128, 128),
+            _ => (41, 240, 110),
+        });
+        byte[] alphas = [.. Enumerable.Range(0, Side * Side).Select(i => Alpha((i % Side) - 79.5, (i / Side) - 79.5))];
+        var image = WebPImage.Read(File(vp8, TestWebPAlpha.Data(alphas, Side)));
+
+        var worst = new List<int>();
+        for (var side = 150; side >= 20; side -= 13)
+        {
+            var (jpeg, exact) = (image.Downsampled(side, side, 85, null, out _)!, image.WithExactPixels.Downsampled(side, side, 85, null, out _)!);
+            var (colours, expected, mask) = (ReadJpeg(jpeg, $"{Safe(name)}-{side}"), exact.Colours.Data.ToArray(), exact.Mask!.Data.ToArray());
+            Assert.Equal(mask, jpeg.Mask!.Data.ToArray());
+
+            // Over white and over black, the backdrop's part is the same in both.
+            worst.Add(Enumerable.Range(0, colours.Length).Max(i => Math.Abs(colours[i] - expected[i]) * mask[i / 3] / 255));
+        }
+
+        output.WriteLine($"{name}: {string.Join(", ", worst)}");
+        Assert.All(worst, difference => Assert.InRange(difference, 0, 2));
+
+        byte Alpha(double x, double y) => isDisc
+            ? (byte)Math.Round(255 * Math.Clamp(48.5 - Math.Sqrt((x * x) + (y * y)), 0, 1))
+            : (byte)(Math.Max(Math.Abs(x), Math.Abs(y)) < 48 ? 255 : 0);
+    }
+
     [Fact]
     public void ItIsScaledToAJpeg()
     {
