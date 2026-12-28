@@ -203,4 +203,14 @@ rgb.save('texture-rgb.bmp', 'BMP', dpi=(144, 144))
 rgba = rgb.convert('RGBA')
 rgba.putalpha(128)
 rgba.save('texture-32-bit.bmp', 'BMP')
+
+# The texture as lossless WebP files, by libwebp (P4.11 plan, Task 3): in true colour; with an alpha that grows from the
+# left; in 4 colours, which libwebp packs four to a byte; and as an animation of two frames.
+rgb.save('texture-lossless.webp', 'WEBP', lossless=True, quality=100, method=6)
+clear = rgb.convert('RGBA')
+clear.putalpha(Image.linear_gradient('L').rotate(90).resize(rgb.size))
+clear.save('texture-lossless-alpha.webp', 'WEBP', lossless=True, quality=100, method=6, exact=True)
+rgb.quantize(4).convert('RGB').save('texture-lossless-palette.webp', 'WEBP', lossless=True, quality=100, method=6)
+clear.save('texture-lossless-frames.webp', 'WEBP', lossless=True, quality=100, method=6, save_all=True,
+           append_images=[clear.rotate(180)], duration=500, loop=0)
 print('ok')

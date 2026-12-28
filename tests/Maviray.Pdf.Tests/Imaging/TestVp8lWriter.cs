@@ -37,6 +37,18 @@ internal sealed class TestVp8lWriter(int width, int height, params uint[] argb)
     public static int Distance(int code, int width) =>
         code > Near.Length ? code - Near.Length : Math.Max(1, Near[code - 1].Left + (Near[code - 1].Up * width));
 
+    /// <summary>
+    /// The data of an image whose every pixel is <paramref name="argb"/>: each code has one symbol, so the pixels take no bits,
+    /// and an image of any size takes a few bytes. The header says that it has no alpha.
+    /// </summary>
+    public static byte[] OneColour(int width, int height, uint argb) =>
+    [
+        .. TestWebP.Header(width, height),
+        .. new TestBitWriter().Put(0, 3)
+            .PutSimpleCode((byte)(argb >> 8)).PutSimpleCode((byte)(argb >> 16)).PutSimpleCode((byte)argb).PutSimpleCode((byte)(argb >> 24))
+            .PutSimpleCode(0).ToArray(),
+    ];
+
     /// <summary>Subtracts what each pixel's neighbours predict, by the mode of its block of 2^<paramref name="bits"/>.</summary>
     public TestVp8lWriter Predict(int bits, Func<int, int, int> mode) => Add((writer, picture) =>
     {

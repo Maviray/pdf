@@ -504,8 +504,8 @@ public static class ContainerExtensions
     /// <see cref="SettingsBuilder.DownsampleImages"/> scales an image down that has more pixels than its draws need.
     /// </summary>
     /// <remarks>
-    /// The <c>Maviray.Pdf.Images</c> package adds GIF and BMP files: call its <c>ImageFormats.Register()</c> once, when the
-    /// application starts. They are written without loss, and their transparency is kept.
+    /// The <c>Maviray.Pdf.Images</c> package adds lossless WebP, GIF and BMP files: call its <c>ImageFormats.Register()</c>
+    /// once, when the application starts. They are written without loss, and their transparency is kept.
     /// </remarks>
     /// <param name="container">The container to fill.</param>
     /// <param name="data">The image file.</param>
@@ -515,9 +515,9 @@ public static class ContainerExtensions
     /// <exception cref="ArgumentNullException"><paramref name="data"/> is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="fit"/> isn't one of the three.</exception>
     /// <exception cref="NotSupportedException">The file isn't one the library reads: a JPEG or PNG that PDF can hold, or a
-    /// GIF or BMP with the <c>Maviray.Pdf.Images</c> package registered. A lossless, hierarchical, arithmetic-coded or
-    /// 12-bit JPEG is refused, and so are a BMP that holds JPEG or PNG data, and a PNG, GIF or BMP that takes more than
-    /// 256 MiB decoded.</exception>
+    /// WebP, GIF or BMP with the <c>Maviray.Pdf.Images</c> package registered. A lossless, hierarchical, arithmetic-coded
+    /// or 12-bit JPEG is refused, and so are a lossy WebP, a BMP that holds JPEG or PNG data, and a PNG, WebP, GIF or BMP
+    /// that takes more than 256 MiB decoded.</exception>
     /// <exception cref="InvalidDataException">The file is damaged.</exception>
     public static void Image(this IContainer container, byte[] data, ImageFit fit = ImageFit.Width)
     {
@@ -536,8 +536,8 @@ public static class ContainerExtensions
     /// <see cref="SettingsBuilder.DownsampleImages"/> scales an image down that has more pixels than its draws need.
     /// </summary>
     /// <remarks>
-    /// The <c>Maviray.Pdf.Images</c> package adds GIF and BMP files: call its <c>ImageFormats.Register()</c> once, when the
-    /// application starts. They are written without loss, and their transparency is kept.
+    /// The <c>Maviray.Pdf.Images</c> package adds lossless WebP, GIF and BMP files: call its <c>ImageFormats.Register()</c>
+    /// once, when the application starts. They are written without loss, and their transparency is kept.
     /// </remarks>
     /// <param name="container">The container to fill.</param>
     /// <param name="path">The image file's path.</param>
@@ -547,9 +547,9 @@ public static class ContainerExtensions
     /// <exception cref="ArgumentNullException"><paramref name="path"/> is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="fit"/> isn't one of the three.</exception>
     /// <exception cref="NotSupportedException">The file isn't one the library reads: a JPEG or PNG that PDF can hold, or a
-    /// GIF or BMP with the <c>Maviray.Pdf.Images</c> package registered. A lossless, hierarchical, arithmetic-coded or
-    /// 12-bit JPEG is refused, and so are a BMP that holds JPEG or PNG data, and a PNG, GIF or BMP that takes more than
-    /// 256 MiB decoded.</exception>
+    /// WebP, GIF or BMP with the <c>Maviray.Pdf.Images</c> package registered. A lossless, hierarchical, arithmetic-coded
+    /// or 12-bit JPEG is refused, and so are a lossy WebP, a BMP that holds JPEG or PNG data, and a PNG, WebP, GIF or BMP
+    /// that takes more than 256 MiB decoded.</exception>
     /// <exception cref="InvalidDataException">The file is damaged.</exception>
     /// <exception cref="IOException">The file can't be read, for example because it doesn't exist.</exception>
     /// <exception cref="UnauthorizedAccessException">The file may not be read.</exception>
