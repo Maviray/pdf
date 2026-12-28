@@ -246,6 +246,7 @@ This adds to IM-02, whose "Anything else throws `NotSupportedException`" then ho
   *Noted 2026-12-28, from [P4.12](../execution-logs/2026-12-28-issue-252-webp-lossy.md):*
   - Around an animation's first frame that is smaller than its canvas, the frame's edge pixels are repeated, under an alpha of 0, so that the JPEG doesn't blur black into its edge.
   - An animation's canvas can have a side of more than 65,535 pixels, which a JPEG can't. It is written without loss, as TF-05 has it for a TIFF.
+  - Scaled down, a fully transparent pixel takes the colour of the nearest visible one before the picture becomes a JPEG, which would mix the hidden colours into the visible edge.
   - Data with a partition that starts with 0xFF is damaged. No encoder writes that, and decoders don't agree on what it says.
 
 ### GF-01 GIF

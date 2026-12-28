@@ -83,3 +83,24 @@ Issue [#252](https://github.com/Maviray/pdf/issues/252). Plan: [2026-12-28-issue
   - **The suite:** 6,201 in Release, 6,199 passed and the same 2 skipped: the baseline's 5,805 and 396 new test cases, so 6,227 are expected on Linux. The solution builds with no warning. The eighteen gate files keep 0.13.0's hashes, and the twenty files with object streams theirs (RG-01).
 
 - **Task 7, the records:** this log, the plan, the release index, and a note in the spec under WP-03.
+
+- **The final review,** by a fresh reviewer for the whole branch, at `575f3e2`: nothing critical, one important finding and two minors. Its verdict was to merge once the important one is fixed.
+  - **What it ran,** on its own copy: 400 new files from `cwebp`, of every kind and from 1 by 1 to 300 by 300, whose samples and alphas are all exact; 120 animations with a first frame of odd size and place; six files cut at every length, 6,900 cuts, all refused; 943,000 changed real files, with no finding; 200 documents written at once; documents without a lossy WebP against a build of the base, the same bytes; and eight mutants, all caught.
+  - **The finding, important: a transparent logo that `DownsampleImages` scales got a dark or greyish rim,** one pixel wide. The scaler gives a pixel whose new alpha is 0 the plain average of the hidden colours, often black, and the JPEG mixed it into the visible edge. `TransparentEdgesStayClean`, the test for the plan's first Review Focus, missed it: it scales to one size, at which the edge lies between two of the JPEG's blocks.
+  - **Fixed** in `36db383` with `HiddenColours`, which gives each such pixel the colour of the nearest visible one.
+    - **Red:** 11 of 54 tests failed, with a stub. `TransparentEdgesStayCleanAtEverySize` scales two shapes to eleven sizes, and compares them with the same picture scaled without loss. The square was up to 31 off, and the disc 22.
+    - **Green:** 54 of 54, and the two shapes are 0 and 1 off.
+    - **Real logos:** twelve files from `cwebp`, scaled to three sizes, were up to 62 off, with up to 45 pixels more than 32 off. They are 26 off at most now. Their JPEGs together are 63% smaller.
+    - **The cost:** the scaled JPEGs of the 349 real files with an alpha take 8% more, since the hidden part is no longer flat.
+    - **The mutants:** 10. Nine are caught. The tenth takes out a shortcut for visible pixels, which only saves time.
+    - **Random changes:** another 406,885 changed seeds, most with an alpha, of which 269,910 were accepted: no finding.
+    - **The suite,** after the fix: 6,215 in Release, 6,213 passed and the same 2 skipped, so 6,241 are expected on Linux. The solution builds with no warning, and the tests that use Pillow pass with 12.1.1 too. The eighteen gate files keep 0.13.0's hashes, and the twenty files with object streams theirs (RG-01).
+  - **The two minors go to the maintainer,** with a question:
+    - **Scaling a lossy WebP also encodes it whole,** to compare the two lengths (DS-02). A picture of 11,000 by 8,000 takes 3.5 s and 263 MiB, where the same picture as a JPEG file takes 1.6 s and 134 MiB. Three texts on memory don't hold for it: a comment in `ImageResources`, a note at DS-06, and the remark on `DownsampleImages`.
+    - **A comment line of 170 characters** in `DamageCheck`.
+  - **What the reviewer left to judge stands,** by these rulings:
+    - **A file whose end is all zeros,** from a download that reserved its space first, is read with a wrong lower part. Nothing in the format shows it, and `dwebp` reads it too. Cost if wrong: such a file is drawn as a browser draws it.
+    - **A picture 1 or 2 pixels wide in strong colours** is up to 114 off as Pillow reads the JPEG, which has half the chroma. The samples are exact, and `ExactPixels` keeps them. Cost if wrong: such a line looks paler.
+    - **Luma outside the video range** is clamped before the colour is worked out (ruling 4). Cost if wrong: a file with such samples looks slightly different there.
+    - **`ExactPixels` with `DownsampleImages`** allocates 511 MiB in two passes for 88 megapixels, by the way that every losslessly written image takes. Cost if wrong: none that this change brings.
+    - **An image in a page's header is checked each time it is composed,** as the spec's risks accept. Cost if wrong: time, in long documents that don't share the image.

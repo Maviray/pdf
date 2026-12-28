@@ -81,6 +81,8 @@ Where a ruling could reasonably have gone the other way, it says what it costs i
 6. **Scaled:** the rows go through RGB and the scaler, then to a JPEG at 4:2:0 and the setting's quality. DS-06's limit counts the scaler's rows and, for each new pixel, 9 bytes for the RGB and the encoder's file, 6 for its coefficients by whole blocks of 16, and 2 more with a mask. With `ExactPixels` it is scaled as a PNG is.
 
    *If wrong:* with `ExactPixels`, a picture of over about 80 megapixels isn't scaled, and the diagnostic says so.
+
+   *Amended after the final review:* before the JPEG, each pixel whose new alpha is 0 takes the colour of the nearest one that isn't. The scaler leaves it the plain average of the hidden colours, which the JPEG mixed into the visible edge.
 7. **The alpha** is the first `ALPH` chunk before the image, in the file or in the frame, whether `VP8X`'s flag is set or not, as P4.11's ruling 4 has it. One after the image is skipped. Its preprocessing and reserved bits are ignored, as RFC 9649 says. A mask is written only when a pixel isn't opaque or the frame doesn't cover its canvas.
 
    *If wrong:* a file with two `ALPH` chunks looks different from `dwebp`'s picture, which takes the last. Pillow refuses it.
