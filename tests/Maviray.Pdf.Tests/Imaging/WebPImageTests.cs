@@ -42,16 +42,6 @@ public sealed class WebPImageTests
         Assert.Equal(expected.Samples, DecodedPixels.Rgba(image));
     }
 
-    [Fact]
-    public void ALossyImageIsRefused()
-    {
-        var file = TestWebP.File(TestWebP.Chunk("VP8 ", TestWebP.LossyHeader(Width, Height)));
-
-        var error = Assert.Throws<NotSupportedException>(() => WebPImage.Read(file));
-
-        Assert.Equal("The WebP holds lossy image data, which the library doesn't read.", error.Message);
-    }
-
     // Around it is transparent, where Pillow draws black without the file's alpha flag.
     [Fact]
     public void TheFirstFrameIsPlacedOnItsCanvas()

@@ -11,14 +11,14 @@ public static class ImageFormats
     /// threads, changes nothing.
     /// </summary>
     /// <remarks>
-    /// <para>A lossless WebP is drawn with its transparency, at the resolution and the turn that its Exif data give, and
-    /// with the colour profile embedded in it. Of an animation, the first frame is drawn, on its canvas. A lossy WebP is
-    /// refused.</para>
+    /// <para>A WebP is drawn with its transparency, at the resolution and the turn that its Exif data give, and with the
+    /// colour profile embedded in it. Of an animation, the first frame is drawn, on its canvas. PDF can't hold a lossy
+    /// WebP's own data, so it is written as a JPEG of quality 90, or without loss where a side is over 65,535 pixels.</para>
     /// <para>A GIF's first frame is drawn, on its canvas, with its transparency.</para>
     /// <para>A BMP is drawn with its transparency where its header describes one, at its own resolution, and with the colour
     /// profile embedded in it.</para>
-    /// <para>All are written without loss, and <see cref="SettingsBuilder.DownsampleImages"/> scales them down as it does a
-    /// PNG.</para>
+    /// <para>All others are written without loss. <see cref="SettingsBuilder.DownsampleImages"/> scales a lossy WebP down as
+    /// it does a JPEG, and the others as it does a PNG.</para>
     /// </remarks>
     public static void Register()
     {

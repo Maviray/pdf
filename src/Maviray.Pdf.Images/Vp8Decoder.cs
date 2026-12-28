@@ -54,7 +54,7 @@ internal sealed class Vp8Decoder
     }
 
     /// <summary>A row of luma, from 16 for black to 235 for white. The rows are asked for from the top, and the 16 before the last
-    /// one asked for can be asked for again.</summary>
+    /// one asked for can be asked for again. What was given for a row holds until a lower one is asked for.</summary>
     /// <exception cref="InvalidDataException">The data is damaged.</exception>
     public ReadOnlySpan<byte> Luma(int row)
     {

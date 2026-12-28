@@ -213,4 +213,9 @@ clear.save('texture-lossless-alpha.webp', 'WEBP', lossless=True, quality=100, me
 rgb.quantize(4).convert('RGB').save('texture-lossless-palette.webp', 'WEBP', lossless=True, quality=100, method=6)
 clear.save('texture-lossless-frames.webp', 'WEBP', lossless=True, quality=100, method=6, save_all=True,
            append_images=[clear.rotate(180)], duration=500, loop=0)
+# The texture and the landscape as lossy WebP files, by libwebp (P4.12 plan, Task 4): the texture also with the alpha that
+# grows from the left, which libwebp compresses without loss.
+rgb.save('texture-lossy.webp', 'WEBP', quality=80, method=6)
+clear.save('texture-lossy-alpha.webp', 'WEBP', quality=80, method=6)
+landscape().save('landscape-lossy.webp', 'WEBP', quality=80, method=6)
 print('ok')

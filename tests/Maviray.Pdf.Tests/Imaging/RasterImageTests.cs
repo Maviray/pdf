@@ -16,7 +16,7 @@ public sealed class RasterImageTests
         Assert.IsType<PngImage>(RasterImage.Read(png));
 
         var webP = TestWebP.File(TestWebP.Chunk("VP8L", TestVp8lWriter.OneColour(1, 1, 0xFF336699)));
-        Assert.Equal("WebPImage", RasterImage.Read(webP).GetType().Name);
+        Assert.Equal("LosslessWebPImage", RasterImage.Read(webP).GetType().Name);
         var gif = new TestGifBuilder(1, 1, (255, 0, 0), (0, 0, 255)).Pixels(1).Build();
         Assert.Equal("GifImage", RasterImage.Read(gif).GetType().Name);
         Assert.Equal("BmpImage", RasterImage.Read(new TestBmpBuilder(1, 1, 24).Values(0xFF0000).Build()).GetType().Name);
