@@ -270,7 +270,7 @@ public sealed class Vp8lDecoderTests
         AssertMatchesPillow(3, [.. Enumerable.Repeat(pixel, 6)], Small(data), name);
     }
 
-    // RFC 9649, section 4.4: such an index gives transparent black.
+    // RFC 9649, section 3.5.4: such an index gives transparent black.
     [Fact]
     public void AnIndexPastThePaletteIsTransparentBlack()
     {

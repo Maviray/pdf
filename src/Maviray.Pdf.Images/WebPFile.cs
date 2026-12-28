@@ -3,7 +3,7 @@ using System.Buffers.Binary;
 namespace Maviray.Pdf.Imaging;
 
 /// <summary>
-/// A WebP file's chunks (spec WP-02; RFC 9649, section 2): the canvas, the image drawn on it, which is the only one or an
+/// A WebP file's chunks (spec WP-01; RFC 9649, section 2): the canvas, the image drawn on it, which is the only one or an
 /// animation's first frame, and the colour profile and Exif. The chunks that a file has decide, not its flags for them.
 /// </summary>
 /// <param name="Width">The canvas's width in pixels.</param>
@@ -31,6 +31,7 @@ internal sealed record WebPFile(
     private const int FrameHeaderLength = 16;
     private const byte AnimationFlag = 0x02;
 
+    private static readonly uint RiffId = Id("RIFF"u8);
     private static readonly uint CanvasId = Id("VP8X"u8);
     private static readonly uint LossyId = Id("VP8 "u8);
     private static readonly uint LosslessId = Id("VP8L"u8);
@@ -47,7 +48,7 @@ internal sealed record WebPFile(
         ArgumentNullException.ThrowIfNull(file);
 
         // The file is one chunk, RIFF, whose contents start with WEBP. What follows it isn't the file's.
-        var riff = ChunkAt(file, 0, file.Length);
+        var riff = ChunkAt(file, 0, int.MaxValue);
         CheckLength("RIFF", riff, 4);
 
         Canvas? canvas = null;
@@ -133,7 +134,8 @@ internal sealed record WebPFile(
     /// <summary>The error for image data that ends before the image does.</summary>
     internal static InvalidDataException EndsEarly() => Damaged("its image data ends before its last pixel");
 
-    // The chunks from start to end. The last one's byte of padding, after an odd number of them, may be missing.
+    // The chunks from start to end. The last one's byte of padding, after an odd number of them, may be missing, and the end
+    // may count it or not.
     private static IEnumerable<Chunk> Chunks(byte[] file, int start, int end)
     {
         while (start < end)
@@ -147,12 +149,17 @@ internal sealed record WebPFile(
     private static Chunk ChunkAt(byte[] file, int at, int end)
     {
         var start = at + ChunkHeaderLength;
-        if (start <= end)
+        if (start <= Math.Min(end, file.Length))
         {
+            var id = Id(file.AsSpan(at));
             var length = BinaryPrimitives.ReadUInt32LittleEndian(file.AsSpan(at + 4));
-            if (length <= end - start)
+
+            // The two that hold chunks may count a last byte that the file lacks. The walk inside them finds whether it was
+            // padding, as any other chunk must be whole.
+            var missing = id == RiffId || id == FrameId ? 1 : 0;
+            if (length <= Math.Min(end, file.Length + missing) - start)
             {
-                return new Chunk(Id(file.AsSpan(at)), start, (int)length);
+                return new Chunk(id, start, (int)length);
             }
         }
 
@@ -176,7 +183,7 @@ internal sealed record WebPFile(
     private static (int X, int Y) ReadFrame(byte[] file, Chunk frame, Canvas canvas)
     {
         CheckLength("ANMF", frame, FrameHeaderLength);
-        var header = frame.Of(file);
+        var header = file.AsSpan(frame.Start); // not Of, as the file may lack the frame's last byte
         var (x, y) = (2 * UInt24(header, 0), 2 * UInt24(header, 3));
         CheckFrame(canvas, x, y, 1 + UInt24(header, 6), 1 + UInt24(header, 9));
         return (x, y);

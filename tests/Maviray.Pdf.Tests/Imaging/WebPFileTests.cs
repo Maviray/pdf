@@ -3,7 +3,7 @@ using Maviray.Pdf.Imaging;
 namespace Maviray.Pdf.Tests.Imaging;
 
 /// <summary>
-/// The chunks of a WebP (P4 image formats spec, WP-02): which of them give the canvas, the image, its place, the profile and
+/// The chunks of a WebP (P4 image formats spec, WP-01): which of them give the canvas, the image, its place, the profile and
 /// Exif. The lossless data is only a header here, with bytes after it that nothing reads.
 /// </summary>
 public sealed class WebPFileTests
@@ -19,7 +19,15 @@ public sealed class WebPFileTests
     // What is wrong with each file, after "The WebP is damaged: ".
     private static readonly Dictionary<string, (byte[] File, string Problem)> Damages = new()
     {
-        ["the file cut short"] = (TestWebP.File(Image)[..^1], "its chunk at byte 0 is cut short"),
+        ["the file cut short"] = (TestWebP.File(Image)[..^2], "its chunk at byte 0 is cut short"),
+        ["the image without its last byte"] = (TestWebP.File(Other)[..^1], "its chunk at byte 12 is cut short"),
+        ["the image and RIFF a byte longer"] = (Longer(TestWebP.File(Other), 4, 16), "its chunk at byte 12 is cut short"),
+        ["RIFF a byte longer"] = (Longer(TestWebP.File(Other), 4), "its chunk at byte 28 is cut short"),
+        ["a chunk's header without its last byte"] =
+            (TestWebP.File(Image, TestWebP.Chunk("EXIF"))[..^1], "its chunk at byte 34 is cut short"),
+        ["a frame's image without its last byte"] =
+            (Animated(TestWebP.Frame(4, 6, 13, 7, Other))[..^1], "its chunk at byte 54 is cut short"),
+        ["a frame's header without its last byte"] = (Animated(TestWebP.Frame(4, 6, 13, 7))[..^1], "its first frame has no image"),
         ["RIFF of 2 bytes"] = (WithRiffSize(2), "its RIFF chunk has 2 bytes, fewer than 4"),
         ["a chunk past the end"] = (TestWebP.File(Image, [.. "EXIF"u8, 3, 0, 0, 0, 1, 2]), "its chunk at byte 34 is cut short"),
         ["a chunk of 4 GiB"] = (TestWebP.File(Image, [.. "EXIF"u8, 255, 255, 255, 255, 1, 2]), "its chunk at byte 34 is cut short"),
@@ -194,6 +202,20 @@ public sealed class WebPFileTests
         AssertIs(WebPFile.Read(Animated(TestWebP.Frame(4, 6, 13, 7, unpadded))), 20, 15, 4, 6);
     }
 
+    // RIFF's size, and a frame's, still count the byte that is missing.
+    [Fact]
+    public void ALostLastByteOfPaddingIsNoDamage()
+    {
+        var (extended, frame) = (TestWebP.Extended(13, 7), TestWebP.Frame(4, 6, 13, 7, Image));
+
+        Assert.All(
+            [TestWebP.File(Image), TestWebP.File(extended, Image), TestWebP.File(extended, Image, TestWebP.Chunk("ABCD", 1))],
+            file => AssertIs(WebPFile.Read(file[..^1]), 13, 7, 0, 0));
+        Assert.All(
+            [Animated(frame), Animated(frame, frame), Animated(frame, TestWebP.Chunk("ABCD", 1))],
+            file => AssertIs(WebPFile.Read(file[..^1]), 20, 15, 4, 6));
+    }
+
     [Fact]
     public void ItKeepsItsOwnCopy()
     {
@@ -252,6 +274,17 @@ public sealed class WebPFileTests
         var file = TestWebP.File(Image);
         file.AsSpan(4, 4).Clear();
         file[4] = size;
+        return file;
+    }
+
+    // The file, with one more in each of the sizes at those places, which are below 255.
+    private static byte[] Longer(byte[] file, params int[] sizes)
+    {
+        foreach (var at in sizes)
+        {
+            file[at]++;
+        }
+
         return file;
     }
 
