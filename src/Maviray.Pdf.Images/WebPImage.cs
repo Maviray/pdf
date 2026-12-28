@@ -40,6 +40,11 @@ internal sealed class WebPImage : DecodedImage
     public static new WebPImage Read(byte[] file)
     {
         var webP = WebPFile.Read(file);
+        if (webP.Image.IsLossy)
+        {
+            throw new NotSupportedException("The WebP holds lossy image data, which the library doesn't read.");
+        }
+
         var (image, opaque) = (webP.Image, new SampleLayout(webP.Width, webP.Height, 3, 8, 0, default));
         var masked = opaque with { MaskBits = 8 };
         var covered = (image.Width, image.Height) == (webP.Width, webP.Height);
@@ -102,5 +107,5 @@ internal sealed class WebPImage : DecodedImage
         return all >> 24 == byte.MaxValue;
     }
 
-    private static Vp8lDecoder DecoderOf(WebPFile file) => new(file.Data, file.Image.Width, file.Image.Height);
+    private static Vp8lDecoder DecoderOf(WebPFile file) => new(file.Image.Data, file.Image.Width, file.Image.Height);
 }
