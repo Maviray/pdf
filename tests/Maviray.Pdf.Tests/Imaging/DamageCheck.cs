@@ -8,7 +8,8 @@ namespace Maviray.Pdf.Tests.Imaging;
 /// <summary>
 /// What the damage tests of the images package do with each file they change (P4.10 plan, Task 5): reading it works, or
 /// throws <see cref="InvalidDataException"/> or <see cref="NotSupportedException"/>, and a file that reads is written as it
-/// is and scaled down, up to the fuzzing's sizes, and a lossy WebP both ways again with exact pixels. qpdf parses every 50th. Anything else is an escape, which it keeps.
+/// is and scaled down, up to the fuzzing's sizes, and a lossy WebP both ways again with exact pixels. qpdf parses every
+/// 50th. Anything else is an escape, which it keeps.
 /// </summary>
 internal sealed class DamageCheck(string name)
 {

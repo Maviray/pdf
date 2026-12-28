@@ -92,7 +92,9 @@ public sealed class SettingsBuilder
     /// <remarks>
     /// The images are decoded and scaled one at a time while the document is saved, so saving takes longer: for a JPEG of 12
     /// megapixels, a few tenths of a second. One image can take up to 256 MiB of memory meanwhile, and one that would take more
-    /// is written as it is. Leave this off where there is less memory to spare.
+    /// is written as it is. Leave this off where there is less memory to spare. A lossy WebP can take more, some 400 MiB at 89
+    /// megapixels, which is the most that is read, and nearly as much without this setting: it is made into a JPEG at its full
+    /// size either way, and with the setting the shorter of the two JPEGs is kept.
     /// </remarks>
     /// <param name="resolution">The pixels per inch to scale down to, for example 150, or 300 for print.</param>
     /// <param name="quality">The quality of a JPEG or a lossy WebP that is scaled down, from 1, the smallest file, to 100,

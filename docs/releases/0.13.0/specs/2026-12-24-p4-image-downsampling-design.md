@@ -1,6 +1,6 @@
 # P4 image downsampling: design
 
-**Status:** approved, 2026-12-24, in [#230](https://github.com/Maviray/pdf/pull/230); JD-02 amended 2026-12-25, and notes added to JE-01, DS-06 and DS-07 2026-12-26. Release 0.13.0. The second spec for phase P4 of the [design document](../../../design/Maviray.Pdf-Design-Document.md), which this spec amends to draft v0.21. It builds on:
+**Status:** approved, 2026-12-24, in [#230](https://github.com/Maviray/pdf/pull/230); JD-02 amended 2026-12-25, and notes added to JE-01, DS-06 and DS-07 2026-12-26, and to DS-06 2026-12-28. Release 0.13.0. The second spec for phase P4 of the [design document](../../../design/Maviray.Pdf-Design-Document.md), which this spec amends to draft v0.21. It builds on:
 - the [P0 foundations spec](../../0.1.0/specs/2026-11-19-p0-foundations-design.md), for numbers, memory and streams (D-03, D-05, D-08);
 - the [P1 layout spec](../../0.1.0/specs/2026-11-23-p1-layout-design.md), for the settings, deterministic mode, diagnostics and the public API listing (L-11, L-13, L-14, L-16);
 - the [P2 images spec](../../0.4.0/specs/2026-12-03-p2-images-design.md), for how images are read, sized, written and shared, PDF/A's rules for them, and the fuzzing of the parsers (IM-02, IM-03, IM-05 to IM-09, IM-11);
@@ -184,6 +184,8 @@ The decisions have ids, so plans and tests can refer to them. NA is the public n
 - **A limit for every image:** before anything is allocated, the bytes that decoding and scaling would hold at once are worked out from the header: a JPEG's samples, and for a progressive one its coefficients; a PNG's samples once expanded to 8 or 16 bits and to RGB from a palette (DS-05), which can be many times its packed size; and the scaler's rows and the new image. Over 256 MiB, the image is written as it is, with the diagnostic. *The author's call: no buffer then nears .NET's 2 GiB limit on an array, and a PNG that IM-02 accepts can't make the document fail.*
 
 *Noted 2026-12-26, during [P4.8](../execution-logs/2026-12-26-issue-234-downsampling.md):* what is counted is added up as if it were all held at once. For a JPEG that is also the encoder's coefficients and the new file, and for a PNG the compressed copy of the new image. A palette, or a grey PNG under 8 bits, is held packed and expanded a row at a time, so it takes less memory than is counted; the limit then bounds the time that a small file can take. A PNG that PDF can't read as it is is decoded again to compare the two (DS-02), after the scaler's buffers are dropped, and its compressed copy is held only while it is no longer than the scaled image's. So comparing takes no more than what is counted.
+
+*Noted 2026-12-28, during [P4.12](../../0.14.0/execution-logs/2026-12-28-issue-252-webp-lossy.md):* a lossy WebP is the exception to that last sentence. PDF can't hold one, so as it is it becomes a JPEG of all its pixels (WP-03 of the [P4 image formats spec](../../0.14.0/specs/2026-12-27-p4-image-formats-design.md)), which is made whole before the two are compared. At 89 megapixels, the most that is read, that takes some 400 MiB beside the file: 3 bytes a pixel for the encoder's coefficients, and the JPEG twice. A document that doesn't downsample takes nearly as much, since it writes that JPEG. The limit still holds for the scaling itself.
 
 ### DS-07 The diagnostic
 
