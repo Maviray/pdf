@@ -56,7 +56,7 @@ Where a ruling could reasonably have gone the other way, it says what it costs i
    - **Simple and extended files are walked alike.** A chunk counts whether its flag in `VP8X` is set or not. Only the animation flag decides anything: with it, the image is in the first `ANMF`; without it, it is the first `VP8 ` or `VP8L`.
    - **`ALPH`** belongs to a lossy image, so P4.12 reads it.
    - **Skipped:** `ANIM`, `XMP `, `ALPH` beside `VP8L`, a second image, an `ANMF` without the flag, and unknown chunks.
-   - **The last chunk** of the file or of a frame may lack its padding byte.
+   - **The last chunk** of the file or of a frame may lack its padding byte. *Noted 2026-12-28, after the review:* so it may where `RIFF`'s size, and the last frame's, still count that byte, and run one byte past the file.
 
    *If wrong:* a file with a broken flag shows a profile or a rotation that a browser doesn't.
 2. **The canvas** is the size in `VP8X`, or the image's without one. A still image must have its canvas's size. A `VP8X` of more than 10 bytes is read by its first 10.
