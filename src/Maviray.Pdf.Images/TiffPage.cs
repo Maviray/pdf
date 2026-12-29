@@ -22,6 +22,11 @@ internal sealed class TiffPage
     private const int Associated = 1;
     private const int Unassociated = 2;
 
+    // What SampleFormat says of samples: that they are unsigned integers, or that the writer doesn't know. TIFF 6.0, section 19,
+    // has a reader take the second for the first.
+    private const int Unsigned = 1;
+    private const int Undefined = 4;
+
     // The most strips or tiles, whose tables, of 8 bytes each here and 16 in TiffImage, take as much as a decoded image may.
     private const long MostSegments = DecodedImage.DecodedLimit / 24;
 
@@ -239,7 +244,7 @@ internal sealed class TiffPage
         };
     }
 
-    // The bits that every channel has, in unsigned integers. One value stands for all channels.
+    // The bits that every channel has. One value stands for all channels.
     private static int ReadBits(TiffDirectory directory, TiffColours colours, long channels)
     {
         var bits = directory.Number(TiffTag.BitsPerSample, 1);
@@ -263,7 +268,7 @@ internal sealed class TiffPage
         {
             for (var channel = 0; channel < Math.Min(channels, formats.Count); channel++)
             {
-                if (formats[channel] != 1)
+                if (formats[channel] is not (Unsigned or Undefined))
                 {
                     throw Refused($"samples of format {formats[channel]}, not unsigned integers");
                 }

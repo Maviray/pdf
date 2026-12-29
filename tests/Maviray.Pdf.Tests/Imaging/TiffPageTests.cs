@@ -28,6 +28,7 @@ public sealed class TiffPageTests
     private const int TileLength = 323;
     private const int TileOffsets = 324;
     private const int TileByteCounts = 325;
+    private const int SampleFormat = 339;
     private const int IccTag = 34_675;
 
     private const int Byte = 1;
@@ -69,10 +70,10 @@ public sealed class TiffPageTests
         ["5, 6 and 5 bits"] =
             (Rgb().Field(BitsPerSample, Short, 5, 6, 5).Build(), "has channels of different depths, which the library doesn't read"),
         ["signed samples"] =
-            (Grey().Field(339, Short, 2).Build(),
+            (Grey().Field(SampleFormat, Short, 2).Build(),
                 "has samples of format 2, not unsigned integers, which the library doesn't read"),
         ["floating-point samples"] =
-            (Rgb().Field(339, Short, 1, 1, 3).Build(),
+            (Rgb().Field(SampleFormat, Short, 1, 1, 3).Build(),
                 "has samples of format 3, not unsigned integers, which the library doesn't read"),
         ["other inks"] = (Page(5, 1, 2, 3, 4).Field(332, Short, 2).Build(), "has inks other than CMYK, which the library doesn't read"),
         ["the order of fax"] =
@@ -204,9 +205,22 @@ public sealed class TiffPageTests
     [Fact]
     public void OneDepthStandsForEveryChannel()
     {
-        var page = Read(Rgb().Field(BitsPerSample, Short, 8).Field(339, Short, 1).Build());
+        var page = Read(Rgb().Field(BitsPerSample, Short, 8).Field(SampleFormat, Short, 1).Build());
 
         Assert.Equal((8, 3), (page.Bits, page.Channels));
+    }
+
+    // TIFF 6.0, section 19: a writer says "undefined" of samples that it only copies, and a reader takes them as numbers.
+    [Fact]
+    public void UndefinedSamplesAreNumbers()
+    {
+        Assert.Equal((8, 1), Kind(Grey().Field(SampleFormat, Short, 4)));
+        Assert.Equal((8, 3), Kind(Rgb().Field(SampleFormat, Short, 4, 4, 4)));
+        Assert.Equal((8, 3), Kind(Rgb().Field(SampleFormat, Short, 1, 4, 1)));
+        Assert.Throws<NotSupportedException>(() => Kind(Rgb().Field(SampleFormat, Short, 4, 4, 2)));
+        Assert.Throws<NotSupportedException>(() => Kind(Grey().Field(SampleFormat, Short, 5)));
+
+        static (int Bits, int Channels) Kind(TestTiffBuilder file) => Read(file.Build()) is var page ? (page.Bits, page.Channels) : default;
     }
 
     [Fact]
