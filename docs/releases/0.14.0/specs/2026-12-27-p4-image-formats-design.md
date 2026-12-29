@@ -332,7 +332,7 @@ This adds to IM-02, whose "Anything else throws `NotSupportedException`" then ho
 
   *Noted 2026-12-29, from [P4.14](../execution-logs/2026-12-29-issue-254-tiff-fax-jpeg.md):*
   - Strips have "the same tables and sampling" when all that comes before their data is the same, byte for byte, but for the height. Their data then has one scan and no restart marker.
-  - YCbCr is read with its three channels together. In planes, or with other channels, it is refused. YCbCr whose components have the ids `R`, `G` and `B` is decoded, as MuPDF takes such data for RGB whatever the PDF says.
+  - YCbCr is read with its three channels together. In planes, or with other channels, it is refused. So is a JPEG of two channels or of more than four, such as grey or CMYK with an alpha beside it, unless each channel is stored by itself. YCbCr whose components have the ids `R`, `G` and `B` is decoded, as MuPDF takes such data for RGB whatever the PDF says.
   - An RGB page that is decoded keeps the chroma as fine as its luma, and a YCbCr page as fine as its first strip has it.
   - Of tables with the same number in `JPEGTables`, the last counts, as T.81 has it, and only that one is kept where there are several.
 

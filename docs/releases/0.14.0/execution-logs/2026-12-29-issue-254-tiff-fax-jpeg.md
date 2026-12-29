@@ -81,9 +81,11 @@ Issue [#254](https://github.com/Maviray/pdf/issues/254). Plan: [2026-12-29-issue
     - **The real files** give the same samples as before the fix, byte for byte. Another 4,029,581 changed seeds went through the target, 2,756,700 of them accepted: no finding, and the slowest took 0.16 s.
     - **Ruling: a page with one line end too many is refused,** also where all its rows are there. An empty row can't be told from a lost one. Cost if wrong: such a page is refused, where most viewers show it.
   - **One minor needs no change:** the copy of Technical Note 2 that was saved with #253's files is an error page. The note's text was read while planning, on the libtiff project's page of [specifications](https://libtiff.gitlab.io/libtiff/specification/technote2.html), and the reviewer found the same rules in the draft of 1995.
-  - **Two minors go to the maintainer,** with a question:
-    - A JPEG page that holds an alpha beside grey or CMYK in one JPEG is refused as "The JPEG has 2 components, and PDF holds 1, 3 or 4". The remarks on `Register` don't list it, and the message doesn't say what is wrong with the TIFF.
-    - No test tells a line end's eleven zeros from ten.
+  - **Two minors** went to the maintainer, who asked for both to be corrected on 2026-12-29. Both are, in `097a684`:
+    - A JPEG page that holds an alpha beside grey or CMYK in one JPEG was refused as "The JPEG has 2 components, and PDF holds 1, 3 or 4", which doesn't say what is wrong with the TIFF, and the remarks on `Register` didn't list it. The message is "The TIFF has 2 channels in one JPEG, which the library doesn't read." now, and the remarks list it. In planes, where each channel is a JPEG of its own, such a page is read, and `PlanesAndAlphasAreRead` has it for grey and for CMYK.
+    - No test told a line end's eleven zeros from ten. `ARowMayLackItsLastCode` tries both now.
+    - **Red and green:** the two new cases of the message failed before the change. The one with ten zeros passed at once, as the code was right, so a mutant shows that it can fail.
+    - **The mutants:** 5, all caught.
   - **What the reviewer left to judge stands,** by these rulings:
     - **RGB by the TIFF's field, and YCbCr in its JPEG,** gives wrong colours. TF-05 has the field decide, and tifffile shows the same. Cost if wrong: a file whose writer set the wrong field has wrong colours.
     - **A strip or `JPEGTables` without its end marker is damage,** which libtiff reads. Technical Note 2 asks for the marker, and data that lacks it may be cut off. Cost if wrong: such a file is refused by name.
@@ -97,3 +99,4 @@ Issue [#254](https://github.com/Maviray/pdf/issues/254). Plan: [2026-12-29-issue
     - **Compressions 6 and 32771 are refused,** by TF-02. Cost if wrong: a rare file is refused by name.
 
 - **The suite,** after the fix: 6,828 tests in Release on Windows, 6,826 passed and the same 2 skipped, so 6,854 are expected on Linux. The solution builds with no warning, and the classes that use Pillow pass with 12.1.1 too, 410 of 410. The eighteen gate files keep 0.13.0's hashes, and the twenty files with object streams theirs (RG-01).
+- **The suite,** after the minors: 6,829 tests, 6,827 passed and the same 2 skipped, so 6,855 are expected on Linux. No warning, 411 of 411 with Pillow 12.1.1, and the same hashes of the gate files.
