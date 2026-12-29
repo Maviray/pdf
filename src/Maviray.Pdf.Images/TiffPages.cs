@@ -2,9 +2,10 @@ namespace Maviray.Pdf.Imaging;
 
 /// <summary>
 /// The pages of a TIFF (spec TF-01): the directories of its chain, without the previews and the masks among them. The whole
-/// chain is walked, so a file that has lost pages is damaged, whichever page is asked for.
+/// chain is walked, so a file that has lost pages is damaged, whichever page is asked for. Only the pages' places are kept: a
+/// document that draws a file page by page walks it once for each.
 /// </summary>
-internal static class TiffPages
+internal sealed class TiffPages
 {
     private const int HeaderLength = 8;
     private const int BigTiffVersion = 43;
@@ -13,11 +14,26 @@ internal static class TiffPages
     private const long Preview = 1;
     private const long Mask = 4;
 
-    /// <summary>The directories of the pages of <paramref name="file"/>, which must start with TIFF's signature.</summary>
+    private readonly TiffBytes _file;
+    private readonly List<int> _starts;
+
+    private TiffPages(TiffBytes file, List<int> starts)
+    {
+        _file = file;
+        _starts = starts;
+    }
+
+    /// <summary>How many there are, at least one.</summary>
+    public int Count => _starts.Count;
+
+    /// <summary>A page's directory, from 0.</summary>
+    public TiffDirectory this[int index] => new(_file, _starts[index]);
+
+    /// <summary>Finds the pages of <paramref name="file"/>, which must start with TIFF's signature.</summary>
     /// <exception cref="ArgumentNullException"><paramref name="file"/> is null.</exception>
     /// <exception cref="NotSupportedException">The file is a BigTIFF.</exception>
     /// <exception cref="InvalidDataException">The chain is damaged.</exception>
-    public static IReadOnlyList<TiffDirectory> Read(byte[] file)
+    public static TiffPages Read(byte[] file)
     {
         ArgumentNullException.ThrowIfNull(file);
         var bytes = new TiffBytes(file);
@@ -31,46 +47,63 @@ internal static class TiffPages
             throw Damaged("it ends inside its header");
         }
 
-        var directories = Directories(bytes);
-        var pages = directories.Where(directory => (directory.Hint(TiffTag.NewSubfileType, 0) & (Preview | Mask)) == 0).ToList();
-
         // Where every directory is marked as made from another image, the mark says nothing.
-        return pages.Count > 0 ? pages : directories.Count > 0 ? directories : throw Damaged("it has no page");
+        var starts = Starts(bytes, withPreviews: false);
+        starts = starts.Count > 0 ? starts : Starts(bytes, withPreviews: true);
+        return starts.Count > 0 ? new TiffPages(bytes, starts) : throw Damaged("it has no page");
     }
 
     /// <summary>The error for a damaged file, with what is wrong with it.</summary>
     internal static InvalidDataException Damaged(string problem) => new($"The TIFF is damaged: {problem}.");
 
-    private static List<TiffDirectory> Directories(TiffBytes file)
+    // Where the directories of the chain are.
+    private static List<int> Starts(TiffBytes file, bool withPreviews)
     {
-        var directories = new List<TiffDirectory>();
-        var starts = new HashSet<uint>();
-        var total = 0L;
-        for (var start = file.UInt32(HeaderLength - 4); start != 0;)
+        var starts = new List<int>();
+        var (number, total) = (0, 0L);
+        for (var start = First(file); start != 0;)
         {
-            if (!starts.Add(start))
+            number++;
+            if (start + (long)sizeof(ushort) > file.Length || start + (long)TiffDirectory.LengthOf(file.UInt16((int)start)) > file.Length)
             {
-                throw Damaged("its chain of directories comes back on itself");
-            }
-
-            var count = start + 2L <= file.Length ? file.UInt16((int)start) : int.MaxValue;
-            var length = count == int.MaxValue ? long.MaxValue - start : TiffDirectory.Length(count);
-            if (start + length > file.Length)
-            {
-                throw Damaged($"its directory {directories.Count + 1} runs past the end of the file");
+                throw Damaged($"its directory {number} runs past the end of the file");
             }
 
             // So that a small file can't ask for much work by naming the same bytes many times.
-            total += length;
+            var directory = new TiffDirectory(file, (int)start);
+            total += directory.Length;
             if (total > file.Length)
             {
-                throw Damaged("its directories overlap");
+                throw Damaged(ComesBack(file, number) ? "its chain of directories comes back on itself" : "its directories overlap");
             }
 
-            directories.Add(new TiffDirectory(file, (int)start + 2, count));
-            start = file.UInt32((int)(start + length - 4));
+            if (withPreviews || (directory.Hint(TiffTag.NewSubfileType, 0) & (Preview | Mask)) == 0)
+            {
+                starts.Add((int)start);
+            }
+
+            start = directory.Next;
         }
 
-        return directories;
+        return starts;
+    }
+
+    private static uint First(TiffBytes file) => file.UInt32(HeaderLength - sizeof(uint));
+
+    // Whether one of the chain's first directories is in it twice. All of them lie inside the file.
+    private static bool ComesBack(TiffBytes file, int count)
+    {
+        var (start, seen) = (First(file), new HashSet<uint>());
+        for (var i = 0; i < count; i++)
+        {
+            if (!seen.Add(start))
+            {
+                return true;
+            }
+
+            start = new TiffDirectory(file, (int)start).Next;
+        }
+
+        return false;
     }
 }

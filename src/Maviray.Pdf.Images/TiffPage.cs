@@ -108,7 +108,6 @@ internal sealed class TiffPage
     public static TiffPage Read(byte[] file, TiffDirectory directory)
     {
         ArgumentNullException.ThrowIfNull(file);
-        ArgumentNullException.ThrowIfNull(directory);
         var (width, height) = ReadSize(directory);
         var compression = ReadCompression(directory);
         var colours = ReadColours(directory);

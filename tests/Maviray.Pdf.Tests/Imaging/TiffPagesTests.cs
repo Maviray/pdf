@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Diagnostics;
+using Maviray.Pdf.Imaging;
 using Maviray.Pdf.Tests.Validation;
 
 namespace Maviray.Pdf.Tests.Imaging;
@@ -132,6 +133,25 @@ public sealed class TiffPagesTests
 
         Assert.Equal("The TIFF is damaged: its directories overlap.", error.Message);
         Assert.True(watch.Elapsed < TimeSpan.FromSeconds(1), $"It took {watch.Elapsed}.");
+    }
+
+    // A caller draws a file page by page, and each call walks its chain. So that this doesn't take time and memory by the square
+    // of the pages, a directory's fields are read only for the page that is asked for.
+    [Fact]
+    public void ThePagesThatArentAskedForCostNothing()
+    {
+        const int Count = 5_000;
+        var file = Pages(Count);
+        _ = (TiffFile.PageCount(file), TiffImage.Read(file, Count)); // so that what follows allocates only its own
+        var before = GC.GetAllocatedBytesForCurrentThread();
+
+        Assert.Equal(Count, TiffFile.PageCount(file));
+        var counted = GC.GetAllocatedBytesForCurrentThread() - before;
+        _ = TiffImage.Read(file, Count);
+        var read = GC.GetAllocatedBytesForCurrentThread() - before - counted;
+
+        Assert.InRange(counted, 0, 20 * Count);
+        Assert.InRange(read, 0, 20 * Count);
     }
 
     private static byte[] Pages(int count, bool bigEndian = false, bool directoriesFirst = false)

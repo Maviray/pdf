@@ -373,6 +373,30 @@ public sealed class TiffPageTests
         Assert.Throws<NotSupportedException>(() => Read(most4));
     }
 
+    // The file's last byte may be a field's. The one after it doesn't exist.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(8)]
+    public void AFieldMayEndWithTheFile(int past)
+    {
+        var palette = Palette().Build();
+        byte[] resolution = [.. Grey().Field(XResolution, Rational, 1, 1).Field(YResolution, Rational, 300, 1).Build(), 44, 1, 0, 0, 1, 0, 0, 0];
+        palette = WithOffset(palette, ColorMap, (uint)(palette.Length - (768 * 2) + past));
+        resolution = WithOffset(resolution, XResolution, (uint)(resolution.Length - 8 + past));
+
+        Assert.Equal(past == 0 ? 300d : 96d, Read(resolution).HorizontalResolution);
+        if (past == 0)
+        {
+            Assert.Equal(768, Read(palette).Layout.Palette!.Length);
+        }
+        else
+        {
+            var damage = Assert.Throws<InvalidDataException>(() => Read(palette));
+            Assert.Equal("The TIFF is damaged: its ColorMap runs past the end of the file.", damage.Message);
+        }
+    }
+
     // A pixel of 2^31 bits takes exactly the bytes of the limit, and has more channels than the reader counts.
     [Fact]
     public void ThereAreOnlySoManyChannels()

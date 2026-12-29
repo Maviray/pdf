@@ -84,6 +84,31 @@ public sealed class TiffTimingTests(ITestOutputHelper output)
         Assert.True(clock.Elapsed < TimeSpan.FromSeconds(3), $"It took {clock.Elapsed.TotalSeconds:0.0} s.");
     }
 
+    // 0.7 MB. Reading every directory of it for each page would take 10 seconds, and for a file of twice as many
+    // pages four times that.
+    [Fact]
+    public void ManySmallPagesAreDrawnInTime()
+    {
+        const int Count = 6_000;
+        SkipWithoutOptimization();
+        var builder = new TestTiffBuilder();
+        for (var page = 0; page < Count; page++)
+        {
+            builder.Page(1, 1, 8, 1, page % 256);
+        }
+
+        var file = builder.Build();
+
+        var clock = Stopwatch.StartNew();
+        for (var page = 1; page <= TiffFile.PageCount(file); page++)
+        {
+            new ContainerSlot().Tiff(file, page);
+        }
+
+        output.WriteLine($"{Count} pages in {file.Length:N0} bytes in {clock.Elapsed.TotalSeconds:0.00} s");
+        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(5), $"It took {clock.Elapsed.TotalSeconds:0.0} s.");
+    }
+
     private static TestTiffBuilder Grey(int width, int height, int bits = 8) => new TestTiffBuilder().Page(width, height, bits, 1);
 
     private static byte[][] Same(byte[] segment, int count) => [.. Enumerable.Repeat(segment, count)];
