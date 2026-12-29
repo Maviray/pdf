@@ -86,12 +86,6 @@ public sealed class TiffJpegDataTests
         ["three channels for one"] =
             (page => page.Segments(new TestJpegEncoder(48, 48, (1, 1, 1), (2, 1, 1), (3, 1, 1)).Build()),
                 " is damaged: its strip 1 is a JPEG of 3 channels, not 1"),
-        ["a wrong code"] =
-            (page => page.Segments(JpegDamageTests.WithScanData(Grey(48, 48), "1111 0000 0000 0000 0000 0000")),
-                "'s strip 1 can't be read. The JPEG is damaged: scan 1 has a wrong Huffman code in MCU 1"),
-        ["no tables"] =
-            (page => page.Segments(TestTiffJpegs.WithoutTables(Grey(48, 48))),
-                "'s strip 1 can't be read. The JPEG is damaged: scan 1 needs a table that isn't defined"),
         ["no end"] =
             (page => page.Segments(Grey(48, 48)[..^2]), "'s strip 1 can't be read. The JPEG is damaged: it ends before its end marker"),
     };
@@ -284,6 +278,26 @@ public sealed class TiffJpegDataTests
         Assert.Equal(
             $"The TIFF{problem.Replace("strip", "tile", StringComparison.Ordinal)}.",
             Message(TestTiffJpegs.Page(48, 48, Black, 1).Tiles(48, 48)));
+    }
+
+    // Data that goes into the PDF as it is isn't looked at (TF-05). This page's can't: its strip or tile goes on below it.
+    [Theory]
+    [InlineData("a wrong code", "scan 1 has a wrong Huffman code in MCU 1")]
+    [InlineData("no tables", "scan 1 needs a table that isn't defined")]
+    public void DamagedDataIsFoundWhereItIsDecoded(string kind, string problem)
+    {
+        var jpeg = kind == "no tables"
+            ? TestTiffJpegs.WithoutTables(Grey(48, 48))
+            : JpegDamageTests.WithScanData(Grey(48, 48), "1111 0000 0000 0000 0000 0000");
+        string Message(TestTiffBuilder page) =>
+            Assert.Throws<InvalidDataException>(() => TiffImage.Read(page.Segments(jpeg).Build())).Message;
+
+        Assert.Equal(
+            $"The TIFF's strip 1 can't be read. The JPEG is damaged: {problem}.",
+            Message(TestTiffJpegs.Page(48, 47, Black, 1).Strips(48)));
+        Assert.Equal(
+            $"The TIFF's tile 1 can't be read. The JPEG is damaged: {problem}.",
+            Message(TestTiffJpegs.Page(48, 47, Black, 1).Tiles(48, 48)));
     }
 
     // The rows that the page needs of a strip are given, and it may have as many as its field says.

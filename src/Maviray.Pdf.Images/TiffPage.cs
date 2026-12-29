@@ -75,6 +75,12 @@ internal sealed class TiffPage
     /// <summary>The tables that the strips or tiles of a JPEG page share, as the segments of one, or empty.</summary>
     public required ReadOnlyMemory<byte> JpegTables { get; init; }
 
+    /// <summary>Whether its fields allow that all of its data becomes one JPEG without being decoded (spec TF-05).</summary>
+    public required bool MayBeOneJpeg { get; init; }
+
+    /// <summary>The bytes that the page takes decoded: as it is written, or as it is stored where that is more.</summary>
+    public required UInt128 DecodedBytes { get; init; }
+
     /// <summary>Whether each sample is stored as the difference to the one before it in its row.</summary>
     public required bool HasPredictor { get; init; }
 
@@ -158,7 +164,8 @@ internal sealed class TiffPage
         var (tiled, segmentWidth, segmentHeight, storedRows) = ReadSegmentSize(directory, width, height);
 
         // What is written, and what is stored: a tile's padding and the channels that are dropped are decoded too, so they
-        // count (P4.13 plan, ruling 7). Asked before anything is allocated.
+        // count (P4.13 plan, ruling 7). Asked before anything is allocated, and of JPEG data that may stay as it is only once it
+        // turns out that it can't (P4.14 plan, ruling 11).
         var maskBits = alpha < 0 ? 0 : Math.Max(8, bits);
         var layout = new SampleLayout(width, height, colourChannels, bits, maskBits, default);
         var inPlanes = channels > 1 && directory.Number(TiffTag.PlanarConfiguration, 1) == 2;
@@ -170,7 +177,14 @@ internal sealed class TiffPage
         var across = Parts(width, segmentWidth);
         var rowBytes = RowBytes(segmentWidth, inPlanes ? 1 : channels, bits);
         var stored = (UInt128)rowBytes * (ulong)across * (ulong)(inPlanes ? channels : 1) * (uint)height;
-        DecodedImage.CheckSize("TIFF", UInt128.Max(layout.Size, stored));
+        var decoded = UInt128.Max(layout.Size, stored);
+        var isOnePart = segmentWidth == width && segmentHeight == height;
+        var mayBeOneJpeg = compression == Jpeg && !inPlanes && channels == colourChannels && LossyStreams.Fits(width, height)
+            && (isOnePart || !tiled);
+        if (!mayBeOneJpeg)
+        {
+            DecodedImage.CheckSize("TIFF", decoded);
+        }
 
         // Each takes a byte or more of what is stored, so the number is one that a long holds.
         var down = Parts(height, segmentHeight);
@@ -205,6 +219,8 @@ internal sealed class TiffPage
             HasTurnedBits = IsFaxData(compression) && directory.Number(TiffTag.FillOrder, 1) == 2,
             IsTwoDimensional = compression == Group3 && (directory.Number(TiffTag.T4Options, 0) & 1) != 0,
             JpegTables = compression == Jpeg ? TiffJpegTables.Read(file, directory) : default,
+            MayBeOneJpeg = mayBeOneJpeg,
+            DecodedBytes = decoded,
             HasPredictor = predictor,
             InPlanes = inPlanes,
             IsTiled = tiled,

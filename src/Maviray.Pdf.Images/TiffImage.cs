@@ -74,6 +74,16 @@ internal class TiffImage : DecodedImage
             return new TiffFaxImage(source, TiffFaxImage.Keep(page, segments, pixels));
         }
 
+        if (page.MayBeOneJpeg)
+        {
+            if (TiffWholeJpeg.Of(page, segments) is not null)
+            {
+                return new TiffJpegImage(source);
+            }
+
+            DecodedImage.CheckSize("TIFF", page.DecodedBytes);
+        }
+
         source = pixels.IsOpaque() ? source with { Layout = page.Layout with { MaskBits = 0 } } : source;
         return page.Compression == TiffPage.Jpeg ? new TiffLossyImage(source) : new TiffImage(source);
     }

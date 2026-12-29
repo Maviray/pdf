@@ -21,8 +21,10 @@ public static class ImageFormats
     /// <para>A TIFF is drawn in black and white, grey, RGB, CMYK or the colours of its palette, at its own depth, resolution
     /// and turn, with its transparency and the colour profile embedded in it. Its data can be without compression, or in LZW,
     /// Deflate, PackBits, fax (Group 3 and Group 4) or JPEG. Fax data goes into the PDF as it is where every viewer shows it
-    /// right, and is coded again in Group 4 where not. A page of JPEG data is written as a JPEG of quality 90, or without loss
-    /// with <see cref="ExactPixels"/> or where a side is over 65,535 pixels. These are refused:</para>
+    /// right, and is coded again in Group 4 where not. JPEG data goes in as it is where the page has it in one part, or in
+    /// strips that can follow one another. Any other page of it, such as one in tiles or with transparency, is written as a
+    /// JPEG of quality 90, or without loss with <see cref="ExactPixels"/> or where a side is over 65,535 pixels. These are
+    /// refused:</para>
     /// <list type="bullet">
     /// <item><description>a BigTIFF;</description></item>
     /// <item><description>the JPEG data of TIFF 6.0 itself (compression 6), JPEG data that is lossless, arithmetic-coded or of
@@ -47,13 +49,13 @@ public static class ImageFormats
     }
 
     /// <summary>
-    /// Writes a document's lossy WebP images, and its TIFF pages of JPEG data, without loss instead of as JPEGs of quality 90,
-    /// whose compression adds small errors to those the file has. That takes several times the space. Off unless set, and the
-    /// last call counts.
+    /// Writes a document's lossy WebP images, and the TIFF pages whose JPEG data can't go into the PDF as it is, without loss
+    /// instead of as JPEGs of quality 90, whose compression adds small errors to those the file has. That takes several times
+    /// the space. Off unless set, and the last call counts.
     /// </summary>
     /// <remarks>
-    /// <see cref="SettingsBuilder.DownsampleImages"/> then scales them down without loss too. Every other image is written as
-    /// it is without this.
+    /// <see cref="SettingsBuilder.DownsampleImages"/> then scales them down without loss too. Every other image is written, and
+    /// scaled down, as it is without this.
     /// </remarks>
     /// <param name="settings">The document's settings.</param>
     /// <param name="value">True to turn it on, false to turn it off again.</param>

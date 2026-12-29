@@ -43,14 +43,15 @@ internal sealed class JpegDecoder
     /// <param name="image">The JPEG.</param>
     /// <param name="problem">Why it can't be decoded, or null.</param>
     /// <param name="beside">The bytes that the caller holds beside the decoder's, which count towards the limit of DS-06.</param>
+    /// <param name="colours">What its components hold, or null for what it says itself.</param>
     /// <exception cref="ArgumentNullException"><paramref name="image"/> is null.</exception>
-    public static JpegSamples? Decode(JpegImage image, out string? problem, long beside = 0)
+    public static JpegSamples? Decode(JpegImage image, out string? problem, long beside = 0, JpegColours? colours = null)
     {
         ArgumentNullException.ThrowIfNull(image);
         try
         {
             problem = null;
-            return new JpegDecoder(image, image.Colours, beside).Decode();
+            return new JpegDecoder(image, colours ?? image.Colours, beside).Decode();
         }
         catch (Exception error) when (error is InvalidDataException or NotSupportedException)
         {

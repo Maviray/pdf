@@ -17,7 +17,7 @@ internal static class LossyStreams
     public static bool Fits(int width, int height) => Math.Max(width, height) <= MostOfAJpeg;
 
     /// <summary>The image that <paramref name="jpeg"/> holds, with its <paramref name="mask"/>, if any, a byte a pixel.</summary>
-    public static ImageStreams Of(int width, int height, PdfObject colourSpace, byte[] jpeg, byte[]? mask) => new(
+    public static ImageStreams Of(int width, int height, PdfObject colourSpace, ReadOnlyMemory<byte> jpeg, byte[]? mask) => new(
         new PdfStream(ImageStreams.Dictionary(width, height, colourSpace, 8), jpeg) { EncodedWith = new PdfName("DCTDecode") },
         mask is null ? null : new PdfStream(ImageStreams.Dictionary(width, height, new PdfName("DeviceGray"), 8), mask));
 
