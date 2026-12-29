@@ -1,6 +1,6 @@
 # P4 image formats: design
 
-**Status:** approved, 2026-12-27, in [#249](https://github.com/Maviray/pdf/pull/249); a note added to IF-02 the same day, one each to WP-02 and WP-03 on 2026-12-28, and to IF-02, IF-03, TF-01 and TF-02 on 2026-12-29. Release 0.14.0. The third and last spec for phase P4 of the [design document](../../../design/Maviray.Pdf-Design-Document.md), which this spec amends to draft v0.22. It builds on:
+**Status:** approved, 2026-12-27, in [#249](https://github.com/Maviray/pdf/pull/249); a note added to IF-02 the same day, one each to WP-02 and WP-03 on 2026-12-28, and to IF-02, IF-03, TF-01, TF-02 and TF-03 on 2026-12-29. Release 0.14.0. The third and last spec for phase P4 of the [design document](../../../design/Maviray.Pdf-Design-Document.md), which this spec amends to draft v0.22. It builds on:
 - the [P0 foundations spec](../../0.1.0/specs/2026-11-19-p0-foundations-design.md), for numbers, memory and streams (D-03, D-05, D-08);
 - the [P1 layout spec](../../0.1.0/specs/2026-11-23-p1-layout-design.md), for the settings, deterministic mode, diagnostics, the packages and the public API listing (L-11, L-13 to L-16);
 - the [P2 images spec](../../0.4.0/specs/2026-12-03-p2-images-design.md), for how images are read, sized, written and shared, PDF/A's rules for them, and the fuzzing of the parsers (IM-01 to IM-09). This spec adds to its IM-02 (IF-01);
@@ -300,6 +300,8 @@ This adds to IM-02, whose "Anything else throws `NotSupportedException`" then ho
 - **Every channel** has the same number of bits, in unsigned integers. Other photometrics, bit depths and sample formats, and inks other than CMYK, are refused.
 - **A palette's** 16-bit colours become 8-bit ones by their high bytes. Where no value is above 255, the values are 8-bit already, as some writers leave them. *The author's call: image programs read such files so.*
 - **Extra channels:** the first that is an alpha becomes the soft mask. An alpha that is multiplied into the colours (`ExtraSamples` 1) is divided out of them, rounded to the nearest. Any other extra channel is dropped.
+
+  *Noted 2026-12-29, from [P4.13](../execution-logs/2026-12-29-issue-253-tiff.md):* a colour that is multiplied by an alpha of 0 is lost. Such a pixel takes the colour of the nearest visible one, so that no viewer mixes black into the edge of what is visible.
 
 ### TF-04 Fax pages
 
