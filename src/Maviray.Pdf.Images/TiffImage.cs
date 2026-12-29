@@ -1,0 +1,110 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+
+namespace Maviray.Pdf.Imaging;
+
+/// <summary>
+/// A page of a TIFF file, read at the call (specs TF-01 to TF-03): its fields and all of its data are checked, and what the PDF
+/// needs is kept: its strips or tiles as they are stored, its palette and its colour profile. It is written at its own depth,
+/// as grey, a palette, RGB or CMYK, with a soft mask where a pixel is transparent.
+/// </summary>
+internal sealed class TiffImage : DecodedImage
+{
+    private readonly TiffPixels _pixels;
+
+    private TiffImage(string digest, TiffPage page, SampleLayout layout, TiffPixels pixels)
+        : base(
+            digest, page.Width, page.Height, page.Orientation, page.HorizontalResolution, page.VerticalResolution, page.Profile,
+            page.IgnoredProfileReason)
+    {
+        _pixels = pixels;
+        Layout = layout;
+    }
+
+    public override string Format => "TIFF";
+
+    public override SampleLayout Layout { get; }
+
+    /// <summary>
+    /// Reads the first page of <paramref name="file"/>, which must start with a TIFF's signature.
+    /// </summary>
+    /// <inheritdoc cref="Read(byte[], int)"/>
+    public static new TiffImage Read(byte[] file)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        return Read(file, TiffPages.Read(file)[0]);
+    }
+
+    /// <summary>Reads a page of <paramref name="file"/>, which must start with a TIFF's signature.</summary>
+    /// <param name="file">The file.</param>
+    /// <param name="page">The page's number, from 1 to the number of pages.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="file"/> is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The file has no page <paramref name="page"/>.</exception>
+    /// <exception cref="NotSupportedException">The file or the page is of a kind the library doesn't read, or the page takes
+    /// more than 256 MiB decoded.</exception>
+    /// <exception cref="InvalidDataException">The file is damaged.</exception>
+    public static TiffImage Read(byte[] file, int page)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        var pages = TiffPages.Read(file);
+        return page >= 1 && page <= pages.Count
+            ? Read(file, pages[page - 1])
+            : throw new ArgumentOutOfRangeException(
+                nameof(page), page, $"The TIFF has {(pages.Count == 1 ? "1 page" : $"{pages.Count} pages")}, and they count from 1.");
+    }
+
+    public override (byte[] Colour, byte[]? Mask) Decode() => _pixels.Decode(Layout);
+
+    private static TiffImage Read(byte[] file, TiffDirectory directory)
+    {
+        var page = TiffPage.Read(file, directory);
+        var segments = Copy(file, page.Segments);
+        var pixels = new TiffPixels(page, segments);
+        var layout = pixels.IsOpaque() ? page.Layout with { MaskBits = 0 } : page.Layout;
+        return new TiffImage(DigestOf(page, segments), page, layout, pixels);
+    }
+
+    // The strips or tiles, one after another in an array of their own.
+    private static ReadOnlyMemory<byte>[] Copy(byte[] file, IReadOnlyList<(int Start, int Length)> places)
+    {
+        var data = new byte[places.Sum(place => place.Length)];
+        var segments = new ReadOnlyMemory<byte>[places.Count];
+        var at = 0;
+        for (var i = 0; i < segments.Length; i++)
+        {
+            var (start, length) = places[i];
+            file.AsSpan(start, length).CopyTo(data.AsSpan(at));
+            segments[i] = data.AsMemory(at, length);
+            at += length;
+        }
+
+        return segments;
+    }
+
+    // Tells the page apart by what its picture is made of, and not by the whole file, which would be hashed again for each page
+    // of a long scan (P4.13 plan, ruling 11). Each part has its length before it, so that none can pass for another.
+    private static string DigestOf(TiffPage page, ReadOnlyMemory<byte>[] segments)
+    {
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        Add(Encoding.UTF8.GetBytes(string.Create(
+            CultureInfo.InvariantCulture,
+            $"TIFF {page.Width} {page.Height} {page.Bits} {page.Channels} {(int)page.Colours} {page.AlphaChannel} {page.IsAssociated} "
+            + $"{page.Compression} {page.HasPredictor} {page.InPlanes} {page.IsTiled} {page.SegmentWidth} {page.SegmentHeight} {page.BigEndian} "
+            + $"{page.Orientation} {page.HorizontalResolution:R} {page.VerticalResolution:R} {page.IgnoredProfileReason}")));
+        Add(page.Layout.Palette.Span);
+        Add(page.Profile is { } profile ? profile.Bytes.Span : []);
+        foreach (var segment in segments)
+        {
+            Add(segment.Span);
+        }
+
+        return Convert.ToHexStringLower(hash.GetHashAndReset());
+
+        void Add(ReadOnlySpan<byte> part)
+        {
+            hash.AppendData(BitConverter.GetBytes((long)part.Length));
+            hash.AppendData(part);
+        }
+    }
+}

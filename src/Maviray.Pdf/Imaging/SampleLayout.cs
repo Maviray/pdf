@@ -6,7 +6,7 @@ namespace Maviray.Pdf.Imaging;
 /// </summary>
 /// <param name="Width">The width in pixels.</param>
 /// <param name="Height">The height in pixels.</param>
-/// <param name="Channels">The samples of a pixel: 1 for grey or a palette's index, 3 for RGB.</param>
+/// <param name="Channels">The samples of a pixel: 1 for grey or a palette's index, 3 for RGB, 4 for CMYK with 0 as no ink.</param>
 /// <param name="BitDepth">The bits of a sample: 1, 2, 4, 8, or 16 big-endian.</param>
 /// <param name="MaskBits">The bits of the mask's sample: 8, 16 big-endian, or 0 without a mask.</param>
 /// <param name="Palette">A palette's colours, three bytes each, or empty.</param>
