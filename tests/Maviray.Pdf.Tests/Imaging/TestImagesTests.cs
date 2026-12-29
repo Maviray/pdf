@@ -45,6 +45,8 @@ public sealed class TestImagesTests
     [InlineData("texture-grey.bmp", "a66c8329a9166c826ab080da0032c8de1bfe2f36a9962f1e27379c2fa25af452")]
     [InlineData("texture-group3.tif", "d489ab87a0224196f24d61b95b4ba12b7630294a8691d8fc8dd6d605684fe430")]
     [InlineData("texture-group4.tif", "52a733a08ad89c8b9d6ae12cf7a602d3bec25007a6407db6c843cc5c140af9e3")]
+    [InlineData("texture-jpeg-cmyk.tif", "b2d9078739b2d7c58e568a1754c23cd905b07455a4c2625c310b364624f062e5")]
+    [InlineData("texture-jpeg.tif", "3f3fe88cca9d664c7b31764aef0de44e532eda5971323904fbe3a6cf17a8da71")]
     [InlineData("texture-lossless-alpha.webp", "56f2782fa427f4fd23ddf824f9afc0e5e598a7ace77c593d576e09924d3a179d")]
     [InlineData("texture-lossless-frames.webp", "03c0bd3463c8dfc5912a095d9cc616fa68c5235841f4ab703b72fda9f766e9a6")]
     [InlineData("texture-lossless-palette.webp", "a212a6acf7a242a1ffc80c11a80f8ffdc91b84f0660c2d2199c87a2a89068eeb")]

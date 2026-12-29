@@ -187,7 +187,7 @@ def stored(path):
         image = image.convert('RGBA' if transparent else 'RGB')
     elif transparent:
         image = image.convert(f'{image.mode}A')
-    if image.mode == 'CMYK':
+    if image.mode == 'CMYK' and image.format == 'JPEG':
         image = ImageChops.invert(image)
     planes = [band.tobytes() for band in image.split()]
     alphas = planes.pop() if image.mode in ('LA', 'RGBA') else None

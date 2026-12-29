@@ -48,7 +48,6 @@ public sealed class TiffPageTests
                 "has fax data with 2 channels of 1 bit, which the library doesn't read"),
         ["fax in RGB"] =
             (Rgb().Field(Compression, Short, 4).Build(), "has fax data with 3 channels of 8 bits, which the library doesn't read"),
-        ["compression 7"] = (Grey().Field(Compression, Short, 7).Build(), "has compression 7, which the library doesn't read"),
         ["compression 50000"] = (Grey().Field(Compression, Short, 50_000).Build(), "has compression 50000, which the library doesn't read"),
         ["the old JPEG"] =
             (Grey().Field(Compression, Short, 6).Build(), "is compressed as an old-style JPEG (compression 6), which the library doesn't read"),
@@ -523,7 +522,7 @@ public sealed class TiffPageTests
         .Field(StripOffsets, Long, [.. Enumerable.Repeat(8L, 10)]).Field(StripByteCounts, Long, [.. Enumerable.Repeat(1_000L, 10)]);
 
     // A field's number of values, and where they are, changed in the file.
-    private static byte[] WithCount(byte[] file, int tag, uint count) => Changed(file, tag, 4, count);
+    internal static byte[] WithCount(byte[] file, int tag, uint count) => Changed(file, tag, 4, count);
 
     private static byte[] WithOffset(byte[] file, int tag, uint offset) => Changed(file, tag, 8, offset);
 

@@ -543,6 +543,13 @@ public sealed class TiffImageTests
         // In one dimension, runs of 5, 1 and 2. In two, a 1 that says that the row has one dimension, and runs of 3, 3 and 2.
         TestTiffBuilder Fax(int options) => new TestTiffBuilder().Page(8, 2, 1, White).Compression(3).Field(T4Options, 4, options)
             .Segments(TestFaxEncoder.Bytes(string.Concat(Enumerable.Repeat(TestFaxEncoder.LineEnd + "11000100111", 2))));
+        TestTiffBuilder Shared(int quantizer)
+        {
+            var jpeg = new TestJpegEncoder(8, 8, (1, 1, 1)).Quantizer(0, quantizer).Build();
+            return TestTiffJpegs.Page(8, 8, Black, 1).Segments(TestTiffJpegs.WithoutTables(jpeg))
+                .Bytes(TestTiffJpegs.JpegTables, TestTiffJpegs.Tables(jpeg));
+        }
+
         TestTiffBuilder Map(int step) =>
             Of(photometric: Palette).Field(ColorMap, 3, [.. Enumerable.Range(0, 768).Select(i => (long)(i * step))]);
         var pairs = new Dictionary<string, (TestTiffBuilder One, TestTiffBuilder Other)>
@@ -557,6 +564,7 @@ public sealed class TiffImageTests
             ["compression"] = (Packed(2, 1, [255, 7]), Packed(2, 1, [255, 7]).Compression(1)),
             ["predictor"] = (Of(), Of().Field(Predictor, 3, 2)),
             ["the dimensions of a fax"] = (Fax(0), Fax(1)),
+            ["the tables of a JPEG"] = (Shared(3), Shared(4)),
             ["a tile's width"] = (Of().Tiles(16, 16), Of().Tiles(32, 16)),
             ["a strip's rows"] = (Of(16, 5, strips: 2).Strips(3), Of(16, 5, strips: 2).Strips(4)),
             ["byte order"] = (Of(bits: 16), Of(bits: 16, bigEndian: true)),

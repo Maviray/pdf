@@ -16,4 +16,7 @@ internal enum TiffColours
 
     /// <summary>Four inks, with 0 as none.</summary>
     Cmyk = 5,
+
+    /// <summary>Luma and chroma, in a JPEG. Its decoder gives them as red, green and blue.</summary>
+    YCbCr = 6,
 }

@@ -20,6 +20,7 @@ internal sealed class JpegDecoder
     private const int MostLowBits = 13;
 
     private readonly JpegImage _image;
+    private readonly JpegColours _colours;
     private readonly long _beside;
     private readonly ushort[]?[] _quantizers = new ushort[Tables][];
     private readonly JpegHuffmanTable?[] _dcTables = new JpegHuffmanTable?[Tables];
@@ -33,7 +34,7 @@ internal sealed class JpegDecoder
     // The scans read so far, so also the number of the last one, from 1.
     private int _scans;
 
-    private JpegDecoder(JpegImage image, long beside) => (_image, _beside) = (image, beside);
+    private JpegDecoder(JpegImage image, JpegColours colours, long beside) => (_image, _colours, _beside) = (image, colours, beside);
 
     /// <summary>
     /// The samples of <paramref name="image"/>, or null and the <paramref name="problem"/> that keeps it from being decoded:
@@ -49,13 +50,28 @@ internal sealed class JpegDecoder
         try
         {
             problem = null;
-            return new JpegDecoder(image, beside).Decode();
+            return new JpegDecoder(image, image.Colours, beside).Decode();
         }
-        catch (InvalidDataException error)
+        catch (Exception error) when (error is InvalidDataException or NotSupportedException)
         {
             problem = error.Message;
             return null;
         }
+    }
+
+    /// <summary>
+    /// The samples of <paramref name="image"/>, whose components hold <paramref name="colours"/>, whatever it says itself. The
+    /// message of an exception is a phrase about the JPEG, as the other method gives it.
+    /// </summary>
+    /// <param name="image">The JPEG.</param>
+    /// <param name="colours">What its components hold.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="image"/> is null.</exception>
+    /// <exception cref="InvalidDataException">The JPEG is damaged.</exception>
+    /// <exception cref="NotSupportedException">Decoding it would take more memory than the library allows.</exception>
+    public static JpegSamples Decode(JpegImage image, JpegColours colours)
+    {
+        ArgumentNullException.ThrowIfNull(image);
+        return new JpegDecoder(image, colours, 0).Decode();
     }
 
     // Walks the segments that JpegImage kept: whole, one after another, and EOI last.
@@ -177,7 +193,7 @@ internal sealed class JpegDecoder
         var bytes = blocks * (_progressive ? BytesOfProgressiveBlock : BytesOfBlock);
         if (RasterImage.OverTheLimit(bytes + _beside) is { } problem)
         {
-            throw new InvalidDataException(problem);
+            throw new NotSupportedException(problem);
         }
 
         if (ownBlocks > _image.Data.Length * 8L)
@@ -321,7 +337,7 @@ internal sealed class JpegDecoder
             }
         }
 
-        return new JpegSamples(_image.PixelWidth, _image.PixelHeight, _image.Colours, [.. _components.Select(component => component.ToPlane())]);
+        return new JpegSamples(_image.PixelWidth, _image.PixelHeight, _colours, [.. _components.Select(component => component.ToPlane())]);
     }
 
     private InvalidDataException DamagedSegment(string name) => new($"its {name} segment before scan {_scans + 1} is damaged");

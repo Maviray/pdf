@@ -1,7 +1,7 @@
 namespace Maviray.Pdf.Imaging;
 
 /// <summary>
-/// What a TIFF page's directory says of its picture (specs TF-01 to TF-03): its size, its channels, how its data is compressed
+/// What a TIFF page's directory says of its picture (specs TF-01 to TF-05): its size, its channels, how its data is compressed
 /// and where it is, checked against the file. The data itself isn't looked at.
 /// </summary>
 internal sealed class TiffPage
@@ -12,12 +12,12 @@ internal sealed class TiffPage
     public const int Group3 = 3;
     public const int Group4 = 4;
     public const int Lzw = 5;
+    public const int Jpeg = 7;
     public const int Deflate = 8;
     public const int OldDeflate = 32_946;
     public const int PackBits = 32_773;
 
     private const int OldJpeg = 6;
-    private const int YCbCr = 6;
     private const int Lab = 8;
     private const int HorizontalPredictor = 2;
 
@@ -72,6 +72,9 @@ internal sealed class TiffPage
     /// <summary>Whether each row of <see cref="Group3"/> data says if it is coded by the one above it.</summary>
     public required bool IsTwoDimensional { get; init; }
 
+    /// <summary>The tables that the strips or tiles of a JPEG page share, as the segments of one, or empty.</summary>
+    public required ReadOnlyMemory<byte> JpegTables { get; init; }
+
     /// <summary>Whether each sample is stored as the difference to the one before it in its row.</summary>
     public required bool HasPredictor { get; init; }
 
@@ -86,6 +89,9 @@ internal sealed class TiffPage
 
     /// <summary>The rows of a strip or a tile. The last may have fewer that are part of the page.</summary>
     public required int SegmentHeight { get; init; }
+
+    /// <summary>The rows of a strip or a tile as their field gives them, which can be more than the page has.</summary>
+    public required long StoredRows { get; init; }
 
     /// <summary>Where each strip or tile is in the file: row by row, and plane by plane.</summary>
     public required IReadOnlyList<(int Start, int Length)> Segments { get; init; }
@@ -119,6 +125,9 @@ internal sealed class TiffPage
     /// <summary>The name of a strip or tile in messages.</summary>
     public string SegmentName => NameOf(IsTiled);
 
+    /// <summary>The rows of a strip or tile, by its number from 0, that are part of the page.</summary>
+    public int RowsOf(int segment) => (int)RowsIn(segment, SegmentsAcross, SegmentsDown, SegmentHeight, Height);
+
     /// <summary>Reads what <paramref name="directory"/> says.</summary>
     /// <param name="file">The file.</param>
     /// <param name="directory">The page's directory in it.</param>
@@ -130,8 +139,8 @@ internal sealed class TiffPage
         ArgumentNullException.ThrowIfNull(file);
         var (width, height) = ReadSize(directory);
         var compression = ReadCompression(directory);
-        var colours = ReadColours(directory);
-        var colourChannels = colours switch { TiffColours.Rgb => 3, TiffColours.Cmyk => 4, _ => 1 };
+        var colours = ReadColours(directory, compression);
+        var colourChannels = colours switch { TiffColours.Rgb or TiffColours.YCbCr => 3, TiffColours.Cmyk => 4, _ => 1 };
         var channels = directory.Number(TiffTag.SamplesPerPixel, 1);
         if (channels < colourChannels)
         {
@@ -146,13 +155,18 @@ internal sealed class TiffPage
         var bits = ReadBits(directory, colours, channels, compression);
         var predictor = ReadPredictor(directory, compression, bits);
         var (alpha, associated) = ReadAlpha(directory, colours, colourChannels, channels);
-        var (tiled, segmentWidth, segmentHeight) = ReadSegmentSize(directory, width, height);
+        var (tiled, segmentWidth, segmentHeight, storedRows) = ReadSegmentSize(directory, width, height);
 
         // What is written, and what is stored: a tile's padding and the channels that are dropped are decoded too, so they
         // count (P4.13 plan, ruling 7). Asked before anything is allocated.
         var maskBits = alpha < 0 ? 0 : Math.Max(8, bits);
         var layout = new SampleLayout(width, height, colourChannels, bits, maskBits, default);
         var inPlanes = channels > 1 && directory.Number(TiffTag.PlanarConfiguration, 1) == 2;
+        if (colours == TiffColours.YCbCr && (inPlanes || channels != 3))
+        {
+            throw Refused("YCbCr in planes or with other channels");
+        }
+
         var across = Parts(width, segmentWidth);
         var rowBytes = RowBytes(segmentWidth, inPlanes ? 1 : channels, bits);
         var stored = (UInt128)rowBytes * (ulong)across * (ulong)(inPlanes ? channels : 1) * (uint)height;
@@ -173,7 +187,7 @@ internal sealed class TiffPage
 
         var segments = ReadSegments(
             directory, tiled, compression, (int)count, file.Length,
-            index => rowBytes * Math.Min(segmentHeight, height - (index / across % down * segmentHeight)));
+            index => rowBytes * RowsIn(index, across, down, segmentHeight, height));
 
         var (horizontal, vertical) = ReadResolution(directory);
         var (profile, reason) = ReadProfile(file, directory, colours == TiffColours.Palette ? 3 : colourChannels);
@@ -190,11 +204,13 @@ internal sealed class TiffPage
             Compression = compression,
             HasTurnedBits = IsFaxData(compression) && directory.Number(TiffTag.FillOrder, 1) == 2,
             IsTwoDimensional = compression == Group3 && (directory.Number(TiffTag.T4Options, 0) & 1) != 0,
+            JpegTables = compression == Jpeg ? TiffJpegTables.Read(file, directory) : default,
             HasPredictor = predictor,
             InPlanes = inPlanes,
             IsTiled = tiled,
             SegmentWidth = segmentWidth,
             SegmentHeight = segmentHeight,
+            StoredRows = storedRows,
             Segments = segments,
             BigEndian = new TiffBytes(file).BigEndian,
             Orientation = directory.Hint(TiffTag.Orientation, 1) is >= 1 and <= 8 and var orientation ? (int)orientation : 1,
@@ -218,6 +234,10 @@ internal sealed class TiffPage
     // The parts of a size that it takes to cover a length.
     private static long Parts(long length, long size) => (length + size - 1) / size;
 
+    // The rows of a strip or tile that are part of the page.
+    private static long RowsIn(int segment, long across, long down, long segmentHeight, long height) =>
+        Math.Min(segmentHeight, height - (segment / across % down * segmentHeight));
+
     private static long RowBytes(long width, long channels, int bits) => (long)((((UInt128)(ulong)width * (ulong)channels * (uint)bits) + 7) / 8);
 
     private static (int Width, int Height) ReadSize(TiffDirectory directory)
@@ -240,6 +260,7 @@ internal sealed class TiffPage
         Group3 => Group3,
         Group4 => Group4,
         Lzw => Lzw,
+        Jpeg => Jpeg,
         Deflate => Deflate,
         OldDeflate => OldDeflate,
         PackBits => PackBits,
@@ -248,7 +269,7 @@ internal sealed class TiffPage
         var other => throw Refused($"compression {other}"),
     };
 
-    private static TiffColours ReadColours(TiffDirectory directory)
+    private static TiffColours ReadColours(TiffDirectory directory, int compression)
     {
         var photometric = directory.Required(TiffTag.PhotometricInterpretation);
         return photometric switch
@@ -256,7 +277,8 @@ internal sealed class TiffPage
             0 or 1 or 2 or 3 => (TiffColours)photometric,
             5 when directory.Number(TiffTag.InkSet, 1) == 1 => TiffColours.Cmyk,
             5 => throw Refused("inks other than CMYK"),
-            YCbCr => throw new NotSupportedException(
+            (int)TiffColours.YCbCr when compression == Jpeg => TiffColours.YCbCr,
+            (int)TiffColours.YCbCr => throw new NotSupportedException(
                 "The TIFF has photometric interpretation 6 (YCbCr), which the library reads only as a JPEG."),
             Lab => throw Refused("photometric interpretation 8 (Lab)"),
             _ => throw Refused($"photometric interpretation {photometric}"),
@@ -301,9 +323,14 @@ internal sealed class TiffPage
                 : throw Refused($"fax data with {Count(channels, "channel")} of {Count(bits, "bit")}");
         }
 
+        if (compression == Jpeg && (colours == TiffColours.Palette || bits != 8))
+        {
+            throw Refused(colours == TiffColours.Palette ? "a palette in a JPEG" : $"{Count(bits, "bit")} a channel in a JPEG");
+        }
+
         var listed = colours switch
         {
-            TiffColours.Rgb or TiffColours.Cmyk => bits is 8 or 16,
+            TiffColours.Rgb or TiffColours.Cmyk or TiffColours.YCbCr => bits is 8 or 16,
             TiffColours.Palette => bits is 1 or 2 or 4 or 8,
             _ => bits is 1 or 2 or 4 or 8 or 16,
         };
@@ -320,7 +347,7 @@ internal sealed class TiffPage
     // A predictor goes with LZW and Deflate alone. Some programs write the field with other compressions, where it means nothing.
     private static bool ReadPredictor(TiffDirectory directory, int compression, int bits)
     {
-        if (compression is Uncompressed or PackBits || IsFaxData(compression))
+        if (compression is Uncompressed or PackBits or Jpeg || IsFaxData(compression))
         {
             return false;
         }
@@ -352,7 +379,7 @@ internal sealed class TiffPage
         return (-1, false);
     }
 
-    private static (bool IsTiled, int Width, int Height) ReadSegmentSize(TiffDirectory directory, int width, int height)
+    private static (bool IsTiled, int Width, int Height, long StoredRows) ReadSegmentSize(TiffDirectory directory, int width, int height)
     {
         if (directory.Numbers(TiffTag.TileWidth) is { } widths)
         {
@@ -363,11 +390,11 @@ internal sealed class TiffPage
             }
 
             // A larger one is refused by the limit, or its rows below the page aren't read.
-            return (true, (int)Math.Min(tileWidth, int.MaxValue), (int)Math.Min(tileHeight, height));
+            return (true, (int)Math.Min(tileWidth, int.MaxValue), (int)Math.Min(tileHeight, height), tileHeight);
         }
 
         var rows = directory.Number(TiffTag.RowsPerStrip, height);
-        return rows == 0 ? throw TiffPages.Damaged("its strips have no rows") : (false, width, (int)Math.Min(rows, height));
+        return rows == 0 ? throw TiffPages.Damaged("its strips have no rows") : (false, width, (int)Math.Min(rows, height), rows);
     }
 
     // Each index's red, green and blue: from three equal parts of the map, of which a longer one's ends aren't used. A map

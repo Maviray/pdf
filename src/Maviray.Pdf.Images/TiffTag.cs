@@ -30,6 +30,9 @@ internal enum TiffTag
     ExtraSamples = 338,
     SampleFormat = 339,
 
+    /// <summary>JPEGTables, which Adobe's TIFF Technical Note 2 adds to TIFF.</summary>
+    JpegTables = 347,
+
     /// <summary>The colour profile, which the ICC's specification adds to TIFF.</summary>
     IccProfile = 34_675,
 }

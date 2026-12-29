@@ -7,7 +7,8 @@ using Maviray.Pdf.Tests.Writer;
 
 namespace Maviray.Pdf.Tests.Fluent;
 
-/// <summary>The setting that writes a lossy WebP without loss (P4 image formats spec, NA-01 and IF-04).</summary>
+/// <summary>The setting that writes a lossy WebP, and a TIFF's JPEG page that has to be decoded, without loss (P4 image formats
+/// spec, NA-01 and IF-04).</summary>
 public sealed class ExactPixelsTests
 {
     // 61 by 47 pixels, with transparency, a colour profile and quality 80.
@@ -29,6 +30,21 @@ public sealed class ExactPixelsTests
         var usual = Drawn(_ => { }, Lossy);
         Assert.Contains("/Filter /DCTDecode", Images(usual)[0].Text, StringComparison.Ordinal);
         Assert.Equal(usual, Drawn(settings => settings.ExactPixels().ExactPixels(false), Lossy));
+    }
+
+    [Fact]
+    public void AJpegPageInTilesIsWrittenWithoutLoss()
+    {
+        var file = TestTiffJpegs.InParts(61, 47, 6, 3, 32, 32, (x, y, channel) => 60 + x + y + (20 * channel), (2, 2)).Build();
+
+        var images = Images(Drawn(settings => settings.ExactPixels(), file));
+
+        Assert.Equal([(61, 47)], images.Select(image => (image.Width, image.Height)));
+        Assert.Contains("/Filter /FlateDecode", images[0].Text, StringComparison.Ordinal);
+        Assert.Equal(TiffImage.Read(file).Decode().Colour, Samples(images[0].Text));
+        var usual = Drawn(_ => { }, file);
+        Assert.Contains("/Filter /DCTDecode", Images(usual)[0].Text, StringComparison.Ordinal);
+        Assert.Equal(usual, Drawn(settings => settings.ExactPixels().ExactPixels(false), file));
     }
 
     [Fact]

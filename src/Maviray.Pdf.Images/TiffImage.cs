@@ -6,10 +6,10 @@ using System.Text;
 namespace Maviray.Pdf.Imaging;
 
 /// <summary>
-/// A page of a TIFF file, read at the call (specs TF-01 to TF-04): its fields and all of its data are checked, and what the PDF
+/// A page of a TIFF file, read at the call (specs TF-01 to TF-05): its fields and all of its data are checked, and what the PDF
 /// needs is kept: its strips or tiles as they are stored, its palette and its colour profile. It is written at its own depth,
-/// as grey, a palette, RGB or CMYK, with a soft mask where a pixel is transparent. A derived class writes one whose data a PDF
-/// can hold.
+/// as grey, a palette, RGB or CMYK, with a soft mask where a pixel is transparent. A derived class writes one of fax or JPEG
+/// data.
 /// </summary>
 internal class TiffImage : DecodedImage
 {
@@ -74,7 +74,8 @@ internal class TiffImage : DecodedImage
             return new TiffFaxImage(source, TiffFaxImage.Keep(page, segments, pixels));
         }
 
-        return new TiffImage(pixels.IsOpaque() ? source with { Layout = page.Layout with { MaskBits = 0 } } : source);
+        source = pixels.IsOpaque() ? source with { Layout = page.Layout with { MaskBits = 0 } } : source;
+        return page.Compression == TiffPage.Jpeg ? new TiffLossyImage(source) : new TiffImage(source);
     }
 
     // The strips or tiles, one after another in an array of their own, with the first bit of each byte as its highest.
@@ -123,6 +124,7 @@ internal class TiffImage : DecodedImage
             + $"{page.SegmentHeight} {page.BigEndian} "
             + $"{page.Orientation} {page.HorizontalResolution:R} {page.VerticalResolution:R} {page.IgnoredProfileReason}")));
         Add(page.Layout.Palette.Span);
+        Add(page.JpegTables.Span);
         Add(page.Profile is { } profile ? profile.Bytes.Span : []);
         foreach (var segment in segments)
         {

@@ -59,7 +59,16 @@ internal sealed class JpegImage : RasterImage
     /// <exception cref="ArgumentNullException"><paramref name="file"/> is null.</exception>
     /// <exception cref="NotSupportedException">The file isn't a JPEG, or is a kind that PDF can't hold.</exception>
     /// <exception cref="InvalidDataException">The file is damaged.</exception>
-    public static new JpegImage Read(byte[] file)
+    public static new JpegImage Read(byte[] file) => Read(file, isBare: false);
+
+    /// <summary>
+    /// Reads <paramref name="file"/> as a part of another file, which says itself what the picture is (P4 image formats spec,
+    /// TF-05): no marker that is only metadata is read or kept, so neither JFIF's nor Adobe's says what the components hold.
+    /// </summary>
+    /// <inheritdoc cref="Read(byte[])"/>
+    public static JpegImage WithoutMetadata(byte[] file) => Read(file, isBare: true);
+
+    private static JpegImage Read(byte[] file, bool isBare)
     {
         ArgumentNullException.ThrowIfNull(file);
         if (file.Length < 3 || file[0] != 0xFF || file[1] != 0xD8 || file[2] != 0xFF)
@@ -164,6 +173,8 @@ internal sealed class JpegImage : RasterImage
                     scanned = true;
                     output.Write(segment);
                     position = CopyScan(file, position, output);
+                    break;
+                case >= 0xE0 and <= 0xEF when isBare:
                     break;
                 case 0xE0:
                     // JFIF's own, at least 14 bytes, is kept without its thumbnail; JFXX's thumbnails go (ruling 7).

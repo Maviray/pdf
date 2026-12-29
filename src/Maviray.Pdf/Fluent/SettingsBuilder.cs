@@ -84,10 +84,10 @@ public sealed class SettingsBuilder
     /// <summary>
     /// Scales down the images that have more pixels than their size on the page needs, which makes a document of photos much
     /// smaller. An image drawn at more than 1.5 times <paramref name="resolution"/> gets the pixels that
-    /// <paramref name="resolution"/> asks for: a JPEG or a lossy WebP is written as a JPEG of <paramref name="quality"/>, and
-    /// any other image losslessly. An image that is smaller as it is stays as it is. An image file is still written once, at
-    /// the largest size that its draws need. One that can't be scaled is written as it is, with a
-    /// <see cref="DiagnosticKind.ImageNotDownsampled"/> diagnostic. Off unless set, and the last call counts.
+    /// <paramref name="resolution"/> asks for: a JPEG, a lossy WebP or a TIFF of JPEG data is written as a JPEG of
+    /// <paramref name="quality"/>, and any other image losslessly. An image that is smaller as it is stays as it is. An image
+    /// file is still written once, at the largest size that its draws need. One that can't be scaled is written as it is, with
+    /// a <see cref="DiagnosticKind.ImageNotDownsampled"/> diagnostic. Off unless set, and the last call counts.
     /// </summary>
     /// <remarks>
     /// The images are decoded and scaled one at a time while the document is saved, so saving takes longer: for a JPEG of 12
@@ -97,8 +97,8 @@ public sealed class SettingsBuilder
     /// size either way, and with the setting the shorter of the two JPEGs is kept.
     /// </remarks>
     /// <param name="resolution">The pixels per inch to scale down to, for example 150, or 300 for print.</param>
-    /// <param name="quality">The quality of a JPEG or a lossy WebP that is scaled down, from 1, the smallest file, to 100,
-    /// which quantizes least.</param>
+    /// <param name="quality">The quality of a JPEG, a lossy WebP or a TIFF of JPEG data that is scaled down, from 1, the smallest
+    /// file, to 100, which quantizes least.</param>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="resolution"/> isn't a finite number above 0, or
     /// <paramref name="quality"/> isn't from 1 to 100.</exception>
     public SettingsBuilder DownsampleImages(double resolution, int quality = 85)
