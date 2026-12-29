@@ -17,13 +17,21 @@ public sealed class TiffImageTests
     private const int Palette = 3;
     private const int Cmyk = 5;
 
-    // The fields that the builder doesn't write.
+    // The fields that the builder doesn't write, or that are given another value.
     private const int Orientation = 274;
+    private const int SamplesPerPixel = 277;
+    private const int XResolution = 282;
+    private const int YResolution = 283;
+    private const int Predictor = 317;
     private const int ColorMap = 320;
     private const int IccProfile = 34675;
 
     // What Pillow 12.1.1 and 13.0.0 read as TIFF 6.0 has it. The plan lists where they don't, and TiffKinds has every kind.
     private static readonly Dictionary<string, Func<byte[]>> Files = MakeFiles();
+
+    // Pages that differ in one thing, while their strips hold the same bytes. Two fields can't differ alone: planes make more
+    // strips, and a page in one tile of its own size is the same picture as in one strip.
+    private static readonly Dictionary<string, (byte[] One, byte[] Other)> Pairs = MakePairs();
 
     public static TheoryData<int, int> Colours => DataOf(TiffKinds.Colours);
 
@@ -31,6 +39,8 @@ public sealed class TiffImageTests
     public static TheoryData<int, int> ColoursThatAreMultiplied => DataOf(TiffKinds.Colours.Where(kind => kind.Photometric != Palette));
 
     public static TheoryData<string> FileNames => [.. Files.Keys];
+
+    public static TheoryData<string> PairNames => [.. Pairs.Keys];
 
     [Theory]
     [MemberData(nameof(Colours))]
@@ -438,24 +448,13 @@ public sealed class TiffImageTests
         }
     }
 
-    // Told apart by what the picture is made of (P4.13 plan, ruling 11).
+    // Told apart by what the picture is made of (P4.13 plan, ruling 11), and not by where it is, or what else its file has.
     [Fact]
     public void PagesWithTheSameContentShareAnImage()
     {
-        TestTiffBuilder Of(bool bigEndian = false, int photometric = Black) =>
-            new TestTiffBuilder(bigEndian).Page(4, 4, 16, photometric, [.. Enumerable.Range(1, 16)]).Compression(5);
-        var page = Of().Build();
-        var others = new Dictionary<string, byte[]>
-        {
-            ["photometric"] = Of(photometric: White).Build(),
-            ["byte order"] = Of(true).Data((_, _) => TestTiffCodes.Lzw([.. UpTo(16).SelectMany(value => new byte[] { value, 0 })])).Build(),
-            ["orientation"] = Of().Field(Orientation, 3, 6).Build(),
-            ["resolution"] = Of().Field(282, 5, 300, 1).Field(283, 5, 300, 1).Build(),
-            ["profile"] = Of().Bytes(IccProfile, TestProfiles.Grey).Build(),
-            ["ignored profile"] = Of().Bytes(IccProfile, [1, 2, 3]).Build(),
-            ["predictor"] = Of().Field(317, 3, 2).Build(),
-            ["data"] = Of().Data((_, data) => [.. data, 0]).Build(),
-        };
+        TestTiffBuilder Of(int photometric = Black) =>
+            new TestTiffBuilder().Page(4, 4, 16, photometric, [.. Enumerable.Range(1, 16)]).Compression(5);
+        var (page, other) = (Of().Build(), Of(White).Build());
         var second = new TestTiffBuilder().Page(1, 1, 8, Black, 7).Page(4, 4, 16, Black, [.. Enumerable.Range(1, 16)]).Compression(5).Build();
         var noted = Of().Bytes(305, [.. "Another program"u8, 0], 2).Build();
 
@@ -465,20 +464,23 @@ public sealed class TiffImageTests
         Assert.Equal(digest, TiffImage.Read(second, 2).Digest);
         Assert.Equal(digest, TiffImage.Read(noted).Digest);
         Assert.NotEqual(digest, TiffImage.Read(second).Digest);
-        foreach (var (what, file) in others)
-        {
-            Assert.True(TiffImage.Read(file).Digest != digest, what);
-        }
-
-        Assert.Equal(others.Count, others.Values.Select(file => TiffImage.Read(file).Digest).Distinct().Count());
         var path = GeneratedFiles.Save(Document.Create(document => document.Page(content => content.Content().Column(column =>
         {
-            foreach (var file in new[] { page, noted, others["photometric"], page })
+            foreach (var file in new[] { page, noted, other, page })
             {
                 column.Item().Width(48).Image(file);
             }
         }))).ToBytes());
         Assert.Equal(2, Poppler.ListImages(path).Select(image => image.Object).Distinct().Count());
+    }
+
+    [Theory]
+    [MemberData(nameof(PairNames))]
+    public void PagesThatDifferInOneThingAreToldApart(string thing)
+    {
+        var (one, other) = Pairs[thing];
+
+        Assert.NotEqual(TiffImage.Read(one).Digest, TiffImage.Read(other).Digest);
     }
 
     private static TheoryData<int, int> DataOf(IEnumerable<(int Photometric, int Bits)> kinds)
@@ -523,6 +525,47 @@ public sealed class TiffImageTests
     }
 
     private static byte[] UpTo(int last) => [.. Enumerable.Range(1, last).Select(value => (byte)value)];
+
+    private static Dictionary<string, (byte[] One, byte[] Other)> MakePairs()
+    {
+        var bytes = new byte[2_048];
+        new Random(253).NextBytes(bytes);
+        var data = TestTiffCodes.Lzw(bytes);
+        TestTiffBuilder Of(
+            int width = 16, int height = 16, int photometric = Black, int bits = 8, bool bigEndian = false, int strips = 1) =>
+            new TestTiffBuilder(bigEndian).Page(width, height, bits, photometric).Compression(5)
+                .Segments([.. Enumerable.Repeat(data, strips)]);
+        TestTiffBuilder Channels(int count, params int[] extra) => Of().Field(SamplesPerPixel, 3, count).Extra(extra);
+        TestTiffBuilder Packed(int width, int height, params byte[][] strips) =>
+            new TestTiffBuilder().Page(width, height, 8, Black).Compression(32773).Strips(1).Segments(strips);
+        TestTiffBuilder Resolution(int x, int y) => Of().Field(XResolution, 5, x, 1).Field(YResolution, 5, y, 1);
+        TestTiffBuilder Map(int step) =>
+            Of(photometric: Palette).Field(ColorMap, 3, [.. Enumerable.Range(0, 768).Select(i => (long)(i * step))]);
+        var pairs = new Dictionary<string, (TestTiffBuilder One, TestTiffBuilder Other)>
+        {
+            ["width"] = (Of(15).Tiles(16, 16), Of(16).Tiles(16, 16)),
+            ["height"] = (Of(16, 17, strips: 2).Tiles(16, 16), Of(16, 18, strips: 2).Tiles(16, 16)),
+            ["depth"] = (Of(bits: 8), Of(bits: 16)),
+            ["channels"] = (Channels(1), Channels(2)),
+            ["colours"] = (Of(), Of(photometric: White)),
+            ["the alpha's place"] = (Channels(3, 0, TiffKinds.Unassociated), Channels(3, TiffKinds.Unassociated, 0)),
+            ["the alpha's kind"] = (Channels(2, TiffKinds.Unassociated), Channels(2, TiffKinds.Associated)),
+            ["compression"] = (Packed(2, 1, [255, 7]), Packed(2, 1, [255, 7]).Compression(1)),
+            ["predictor"] = (Of(), Of().Field(Predictor, 3, 2)),
+            ["a tile's width"] = (Of().Tiles(16, 16), Of().Tiles(32, 16)),
+            ["a strip's rows"] = (Of(16, 5, strips: 2).Strips(3), Of(16, 5, strips: 2).Strips(4)),
+            ["byte order"] = (Of(bits: 16), Of(bits: 16, bigEndian: true)),
+            ["orientation"] = (Of(), Of().Field(Orientation, 3, 6)),
+            ["horizontal resolution"] = (Resolution(300, 300), Resolution(200, 300)),
+            ["vertical resolution"] = (Resolution(300, 300), Resolution(300, 200)),
+            ["ignored profile"] = (Of(), Of().Bytes(IccProfile, [1, 2, 3])),
+            ["palette"] = (Map(80), Map(81)),
+            ["profile"] = (Of(), Of().Bytes(IccProfile, TestProfiles.Grey)),
+            ["data"] = (Packed(2, 1, [255, 7]), Packed(2, 1, [255, 8])),
+            ["where a strip ends"] = (Packed(1, 2, [0, 0], [0, 0, 5]), Packed(1, 2, [0, 0, 0], [0, 5])),
+        };
+        return pairs.ToDictionary(pair => pair.Key, pair => (pair.Value.One.Build(), pair.Value.Other.Build()));
+    }
 
     private static Dictionary<string, Func<byte[]>> MakeFiles()
     {
