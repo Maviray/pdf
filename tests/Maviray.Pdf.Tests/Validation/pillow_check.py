@@ -6,6 +6,7 @@ Usage:
     pillow_check.py srgb <image> <out.ppm>
     pillow_check.py raw <jpeg> <out>
     pillow_check.py rgba <image> <out>
+    pillow_check.py page <tiff> <number> <out>
     pillow_check.py jpeg <raw> <out.jpg> <quality> <subsampling>
     pillow_check.py area <image> <width> <height> <out>
     pillow_check.py reduce <image> <across> <down> <out>
@@ -30,6 +31,9 @@ it, and raw inverts it back (P4.6 plan, Task 1).
 
 rgba writes an image's first frame as raw writes a JPEG, in the mode RGBA: neither turned nor converted by its profile, a
 palette as its colours, and an alpha of 255 where the image has none (P4.10 plan, Task 2).
+
+page writes a page of a TIFF, counted from 1, as raw writes a JPEG: neither turned nor converted by its profile, a palette as
+its colours, 1-bit grey as L, and a grey of 16 bits as L;16, with its samples' high bytes first (P4.13 plan, Task 4).
 
 jpeg encodes a file as raw writes it, with Huffman tables made for the image, at a quality from 1 to 100 and a subsampling
 of 4:4:4, 4:2:2 or 4:2:0: Pillow's own encoder, to compare the library's with (P4.7 plan, Task 4).
@@ -125,6 +129,20 @@ def raw(path, out):
 
 def rgba(path, out):
     image = Image.open(path).convert('RGBA')
+    with open(out, 'wb') as file:
+        file.write(f'{image.mode} {image.width} {image.height}\n'.encode('ascii'))
+        file.write(image.tobytes())
+
+
+def page(path, number, out):
+    image = Image.open(path)
+    if image.format != 'TIFF':
+        raise ValueError(f'page reads TIFFs, and {path} is {image.format}')
+    image.seek(int(number) - 1)
+    if image.mode in SIXTEEN_BIT_GREYS:
+        write(out, 'L;16', image.size, [array('i', image.convert('I').tobytes())])
+        return
+    image = image.convert({'1': 'L', 'P': 'RGB'}.get(image.mode, image.mode))
     with open(out, 'wb') as file:
         file.write(f'{image.mode} {image.width} {image.height}\n'.encode('ascii'))
         file.write(image.tobytes())
@@ -230,6 +248,9 @@ def main(arguments):
         return 0
     if len(arguments) == 3 and arguments[0] == 'rgba':
         rgba(arguments[1], arguments[2])
+        return 0
+    if len(arguments) == 4 and arguments[0] == 'page':
+        page(*arguments[1:])
         return 0
     if len(arguments) == 5 and arguments[0] == 'jpeg':
         jpeg(*arguments[1:])

@@ -8,9 +8,9 @@ namespace Maviray.Pdf.Layout;
 /// Where elements report diagnostics during the render pass (spec L-14). Each goes to the handler at most once per
 /// document: a missing glyph once per font and code point, a substituted face once per requested family, weight and
 /// style, a font's unreadable layout table once per font and table, an image's colour profile that can't be used once
-/// per image file, and content that couldn't be kept together once per element, which the element itself sees to
-/// (TB-08). An image that can't be scaled down is reported when the document closes, once per file (P4 image downsampling
-/// spec, DS-07). Without a handler they are dropped.
+/// per image file, the pages of a file that <c>Image</c> leaves out once per file, and content that couldn't be kept
+/// together once per element, which the element itself sees to (TB-08). An image that can't be scaled down is reported when
+/// the document closes, once per file (P4 image downsampling spec, DS-07). Without a handler they are dropped.
 /// </summary>
 /// <param name="handler">Receives the diagnostics, or null.</param>
 /// <param name="refusesMissingGlyphs">Whether a missing glyph is an error instead, as PDF/A asks (E-04).</param>
@@ -27,6 +27,7 @@ internal sealed class DiagnosticSink(
     private readonly HashSet<(string Family, int Weight, bool Italic)> _substituted = [];
     private readonly HashSet<(TrueTypeFont Font, string Table)> _ignoredTables = [];
     private readonly HashSet<string> _ignoredProfiles = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _filesLeftOut = new(StringComparer.Ordinal);
 
     // Where each image file is first drawn, by its digest, or null where nobody will ask.
     private readonly Dictionary<string, (string Path, int Page)>? _imagePlaces =
@@ -71,6 +72,21 @@ internal sealed class DiagnosticSink(
                 string.Create(
                     CultureInfo.InvariantCulture,
                     $"The {image.Format} of {image.PixelWidth} × {image.PixelHeight} pixels has a colour profile that is ignored: {reason}."),
+                path,
+                page));
+        }
+    }
+
+    /// <summary>The pages of <paramref name="image"/>'s file that aren't drawn, if any (TF-01).</summary>
+    public void ImagePagesLeftOut(RasterImage image, string path, int page)
+    {
+        if (image.PagesLeftOut > 0 && _filesLeftOut.Add(image.FileDigest))
+        {
+            handler?.Invoke(new Diagnostic(
+                DiagnosticKind.ImagePagesLeftOut,
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"Only the first of the {image.Format}'s {image.PagesLeftOut + 1} pages is drawn, and {image.PagesLeftOut} {(image.PagesLeftOut == 1 ? "is" : "are")} left out. Tiff draws any page of a file."),
                 path,
                 page));
         }

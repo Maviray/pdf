@@ -79,6 +79,15 @@ internal abstract class RasterImage
     /// <summary>The file's format, as messages name it: <c>JPEG</c>, <c>PNG</c> or an <see cref="ImageFormat"/>'s name.</summary>
     public abstract string Format { get; }
 
+    /// <summary>The pages of its file that <c>Image</c> doesn't draw, because it draws the first (spec TF-01), or 0.</summary>
+    public virtual int PagesLeftOut => 0;
+
+    /// <summary>
+    /// The SHA-256 of its whole file, in lowercase hex, where it has <see cref="PagesLeftOut"/>. Two files can have the same
+    /// first page, and so the same <see cref="Digest"/>, and each has pages of its own that are left out.
+    /// </summary>
+    public virtual string FileDigest => Digest;
+
     /// <summary>Whether its colours are CMYK, which PDF/A refuses unless it has a usable colour profile (IM-08, IC-04).</summary>
     public virtual bool IsCmyk => false;
 

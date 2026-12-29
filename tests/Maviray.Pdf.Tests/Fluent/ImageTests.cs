@@ -45,7 +45,7 @@ public sealed class ImageTests
 
         // At the call, before any save: the slot records nothing.
         var slot = new ContainerSlot();
-        Assert.Equal("The image isn't a JPEG, PNG, WebP, GIF or BMP file.", Assert.Throws<NotSupportedException>(() => slot.Image(heic)).Message);
+        Assert.Equal("The image isn't a JPEG, PNG, WebP, GIF, BMP or TIFF file.", Assert.Throws<NotSupportedException>(() => slot.Image(heic)).Message);
         Assert.Null(slot.Child);
 
         // And out of Save, whose callback makes the call.

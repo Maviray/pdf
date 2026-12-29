@@ -4,8 +4,8 @@ using Maviray.Pdf.Writer;
 namespace Maviray.Pdf.Imaging;
 
 /// <summary>
-/// An image that is decoded to be written, because PDF doesn't read its file's data (specs IM-06, IF-02): grey, RGB or a
-/// palette, with a soft mask when it has transparency. The file is read and checked at the call without its samples being
+/// An image that is decoded to be written, because PDF doesn't read its file's data (specs IM-06, IF-02): grey, RGB, CMYK or
+/// a palette, with a soft mask when it has transparency. The file is read and checked at the call without its samples being
 /// kept, and decoded again here.
 /// </summary>
 internal abstract class DecodedImage : RasterImage
@@ -37,6 +37,8 @@ internal abstract class DecodedImage : RasterImage
     /// <summary>How <see cref="Decode"/> gives the samples. It is known without decoding.</summary>
     public abstract SampleLayout Layout { get; }
 
+    public override bool IsCmyk => Layout.Channels == 4;
+
     public override bool HasSoftMask => Layout.MaskBits > 0;
 
     /// <summary>Decodes the image whole: its colours, and its mask where <see cref="Layout"/> has one.</summary>
@@ -60,7 +62,7 @@ internal abstract class DecodedImage : RasterImage
     }
 
     /// <summary>
-    /// The image scaled down (P4 image downsampling spec, DS-05): grey or RGB, which a palette image becomes, at 8 or 16
+    /// The image scaled down (P4 image downsampling spec, DS-05): grey, CMYK or RGB, which a palette image becomes, at 8 or 16
     /// bits, with a soft mask when the image has transparency.
     /// </summary>
     public override ImageStreams? Downsampled(int width, int height, int quality, PdfReference? profile, out string? problem)
@@ -83,7 +85,7 @@ internal abstract class DecodedImage : RasterImage
     /// asked before anything is allocated.
     /// </summary>
     /// <exception cref="NotSupportedException"><paramref name="bytes"/> is over the limit.</exception>
-    protected static void CheckSize(string format, UInt128 bytes)
+    internal static void CheckSize(string format, UInt128 bytes)
     {
         if (bytes > DecodedLimit)
         {
@@ -94,7 +96,7 @@ internal abstract class DecodedImage : RasterImage
     }
 
     /// <summary>
-    /// The colours of a pixel, grey or RGB, or the <c>ICCBased</c> space of a profile, in their place (IC-03); for a palette
+    /// The colours of a pixel, grey, RGB or CMYK, or the <c>ICCBased</c> space of a profile, in their place (IC-03); for a palette
     /// image a palette on them, whose string holds the file's colours (IM-06).
     /// </summary>
     protected PdfObject ColourSpace(PdfReference? profile)
@@ -108,7 +110,7 @@ internal abstract class DecodedImage : RasterImage
 
     private PdfObject Colours(PdfReference? profile) => profile is not null
         ? new PdfArray(new PdfName("ICCBased"), profile)
-        : new PdfName(Layout.Expanded.Channels == 1 ? "DeviceGray" : "DeviceRGB");
+        : new PdfName(Layout.Expanded.Channels switch { 1 => "DeviceGray", 3 => "DeviceRGB", _ => "DeviceCMYK" });
 
     // The colours' image and, of the same size, its soft mask's.
     private static ImageStreams Streams(

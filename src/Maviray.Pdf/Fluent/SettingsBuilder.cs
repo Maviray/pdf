@@ -125,7 +125,7 @@ public sealed class SettingsBuilder
     /// <item><description>a character its font doesn't have, or a CMYK colour, with a <see cref="LayoutException"/> from the
     /// page that draws it;</description></item>
     /// <item><description>a page side under 3 or over 14,400 points, a text of the metadata, a language tag or an
-    /// attachment's description longer than 32,767 bytes as a PDF string, a CMYK JPEG without a usable colour profile,
+    /// attachment's description longer than 32,767 bytes as a PDF string, a CMYK JPEG or TIFF without a usable colour profile,
     /// in PDF/A-2b any attachment, and in PDF/A-3b an attachment without a date when the document has none either, with
     /// an <see cref="InvalidOperationException"/> before anything is written;</description></item>
     /// <item><description>a font that is damaged where the document uses it, with an

@@ -1,3 +1,8 @@
 static class Maviray.Pdf.ImageFormats
   static Maviray.Pdf.SettingsBuilder ExactPixels(this Maviray.Pdf.SettingsBuilder settings, bool value = true)
   static void Register()
+static class Maviray.Pdf.TiffFile
+  static int PageCount(byte[] data)
+  static int PageCount(string path)
+  static void Tiff(this Maviray.Pdf.IContainer container, byte[] data, int page, Maviray.Pdf.ImageFit fit = Maviray.Pdf.ImageFit.Width)
+  static void Tiff(this Maviray.Pdf.IContainer container, string path, int page, Maviray.Pdf.ImageFit fit = Maviray.Pdf.ImageFit.Width)

@@ -60,13 +60,19 @@ internal sealed class ImageElement : Element
         var size = SizeIn(available, WidthIn(available));
         if (size.Width >= Unwritten && size.Height >= Unwritten)
         {
-            // Where the image draws, its file's colour profile that can't be used is reported (IC-05). The path is built
-            // only for such an image (P4.2 review, minor 1), or by the sink, for one that may be reported at the end (DS-07).
+            // Where the image draws, its file's colour profile that can't be used is reported (IC-05), and its pages that aren't
+            // drawn (TF-01). The path is built only for such an image (P4.2 review, minor 1), or by the sink, for one that may
+            // be reported at the end (DS-07).
             if (page.IsRenderPass && page.Diagnostics is { } sink)
             {
                 if (_image.IgnoredProfileReason is not null)
                 {
                     sink.ColorProfileIgnored(_image, $"Page {page.PageNumber} > {Path}", page.PageNumber);
+                }
+
+                if (_image.PagesLeftOut > 0)
+                {
+                    sink.ImagePagesLeftOut(_image, $"Page {page.PageNumber} > {Path}", page.PageNumber);
                 }
 
                 sink.ImageDrawn(_image, this, page.PageNumber);

@@ -1,4 +1,4 @@
-# Fuzzes the font, JPEG, PNG, WebP, GIF and BMP parsers, coverage-guided, with SharpFuzz and libFuzzer (spec IM-09).
+# Fuzzes the font, JPEG, PNG, WebP, GIF, BMP and TIFF parsers, coverage-guided, with SharpFuzz and libFuzzer (spec IM-09).
 # The parsers' contract: a file is accepted, or refused with InvalidDataException or NotSupportedException. Anything
 # else is a finding: another exception, a crash, more than 10 seconds or 2 GB on one file. A finding fails its target
 # and is uploaded as the artifact fuzz-findings-<target>. It's fixed test first, with its file minimised into
@@ -51,7 +51,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [font, jpeg, png, webp, gif, bmp]
+        target: [font, jpeg, png, webp, gif, bmp, tiff]
     env:
       MINUTES: ${{ github.event_name == 'pull_request' && 60 || inputs.minutes || 30 }}
 

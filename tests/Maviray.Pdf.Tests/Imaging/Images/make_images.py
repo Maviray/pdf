@@ -218,4 +218,14 @@ clear.save('texture-lossless-frames.webp', 'WEBP', lossless=True, quality=100, m
 rgb.save('texture-lossy.webp', 'WEBP', quality=80, method=6)
 clear.save('texture-lossy-alpha.webp', 'WEBP', quality=80, method=6)
 landscape().save('landscape-lossy.webp', 'WEBP', quality=80, method=6)
+
+# The texture as TIFF files (P4.13 plan, Task 4), by libtiff but for the last: in strips of 11 rows with the predictor; as
+# grey at 16 bits, whose high bytes are the green and whose low ones the red; in 64 colours; as inks; and three pages, grey,
+# RGB, and black and white.
+rgb.save('texture-lzw.tif', 'TIFF', compression='tiff_lzw', tiffinfo={317: 2}, strip_size=2048, dpi=(144, 144))
+deep = b''.join(bytes(pair) for pair in zip(rgb.getchannel('R').tobytes(), rgb.getchannel('G').tobytes()))
+Image.frombytes('I;16', rgb.size, deep).save('texture-deflate-16.tif', 'TIFF', compression='tiff_adobe_deflate', tiffinfo={317: 2})
+palette.save('texture-packbits.tif', 'TIFF', compression='packbits')
+texture('CMYK', 4).save('texture-cmyk.tif', 'TIFF', compression='tiff_lzw')
+rgb.convert('L').save('texture-pages.tif', 'TIFF', save_all=True, append_images=[rgb, rgb.convert('1')])
 print('ok')
