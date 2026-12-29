@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Runtime.Loader;
+using Maviray.Pdf.Fluent.Nodes;
 using Maviray.Pdf.Imaging;
 using Maviray.Pdf.Tests.Validation;
 
@@ -81,6 +82,16 @@ public sealed class ImageFormatsTests
         Assert.Equal("TiffImage", copy.Read(Tiff).GetType().Name);
         Assert.Equal("LosslessWebPImage", copy.Read(WebP).GetType().Name);
         Assert.Equal("LossyWebPImage", copy.Read(LossyWebP).GetType().Name);
+    });
+
+    // Tiff is the package's own, so there is nothing to register.
+    [Fact]
+    public void TiffNeedsNoRegistration() => InACopy(copy =>
+    {
+        Assert.Contains("ImageFormats.Register()", Assert.IsType<NotSupportedException>(copy.Read(Tiff)).Message, StringComparison.Ordinal);
+
+        Assert.Equal("ImageNode", copy.DrawTiff(Tiff, 1).GetType().Name);
+        Assert.Contains("ImageFormats.Register()", Assert.IsType<NotSupportedException>(copy.Read(Tiff)).Message, StringComparison.Ordinal);
     });
 
     [Fact]
@@ -200,6 +211,16 @@ public sealed class ImageFormatsTests
 
         /// <summary>The package's <see cref="ImageFormats.Register"/>, for the copy.</summary>
         public Action Register() => Package(typeof(ImageFormats)).GetMethod(nameof(ImageFormats.Register))!.CreateDelegate<Action>();
+
+        /// <summary>The node that a page of a TIFF puts into an empty container of the copy.</summary>
+        public object DrawTiff(byte[] file, int page)
+        {
+            var slot = Activator.CreateInstance(_read.DeclaringType!.Assembly.GetType(typeof(ContainerSlot).FullName!, throwOnError: true)!)!;
+            var draw = Package(typeof(TiffFile)).GetMethods()
+                .Single(method => method.Name == nameof(TiffFile.Tiff) && method.GetParameters()[1].ParameterType == typeof(byte[]));
+            _ = draw.Invoke(null, [slot, file, page, draw.GetParameters()[3].DefaultValue]);
+            return slot.GetType().GetProperty(nameof(ContainerSlot.Child))!.GetValue(slot)!;
+        }
 
         private Type Package(Type type) =>
             _context.LoadFromAssemblyPath(typeof(ImageFormats).Assembly.Location).GetType(type.FullName!, throwOnError: true)!;

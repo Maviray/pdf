@@ -13,27 +13,34 @@ internal sealed class TiffImage : DecodedImage
 {
     private readonly TiffPixels _pixels;
 
-    private TiffImage(string digest, TiffPage page, SampleLayout layout, TiffPixels pixels)
+    private TiffImage(string digest, TiffPage page, SampleLayout layout, TiffPixels pixels, int pagesLeftOut, string? fileDigest)
         : base(
             digest, page.Width, page.Height, page.Orientation, page.HorizontalResolution, page.VerticalResolution, page.Profile,
             page.IgnoredProfileReason)
     {
         _pixels = pixels;
         Layout = layout;
+        PagesLeftOut = pagesLeftOut;
+        FileDigest = fileDigest ?? digest;
     }
 
     public override string Format => "TIFF";
 
     public override SampleLayout Layout { get; }
 
+    public override int PagesLeftOut { get; }
+
+    public override string FileDigest { get; }
+
     /// <summary>
-    /// Reads the first page of <paramref name="file"/>, which must start with a TIFF's signature.
+    /// Reads the first page of <paramref name="file"/>, which must start with a TIFF's signature. Its others are left out.
     /// </summary>
     /// <inheritdoc cref="Read(byte[], int)"/>
     public static new TiffImage Read(byte[] file)
     {
         ArgumentNullException.ThrowIfNull(file);
-        return Read(file, TiffPages.Read(file)[0]);
+        var pages = TiffPages.Read(file);
+        return Read(file, pages[0], pages.Count - 1);
     }
 
     /// <summary>Reads a page of <paramref name="file"/>, which must start with a TIFF's signature.</summary>
@@ -49,20 +56,23 @@ internal sealed class TiffImage : DecodedImage
         ArgumentNullException.ThrowIfNull(file);
         var pages = TiffPages.Read(file);
         return page >= 1 && page <= pages.Count
-            ? Read(file, pages[page - 1])
+            ? Read(file, pages[page - 1], 0)
             : throw new ArgumentOutOfRangeException(
                 nameof(page), page, $"The TIFF has {(pages.Count == 1 ? "1 page" : $"{pages.Count} pages")}, and they count from 1.");
     }
 
     public override (byte[] Colour, byte[]? Mask) Decode() => _pixels.Decode(Layout);
 
-    private static TiffImage Read(byte[] file, TiffDirectory directory)
+    private static TiffImage Read(byte[] file, TiffDirectory directory, int pagesLeftOut)
     {
         var page = TiffPage.Read(file, directory);
         var segments = Copy(file, page.Segments);
         var pixels = new TiffPixels(page, segments);
         var layout = pixels.IsOpaque() ? page.Layout with { MaskBits = 0 } : page.Layout;
-        return new TiffImage(DigestOf(page, segments), page, layout, pixels);
+
+        // The whole file is hashed only where it is to be told apart by more than its first page (P4.13 plan, ruling 12).
+        var fileDigest = pagesLeftOut == 0 ? null : Convert.ToHexStringLower(SHA256.HashData(file));
+        return new TiffImage(DigestOf(page, segments), page, layout, pixels, pagesLeftOut, fileDigest);
     }
 
     // The strips or tiles, one after another in an array of their own.

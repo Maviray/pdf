@@ -506,7 +506,8 @@ public static class ContainerExtensions
     /// <remarks>
     /// The <c>Maviray.Pdf.Images</c> package adds WebP, GIF, BMP and TIFF files: call its <c>ImageFormats.Register()</c>
     /// once, when the application starts. A lossy WebP is written as a JPEG of quality 90, and the others without loss. Their
-    /// transparency is kept. Of a TIFF with several pages the first is drawn.
+    /// transparency is kept. Of a TIFF with several pages the first is drawn, with an
+    /// <see cref="DiagnosticKind.ImagePagesLeftOut"/> diagnostic, and the package's <c>Tiff</c> draws any of them.
     /// </remarks>
     /// <param name="container">The container to fill.</param>
     /// <param name="data">The image file.</param>
@@ -539,7 +540,8 @@ public static class ContainerExtensions
     /// <remarks>
     /// The <c>Maviray.Pdf.Images</c> package adds WebP, GIF, BMP and TIFF files: call its <c>ImageFormats.Register()</c>
     /// once, when the application starts. A lossy WebP is written as a JPEG of quality 90, and the others without loss. Their
-    /// transparency is kept. Of a TIFF with several pages the first is drawn.
+    /// transparency is kept. Of a TIFF with several pages the first is drawn, with an
+    /// <see cref="DiagnosticKind.ImagePagesLeftOut"/> diagnostic, and the package's <c>Tiff</c> draws any of them.
     /// </remarks>
     /// <param name="container">The container to fill.</param>
     /// <param name="path">The image file's path.</param>
@@ -1078,7 +1080,9 @@ public static class ContainerExtensions
         return node.Slot;
     }
 
-    private static void CheckFit(ImageFit fit)
+    /// <summary>Checks the fit of an <c>Image</c> call, or of a <c>Tiff</c> call of the <c>Maviray.Pdf.Images</c> package.</summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="fit"/> isn't one of the three.</exception>
+    internal static void CheckFit(ImageFit fit)
     {
         if (!Enum.IsDefined(fit))
         {

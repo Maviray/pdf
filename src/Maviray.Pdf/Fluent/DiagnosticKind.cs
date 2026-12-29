@@ -39,4 +39,11 @@ public enum DiagnosticKind
     /// and the place where it is first drawn.
     /// </summary>
     ImageNotDownsampled,
+
+    /// <summary>
+    /// A TIFF of several pages that <c>Image</c> drew: only its first page is drawn. <c>Tiff</c>, of the
+    /// <c>Maviray.Pdf.Images</c> package, draws any page, and its <c>TiffFile.PageCount</c> says how many there are. Reported
+    /// once for each image file, the first time it is drawn.
+    /// </summary>
+    ImagePagesLeftOut,
 }

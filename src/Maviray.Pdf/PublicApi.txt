@@ -149,6 +149,7 @@ enum Maviray.Pdf.DiagnosticKind : int
   FontFaceSubstituted = 1
   FontFeaturesIgnored = 3
   ImageNotDownsampled = 5
+  ImagePagesLeftOut = 6
   KeepTogetherBroken = 2
   MissingGlyph = 0
 sealed class Maviray.Pdf.Document
