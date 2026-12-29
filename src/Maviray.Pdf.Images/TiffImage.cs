@@ -6,32 +6,27 @@ using System.Text;
 namespace Maviray.Pdf.Imaging;
 
 /// <summary>
-/// A page of a TIFF file, read at the call (specs TF-01 to TF-03): its fields and all of its data are checked, and what the PDF
+/// A page of a TIFF file, read at the call (specs TF-01 to TF-04): its fields and all of its data are checked, and what the PDF
 /// needs is kept: its strips or tiles as they are stored, its palette and its colour profile. It is written at its own depth,
-/// as grey, a palette, RGB or CMYK, with a soft mask where a pixel is transparent.
+/// as grey, a palette, RGB or CMYK, with a soft mask where a pixel is transparent. A derived class writes one whose data a PDF
+/// can hold.
 /// </summary>
-internal sealed class TiffImage : DecodedImage
+internal class TiffImage : DecodedImage
 {
-    private readonly TiffPixels _pixels;
-
-    private TiffImage(string digest, TiffPage page, SampleLayout layout, TiffPixels pixels, int pagesLeftOut, string? fileDigest)
+    protected TiffImage(TiffSource source)
         : base(
-            digest, page.Width, page.Height, page.Orientation, page.HorizontalResolution, page.VerticalResolution, page.Profile,
-            page.IgnoredProfileReason)
-    {
-        _pixels = pixels;
-        Layout = layout;
-        PagesLeftOut = pagesLeftOut;
-        FileDigest = fileDigest ?? digest;
-    }
+            source.Digest, source.Page.Width, source.Page.Height, source.Page.Orientation, source.Page.HorizontalResolution,
+            source.Page.VerticalResolution, source.Page.Profile, source.Page.IgnoredProfileReason) => Source = source;
 
     public override string Format => "TIFF";
 
-    public override SampleLayout Layout { get; }
+    public override SampleLayout Layout => Source.Layout;
 
-    public override int PagesLeftOut { get; }
+    public override int PagesLeftOut => Source.PagesLeftOut;
 
-    public override string FileDigest { get; }
+    public override string FileDigest => Source.FileDigest;
+
+    protected TiffSource Source { get; }
 
     /// <summary>
     /// Reads the first page of <paramref name="file"/>, which must start with a TIFF's signature. Its others are left out.
@@ -62,18 +57,24 @@ internal sealed class TiffImage : DecodedImage
                 nameof(page), page, $"The TIFF has {(pages.Count == 1 ? "1 page" : $"{pages.Count} pages")}, and they count from 1.");
     }
 
-    public override (byte[] Colour, byte[]? Mask) Decode() => _pixels.Decode(Layout);
+    public override (byte[] Colour, byte[]? Mask) Decode() => Source.Pixels.Decode(Layout);
 
     private static TiffImage Read(byte[] file, TiffDirectory directory, int pagesLeftOut)
     {
         var page = TiffPage.Read(file, directory);
         var segments = Copy(file, page);
         var pixels = new TiffPixels(page, segments);
-        var layout = pixels.IsOpaque() ? page.Layout with { MaskBits = 0 } : page.Layout;
 
         // The whole file is hashed only where it is to be told apart by more than its first page (P4.13 plan, ruling 12).
-        var fileDigest = pagesLeftOut == 0 ? null : Convert.ToHexStringLower(SHA256.HashData(file));
-        return new TiffImage(DigestOf(page, segments), page, layout, pixels, pagesLeftOut, fileDigest);
+        var digest = DigestOf(page, segments);
+        var fileDigest = pagesLeftOut == 0 ? digest : Convert.ToHexStringLower(SHA256.HashData(file));
+        var source = new TiffSource(page, segments, pixels, page.Layout, digest, pagesLeftOut, fileDigest);
+        if (TiffFaxImage.Fits(page))
+        {
+            return new TiffFaxImage(source, TiffFaxImage.Keep(page, segments, pixels));
+        }
+
+        return new TiffImage(pixels.IsOpaque() ? source with { Layout = page.Layout with { MaskBits = 0 } } : source);
     }
 
     // The strips or tiles, one after another in an array of their own, with the first bit of each byte as its highest.

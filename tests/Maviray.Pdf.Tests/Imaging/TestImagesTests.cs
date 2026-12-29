@@ -6,7 +6,7 @@ public sealed class TestImagesTests
 {
     // The checksums of the files make_images.py wrote with Pillow 13.0.0 and libjpeg-turbo, recorded in the P2.11 log, the
     // textures' in #232's, the landscapes' in #235's plan, the GIFs' and BMPs' in #250's, the WebPs' in #251's and #252's,
-    // and the TIFFs' in #253's. A replaced or re-encoded file fails here before any image test can pass for the wrong reason.
+    // and the TIFFs' in #253's and #254's. A replaced or re-encoded file fails here before any image test can pass for the wrong reason.
     [Theory]
     [InlineData("cmyk-adobe.jpg", "9105f8a09120200410515edd53ab9cfdf62e91318a9c60585d5c7fa06ab0347c")]
     [InlineData("cmyk-plain.jpg", "14065b699256cb3dc5cac067953edca8ddf8138d4e377c4a565f58c9e951d1e5")]
@@ -43,6 +43,8 @@ public sealed class TestImagesTests
     [InlineData("texture-deflate-16.tif", "3f5734f3250f79c73d8f6dc138c562d10c6b45b1929b218a62584f70a1913052")]
     [InlineData("texture-frames.gif", "7bfdb64f31d7b268f643a6f75727c2157b990b78c6d541b134f538e535d43c90")]
     [InlineData("texture-grey.bmp", "a66c8329a9166c826ab080da0032c8de1bfe2f36a9962f1e27379c2fa25af452")]
+    [InlineData("texture-group3.tif", "d489ab87a0224196f24d61b95b4ba12b7630294a8691d8fc8dd6d605684fe430")]
+    [InlineData("texture-group4.tif", "52a733a08ad89c8b9d6ae12cf7a602d3bec25007a6407db6c843cc5c140af9e3")]
     [InlineData("texture-lossless-alpha.webp", "56f2782fa427f4fd23ddf824f9afc0e5e598a7ace77c593d576e09924d3a179d")]
     [InlineData("texture-lossless-frames.webp", "03c0bd3463c8dfc5912a095d9cc616fa68c5235841f4ab703b72fda9f766e9a6")]
     [InlineData("texture-lossless-palette.webp", "a212a6acf7a242a1ffc80c11a80f8ffdc91b84f0660c2d2199c87a2a89068eeb")]

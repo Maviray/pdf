@@ -22,9 +22,6 @@ internal sealed class TiffFaxData(TiffPage page) : TiffData(page.SegmentName)
     private const int UncompressedRunBits = 12;
     private const int UncompressedModeBits = 10;
 
-    // What follows the last change of a row in its list, so that a search in it always ends.
-    private const int Beyond = 3;
-
     private readonly int _width = page.SegmentWidth;
 
     private ReadOnlyMemory<byte> _data;
@@ -32,7 +29,7 @@ internal sealed class TiffFaxData(TiffPage page) : TiffData(page.SegmentName)
     // The next bit, from the start of the data.
     private long _next;
 
-    // Where the colour changes in the row above and in this one: at even numbers of a list to black, and at odd ones to white.
+    // The FaxChanges of the row above and of this one.
     private int[] _above = new int[16];
     private int[] _changes = new int[16];
     private int _count;
@@ -137,24 +134,14 @@ internal sealed class TiffFaxData(TiffPage page) : TiffData(page.SegmentName)
         }
     }
 
-    // T.6, 2.2. The next change of the row above, b1 there, is the first right of the place reached at which it changes to the
-    // colour that this row doesn't have there. It is looked for from the last one on, and a new colour's can only be one before.
+    // T.6, 2.2: from the place reached, a0 there, on.
     private void ReadChanges()
     {
         var (at, next) = (-1, 0);
         while (at < _width)
         {
             var black = _count % 2 != 0;
-            if (black != (next % 2 != 0))
-            {
-                next += next == 0 ? 1 : -1;
-            }
-
-            while (_above[next] <= at)
-            {
-                next += 2;
-            }
-
+            next = FaxChanges.Next(_above, next, at, black);
             var from = Math.Max(at, 0);
             var mode = FaxCodes.FindMode(Peek(FaxCodes.ModeBits), out var length);
             Skip(length);
@@ -230,7 +217,7 @@ internal sealed class TiffFaxData(TiffPage page) : TiffData(page.SegmentName)
             return to;
         }
 
-        if (_count + Beyond == _changes.Length)
+        if (_count + FaxChanges.Beyond == _changes.Length)
         {
             Array.Resize(ref _changes, 2 * _changes.Length);
         }
@@ -239,7 +226,7 @@ internal sealed class TiffFaxData(TiffPage page) : TiffData(page.SegmentName)
         return to;
     }
 
-    private void EndRow() => _changes.AsSpan(_count, Beyond).Fill(_width);
+    private void EndRow() => _changes.AsSpan(_count, FaxChanges.Beyond).Fill(_width);
 
     // Whether a line end is next, with any zeros that fill up a byte before it, and what follows it.
     private bool IsAtLineEnd(out long after)

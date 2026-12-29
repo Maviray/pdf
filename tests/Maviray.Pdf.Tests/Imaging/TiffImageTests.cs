@@ -577,7 +577,12 @@ public sealed class TiffImageTests
         const int Width = 37;
         const int Height = 23;
         var files = new Dictionary<string, Func<byte[]>>();
-        foreach (var name in new[] { "texture-lzw.tif", "texture-deflate-16.tif", "texture-packbits.tif", "texture-cmyk.tif", "texture-pages.tif" })
+        string[] images =
+        [
+            "texture-lzw.tif", "texture-deflate-16.tif", "texture-packbits.tif", "texture-cmyk.tif", "texture-pages.tif",
+            "texture-group3.tif", "texture-group4.tif",
+        ];
+        foreach (var name in images)
         {
             files[name] = () => TestImages.Bytes(name);
         }
