@@ -373,6 +373,19 @@ public sealed class TiffPageTests
         Assert.Throws<NotSupportedException>(() => Read(most4));
     }
 
+    // A pixel of 2^31 bits takes exactly the bytes of the limit, and has more channels than the reader counts.
+    [Fact]
+    public void ThereAreOnlySoManyChannels()
+    {
+        TestTiffBuilder Of(long channels) => new TestTiffBuilder().Page(1, 1, 1, 1).Field(SamplesPerPixel, Long, channels);
+
+        var most = Assert.Throws<InvalidDataException>(() => Read(Of(int.MaxValue).Build()));
+        var more = Assert.Throws<NotSupportedException>(() => Read(Of(1L << 31).Build()));
+
+        Assert.Equal("The TIFF is damaged: its strip 1 runs past the end of the file.", most.Message);
+        Assert.Equal("The TIFF has 2147483648 channels, more than the library reads.", more.Message);
+    }
+
     private static (int Width, int Height) Size(TiffPage page) => (page.Width, page.Height);
 
     private static TiffPage Read(byte[] file) => TiffPage.Read(file, TiffPages.Read(file)[0]);

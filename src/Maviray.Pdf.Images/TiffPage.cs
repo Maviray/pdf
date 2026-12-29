@@ -119,6 +119,11 @@ internal sealed class TiffPage
             throw TiffPages.Damaged($"it has {Count(channels, "channel")}, and its colours need {colourChannels}");
         }
 
+        if (channels > int.MaxValue)
+        {
+            throw new NotSupportedException($"The TIFF has {channels} channels, more than the library reads.");
+        }
+
         var bits = ReadBits(directory, colours, channels);
         var predictor = ReadPredictor(directory, compression, bits);
         var (alpha, associated) = ReadAlpha(directory, colours, colourChannels, channels);
