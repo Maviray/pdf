@@ -107,9 +107,11 @@ Issue [#252](https://github.com/Maviray/pdf/issues/252). Plan: [2026-12-28-issue
     - **An image in a page's header is checked each time it is composed,** as the spec's risks accept. Cost if wrong: time, in long documents that don't share the image.
 
 - **Before the push,** on `a969d50`, rebased on `5a9329d`: 6,217 tests in Release on Windows, 6,215 passed and the same 2 skipped. That is 2 more than before the rebase, #258's own, so 6,243 are expected on Linux. The solution builds with no warning. The eighteen gate files keep 0.13.0's hashes, and the twenty files with object streams theirs.
-- **CI** on pull request [#260](https://github.com/Maviray/pdf/pull/260):
+- **CI** on pull request [#260](https://github.com/Maviray/pdf/pull/260), which was merged on 2026-12-29 as `473f54f`:
 
   | Run | Commit | Result |
   | --- | --- | --- |
   | [52399223208](https://github.com/Maviray/pdf/actions/runs/52399223208) | `6c080eb` | Build passed: 6,243 of 6,243, none skipped; 558 of 558 without ICU; and the allocation guard within its ceilings: invoice 1,246,672 bytes, report 142,226,856, table 328,832,720, catalogue 617,937,440. The eighteen gate files in its `generated-pdfs` artifact keep 0.13.0's hashes, and the twenty files with object streams theirs |
   | [52399223253](https://github.com/Maviray/pdf/actions/runs/52399223253) | `6c080eb` | Fuzz passed: `font`, `jpeg`, `png`, `webp`, `gif` and `bmp` each an hour, from 22:28 to 23:29 UTC on 2026-12-28, with no finding. `webp`, whose corpus has lossy files now, reached 15,962 features in 3,706,455 runs |
+  | [52408772353](https://github.com/Maviray/pdf/actions/runs/52408772353) | `10013d6`, this record | Build passed: the same counts, and the allocation guard within its ceilings: invoice 1,246,672 bytes, report 141,988,864, table 328,817,944, catalogue 617,932,816. The gate files as before |
+  | [52408772351](https://github.com/Maviray/pdf/actions/runs/52408772351) | `10013d6` | Fuzz passed: the six targets each an hour, from 23:30 UTC on 2026-12-28 to 00:31 UTC on 2026-12-29, with no finding. `webp` reached 16,041 features in 3,682,342 runs |

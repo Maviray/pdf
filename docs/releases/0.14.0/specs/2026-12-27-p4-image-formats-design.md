@@ -1,6 +1,6 @@
 # P4 image formats: design
 
-**Status:** approved, 2026-12-27, in [#249](https://github.com/Maviray/pdf/pull/249); a note added to IF-02 the same day, and one each to WP-02 and WP-03 on 2026-12-28. Release 0.14.0. The third and last spec for phase P4 of the [design document](../../../design/Maviray.Pdf-Design-Document.md), which this spec amends to draft v0.22. It builds on:
+**Status:** approved, 2026-12-27, in [#249](https://github.com/Maviray/pdf/pull/249); a note added to IF-02 the same day, one each to WP-02 and WP-03 on 2026-12-28, and to IF-02, IF-03, TF-01 and TF-02 on 2026-12-29. Release 0.14.0. The third and last spec for phase P4 of the [design document](../../../design/Maviray.Pdf-Design-Document.md), which this spec amends to draft v0.22. It builds on:
 - the [P0 foundations spec](../../0.1.0/specs/2026-11-19-p0-foundations-design.md), for numbers, memory and streams (D-03, D-05, D-08);
 - the [P1 layout spec](../../0.1.0/specs/2026-11-23-p1-layout-design.md), for the settings, deterministic mode, diagnostics, the packages and the public API listing (L-11, L-13 to L-16);
 - the [P2 images spec](../../0.4.0/specs/2026-12-03-p2-images-design.md), for how images are read, sized, written and shared, PDF/A's rules for them, and the fuzzing of the parsers (IM-01 to IM-09). This spec adds to its IM-02 (IF-01);
@@ -190,6 +190,8 @@ This adds to IM-02, whose "Anything else throws `NotSupportedException`" then ho
   *Noted 2026-12-27, from [P4.10](../execution-logs/2026-12-27-issue-250-images-package.md)'s review:* that is about the picture. A GIF that ends inside its image data, after its last pixel, is read: it lacks only the end code, padding, the empty block or the trailer, and nothing of the picture. A colour profile that runs past the end of the file is ignored with a diagnostic, as every profile that can't be used (IC-05).
 - **A kind that this spec doesn't accept** is refused with `NotSupportedException`, whose message names the kind.
 - **A limit:** an image whose decoded samples and soft mask take more than 256 MiB is refused with `NotSupportedException`, from its header, before anything is allocated, as a PNG is (IM-02). The samples are counted as IF-03 writes them, and a lossy WebP's as RGB. JPEG data that goes into the PDF unchanged (TF-05) isn't decoded, so it isn't counted, as a JPEG file's isn't.
+
+  *Noted 2026-12-29, from [P4.13](../execution-logs/2026-12-29-issue-253-tiff.md):* for a TIFF, what the file stores counts too: the tiles' padding to the right, and the channels that are dropped. Both are decoded, and the larger of the two sums is held to the limit.
 - **What follows the image drawn** is read for its structure only. A WebP's chunks and a TIFF's chain of pages are walked to their end, for the Exif data and the number of pages, and a broken one is damage. The other frames and pages aren't read. A GIF is read to the end of its first frame. *The author's call: a TIFF whose chain breaks has lost pages, which mustn't go unnoticed.*
 - **What isn't read:** metadata beside the size, orientation, resolution and profile.
 - **An animation** draws its first frame, on a canvas of the file's size. The canvas is transparent where the frame doesn't cover it. *The author's call: that is what browsers show first, and both formats' background colours are only hints.*
@@ -207,6 +209,8 @@ This adds to IM-02, whose "Anything else throws `NotSupportedException`" then ho
 - **Orientation, size and resolution:** Exif's orientation and resolution for a WebP, and the tags of their own for a TIFF; a resolution for a BMP; and 96 pixels to the inch where the file gives none, as IM-03 and IM-05 have it. GIF's pixel aspect ratio is ignored, as browsers ignore it.
 - **Colour profiles** are read from WebP, BMP and TIFF files, and used, shared or ignored with a diagnostic, by IC-02, IC-03, IC-05 and IC-06. A palette's profile is RGB.
 - **Sharing:** images are told apart by the SHA-256 of their files' bytes (IM-07), and pages of one TIFF by the file and the page.
+
+  *Noted 2026-12-29, from [P4.13](../execution-logs/2026-12-29-issue-253-tiff.md):* a TIFF's page is told apart by the SHA-256 of what its picture is made of: its fields as read, its palette, its profile and its strips. So a long scan is hashed once in all, and not once for each page, and equal pages of different files share an image.
 - **When:** as IM-07 has it: when first drawn, or with `DownsampleImages` when the document closes. One image is decoded at a time.
 
 ### IF-04 Exact pixels
@@ -269,6 +273,8 @@ This adds to IM-02, whose "Anything else throws `NotSupportedException`" then ho
 
 - **Both byte orders,** and the chain of image directories from the header. BigTIFF is refused.
 - **A page** is a directory of that chain, unless its `NewSubfileType` says it is a smaller copy of another image or a transparency mask. *The author's call: such a directory is a preview, and nobody would look for it as a page.*
+
+  *Noted 2026-12-29, from [P4.13](../execution-logs/2026-12-29-issue-253-tiff.md):* where every directory of a file is marked so, the mark says nothing, and all are pages.
 - **`PageCount`** walks the chain, and reads no image. A chain that breaks or comes back on itself is damaged, for every call.
 - **Only the page drawn is read,** so a page of a kind this spec refuses doesn't keep the others from being drawn.
 
@@ -276,6 +282,8 @@ This adds to IM-02, whose "Anything else throws `NotSupportedException`" then ho
 
 - **Compressions:** none (1), CCITT modified Huffman (2), Group 3 (3), Group 4 (4), LZW (5), JPEG (7), Deflate (8 and 32946) and PackBits (32773). Any other is refused by its number, the old JPEG (6) with a message of its own.
 - **Strips and tiles,** and the channels of a pixel together or in planes. Strips whose lengths add up to more than the file are damaged, so a small file can't ask for much memory by naming the same bytes many times.
+
+  *Noted 2026-12-29, from [P4.13](../execution-logs/2026-12-29-issue-253-tiff.md):* an uncompressed strip whose length is missing or 0 is as long as its rows need, and of a longer one only that counts. Pillow and tifffile read such files too.
 - **The horizontal predictor** (2), for LZW and Deflate, at 8 and 16 bits.
 - **Both bit orders** (`FillOrder`) for fax, and 1 for the others.
 
