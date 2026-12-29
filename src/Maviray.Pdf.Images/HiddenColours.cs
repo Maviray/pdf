@@ -2,7 +2,7 @@ namespace Maviray.Pdf.Imaging;
 
 /// <summary>
 /// The colours of an image's fully transparent pixels. Nobody sees them, but a JPEG mixes them into the visible pixels beside
-/// them.
+/// them, and so does a viewer that scales the colours apart from the mask.
 /// </summary>
 internal static class HiddenColours
 {
@@ -16,32 +16,35 @@ internal static class HiddenColours
 
     /// <summary>Gives each transparent pixel the colour of the visible one nearest to it. An image without a visible pixel stays
     /// as it is.</summary>
-    /// <param name="rgb">The colours, 3 bytes for each pixel.</param>
-    /// <param name="alphas">The alphas, 1 byte for each pixel.</param>
+    /// <param name="alphas">The alphas, row by row.</param>
+    /// <param name="alphaBytes">The bytes of an alpha: 1 or 2.</param>
     /// <param name="width">The image's width in pixels.</param>
-    public static void Spread(Span<byte> rgb, ReadOnlySpan<byte> alphas, int width)
+    /// <param name="copy">Gives a pixel the colour of another: the other's number, and then its own.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="copy"/> is null.</exception>
+    public static void Spread(ReadOnlySpan<byte> alphas, int alphaBytes, int width, Action<int, int> copy)
     {
-        var distances = new byte[alphas.Length];
+        ArgumentNullException.ThrowIfNull(copy);
+        var distances = new byte[alphas.Length / alphaBytes];
         for (var i = 0; i < distances.Length; i++)
         {
-            distances[i] = alphas[i] == 0 ? Unreached : (byte)0;
+            distances[i] = (alphas[i * alphaBytes] | alphas[((i + 1) * alphaBytes) - 1]) == 0 ? Unreached : (byte)0;
         }
 
         // The nearest visible pixel is reached from the left and from above, or from the right and from below.
         for (var i = 0; i < distances.Length; i++)
         {
-            Take(rgb, distances, width, i, -1);
+            Take(distances, width, i, -1, copy);
         }
 
         for (var i = distances.Length - 1; i >= 0; i--)
         {
-            Take(rgb, distances, width, i, 1);
+            Take(distances, width, i, 1, copy);
         }
     }
 
     // Takes the colour of the neighbour that is nearest to a visible pixel, of the one beside it and the three in the row
     // above, or below.
-    private static void Take(Span<byte> rgb, byte[] distances, int width, int pixel, int direction)
+    private static void Take(byte[] distances, int width, int pixel, int direction, Action<int, int> copy)
     {
         if (distances[pixel] == 0)
         {
@@ -59,7 +62,7 @@ internal static class HiddenColours
         Try(hasNext && hasAfter, next - direction, Corner);
         if (from != pixel)
         {
-            rgb.Slice(3 * from, 3).CopyTo(rgb[(3 * pixel)..]);
+            copy(from, pixel);
         }
 
         void Try(bool isThere, int neighbour, int step)

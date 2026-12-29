@@ -28,6 +28,8 @@ public sealed class TiffTimingTests(ITestOutputHelper output)
             .Segments(Same(TestTiffCodes.Deflate(new byte[2 * 2_048]), 36_000 / 9 * (2 * Side / 2_048))).Build(),
         ["a channel to drop at 1 bit"] = () => Grey(2 * Side, 2 * Side, 1).Field(277, 3, 2).Field(258, 3, 1, 1).Compression(8)
             .Segments(TestTiffCodes.Deflate(new byte[Side * Side])).Build(),
+        ["a multiplied alpha, all but one pixel transparent"] = () => Grey(Side, Side / 2).Extra(TiffKinds.Associated).Field(277, 3, 2)
+            .Field(258, 3, 8, 8).Compression(8).Segments(TestTiffCodes.Deflate([255, 255, .. new byte[(Side * Side) - 2]])).Build(),
     };
 
     public static TheoryData<string> PageNames => [.. Pages.Keys];

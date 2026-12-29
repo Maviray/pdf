@@ -25,8 +25,12 @@ internal static class TiffKinds
     private static readonly (int Compression, bool Predictor)[] Compressions =
         [(1, false), (5, false), (5, true), (8, false), (8, true), (32_946, false), (32_773, false)];
 
-    /// <summary>Every file of the given colours: its name, how to build it, and what is to be written.</summary>
-    public static IEnumerable<(string Name, Func<byte[]> File, SampleLayout Layout, byte[] Colour, byte[]? Mask)> All(int photometric, int bits)
+    /// <summary>
+    /// Every file of the given colours: its name, how to build it, and what is to be written. Where the alpha is multiplied in,
+    /// the colours under an alpha of 0 are lost, and are given as 0 here (<see cref="ClearHidden"/>).
+    /// </summary>
+    public static IEnumerable<(string Name, Func<byte[]> File, SampleLayout Layout, byte[] Colour, byte[]? Mask, bool LosesColours)> All(
+        int photometric, int bits)
     {
         var channels = photometric switch { 2 => 3, 5 => 4, _ => 1 };
         foreach (var (width, height) in new[] { (47, 61), (1, 1) })
@@ -40,6 +44,11 @@ internal static class TiffKinds
                     ? Enumerable.Range(0, 3 << bits).Select(i => (byte)(map[(i % 3 << bits) + (i / 3)] >> 8)).ToArray()
                     : [];
                 var layout = new SampleLayout(width, height, channels, bits, mask is null ? 0 : Math.Max(8, bits), palette);
+                if (extra == Associated && mask is not null)
+                {
+                    ClearHidden(layout, colour, mask);
+                }
+
                 foreach (var (arrangement, arrange) in Arrangements(stored))
                 {
                     foreach (var (compression, predictor) in Compressions)
@@ -62,12 +71,48 @@ internal static class TiffKinds
 
                             var name = $"{width} by {height}, photometric {photometric} at {bits} bits, extra {extra?.ToString() ?? "none"}, "
                                 + $"{arrangement}, compression {compression}{(predictor ? " with the predictor" : "")}, {(bigEndian ? "MM" : "II")}";
-                            yield return (name, Build, layout, colour, mask);
+                            yield return (name, Build, layout, colour, mask, extra == Associated);
                         }
                     }
                 }
             }
         }
+    }
+
+    /// <summary>Makes the colours of the transparent pixels 0.</summary>
+    public static void ClearHidden(SampleLayout layout, byte[] colour, byte[] mask)
+    {
+        var (pixelBits, alphaBytes) = (layout.Channels * layout.BitDepth, layout.MaskBits / 8);
+        for (var i = 0; i < layout.Width * layout.Height; i++)
+        {
+            if (mask.AsSpan(i * alphaBytes, alphaBytes).IndexOfAnyExcept((byte)0) >= 0)
+            {
+                continue;
+            }
+
+            var first = (i / layout.Width * layout.RowBytes * 8) + (i % layout.Width * pixelBits);
+            for (var bit = first; bit < first + pixelBits; bit++)
+            {
+                colour[bit / 8] &= (byte)~(0x80 >> (int)(bit % 8));
+            }
+        }
+    }
+
+    /// <summary>Each pixel's colour as one number, which tells it from another.</summary>
+    public static ulong[] Pixels(SampleLayout layout, byte[] colour)
+    {
+        var pixelBits = layout.Channels * layout.BitDepth;
+        var pixels = new ulong[layout.Width * layout.Height];
+        for (var i = 0; i < pixels.Length; i++)
+        {
+            var first = (i / layout.Width * layout.RowBytes * 8) + (i % layout.Width * pixelBits);
+            for (var bit = first; bit < first + pixelBits; bit++)
+            {
+                pixels[i] = (pixels[i] << 1) | ((uint)(colour[bit / 8] >> (int)(7 - (bit % 8))) & 1);
+            }
+        }
+
+        return pixels;
     }
 
     // One strip, strips, tiles that start on a byte at any depth, and tiles that don't; together and in planes.

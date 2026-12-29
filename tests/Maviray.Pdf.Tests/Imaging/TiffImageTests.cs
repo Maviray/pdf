@@ -25,19 +25,10 @@ public sealed class TiffImageTests
     // What Pillow 12.1.1 and 13.0.0 read as TIFF 6.0 has it. The plan lists where they don't, and TiffKinds has every kind.
     private static readonly Dictionary<string, Func<byte[]>> Files = MakeFiles();
 
-    public static TheoryData<int, int> Colours
-    {
-        get
-        {
-            var data = new TheoryData<int, int>();
-            foreach (var (photometric, bits) in TiffKinds.Colours)
-            {
-                data.Add(photometric, bits);
-            }
+    public static TheoryData<int, int> Colours => DataOf(TiffKinds.Colours);
 
-            return data;
-        }
-    }
+    // A palette's colours can't be multiplied by an alpha.
+    public static TheoryData<int, int> ColoursThatAreMultiplied => DataOf(TiffKinds.Colours.Where(kind => kind.Photometric != Palette));
 
     public static TheoryData<string> FileNames => [.. Files.Keys];
 
@@ -45,10 +36,14 @@ public sealed class TiffImageTests
     [MemberData(nameof(Colours))]
     public void EachKindGivesItsPixels(int photometric, int bits)
     {
-        foreach (var (name, file, layout, colour, mask) in TiffKinds.All(photometric, bits))
+        foreach (var (name, file, layout, colour, mask, losesColours) in TiffKinds.All(photometric, bits))
         {
             var image = TiffImage.Read(file());
             var (colours, alphas) = image.Decode();
+            if (losesColours && alphas is not null)
+            {
+                TiffKinds.ClearHidden(layout, colours, alphas);
+            }
 
             Assert.True(colour.AsSpan().SequenceEqual(colours), $"The colours differ: {name}");
             Assert.True(mask is null ? alphas is null : mask.AsSpan().SequenceEqual(alphas), $"The alphas differ: {name}");
@@ -102,8 +97,9 @@ public sealed class TiffImageTests
 
         for (var i = 0; i < colour.Length; i++)
         {
+            // The first row is transparent, and takes its colours from the second (TransparentPixelsTakeTheNearestColour).
             var (stored, alpha) = (i % 256, i / 256);
-            var expected = alpha == 0 ? 0 : (int)Math.Min(255, Math.Floor((stored * 255m / alpha) + 0.5m));
+            var expected = (int)Math.Min(255, Math.Floor((stored * 255m / Math.Max(1, alpha)) + 0.5m));
             Assert.True(expected == colour[i], $"{stored} at alpha {alpha} came out as {colour[i]}, not {expected}.");
             Assert.Equal(alpha, mask![i]);
         }
@@ -114,10 +110,47 @@ public sealed class TiffImageTests
             (65_534, 65_534, 65_535), (65_533, 65_534, 65_534), (1, 2, 32_768), (1, 3, 21_845), (65_535, 65_535, 65_535), (12_345, 65_535, 12_345),
         })
         {
-            // A second pixel that is transparent, so that the alphas are kept.
+            // A second pixel that is transparent, so that the alphas are kept. It takes the first one's colour.
             var image = TiffImage.Read(new TestTiffBuilder(true).Page(2, 1, 16, Black, stored, alpha, 0, 0).Extra(TiffKinds.Associated).Build());
 
-            Assert.Equal([(byte)(expected >> 8), (byte)expected, 0, 0], image.Decode().Colour);
+            var (high, low) = ((byte)(expected >> 8), (byte)expected);
+            Assert.Equal([high, low, high, low], image.Decode().Colour);
+        }
+    }
+
+    // Multiplied by an alpha of 0, a colour is lost. Viewers scale the colours apart from the mask, so black there would darken
+    // the edge of what is visible.
+    [Theory]
+    [MemberData(nameof(ColoursThatAreMultiplied))]
+    public void TransparentPixelsTakeTheNearestColour(int photometric, int bits)
+    {
+        const int Width = 37;
+        const int Height = 23;
+        var (random, top, channels) = (new Random(bits), (1 << bits) - 1, photometric switch { Rgb => 3, Cmyk => 4, _ => 1 });
+        int[] samples = [.. Enumerable.Range(0, Width * Height).SelectMany(_ =>
+        {
+            var alpha = random.Next(6) == 0 ? random.Next(1, top + 1) : 0;
+            return Enumerable.Range(0, channels).Select(_ => random.Next(top + 1)).Append(alpha);
+        })];
+        var file = new TestTiffBuilder().Page(Width, Height, bits, photometric, samples).Extra(TiffKinds.Associated).Build();
+
+        var image = TiffImage.Read(file);
+        var (colours, alphas) = image.Decode();
+
+        var pixels = TiffKinds.Pixels(image.Layout, colours);
+        var visible = Enumerable.Range(0, Width * Height).Where(i => alphas![i * (bits == 16 ? 2 : 1)] != 0
+            || (bits == 16 && alphas[(2 * i) + 1] != 0)).ToList();
+        Assert.InRange(visible.Count, 1, Width * Height / 2);
+        for (var i = 0; i < pixels.Length; i++)
+        {
+            var nearest = visible.Min(other => Distance(i, other));
+            Assert.Contains(pixels[i], visible.Where(other => Distance(i, other) == nearest).Select(other => pixels[other]));
+        }
+
+        static int Distance(int one, int other)
+        {
+            var (across, down) = (Math.Abs((one % Width) - (other % Width)), Math.Abs((one / Width) - (other / Width)));
+            return (3 * Math.Max(across, down)) + Math.Min(across, down);
         }
     }
 
@@ -137,15 +170,14 @@ public sealed class TiffImageTests
         {
             for (var i = 0; i < mask!.Length; i++)
             {
-                if (mask[i] > 0)
-                {
-                    Assert.InRange(colour[3 * i], 199, 200);
-                    Assert.InRange(colour[(3 * i) + 1], 30, 30);
-                    Assert.InRange(colour[(3 * i) + 2], 60, 60);
-                }
+                // Under the transparent pixels too: a viewer mixes their colours into those beside them.
+                Assert.InRange(colour[3 * i], 199, 200);
+                Assert.InRange(colour[(3 * i) + 1], 30, 30);
+                Assert.InRange(colour[(3 * i) + 2], 60, 60);
             }
 
             Assert.Contains(mask, alpha => alpha is > 0 and < 255);
+            Assert.Contains((byte)0, mask);
         }
     }
 
@@ -447,6 +479,17 @@ public sealed class TiffImageTests
             }
         }))).ToBytes());
         Assert.Equal(2, Poppler.ListImages(path).Select(image => image.Object).Distinct().Count());
+    }
+
+    private static TheoryData<int, int> DataOf(IEnumerable<(int Photometric, int Bits)> kinds)
+    {
+        var data = new TheoryData<int, int>();
+        foreach (var (photometric, bits) in kinds)
+        {
+            data.Add(photometric, bits);
+        }
+
+        return data;
     }
 
     // The image's pixels as Pillow.ReadPage gives them: a palette's colours, fewer bits than 8 widened, and of 16 bits the high

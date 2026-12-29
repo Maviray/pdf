@@ -6,7 +6,8 @@ namespace Maviray.Pdf.Imaging;
 /// <summary>
 /// Puts a TIFF page's pixels together from its strips or tiles (specs TF-02, TF-03), as <see cref="SampleLayout"/> has them: a
 /// pixel's colours beside one another, 16 bits with the high byte first, 0 as black, and the alpha apart from them and not
-/// multiplied into them. The rows go through one small buffer, so that nothing else is held.
+/// multiplied into them. The rows go through one small buffer, so that nothing else is held, but for a byte a pixel while the
+/// colours that a multiplied alpha has lost are filled in.
 /// </summary>
 /// <param name="page">The page.</param>
 /// <param name="segments">The bytes of its strips or tiles, as they are stored.</param>
@@ -77,6 +78,13 @@ internal sealed class TiffPixels(TiffPage page, ReadOnlyMemory<byte>[] segments)
             {
                 TurnRound(row);
             }
+        }
+
+        // Multiplied by an alpha of 0, a colour is lost. Black in its place would darken the edge of what is visible, as viewers
+        // scale the colours apart from the mask.
+        if (mask is not null && page.IsAssociated)
+        {
+            HiddenColours.Spread(mask, layout.MaskBits / 8, page.Width, (from, to) => CopyPixel(colour, rowBytes, from, to));
         }
 
         return (colour, mask);
@@ -249,6 +257,20 @@ internal sealed class TiffPixels(TiffPage page, ReadOnlyMemory<byte>[] segments)
                 SetSample(colours, sample, (int)Math.Min(colour, (uint)_top));
             }
         }
+    }
+
+    // Gives a pixel the colour of another. From 8 bits on, one pixel follows another without a gap at a row's end.
+    private void CopyPixel(byte[] colours, int rowBytes, int from, int to)
+    {
+        if (page.Bits >= 8)
+        {
+            var size = page.ColourChannels * page.Bits / 8;
+            colours.AsSpan(from * size, size).CopyTo(colours.AsSpan(to * size));
+            return;
+        }
+
+        var row = colours.AsSpan(to / page.Width * rowBytes, rowBytes);
+        SetSample(row, to % page.Width, Sample(colours.AsSpan(from / page.Width * rowBytes, rowBytes), from % page.Width));
     }
 
     // White as 0 to black as 0. The bits after the last pixel stay 0.
