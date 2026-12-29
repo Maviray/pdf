@@ -107,7 +107,7 @@ public sealed class FuzzCorpusTests
         yield return ("png", "seed-preset-dictionary", new TestPngBuilder(4, 3, 0, 8).ImageData([0x78, 0xBB, 0, 0, 0, 1, 1, 2, 3]).Build());
 
         // The damage tests' files of the images package, and a real one of each format (P4.10 plan, Task 5; P4.11 plan,
-        // Task 4).
+        // Task 4; P4.13 plan, Task 6).
         foreach (var kind in DamagedWebPTests.Kinds)
         {
             yield return ("webp", Slug(kind), DamagedWebPTests.FileOf(kind));
@@ -128,6 +128,13 @@ public sealed class FuzzCorpusTests
         }
 
         yield return ("bmp", "seed-texture-palette.bmp", TestImages.Bytes("texture-palette.bmp"));
+
+        foreach (var kind in DamagedTiffTests.Kinds)
+        {
+            yield return ("tiff", Slug(kind), DamagedTiffTests.FileOf(kind));
+        }
+
+        yield return ("tiff", "seed-texture-packbits.tif", TestImages.Bytes("texture-packbits.tif"));
 
         foreach (var kind in new[] { "format 4", "format 12", "layout", "legacy kern", "cff name-keyed", "cff cid-keyed" })
         {

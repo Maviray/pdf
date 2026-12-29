@@ -17,7 +17,7 @@ public sealed class FuzzTargetsTests
     [Fact]
     public void EachTargetAcceptsItsKind()
     {
-        Assert.Equal(["font", "jpeg", "png", "webp", "gif", "bmp"], FuzzTargets.Names);
+        Assert.Equal(["font", "jpeg", "png", "webp", "gif", "bmp", "tiff"], FuzzTargets.Names);
         Assert.All(FuzzTargets.Names, target => Assert.True(FuzzTargets.Run(target, Seed(target)), $"the {target} target refused its seed"));
     }
 
@@ -28,6 +28,7 @@ public sealed class FuzzTargetsTests
     [InlineData("webp")]
     [InlineData("gif")]
     [InlineData("bmp")]
+    [InlineData("tiff")]
     public void EachTargetRefusesTheStartOfAFile(string target)
     {
         var seed = Seed(target);
@@ -120,8 +121,8 @@ public sealed class FuzzTargetsTests
             Assert.Throws<InvalidOperationException>(() => FuzzTargets.CheckDownsampled(image, diagnostics, problem));
     }
 
-    // P4.10 plan, ruling 10: a WebP, GIF or BMP that reads decodes, and one small enough to be written scaled is far under the
-    // limit, so a report that it wasn't scaled is a finding, whatever the reason.
+    // P4.10 plan, ruling 10: a WebP, GIF, BMP or TIFF that reads decodes, and one small enough to be written scaled is far under
+    // the limit, so a report that it wasn't scaled is a finding, whatever the reason.
     [Fact]
     public void ADecodedImageThatIsReportedIsAFinding()
     {
@@ -144,6 +145,7 @@ public sealed class FuzzTargetsTests
     // 89 million that a WebP may have, whose lossless reader keeps the 4 MiB that a copy can reach (P4.11 plan, ruling 11).
     [Theory]
     [InlineData("bmp", "bmp", 1)]
+    [InlineData("tiff", "tiff", 1)]
     [InlineData("webp", "lossless", 5)]
     [InlineData("webp", "lossy", 5)]
     public void AHugeImageIsReadAndNotWritten(string target, string kind, int mebibytes)
@@ -151,6 +153,8 @@ public sealed class FuzzTargetsTests
         var file = kind switch
         {
             "bmp" => new TestBmpBuilder(16_384, 16_384, 8).Palette((255, 0, 0)).Compression(1).Data(0, 1).Build(),
+            "tiff" => new TestTiffBuilder().Page(16_384, 16_384, 1, 1).Compression(8)
+                .Segments(TestTiffCodes.Deflate(new byte[16_384 * 2_048])).Build(),
             "lossless" => TestWebP.File(TestWebP.Chunk("VP8L", TestVp8lWriter.OneColour(16_384, 5_461, 0xFF336699))),
             _ => TestWebP.File(TestWebP.Chunk("VP8 ", new TestVp8Writer(16_383, 5_461) { IsSkipped = _ => true }.Build())),
         };
@@ -161,6 +165,29 @@ public sealed class FuzzTargetsTests
 
         Assert.True(accepted);
         Assert.True(allocated < mebibytes << 20, $"{allocated:N0} bytes were allocated.");
+    }
+
+    // A page that isn't read doesn't refuse the file, and one that can't be written is a finding on any of the first four.
+    [Fact]
+    public void TheTiffTargetReadsTheFirstPages()
+    {
+        TestTiffBuilder Of(params bool[] readable)
+        {
+            var file = new TestTiffBuilder();
+            foreach (var isRead in readable)
+            {
+                file.Page(2, 2, 8, 1, 1, 2, 3, 4);
+                _ = isRead ? file : file.Field(259, 3, 7);
+            }
+
+            return file;
+        }
+
+        Assert.True(FuzzTargets.Run("tiff", Of(true, false).Build()));
+        Assert.True(FuzzTargets.Run("tiff", Of(false, false, false, true).Build()));
+        Assert.False(FuzzTargets.Run("tiff", Of(false, false, false, false, true).Build()));
+        Assert.False(FuzzTargets.Run("tiff", Of(true, true).EndsAt(0).Build()));
+        Assert.False(FuzzTargets.Run("tiff", TestImages.Bytes("grey.jpg")));
     }
 
     [Fact]
@@ -430,6 +457,7 @@ public sealed class FuzzTargetsTests
         "webp" => TestImages.Bytes("texture-lossless-palette.webp"),
         "gif" => TestImages.Bytes("texture-transparent.gif"),
         "bmp" => TestImages.Bytes("texture-palette.bmp"),
+        "tiff" => TestImages.Bytes("texture-packbits.tif"),
         _ => new TestFontBuilder().Build(),
     };
 }

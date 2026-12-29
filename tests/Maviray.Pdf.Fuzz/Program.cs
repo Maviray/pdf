@@ -3,7 +3,7 @@ using SharpFuzz;
 namespace Maviray.Pdf.Fuzz;
 
 /// <summary>
-/// The harness libFuzzer runs: <c>Maviray.Pdf.Fuzz font|jpeg|png|gif|bmp</c> hands each input to that target (spec IM-09).
+/// The harness libFuzzer runs: <c>Maviray.Pdf.Fuzz font|jpeg|png|webp|gif|bmp|tiff</c> hands each input to that target (spec IM-09).
 /// An exception that escapes the target fails the run, and libFuzzer keeps the input as a finding.
 /// </summary>
 internal static class Program
