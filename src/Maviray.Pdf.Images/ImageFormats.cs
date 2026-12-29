@@ -29,6 +29,8 @@ public static class ImageFormats
     /// <item><description>a BigTIFF;</description></item>
     /// <item><description>the JPEG data of TIFF 6.0 itself (compression 6), JPEG data that is lossless, arithmetic-coded or of
     /// 12 bits, fax data in the uncompressed mode, LZW as it was before TIFF 6.0, and every other compression;</description></item>
+    /// <item><description>a JPEG of two channels or of more than four, such as grey or CMYK with an alpha beside it, unless each
+    /// channel is stored by itself;</description></item>
     /// <item><description>YCbCr that isn't JPEG data or has other channels beside it, Lab and every other kind of colour, and
     /// inks other than CMYK;</description></item>
     /// <item><description>samples that aren't unsigned integers of 1, 2, 4, 8 or 16 bits, RGB and CMYK with fewer than 8 bits a

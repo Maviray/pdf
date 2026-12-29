@@ -191,7 +191,9 @@ public sealed class TiffFaxDataTests
 
         byte[] whiteRow = [.. Enumerable.Repeat((byte)255, Width / 8)];
         Assert.Equal([.. whiteRow, .. new byte[Width / 8], .. whiteRow], colour);
-        foreach (var next in new[] { white, "0000000001" + white })
+
+        // A line end has eleven zeros at least.
+        foreach (var next in new[] { white, "0000000001" + white, "00000000001" + white })
         {
             Assert.Equal("its strip 1 has a wrong code in row 2", Damage(Page(white + TestFaxEncoder.LineEnd + black + next + white)));
         }

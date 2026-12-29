@@ -62,9 +62,12 @@ public sealed class TiffJpegDataTests
         ["a strip of 12 bits"] =
             (() => Page(Black).Segments(Frame(marker: 0xC1, precision: 12)).Build(),
                 "'s strip 1 can't be read. The JPEG has 12 bits per sample, and PDF holds 8"),
-        ["a grey strip with an alpha"] =
+        ["grey with an alpha"] =
             (() => Page(Black, 2).Extra(2).Segments(Frame(components: 2)).Build(),
-                "'s strip 1 can't be read. The JPEG has 2 components, and PDF holds 1, 3 or 4"),
+                " has 2 channels in one JPEG, which the library doesn't read"),
+        ["CMYK with an alpha"] =
+            (() => Page(Cmyk, 5).Extra(2).Segments(Frame(components: 5)).Build(),
+                " has 5 channels in one JPEG, which the library doesn't read"),
         ["a lossless tile"] =
             (() => Page(Black).Tiles(48, 48).Segments(Frame(marker: 0xC3)).Build(),
                 "'s tile 1 can't be read. The JPEG is lossless (SOF3), which PDF can't hold"),
@@ -193,6 +196,18 @@ public sealed class TiffJpegDataTests
         Assert.Equal(whole.Where((_, i) => i % 4 == 3), masked.Decode().Mask);
         Assert.Equal(whole.Where((_, i) => i % 4 != 3), dropped.Decode().Colour);
         Assert.Null(dropped.Decode().Mask);
+
+        // As many channels as one JPEG can't have.
+        foreach (var (photometric, colours) in new[] { (Black, 1), (Cmyk, 4) })
+        {
+            byte[][] channels = [.. Enumerable.Range(0, colours + 1).Select(number => Strip(Width, Height, number, one).Build())];
+            var (colour, mask) = TiffImage.Read(
+                TestTiffJpegs.Page(Width, Height, photometric, colours + 1).Planes().Extra(2).Segments(channels).Build()).Decode();
+
+            byte[][] samples = [.. channels.Select(channel => Pixels([channel]))];
+            Assert.Equal(Enumerable.Range(0, Width * Height).SelectMany(i => samples[..colours].Select(plane => plane[i])), colour);
+            Assert.Equal(samples[colours], mask);
+        }
 
         static byte[] Pixels(byte[][] jpegs) => [.. jpegs.SelectMany(jpeg => JpegDecoderTests.Rows(JpegDecoderTests.Decoded(jpeg)))];
     }

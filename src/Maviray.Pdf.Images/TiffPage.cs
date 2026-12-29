@@ -174,6 +174,12 @@ internal sealed class TiffPage
             throw Refused("YCbCr in planes or with other channels");
         }
 
+        // As many as a JPEG file may have (IM-02). In planes, each channel is a JPEG of its own.
+        if (compression == Jpeg && !inPlanes && channels is not (1 or 3 or 4))
+        {
+            throw Refused($"{channels} channels in one JPEG");
+        }
+
         var across = Parts(width, segmentWidth);
         var rowBytes = RowBytes(segmentWidth, inPlanes ? 1 : channels, bits);
         var stored = (UInt128)rowBytes * (ulong)across * (ulong)(inPlanes ? channels : 1) * (uint)height;
