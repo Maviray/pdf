@@ -127,6 +127,56 @@ public sealed class TiffFaxDataTests
         }
     }
 
+    // Group 3 ends with six line ends in a row (T.4, 4.1.4 and 4.2.4), or with fewer that nothing follows. A row that follows
+    // fewer shows that one is lost, so the rest of the page mustn't become white.
+    [Theory]
+    [InlineData("group 3")]
+    [InlineData("group 3, fill")]
+    [InlineData("group 3, two dimensions")]
+    public void RowsAfterFewerThanSixLineEndsAreDamage(string kind)
+    {
+        const int Width = 40;
+        const int Height = 9;
+        var fax = TestFax.Kinds[kind] with { Ends = false };
+        var lineEnd = TestFaxEncoder.LineEnd + (fax.TwoDimensional ? "1" : "");
+        int[][] rows = [.. Picture(Width, Height).Chunk(Width)];
+        TestTiffBuilder Page(byte[] data) => new TestTiffBuilder().Page(Width, Height, 1, White).Fax(fax).Segments(data);
+        byte[] Colour(byte[] data) => TiffImage.Read(Page(data).Build()).Decode().Colour;
+        for (var before = 0; before < Height; before++)
+        {
+            byte[] above = TestFaxEncoder.Encode(rows[..before], fax), below = TestFaxEncoder.Encode(rows[before..], fax);
+            int[] cut = [.. rows[..before].SelectMany(row => row), .. new int[(Height - before) * Width]];
+            var white = TiffImage.Read(new TestTiffBuilder().Page(Width, Height, 1, White, cut).Build()).Decode().Colour;
+
+            // The row below has a line end of its own.
+            for (var more = 1; more < 8; more++)
+            {
+                var ends = TestFaxEncoder.Bytes(string.Concat(Enumerable.Repeat(lineEnd, more)));
+                if (more < 5)
+                {
+                    Assert.Equal($"its strip 1 has a wrong code in row {before + 1}", Damage(Page([.. above, .. ends, .. below])));
+                }
+                else
+                {
+                    Assert.Equal(white, Colour([.. above, .. ends, .. below]));
+                }
+
+                foreach (var fill in new[] { 0, 1, 5 })
+                {
+                    byte[] stopped = [.. above, .. ends, .. new byte[fill]];
+                    if (more == 1)
+                    {
+                        Assert.Equal("its strip 1 ends before its last pixel", Damage(Page(stopped)));
+                    }
+                    else
+                    {
+                        Assert.Equal(white, Colour(stopped));
+                    }
+                }
+            }
+        }
+    }
+
     // As one fax server writes a black row: its make-up code, and then the line end.
     [Fact]
     public void ARowMayLackItsLastCode()

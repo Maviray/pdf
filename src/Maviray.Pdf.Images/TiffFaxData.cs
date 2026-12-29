@@ -17,6 +17,9 @@ internal sealed class TiffFaxData(TiffPage page) : TiffData(page.SegmentName)
     private const int EndOfBlock = 0x00_1001;
     private const int EndOfBlockBits = 24;
 
+    // T.4, 4.1.4 and 4.2.4: so many line ends in a row are the end of a page.
+    private const int LineEndsOfAPage = 6;
+
     // What starts a part that isn't compressed, among the codes of runs and among those of modes.
     private const int Uncompressed = 0b1111;
     private const int UncompressedRunBits = 12;
@@ -107,7 +110,7 @@ internal sealed class TiffFaxData(TiffPage page) : TiffData(page.SegmentName)
                     Skip(1);
                 }
 
-                _hasEnded = IsAtLineEnd(out _);
+                _hasEnded = IsAtLineEnd(out after) && IsEnd(after);
             }
             else if (page.IsTwoDimensional)
             {
@@ -228,6 +231,27 @@ internal sealed class TiffFaxData(TiffPage page) : TiffData(page.SegmentName)
 
     private void EndRow() => _changes.AsSpan(_count, FaxChanges.Beyond).Fill(_width);
 
+    // Whether the data ends with the two line ends in a row before a place: by six of them, or by fewer where only zeros follow. A
+    // row after fewer is the page's still, and the one between them is lost.
+    private bool IsEnd(long after)
+    {
+        for (var count = 2; count < LineEndsOfAPage; count++)
+        {
+            _next = after + (page.IsTwoDimensional ? 1 : 0);
+            if (AfterZeros() is null)
+            {
+                return true;
+            }
+
+            if (!IsAtLineEnd(out after))
+            {
+                throw WrongCode();
+            }
+        }
+
+        return true;
+    }
+
     // Whether a line end is next, with any zeros that fill up a byte before it, and what follows it.
     private bool IsAtLineEnd(out long after)
     {
@@ -237,16 +261,27 @@ internal sealed class TiffFaxData(TiffPage page) : TiffData(page.SegmentName)
             return false;
         }
 
+        after = AfterZeros() ?? throw EndsEarly();
+        return true;
+    }
+
+    // The place after the next bit that isn't 0, or null where there is none.
+    private long? AfterZeros()
+    {
         var data = _data.Span;
         var at = (int)(_next / 8);
         var value = at < data.Length ? data[at] & (0xFF >> (int)(_next % 8)) : 0;
         while (value == 0)
         {
-            value = ++at < data.Length ? data[at] : throw EndsEarly();
+            if (++at >= data.Length)
+            {
+                return null;
+            }
+
+            value = data[at];
         }
 
-        after = (8L * at) + BitOperations.LeadingZeroCount((uint)value) - 24 + 1;
-        return true;
+        return (8L * at) + BitOperations.LeadingZeroCount((uint)value) - 24 + 1;
     }
 
     // The next bits, at most 24, with zeros after the last.
