@@ -18,6 +18,7 @@ internal enum TiffTag
     XResolution = 282,
     YResolution = 283,
     PlanarConfiguration = 284,
+    T4Options = 292,
     ResolutionUnit = 296,
     Predictor = 317,
     ColorMap = 320,

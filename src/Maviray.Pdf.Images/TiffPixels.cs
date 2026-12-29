@@ -107,7 +107,7 @@ internal sealed class TiffPixels(TiffPage page, ReadOnlyMemory<byte>[] segments)
         var most = Math.Clamp(BufferLength / rowBytes, 1, page.SegmentHeight);
         var buffer = new byte[rowBytes * most];
         var perPlane = page.SegmentsAcross * page.SegmentsDown;
-        using var data = TiffData.For(page.Compression, page.SegmentName);
+        using var data = TiffData.For(page);
         for (var i = 0; i < segments.Length; i++)
         {
             var plane = i / perPlane;

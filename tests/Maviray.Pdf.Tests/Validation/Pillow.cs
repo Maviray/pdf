@@ -118,24 +118,41 @@ internal static class Pillow
     /// encoder: at <paramref name="quality"/>, 1 to 100, with the chroma of <paramref name="subsampling"/>, <c>4:4:4</c>,
     /// <c>4:2:2</c> or <c>4:2:0</c>, and Huffman tables made for the image. The test fails if Pillow can't (P4.7 plan, Task 4).
     /// </summary>
-    public static void WriteJpeg(RawImage image, string jpegPath, int quality, string subsampling)
+    public static void WriteJpeg(RawImage image, string jpegPath, int quality, string subsampling) =>
+        Write("jpeg", image, jpegPath, quality.ToString(CultureInfo.InvariantCulture), subsampling);
+
+    private static void Write(string mode, RawImage image, string path, params string[] arguments)
     {
         var raw = Path.Combine(Path.GetTempPath(), $"maviray-pdf-raw-{Guid.NewGuid():N}");
         try
         {
             var header = string.Create(CultureInfo.InvariantCulture, $"{image.Mode} {image.Width} {image.Height}\n");
             File.WriteAllBytes(raw, [.. Encoding.ASCII.GetBytes(header), .. image.Samples]);
-            var result = ExternalTool.RunFile(
-                Python(), "-I", Script, "jpeg", raw, jpegPath, quality.ToString(CultureInfo.InvariantCulture), subsampling);
+            var result = ExternalTool.RunFile(Python(), ["-I", Script, mode, raw, path, .. arguments]);
             if (result.ExitCode != 0)
             {
-                Assert.Fail($"Pillow couldn't write {jpegPath} (exit code {result.ExitCode}):\n{result.StandardError}");
+                Assert.Fail($"Pillow couldn't write {path} (exit code {result.ExitCode}):\n{result.StandardError}");
             }
         }
         finally
         {
             File.Delete(raw);
         }
+    }
+
+    /// <summary>
+    /// Writes <paramref name="image"/>, whose samples are 0 for black and 255 for white, to <paramref name="tiffPath"/> as a page
+    /// of 1 bit with the fax data of Pillow's libtiff. The test fails if Pillow can't (P4.14 plan, Task 1).
+    /// </summary>
+    /// <param name="image">The image, in the mode <c>L</c>.</param>
+    /// <param name="tiffPath">Where the file goes.</param>
+    /// <param name="compression">2, 3 or 4.</param>
+    /// <param name="options">Its <c>T4Options</c>, for compression 3.</param>
+    /// <param name="rows">The rows of a strip.</param>
+    public static void WriteTiff(RawImage image, string tiffPath, int compression, int options, int rows)
+    {
+        string Text(int value) => value.ToString(CultureInfo.InvariantCulture);
+        Write("tiff", image, tiffPath, Text(compression), Text(options), Text(rows));
     }
 
     /// <summary>

@@ -8,6 +8,9 @@ internal sealed class TiffPage
 {
     /// <summary>The compressions that are read, by the numbers that their field has.</summary>
     public const int Uncompressed = 1;
+    public const int Huffman = 2;
+    public const int Group3 = 3;
+    public const int Group4 = 4;
     public const int Lzw = 5;
     public const int Deflate = 8;
     public const int OldDeflate = 32_946;
@@ -59,6 +62,15 @@ internal sealed class TiffPage
     public required bool IsAssociated { get; init; }
 
     public required int Compression { get; init; }
+
+    /// <summary>Whether the data is fax data, of 1 bit a pixel.</summary>
+    public bool IsFax => IsFaxData(Compression);
+
+    /// <summary>Whether the first bit of fax data is the lowest of its byte, and not the highest.</summary>
+    public required bool HasTurnedBits { get; init; }
+
+    /// <summary>Whether each row of <see cref="Group3"/> data says if it is coded by the one above it.</summary>
+    public required bool IsTwoDimensional { get; init; }
 
     /// <summary>Whether each sample is stored as the difference to the one before it in its row.</summary>
     public required bool HasPredictor { get; init; }
@@ -131,7 +143,7 @@ internal sealed class TiffPage
             throw new NotSupportedException($"The TIFF has {channels} channels, more than the library reads.");
         }
 
-        var bits = ReadBits(directory, colours, channels);
+        var bits = ReadBits(directory, colours, channels, compression);
         var predictor = ReadPredictor(directory, compression, bits);
         var (alpha, associated) = ReadAlpha(directory, colours, colourChannels, channels);
         var (tiled, segmentWidth, segmentHeight) = ReadSegmentSize(directory, width, height);
@@ -176,6 +188,8 @@ internal sealed class TiffPage
             AlphaChannel = alpha,
             IsAssociated = associated,
             Compression = compression,
+            HasTurnedBits = IsFaxData(compression) && directory.Number(TiffTag.FillOrder, 1) == 2,
+            IsTwoDimensional = compression == Group3 && (directory.Number(TiffTag.T4Options, 0) & 1) != 0,
             HasPredictor = predictor,
             InPlanes = inPlanes,
             IsTiled = tiled,
@@ -194,6 +208,8 @@ internal sealed class TiffPage
 
     // The error for a page of a kind that isn't read, with what it has.
     private static NotSupportedException Refused(string has) => new($"The TIFF has {has}, which the library doesn't read.");
+
+    private static bool IsFaxData(int compression) => compression is Huffman or Group3 or Group4;
 
     private static string NameOf(bool tiled) => tiled ? "tile" : "strip";
 
@@ -220,6 +236,9 @@ internal sealed class TiffPage
     private static int ReadCompression(TiffDirectory directory) => directory.Number(TiffTag.Compression, Uncompressed) switch
     {
         Uncompressed => Uncompressed,
+        Huffman => Huffman,
+        Group3 => Group3,
+        Group4 => Group4,
         Lzw => Lzw,
         Deflate => Deflate,
         OldDeflate => OldDeflate,
@@ -245,7 +264,7 @@ internal sealed class TiffPage
     }
 
     // The bits that every channel has. One value stands for all channels.
-    private static int ReadBits(TiffDirectory directory, TiffColours colours, long channels)
+    private static int ReadBits(TiffDirectory directory, TiffColours colours, long channels, int compression)
     {
         var bits = directory.Number(TiffTag.BitsPerSample, 1);
         if (directory.Numbers(TiffTag.BitsPerSample) is { Count: > 1 } depths)
@@ -275,6 +294,13 @@ internal sealed class TiffPage
             }
         }
 
+        if (IsFaxData(compression))
+        {
+            return channels == 1 && bits == 1
+                ? 1
+                : throw Refused($"fax data with {Count(channels, "channel")} of {Count(bits, "bit")}");
+        }
+
         var listed = colours switch
         {
             TiffColours.Rgb or TiffColours.Cmyk => bits is 8 or 16,
@@ -294,7 +320,7 @@ internal sealed class TiffPage
     // A predictor goes with LZW and Deflate alone. Some programs write the field with other compressions, where it means nothing.
     private static bool ReadPredictor(TiffDirectory directory, int compression, int bits)
     {
-        if (compression is Uncompressed or PackBits)
+        if (compression is Uncompressed or PackBits || IsFaxData(compression))
         {
             return false;
         }
@@ -380,7 +406,10 @@ internal sealed class TiffPage
         var starts = directory.Numbers(inTiles ? TiffTag.TileOffsets : TiffTag.StripOffsets)
             ?? throw TiffPages.Damaged($"it has no {(tiled ? TiffTag.TileOffsets : TiffTag.StripOffsets)}");
         var lengths = directory.Numbers(inTiles ? TiffTag.TileByteCounts : TiffTag.StripByteCounts);
-        if (lengths is null && compression != Uncompressed)
+
+        // Fax data in one strip says itself where it ends, and one real file doesn't say it elsewhere.
+        var isWholeFax = IsFaxData(compression) && count == 1;
+        if (lengths is null && compression != Uncompressed && !isWholeFax)
         {
             throw TiffPages.Damaged($"it has no {(tiled ? TiffTag.TileByteCounts : TiffTag.StripByteCounts)}");
         }
@@ -401,6 +430,11 @@ internal sealed class TiffPage
                 // As long as its rows need: some files don't say, and more doesn't count.
                 var needed = bytes(i);
                 length = length == 0 || length >= needed ? needed : throw EndsEarly(name, i);
+            }
+
+            if (length == 0 && isWholeFax)
+            {
+                length = Math.Max(fileLength - start, 0);
             }
 
             if (start + length > fileLength)

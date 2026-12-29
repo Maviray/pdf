@@ -10,7 +10,11 @@ internal abstract class TiffData(string segmentName) : IDisposable
     // The number of the strip that is read, from 0.
     private int _segment;
 
-    /// <summary>What reads data of <paramref name="compression"/>, one that <see cref="TiffPage"/> lets through.</summary>
+    /// <summary>What reads the data of <paramref name="page"/>.</summary>
+    public static TiffData For(TiffPage page) => page.IsFax ? new TiffFaxData(page) : For(page.Compression, page.SegmentName);
+
+    /// <summary>What reads data of <paramref name="compression"/>, one that <see cref="TiffPage"/> lets through and that
+    /// doesn't depend on its other fields.</summary>
     public static TiffData For(int compression, string segmentName) => compression switch
     {
         TiffPage.Lzw => new TiffLzwData(segmentName),

@@ -8,6 +8,7 @@ Usage:
     pillow_check.py rgba <image> <out>
     pillow_check.py page <tiff> <number> <out>
     pillow_check.py jpeg <raw> <out.jpg> <quality> <subsampling>
+    pillow_check.py tiff <raw> <out.tif> <compression> <options> <rows>
     pillow_check.py area <image> <width> <height> <out>
     pillow_check.py reduce <image> <across> <down> <out>
 
@@ -37,6 +38,9 @@ its colours, 1-bit grey as L, and a grey of 16 bits as L;16, with its samples' h
 
 jpeg encodes a file as raw writes it, with Huffman tables made for the image, at a quality from 1 to 100 and a subsampling
 of 4:4:4, 4:2:2 or 4:2:0: Pillow's own encoder, to compare the library's with (P4.7 plan, Task 4).
+
+tiff writes a file as raw writes a grey one, 0 for black and 255 for white, as a TIFF of 1 bit in fax compression 2, 3 or 4,
+with its T4Options and the rows of a strip: libtiff's own encoder, to compare the library's with (P4.14 plan, Task 1).
 
 area writes the image scaled down to the width and height given by an exact area average, the reference for the library's
 own (P4 image downsampling spec, RG-02): each new sample is the average of the stored ones its pixel covers, each weighted
@@ -157,6 +161,15 @@ def jpeg(path, out, quality, subsampling):
     image.save(out, 'JPEG', quality=int(quality), subsampling=subsampling, optimize=True)
 
 
+def tiff(path, out, compression, options, rows):
+    with open(path, 'rb') as file:
+        mode, width, height = file.readline().decode('ascii').split()
+        image = Image.frombytes(mode, (int(width), int(height)), file.read()).convert('1', dither=Image.Dither.NONE)
+    names = {'2': 'tiff_ccitt', '3': 'group3', '4': 'group4'}
+    fields = {292: int(options)} if compression == '3' else {}
+    image.save(out, 'TIFF', compression=names[compression], tiffinfo=fields, strip_size=(int(width) + 7) // 8 * int(rows))
+
+
 def stored(path):
     """The image's mode as area writes it, its size, its colours' planes, its alphas or None, and its largest sample."""
     image = Image.open(path)
@@ -254,6 +267,9 @@ def main(arguments):
         return 0
     if len(arguments) == 5 and arguments[0] == 'jpeg':
         jpeg(*arguments[1:])
+        return 0
+    if len(arguments) == 6 and arguments[0] == 'tiff':
+        tiff(*arguments[1:])
         return 0
     if len(arguments) == 5 and arguments[0] in ('area', 'reduce'):
         (area if arguments[0] == 'area' else reduce)(*arguments[1:])

@@ -67,7 +67,7 @@ internal sealed class TiffImage : DecodedImage
     private static TiffImage Read(byte[] file, TiffDirectory directory, int pagesLeftOut)
     {
         var page = TiffPage.Read(file, directory);
-        var segments = Copy(file, page.Segments);
+        var segments = Copy(file, page);
         var pixels = new TiffPixels(page, segments);
         var layout = pixels.IsOpaque() ? page.Layout with { MaskBits = 0 } : page.Layout;
 
@@ -76,9 +76,10 @@ internal sealed class TiffImage : DecodedImage
         return new TiffImage(DigestOf(page, segments), page, layout, pixels, pagesLeftOut, fileDigest);
     }
 
-    // The strips or tiles, one after another in an array of their own.
-    private static ReadOnlyMemory<byte>[] Copy(byte[] file, IReadOnlyList<(int Start, int Length)> places)
+    // The strips or tiles, one after another in an array of their own, with the first bit of each byte as its highest.
+    private static ReadOnlyMemory<byte>[] Copy(byte[] file, TiffPage page)
     {
+        var places = page.Segments;
         var data = new byte[places.Sum(place => place.Length)];
         var segments = new ReadOnlyMemory<byte>[places.Count];
         var at = 0;
@@ -90,7 +91,23 @@ internal sealed class TiffImage : DecodedImage
             at += length;
         }
 
+        if (page.HasTurnedBits)
+        {
+            TurnBits(data);
+        }
+
         return segments;
+    }
+
+    private static void TurnBits(Span<byte> bytes)
+    {
+        for (var i = 0; i < bytes.Length; i++)
+        {
+            var bits = (uint)bytes[i];
+            bits = ((bits & 0x55) << 1) | ((bits >> 1) & 0x55);
+            bits = ((bits & 0x33) << 2) | ((bits >> 2) & 0x33);
+            bytes[i] = (byte)((bits << 4) | (bits >> 4));
+        }
     }
 
     // Tells the page apart by what its picture is made of, and not by the whole file, which would be hashed again for each page
@@ -101,7 +118,8 @@ internal sealed class TiffImage : DecodedImage
         Add(Encoding.UTF8.GetBytes(string.Create(
             CultureInfo.InvariantCulture,
             $"TIFF {page.Width} {page.Height} {page.Bits} {page.Channels} {(int)page.Colours} {page.AlphaChannel} {page.IsAssociated} "
-            + $"{page.Compression} {page.HasPredictor} {page.InPlanes} {page.IsTiled} {page.SegmentWidth} {page.SegmentHeight} {page.BigEndian} "
+            + $"{page.Compression} {page.IsTwoDimensional} {page.HasPredictor} {page.InPlanes} {page.IsTiled} {page.SegmentWidth} "
+            + $"{page.SegmentHeight} {page.BigEndian} "
             + $"{page.Orientation} {page.HorizontalResolution:R} {page.VerticalResolution:R} {page.IgnoredProfileReason}")));
         Add(page.Layout.Palette.Span);
         Add(page.Profile is { } profile ? profile.Bytes.Span : []);
