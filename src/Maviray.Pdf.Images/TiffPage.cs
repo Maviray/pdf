@@ -22,6 +22,9 @@ internal sealed class TiffPage
     private const int Associated = 1;
     private const int Unassociated = 2;
 
+    // The most strips or tiles, whose tables, of 8 bytes each here and 16 in TiffImage, take as much as a decoded image may.
+    private const long MostSegments = DecodedImage.DecodedLimit / 24;
+
     private const int Centimetre = 3;
     private const double DefaultResolution = 96;
 
@@ -97,7 +100,7 @@ internal sealed class TiffPage
     public int SegmentsDown => (int)Parts(Height, SegmentHeight);
 
     /// <summary>The name of a strip or tile in messages.</summary>
-    public string SegmentName => IsTiled ? "tile" : "strip";
+    public string SegmentName => NameOf(IsTiled);
 
     /// <summary>Reads what <paramref name="directory"/> says.</summary>
     /// <param name="file">The file.</param>
@@ -138,14 +141,21 @@ internal sealed class TiffPage
         var stored = (UInt128)rowBytes * (ulong)across * (ulong)(inPlanes ? channels : 1) * (uint)height;
         DecodedImage.CheckSize("TIFF", UInt128.Max(layout.Size, stored));
 
+        // Each takes a byte or more of what is stored, so the number is one that a long holds.
+        var down = Parts(height, segmentHeight);
+        var count = across * down * (inPlanes ? channels : 1);
+        if (count > MostSegments)
+        {
+            throw new NotSupportedException($"The TIFF has {count} {NameOf(tiled)}s, more than the library reads.");
+        }
+
         if (colours == TiffColours.Palette)
         {
             layout = layout with { Palette = ReadPalette(directory, bits) };
         }
 
-        var down = Parts(height, segmentHeight);
         var segments = ReadSegments(
-            directory, tiled, compression, (int)(across * down), (int)(inPlanes ? channels : 1), file.Length,
+            directory, tiled, compression, (int)count, file.Length,
             index => rowBytes * Math.Min(segmentHeight, height - (index / across % down * segmentHeight)));
 
         var (horizontal, vertical) = ReadResolution(directory);
@@ -179,6 +189,8 @@ internal sealed class TiffPage
 
     // The error for a page of a kind that isn't read, with what it has.
     private static NotSupportedException Refused(string has) => new($"The TIFF has {has}, which the library doesn't read.");
+
+    private static string NameOf(bool tiled) => tiled ? "tile" : "strip";
 
     private static string Count(long number, string of) => number == 1 ? $"1 {of}" : $"{number} {of}s";
 
@@ -356,9 +368,9 @@ internal sealed class TiffPage
 
     // Where the strips or tiles are. Some programs keep a tiled page's places in the strips' fields.
     private static (int Start, int Length)[] ReadSegments(
-        TiffDirectory directory, bool tiled, int compression, int perPlane, int planes, int fileLength, Func<int, long> bytes)
+        TiffDirectory directory, bool tiled, int compression, int count, int fileLength, Func<int, long> bytes)
     {
-        var name = tiled ? "tile" : "strip";
+        var name = NameOf(tiled);
         var inTiles = tiled && directory.Numbers(TiffTag.TileOffsets) is not null;
         var starts = directory.Numbers(inTiles ? TiffTag.TileOffsets : TiffTag.StripOffsets)
             ?? throw TiffPages.Damaged($"it has no {(tiled ? TiffTag.TileOffsets : TiffTag.StripOffsets)}");
@@ -368,7 +380,6 @@ internal sealed class TiffPage
             throw TiffPages.Damaged($"it has no {(tiled ? TiffTag.TileByteCounts : TiffTag.StripByteCounts)}");
         }
 
-        var count = perPlane * planes;
         var given = Math.Min(starts.Count, lengths?.Count ?? int.MaxValue);
         if (given < count)
         {

@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
@@ -113,7 +114,9 @@ internal sealed class TiffImage : DecodedImage
 
         void Add(ReadOnlySpan<byte> part)
         {
-            hash.AppendData(BitConverter.GetBytes((long)part.Length));
+            Span<byte> length = stackalloc byte[sizeof(int)];
+            BinaryPrimitives.WriteInt32LittleEndian(length, part.Length);
+            hash.AppendData(length);
             hash.AppendData(part);
         }
     }

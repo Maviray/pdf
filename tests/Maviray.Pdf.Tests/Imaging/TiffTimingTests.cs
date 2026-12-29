@@ -109,6 +109,27 @@ public sealed class TiffTimingTests(ITestOutputHelper output)
         Assert.True(clock.Elapsed < TimeSpan.FromSeconds(5), $"It took {clock.Elapsed.TotalSeconds:0.0} s.");
     }
 
+    // A file of 11 MB, in which each byte is the place of a tile of one pixel. More tiles are refused.
+    [Fact]
+    public void TheMostTilesTakeNoMoreThanALargePage()
+    {
+        const int Count = (int)(DecodedImage.DecodedLimit / 24);
+        SkipWithoutOptimization();
+        var file = new TestTiffBuilder().Page(Count, 1, 1, 1).Tiles(1, 1).Without(325)
+            .Bytes(324, [.. Enumerable.Repeat((byte)8, Count)], 1).Build();
+        var before = GC.GetAllocatedBytesForCurrentThread();
+
+        var clock = Stopwatch.StartNew();
+        var image = TiffImage.Read(file);
+        var read = clock.Elapsed;
+
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        output.WriteLine($"{file.Length:N0} bytes, read in {read.TotalSeconds:0.0} s with {allocated:N0} bytes");
+        Assert.Equal((Count, 1), (image.PixelWidth, image.PixelHeight));
+        Assert.InRange(allocated, 0, DecodedImage.DecodedLimit + (2 * file.Length));
+        Assert.True(read < TimeSpan.FromSeconds(10), $"Reading took {read.TotalSeconds:0.0} s.");
+    }
+
     private static TestTiffBuilder Grey(int width, int height, int bits = 8) => new TestTiffBuilder().Page(width, height, bits, 1);
 
     private static byte[][] Same(byte[] segment, int count) => [.. Enumerable.Repeat(segment, count)];

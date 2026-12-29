@@ -69,9 +69,11 @@ public sealed class TiffPageTests
         ["5, 6 and 5 bits"] =
             (Rgb().Field(BitsPerSample, Short, 5, 6, 5).Build(), "has channels of different depths, which the library doesn't read"),
         ["signed samples"] =
-            (Grey().Field(339, Short, 2).Build(), "has samples of format 2, not unsigned integers, which the library doesn't read"),
+            (Grey().Field(339, Short, 2).Build(),
+                "has samples of format 2, not unsigned integers, which the library doesn't read"),
         ["floating-point samples"] =
-            (Rgb().Field(339, Short, 1, 1, 3).Build(), "has samples of format 3, not unsigned integers, which the library doesn't read"),
+            (Rgb().Field(339, Short, 1, 1, 3).Build(),
+                "has samples of format 3, not unsigned integers, which the library doesn't read"),
         ["other inks"] = (Page(5, 1, 2, 3, 4).Field(332, Short, 2).Build(), "has inks other than CMYK, which the library doesn't read"),
         ["the order of fax"] =
             (Grey().Field(266, Short, 2).Build(), "has its bits in the order of fax (FillOrder 2), which the library doesn't read here"),
@@ -408,6 +410,34 @@ public sealed class TiffPageTests
 
         Assert.Equal("The TIFF is damaged: its strip 1 runs past the end of the file.", most.Message);
         Assert.Equal("The TIFF has 2147483648 channels, more than the library reads.", more.Message);
+    }
+
+    // Each takes 24 bytes while the page is read, so that a file of nothing but their places could ask for 30 times its size.
+    // None of these files has its data, so the ones that aren't too many are damaged for that.
+    [Fact]
+    public void ThereAreOnlySoManyStripsAndTiles()
+    {
+        const int Most = 11_184_810;
+        TestTiffBuilder Of(int width, int height) => new TestTiffBuilder().Page(width, height, 1, 1);
+        (TestTiffBuilder AtMost, string Problem, TestTiffBuilder More, string Refusal)[] kinds =
+        [
+            (Of(1, Most).Strips(1), "1 of its 11184810 strips", Of(1, Most + 1).Strips(1), "11184811 strips"),
+            (Of(Most, 1).Tiles(1, 1), "1 of its 11184810 tiles", Of(Most + 1, 1).Tiles(1, 1), "11184811 tiles"),
+            (Of(1, Most / 2).Strips(1).Planes().Field(SamplesPerPixel, Short, 2), "1 of its 11184810 strips",
+                Of(1, (Most / 2) + 1).Strips(1).Planes().Field(SamplesPerPixel, Short, 2), "11184812 strips"),
+        ];
+        foreach (var (atMost, problem, more, refusal) in kinds)
+        {
+            var (at, past) = (atMost.Build(), more.Build());
+            var before = GC.GetAllocatedBytesForCurrentThread();
+
+            var damage = Assert.Throws<InvalidDataException>(() => Read(at));
+            var error = Assert.Throws<NotSupportedException>(() => Read(past));
+
+            Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 0, 1 << 16);
+            Assert.Equal($"The TIFF is damaged: it has {problem}.", damage.Message);
+            Assert.Equal($"The TIFF has {refusal}, more than the library reads.", error.Message);
+        }
     }
 
     private static (int Width, int Height) Size(TiffPage page) => (page.Width, page.Height);
