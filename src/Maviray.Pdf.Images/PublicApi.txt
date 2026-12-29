@@ -1,2 +1,3 @@
 static class Maviray.Pdf.ImageFormats
+  static Maviray.Pdf.SettingsBuilder ExactPixels(this Maviray.Pdf.SettingsBuilder settings, bool value = true)
   static void Register()

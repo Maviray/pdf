@@ -172,6 +172,7 @@ public sealed class Document
             Downsampling = downsampling is { } asked
                 ? new ImageDownsampling(asked.Resolution, asked.Quality, diagnostics.ImageNotDownsampled)
                 : null,
+            ExactPixels = settings.UsesExactPixels,
         };
 
         // The writer opens after the layout passes, so a document that can't be laid out writes nothing (P2.15 plan,

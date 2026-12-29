@@ -5,8 +5,8 @@ namespace Maviray.Pdf.Tests.Imaging;
 public sealed class TestImagesTests
 {
     // The checksums of the files make_images.py wrote with Pillow 13.0.0 and libjpeg-turbo, recorded in the P2.11 log, the
-    // textures' in #232's, the landscapes' in #235's plan, the GIFs' and BMPs' in #250's, and the WebPs' in #251's. A
-    // replaced or re-encoded file fails here before any image test can pass for the wrong reason.
+    // textures' in #232's, the landscapes' in #235's plan, the GIFs' and BMPs' in #250's, and the WebPs' in #251's and
+    // #252's. A replaced or re-encoded file fails here before any image test can pass for the wrong reason.
     [Theory]
     [InlineData("cmyk-adobe.jpg", "9105f8a09120200410515edd53ab9cfdf62e91318a9c60585d5c7fa06ab0347c")]
     [InlineData("cmyk-plain.jpg", "14065b699256cb3dc5cac067953edca8ddf8138d4e377c4a565f58c9e951d1e5")]
@@ -16,6 +16,7 @@ public sealed class TestImagesTests
     [InlineData("landscape-444.jpg", "c61d6cd78d91428afe363e0c469008f223bedbdcffea67a364bb3ab108f5bcc1")]
     [InlineData("landscape-cmyk.jpg", "b079eeb59044ceecd96e231ca04e2850ff8adeb39e6fe86a9eaba1c69c733bfa")]
     [InlineData("landscape-grey.jpg", "8d4f46e9c4c6d84e46821fb8f30888a92fd736d70a0b0a4bfd92705a4a977e2b")]
+    [InlineData("landscape-lossy.webp", "e1cbea3592ae823d81e9a1f0fe59a57aecc66b8145e0e3667b3a6202add2de5c")]
     [InlineData("landscape-orientation-6.jpg", "da698fd0179d22643030bae74c0b878cd7099e2954412faae2b567049790daf3")]
     [InlineData("landscape-progressive.jpg", "4c000a58d9fd74b156fa8b2548a98b1f5317405fb1ac12193bda696ff6d05005")]
     [InlineData("landscape-restarts.jpg", "bf83c50af46103594b0e499f2e7019164a9eeca0380cd142fec2df9f97db82de")]
@@ -44,6 +45,8 @@ public sealed class TestImagesTests
     [InlineData("texture-lossless-frames.webp", "03c0bd3463c8dfc5912a095d9cc616fa68c5235841f4ab703b72fda9f766e9a6")]
     [InlineData("texture-lossless-palette.webp", "a212a6acf7a242a1ffc80c11a80f8ffdc91b84f0660c2d2199c87a2a89068eeb")]
     [InlineData("texture-lossless.webp", "1febe96fb601dc05efcd965fb6402c2d9c85a05c62ec1a7f9349f0c5bb4e918d")]
+    [InlineData("texture-lossy-alpha.webp", "6f791b5a5644fdb513c0fb28d5f77e8f1052a246dfe0b00d4ada400b54b883cf")]
+    [InlineData("texture-lossy.webp", "6c661adddd2e3bc69190f672688281156025f7a67c653cabdc32f8e5d4137309")]
     [InlineData("texture-palette.bmp", "0a08933b57065677b7c64c93538cc007471d4640c793cf991fb0407c1c6ebf72")]
     [InlineData("texture-progressive.jpg", "c45dba86e1020a2fe728814fcb06c4dd8e7e707dbac36cab06daeafcb13e4892")]
     [InlineData("texture-rgb.bmp", "981dd07d3bc5653c2e76a6121a044e40c52ce2851e558d460c6c7b0bd6e59028")]

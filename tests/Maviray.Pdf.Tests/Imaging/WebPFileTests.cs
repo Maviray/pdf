@@ -4,7 +4,7 @@ namespace Maviray.Pdf.Tests.Imaging;
 
 /// <summary>
 /// The chunks of a WebP (P4 image formats spec, WP-01): which of them give the canvas, the image, its place, the profile and
-/// Exif. The lossless data is only a header here, with bytes after it that nothing reads.
+/// Exif. The image data is only a header here, with bytes after it that nothing reads.
 /// </summary>
 public sealed class WebPFileTests
 {
@@ -12,6 +12,12 @@ public sealed class WebPFileTests
     private static readonly byte[] Data = [1, 2, 3, 4, 5, 6, 7, 8];
     private static readonly byte[] Image = Lossless(13, 7, Data);
     private static readonly byte[] Other = Lossless(13, 7, 9, 9, 9);
+
+    // The same two for lossy data, which is kept whole, and an image's alpha.
+    private static readonly byte[] LossyData = [.. TestWebP.LossyHeader(13, 7, firstPartition: 2), 1, 2, 3];
+    private static readonly byte[] LossyImage = TestWebP.Chunk("VP8 ", LossyData);
+    private static readonly byte[] AlphaData = [1, 7, 8, 9];
+    private static readonly byte[] AlphaChunk = TestWebP.Chunk("ALPH", AlphaData);
 
     private static readonly ExifData NoExif = new(1, null, null);
     private static readonly byte[] ExifBlock = TestJpegBuilder.ExifPayload(6, (300, 1), (300, 1), 2);
@@ -62,6 +68,25 @@ public sealed class WebPFileTests
             (TestWebP.File(TestWebP.Chunk("VP8L", 0x2E, 0, 0, 0, 0, 0)), "its image data starts with 0x2E, not 0x2F"),
         ["data without a byte"] = (TestWebP.File(TestWebP.Chunk("VP8L")), "its image data ends before its last pixel"),
         ["data of 4 bytes"] = (TestWebP.File(TestWebP.Chunk("VP8L", 0x2F, 0, 0, 0)), "its image data ends before its last pixel"),
+        ["lossy data without a byte"] = (Lossy(), "its image data ends before its last pixel"),
+        ["lossy data of 9 bytes"] = (Lossy(LossyData[..9]), "its image data ends before its last pixel"),
+        ["a first partition a byte too long"] =
+            (Lossy([.. TestWebP.LossyHeader(13, 7, firstPartition: 4), 1, 2, 3]), "its image data ends before its last pixel"),
+        ["no key frame"] = (Lossy([(byte)(LossyData[0] | 1), .. LossyData[1..]]), "its image isn't a key frame"),
+        ["a frame that isn't shown"] = (Lossy(TestWebP.LossyHeader(13, 7, shown: false)), "its image is marked as not shown"),
+        ["another start code"] =
+            (Lossy([.. LossyData[..3], 0x9D, 0x01, 0x2B, .. LossyData[6..]]), "its image data has the start code 9D 01 2B, not 9D 01 2A"),
+        ["a width of 0"] = (Lossy(TestWebP.LossyHeader(0, 7)), "its image is 0 by 7 pixels"),
+        ["a height of 0"] = (Lossy(TestWebP.LossyHeader(13, 0)), "its image is 13 by 0 pixels"),
+        ["a canvas too wide for a lossy image"] =
+            (TestWebP.File(TestWebP.Extended(14, 7), LossyImage), "its image is 13 by 7 pixels, on a canvas of 14 by 7"),
+        ["a frame's lossy image too large"] =
+            (Animated(TestWebP.Frame(4, 6, 13, 7, TestWebP.Chunk("VP8 ", TestWebP.LossyHeader(13, 10)))),
+            "its first frame, 13 by 10 pixels at (4, 6), leaves its canvas of 20 by 15"),
+        ["an empty alpha"] =
+            (TestWebP.File(TestWebP.Extended(13, 7), TestWebP.Chunk("ALPH"), AlphaChunk, LossyImage), "its ALPH chunk is empty"),
+        ["a frame's empty alpha"] =
+            (Animated(TestWebP.Frame(4, 6, 13, 7, TestWebP.Chunk("ALPH"), LossyImage)), "its ALPH chunk is empty"),
     };
 
     public static TheoryData<string> DamageNames => [.. Damages.Keys];
@@ -72,7 +97,7 @@ public sealed class WebPFileTests
         var file = WebPFile.Read(TestWebP.File(Image));
 
         AssertIs(file, 13, 7, 0, 0);
-        Assert.Equal(new Vp8lHeader(13, 7, false), file.Image);
+        Assert.False(file.Image.HasAlpha);
         Assert.Null(file.Profile);
         Assert.Null(file.IgnoredProfileReason);
         Assert.Equal(NoExif, file.Exif);
@@ -85,6 +110,62 @@ public sealed class WebPFileTests
     [InlineData(5_000, 3_001, true)]
     public void TheHeaderGivesTheSizeAndTheAlphaBit(int width, int height, bool alpha) =>
         Assert.Equal(new Vp8lHeader(width, height, alpha), Vp8lHeader.Read([.. TestWebP.Header(width, height, alpha), 1]));
+
+    // RFC 6386, section 9.1: the two bits above each side ask the player to scale the image, and don't count (WP-03).
+    [Theory]
+    [InlineData(0x00)]
+    [InlineData(0xC0)]
+    public void ALossyFileIsRead(byte scaling)
+    {
+        byte[] data = [.. LossyData];
+        data[7] |= scaling;
+        data[9] |= scaling;
+        var image = TestWebP.Chunk("VP8 ", data);
+
+        AssertIsLossy(WebPFile.Read(TestWebP.File(image)), 13, 7, 0, 0, data);
+        AssertIsLossy(WebPFile.Read(TestWebP.File(TestWebP.Extended(13, 7), image, Other)), 13, 7, 0, 0, data);
+        AssertIsLossy(WebPFile.Read(Animated(TestWebP.Frame(4, 6, 13, 7, image), TestWebP.Frame(0, 0, 13, 7, Image))), 20, 15, 4, 6, data);
+    }
+
+    [Theory]
+    [InlineData(1, 1, 0, 0)]
+    [InlineData(16_383, 1, 1, 7)]
+    [InlineData(1, 16_383, 2, 300)]
+    [InlineData(5_000, 3_001, 3, 70_000)]
+    public void TheLossyHeaderGivesTheSizeAndTheFirstPartition(int width, int height, int version, int firstPartition) => Assert.Equal(
+        new Vp8Header(width, height, firstPartition),
+        Vp8Header.Read([.. TestWebP.LossyHeader(width, height, version, firstPartition), .. new byte[firstPartition]]));
+
+    // The flag for transparency decides nothing. What isn't in the image's own place is skipped.
+    [Fact]
+    public void TheAlphaIsTheFirstBeforeTheImage()
+    {
+        var (other, unknown) = (TestWebP.Chunk("ALPH", 0, 1), TestWebP.Chunk("ABCD", 1));
+        var (plain, flagged) = (TestWebP.Extended(13, 7), TestWebP.Extended(13, 7, TestWebP.Alpha));
+
+        Assert.All(
+            [
+                TestWebP.File(flagged, AlphaChunk, LossyImage),
+                TestWebP.File(plain, AlphaChunk, LossyImage),
+                TestWebP.File(plain, AlphaChunk, other, LossyImage, other),
+                TestWebP.File(plain, AlphaChunk, TestWebP.Chunk("ALPH"), LossyImage),
+                TestWebP.File(plain, unknown, AlphaChunk, unknown, LossyImage),
+                Animated(TestWebP.Frame(4, 6, 13, 7, AlphaChunk, unknown, other, LossyImage, other)),
+                Animated(other, TestWebP.Frame(4, 6, 13, 7, AlphaChunk, LossyImage)),
+            ],
+            file => AssertAlpha(AlphaData, file));
+        Assert.All(
+            [
+                TestWebP.File(LossyImage, AlphaChunk),
+                TestWebP.File(flagged, LossyImage, AlphaChunk),
+                TestWebP.File(flagged, LossyImage, TestWebP.Chunk("ALPH")),
+                TestWebP.File(flagged, AlphaChunk, Image),
+                TestWebP.File(flagged, TestWebP.Chunk("ALPH"), Image),
+                Animated(AlphaChunk, TestWebP.Frame(4, 6, 13, 7, LossyImage, AlphaChunk)),
+                Animated(TestWebP.Frame(4, 6, 13, 7, AlphaChunk, Image)),
+            ],
+            file => AssertAlpha([], file));
+    }
 
     // Its flags for a profile, transparency, Exif and XMP decide nothing, nor do the reserved ones.
     [Theory]
@@ -242,17 +323,9 @@ public sealed class WebPFileTests
     [Fact]
     public void EachRefusalNamesItsKind()
     {
-        var lossy = TestWebP.Chunk("VP8 ", 0x30, 1, 0, 0x9D, 1, 0x2A, 13, 0, 7, 0);
-        byte[][] files =
-        [
-            TestWebP.File(lossy),
-            TestWebP.File(TestWebP.Extended(13, 7, TestWebP.Alpha), TestWebP.Chunk("ALPH", 0, 1), lossy),
-            Animated(TestWebP.Frame(4, 6, 13, 7, TestWebP.Chunk("ALPH", 0, 1), lossy), TestWebP.Frame(0, 0, 13, 7, Image)),
-        ];
-
-        Assert.All(files, file => Assert.Equal(
-            "The WebP holds lossy image data, which the library doesn't read.",
-            Assert.Throws<NotSupportedException>(() => WebPFile.Read(file)).Message));
+        Assert.All([4, 7], version => Assert.Equal(
+            $"The WebP has version {version} of the lossy format, which the library doesn't read.",
+            Assert.Throws<NotSupportedException>(() => WebPFile.Read(Lossy(TestWebP.LossyHeader(13, 7, version)))).Message));
         Assert.Equal(
             "The WebP has version 5 of the lossless format, which the library doesn't read.",
             Assert.Throws<NotSupportedException>(
@@ -264,6 +337,8 @@ public sealed class WebPFileTests
 
     private static byte[] Lossless(int width, int height, params byte[] data) =>
         TestWebP.Chunk("VP8L", [.. TestWebP.Header(width, height), .. data]);
+
+    private static byte[] Lossy(params byte[] data) => TestWebP.File(TestWebP.Chunk("VP8 ", data));
 
     // An animation on a canvas of 20 by 15.
     private static byte[] Animated(params byte[][] chunks) =>
@@ -302,7 +377,22 @@ public sealed class WebPFileTests
     private static void AssertIs(WebPFile file, int width, int height, int x, int y)
     {
         Assert.Equal((width, height, x, y), (file.Width, file.Height, file.X, file.Y));
-        Assert.Equal((13, 7), (file.Image.Width, file.Image.Height));
-        Assert.Equal(Data, file.Data.ToArray());
+        Assert.Equal((13, 7, false), (file.Image.Width, file.Image.Height, file.Image.IsLossy));
+        Assert.Equal(Data, file.Image.Data.ToArray());
+    }
+
+    private static void AssertIsLossy(WebPFile file, int width, int height, int x, int y, byte[] data)
+    {
+        Assert.Equal((width, height, x, y), (file.Width, file.Height, file.X, file.Y));
+        Assert.Equal((13, 7, true), (file.Image.Width, file.Image.Height, file.Image.IsLossy));
+        Assert.Equal(data, file.Image.Data.ToArray());
+    }
+
+    private static void AssertAlpha(byte[] expected, byte[] file)
+    {
+        var image = WebPFile.Read(file).Image;
+
+        Assert.Equal(expected, image.Alpha.ToArray());
+        Assert.Equal(expected.Length > 0, image.HasAlpha);
     }
 }

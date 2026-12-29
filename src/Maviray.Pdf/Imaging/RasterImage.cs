@@ -86,6 +86,12 @@ internal abstract class RasterImage
     public virtual bool HasSoftMask => false;
 
     /// <summary>
+    /// The image as a document writes it that asks for exact pixels (IF-04): the same, unless it would be decoded and
+    /// compressed again as a JPEG.
+    /// </summary>
+    public virtual RasterImage WithExactPixels => this;
+
+    /// <summary>
     /// Reads <paramref name="file"/>, recognised by its signature: a JPEG or a PNG, or an <see cref="ImageFormat"/> that has a
     /// reader (spec IF-01).
     /// </summary>

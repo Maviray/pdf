@@ -42,6 +42,16 @@ internal static class TestWebP
     public static byte[] Header(int width, int height, bool alpha = false, int version = 0) =>
         [0x2F, .. Number((width - 1) | ((height - 1) << 14) | (alpha ? 1 << 28 : 0) | (version << 29))];
 
+    /// <summary>
+    /// The ten bytes that lossy data starts with (RFC 6386, section 9.1): a key frame's tag, with the length of its first
+    /// partition, 0x9D 0x01 0x2A, and the image's size.
+    /// </summary>
+    public static byte[] LossyHeader(int width, int height, int version = 0, int firstPartition = 0, bool shown = true) =>
+    [
+        .. Number((version << 1) | (shown ? 0x10 : 0) | (firstPartition << 5))[..3], 0x9D, 0x01, 0x2A,
+        .. Number(width)[..2], .. Number(height)[..2],
+    ];
+
     private static byte[] Number(int value)
     {
         var bytes = new byte[4];

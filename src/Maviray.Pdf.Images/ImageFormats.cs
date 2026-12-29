@@ -11,19 +11,38 @@ public static class ImageFormats
     /// threads, changes nothing.
     /// </summary>
     /// <remarks>
-    /// <para>A lossless WebP is drawn with its transparency, at the resolution and the turn that its Exif data give, and
-    /// with the colour profile embedded in it. Of an animation, the first frame is drawn, on its canvas. A lossy WebP is
-    /// refused.</para>
+    /// <para>A WebP is drawn with its transparency, at the resolution and the turn that its Exif data give, and with the
+    /// colour profile embedded in it. Of an animation, the first frame is drawn, on its canvas. PDF can't hold a lossy
+    /// WebP's own data, so it is written as a JPEG of quality 90, or without loss with <see cref="ExactPixels"/> or where a
+    /// side is over 65,535 pixels.</para>
     /// <para>A GIF's first frame is drawn, on its canvas, with its transparency.</para>
     /// <para>A BMP is drawn with its transparency where its header describes one, at its own resolution, and with the colour
     /// profile embedded in it.</para>
-    /// <para>All are written without loss, and <see cref="SettingsBuilder.DownsampleImages"/> scales them down as it does a
-    /// PNG.</para>
+    /// <para>All others are written without loss. <see cref="SettingsBuilder.DownsampleImages"/> scales a lossy WebP down as
+    /// it does a JPEG, and the others as it does a PNG.</para>
     /// </remarks>
     public static void Register()
     {
         ImageFormat.WebP.Reader = WebPImage.Read;
         ImageFormat.Gif.Reader = GifImage.Read;
         ImageFormat.Bmp.Reader = BmpImage.Read;
+    }
+
+    /// <summary>
+    /// Writes a document's lossy WebP images without loss instead of as JPEGs of quality 90, whose compression adds small
+    /// errors to those the file has. That takes several times the space. Off unless set, and the last call counts.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="SettingsBuilder.DownsampleImages"/> then scales them down without loss too. Every other image is written as
+    /// it is without this.
+    /// </remarks>
+    /// <param name="settings">The document's settings.</param>
+    /// <param name="value">True to turn it on, false to turn it off again.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="settings"/> is null.</exception>
+    public static SettingsBuilder ExactPixels(this SettingsBuilder settings, bool value = true)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        settings.UsesExactPixels = value;
+        return settings;
     }
 }

@@ -10,8 +10,7 @@ namespace Maviray.Pdf.Imaging;
 /// <param name="Height">The canvas's height in pixels.</param>
 /// <param name="X">The image's place on the canvas, from its left.</param>
 /// <param name="Y">The image's place on the canvas, from its top.</param>
-/// <param name="Image">The image's own size, and its alpha bit.</param>
-/// <param name="Data">The image's lossless data after its header.</param>
+/// <param name="Image">The image: its own size, and its data.</param>
 /// <param name="Profile">The colour profile, when it can be used.</param>
 /// <param name="IgnoredProfileReason">Why a colour profile isn't used, or null.</param>
 /// <param name="Exif">The orientation and the resolution.</param>
@@ -20,8 +19,7 @@ internal sealed record WebPFile(
     int Height,
     int X,
     int Y,
-    Vp8lHeader Image,
-    ReadOnlyMemory<byte> Data,
+    WebPFrame Image,
     IccProfile? Profile,
     string? IgnoredProfileReason,
     ExifData Exif)
@@ -35,6 +33,7 @@ internal sealed record WebPFile(
     private static readonly uint CanvasId = Id("VP8X"u8);
     private static readonly uint LossyId = Id("VP8 "u8);
     private static readonly uint LosslessId = Id("VP8L"u8);
+    private static readonly uint AlphaId = Id("ALPH"u8);
     private static readonly uint FrameId = Id("ANMF"u8);
     private static readonly uint ProfileId = Id("ICCP"u8);
     private static readonly uint ExifId = Id("EXIF"u8);
@@ -53,6 +52,7 @@ internal sealed record WebPFile(
 
         Canvas? canvas = null;
         Chunk? held = null; // the image, or the first frame
+        Chunk? alpha = null; // the first before the image
         Chunk? exif = null;
         (IccProfile? Profile, string? Reason) profile = (null, null);
         var first = true;
@@ -80,6 +80,10 @@ internal sealed record WebPFile(
             {
                 exif ??= chunk;
             }
+            else if (chunk.Id == AlphaId && held is null)
+            {
+                alpha ??= chunk;
+            }
             else if (canvas is { IsAnimated: true } ? chunk.Id == FrameId : IsImage(chunk))
             {
                 held ??= chunk;
@@ -95,16 +99,10 @@ internal sealed record WebPFile(
         if (canvas is { IsAnimated: true })
         {
             (x, y) = ReadFrame(file, place, canvas);
-            place = ImageOf(file, place);
+            (place, alpha) = ImageOf(file, place);
         }
 
-        if (place.Id == LossyId)
-        {
-            throw new NotSupportedException("The WebP holds lossy image data, which the library doesn't read.");
-        }
-
-        var data = place.Of(file);
-        var image = Vp8lHeader.Read(data);
+        var image = place.Id == LossyId ? ReadLossy(file, place, alpha) : ReadLossless(file, place);
         canvas ??= new Canvas(image.Width, image.Height, false);
         if (canvas.IsAnimated)
         {
@@ -122,7 +120,6 @@ internal sealed record WebPFile(
             x,
             y,
             image,
-            data[Vp8lHeader.Length..].ToArray(),
             profile.Profile,
             profile.Reason,
             ReadExif(exif is { } block ? block.Of(file) : []));
@@ -189,15 +186,45 @@ internal sealed record WebPFile(
         return (x, y);
     }
 
-    private static Chunk ImageOf(byte[] file, Chunk frame)
+    // The first frame's image, and the first alpha before it.
+    private static (Chunk Image, Chunk? Alpha) ImageOf(byte[] file, Chunk frame)
     {
         Chunk? image = null;
+        Chunk? alpha = null;
         foreach (var chunk in Chunks(file, frame.Start + FrameHeaderLength, frame.End))
         {
-            image ??= IsImage(chunk) ? chunk : null;
+            if (IsImage(chunk))
+            {
+                image ??= chunk;
+            }
+            else if (chunk.Id == AlphaId && image is null)
+            {
+                alpha ??= chunk;
+            }
         }
 
-        return image ?? throw Damaged("its first frame has no image");
+        return (image ?? throw Damaged("its first frame has no image"), alpha);
+    }
+
+    // It has its alpha in its own pixels, so a chunk of alpha beside it is skipped.
+    private static WebPFrame ReadLossless(byte[] file, Chunk chunk)
+    {
+        var data = chunk.Of(file);
+        var header = Vp8lHeader.Read(data);
+        return new WebPFrame(header.Width, header.Height, header.HasAlpha, false, data[Vp8lHeader.Length..].ToArray(), default);
+    }
+
+    private static WebPFrame ReadLossy(byte[] file, Chunk chunk, Chunk? alpha)
+    {
+        if (alpha is { Length: 0 })
+        {
+            throw Damaged("its ALPH chunk is empty");
+        }
+
+        var data = chunk.Of(file);
+        var header = Vp8Header.Read(data);
+        return new WebPFrame(
+            header.Width, header.Height, alpha is not null, true, data.ToArray(), alpha is { } held ? held.Of(file).ToArray() : default);
     }
 
     private static void CheckFrame(Canvas canvas, int x, int y, int width, int height)

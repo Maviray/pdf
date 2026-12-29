@@ -190,3 +190,11 @@ LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
 NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
+
+## RFC 6386, VP8 Data Format and Decoding Guide
+
+- **Files:** `Vp8Tables.cs`, in [`src/Maviray.Pdf.Images/`](src/Maviray.Pdf.Images/), has the RFC's tables: the probabilities of the modes and the coefficients (sections 11 and 13) and the quantizers (section 14.1). `TestVp8BoolWriter.cs`, in [`tests/Maviray.Pdf.Tests/Imaging/`](tests/Maviray.Pdf.Tests/Imaging/), follows its boolean encoder (section 7.3). The rest of the reader is written from the RFC's text. Nothing is taken from the reference decoder that the RFC attaches as its section 20.
+- **Version:** [RFC 6386](https://www.rfc-editor.org/rfc/rfc6386), November 2011.
+- **Use:** compiled into `Maviray.Pdf.Images.dll`.
+- **Copyright:** Copyright (c) 2011 IETF Trust and the persons identified as the document authors. All rights reserved.
+- **Licence:** the RFC is an Independent Submission, so version 4.0 of the [IETF Trust's Legal Provisions](https://trustee.ietf.org/documents/trust-legal-provisions/), in effect on its date, doesn't give its code the BSD licence (section 8.f). It gives the whole document, by sections 3.a and 8.c.iii, a non-exclusive, royalty-free, worldwide licence to copy, publish, display and distribute it, in whole or in part, and to modify it.

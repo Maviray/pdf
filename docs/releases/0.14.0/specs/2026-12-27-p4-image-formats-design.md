@@ -1,6 +1,6 @@
 # P4 image formats: design
 
-**Status:** approved, 2026-12-27, in [#249](https://github.com/Maviray/pdf/pull/249); a note added to IF-02 the same day, and one to WP-02 on 2026-12-28. Release 0.14.0. The third and last spec for phase P4 of the [design document](../../../design/Maviray.Pdf-Design-Document.md), which this spec amends to draft v0.22. It builds on:
+**Status:** approved, 2026-12-27, in [#249](https://github.com/Maviray/pdf/pull/249); a note added to IF-02 the same day, and one each to WP-02 and WP-03 on 2026-12-28. Release 0.14.0. The third and last spec for phase P4 of the [design document](../../../design/Maviray.Pdf-Design-Document.md), which this spec amends to draft v0.22. It builds on:
 - the [P0 foundations spec](../../0.1.0/specs/2026-11-19-p0-foundations-design.md), for numbers, memory and streams (D-03, D-05, D-08);
 - the [P1 layout spec](../../0.1.0/specs/2026-11-23-p1-layout-design.md), for the settings, deterministic mode, diagnostics, the packages and the public API listing (L-11, L-13 to L-16);
 - the [P2 images spec](../../0.4.0/specs/2026-12-03-p2-images-design.md), for how images are read, sized, written and shared, PDF/A's rules for them, and the fuzzing of the parsers (IM-01 to IM-09). This spec adds to its IM-02 (IF-01);
@@ -242,6 +242,12 @@ This adds to IM-02, whose "Anything else throws `NotSupportedException`" then ho
 - **As a JPEG of quality 90,** by JE-01 and JE-02, at 4:2:0, as the WebP stores it. The luma and chroma samples go to the encoder as they are, each widened from video range to JPEG's full range in integers, without going through RGB. *The author's call: the chroma isn't interpolated and averaged again, and less is held in memory.*
 - **As RGB,** for `ExactPixels` and for scaling: converted by Rec. 601, as RFC 9649 asks, with the chroma interpolated linearly between its samples, in integers.
 - **Alpha,** from an `ALPH` chunk, stored raw or as a lossless WebP, with each of its filters, is written as a soft mask, without loss, beside the JPEG or the RGB samples.
+
+  *Noted 2026-12-28, from [P4.12](../execution-logs/2026-12-28-issue-252-webp-lossy.md):*
+  - Around an animation's first frame that is smaller than its canvas, the frame's edge pixels are repeated, under an alpha of 0, so that the JPEG doesn't blur black into its edge.
+  - An animation's canvas can have a side of more than 65,535 pixels, which a JPEG can't. It is written without loss, as TF-05 has it for a TIFF.
+  - Scaled down, a fully transparent pixel takes the colour of the nearest visible one before the picture becomes a JPEG, which would mix the hidden colours into the visible edge.
+  - Data with a partition that starts with 0xFF is damaged. No encoder writes that, and decoders don't agree on what it says.
 
 ### GF-01 GIF
 

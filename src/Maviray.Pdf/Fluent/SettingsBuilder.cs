@@ -20,6 +20,9 @@ public sealed class SettingsBuilder
 
     internal (double Resolution, int Quality)? Downsampling { get; private set; }
 
+    /// <summary>Whether no image is compressed again as a JPEG, which the <c>Maviray.Pdf.Images</c> package sets.</summary>
+    internal bool UsesExactPixels { get; set; }
+
     internal FontRegistry Registry { get; private set; } = FontRegistry.Default;
 
     internal HyphenationRegistry Hyphenations { get; private set; } = HyphenationRegistry.Default;
@@ -81,19 +84,21 @@ public sealed class SettingsBuilder
     /// <summary>
     /// Scales down the images that have more pixels than their size on the page needs, which makes a document of photos much
     /// smaller. An image drawn at more than 1.5 times <paramref name="resolution"/> gets the pixels that
-    /// <paramref name="resolution"/> asks for: a JPEG is written as a JPEG of <paramref name="quality"/>, and any other image
-    /// losslessly. An image that is smaller as it is stays as it is. An image file is still written once, at the largest size
-    /// that its draws need. One that can't be scaled is written as it is, with a
+    /// <paramref name="resolution"/> asks for: a JPEG or a lossy WebP is written as a JPEG of <paramref name="quality"/>, and
+    /// any other image losslessly. An image that is smaller as it is stays as it is. An image file is still written once, at
+    /// the largest size that its draws need. One that can't be scaled is written as it is, with a
     /// <see cref="DiagnosticKind.ImageNotDownsampled"/> diagnostic. Off unless set, and the last call counts.
     /// </summary>
     /// <remarks>
     /// The images are decoded and scaled one at a time while the document is saved, so saving takes longer: for a JPEG of 12
     /// megapixels, a few tenths of a second. One image can take up to 256 MiB of memory meanwhile, and one that would take more
-    /// is written as it is. Leave this off where there is less memory to spare.
+    /// is written as it is. Leave this off where there is less memory to spare. A lossy WebP can take more, some 400 MiB at 89
+    /// megapixels, which is the most that is read, and nearly as much without this setting: it is made into a JPEG at its full
+    /// size either way, and with the setting the shorter of the two JPEGs is kept.
     /// </remarks>
     /// <param name="resolution">The pixels per inch to scale down to, for example 150, or 300 for print.</param>
-    /// <param name="quality">The quality of a JPEG that is scaled down, from 1, the smallest file, to 100, which quantizes
-    /// least.</param>
+    /// <param name="quality">The quality of a JPEG or a lossy WebP that is scaled down, from 1, the smallest file, to 100,
+    /// which quantizes least.</param>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="resolution"/> isn't a finite number above 0, or
     /// <paramref name="quality"/> isn't from 1 to 100.</exception>
     public SettingsBuilder DownsampleImages(double resolution, int quality = 85)
