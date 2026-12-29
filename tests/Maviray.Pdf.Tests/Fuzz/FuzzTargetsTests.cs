@@ -191,6 +191,52 @@ public sealed class FuzzTargetsTests
     }
 
     [Fact]
+    public void TheTiffTargetTakesFaxAndJpegPages()
+    {
+        TestTiffBuilder Page(int height, byte[] jpeg) => TestTiffJpegs.Page(16, height, 1, 1).Strips(16).Segments(jpeg);
+        var jpeg = new TestJpegEncoder(16, 16, (1, 1, 1)).Build();
+        var damaged = JpegDamageTests.WithScanData(jpeg, "1111");
+
+        Assert.All(DamagedTiffTests.CodedKinds, kind => Assert.True(FuzzTargets.Run("tiff", DamagedTiffTests.FileOf(kind)), kind));
+        Assert.False(FuzzTargets.Run("tiff", new TestTiffBuilder().Page(16, 16, 1, 1).Compression(4).Segments([0, 0, 0]).Build()));
+
+        // The strip of a page that is lower has to be decoded.
+        Assert.True(FuzzTargets.Run("tiff", Page(15, jpeg).Build()));
+        Assert.False(FuzzTargets.Run("tiff", Page(15, damaged).Build()));
+        Assert.True(FuzzTargets.Run("tiff", Page(16, damaged).Build()));
+    }
+
+    // A TIFF's JPEG data that goes into the PDF as it is, is a JPEG in all but its wrapping. Decoded, it is written with exact
+    // pixels too.
+    [Fact]
+    public void ATiffsUndecodedJpegMustSaySo()
+    {
+        const string Problem = "the data of scan 1 ends in MCU 1 of 4";
+        var jpeg = new TestJpegEncoder(16, 16, (1, 1, 1)).Build();
+        byte[] Of(int height, byte[] strip) => TestTiffJpegs.Page(16, height, 1, 1).Strips(16).Segments(strip).Build();
+        var file = Of(16, JpegDamageTests.WithScanData(jpeg, "1111"));
+        var (whole, damaged, decoded) = (TiffImage.Read(Of(16, jpeg)), TiffImage.Read(file), TiffImage.Read(Of(15, jpeg)));
+
+        Assert.Equal([null, Problem, null], new[] { whole, damaged, decoded }.Select(FuzzTargets.ProblemOf));
+        Assert.Equal([false], FuzzTargets.ExactPixelsFor(whole));
+        Assert.Equal([false, true], FuzzTargets.ExactPixelsFor(decoded));
+
+        var (_, diagnostics) = FuzzTargets.WriteDownsampled(file, damaged);
+        FuzzTargets.CheckDownsampled(damaged, diagnostics, Problem);
+        Assert.Throws<InvalidOperationException>(() => FuzzTargets.CheckDownsampled(damaged, [], Problem));
+        Assert.Throws<InvalidOperationException>(() => FuzzTargets.CheckDownsampled(whole, diagnostics, null));
+
+        var overTheLimit = new Diagnostic(
+            DiagnosticKind.ImageNotDownsampled,
+            "The JPEG is written as it is, not downsampled: "
+                + "it would take 300,000,000 bytes to decode and scale, more than the 268,435,456 the library allows.",
+            "Image",
+            1);
+        FuzzTargets.CheckDownsampled(whole, [overTheLimit], null);
+        Assert.Throws<InvalidOperationException>(() => FuzzTargets.CheckDownsampled(decoded, [overTheLimit], null));
+    }
+
+    [Fact]
     public void ThePngTargetPutsTheCrcsRight()
     {
         var png = new TestPngBuilder(4, 3, 2, 8).Build();

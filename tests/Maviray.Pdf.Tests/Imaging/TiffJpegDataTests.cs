@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using Maviray.Pdf.Imaging;
 using Maviray.Pdf.Tests.Validation;
 
@@ -102,6 +103,16 @@ public sealed class TiffJpegDataTests
         ["a marker without a length"] = [0xFF, 0xD8, 0xFF, 0xDB, 0],
         ["a length under 2"] = [0xFF, 0xD8, 0xFF, 0xDB, 0, 1, 0xFF, 0xD9],
         ["a table past the end"] = [0xFF, 0xD8, 0xFF, 0xDB, 0, 5, 0xFF, 0xD9],
+        ["a quantizer too few"] = OneTable(0xDB, new byte[64]),
+        ["a quantizer of 16 bits too few"] = OneTable(0xDB, [0x10, .. new byte[127]]),
+        ["a byte after the last table"] = OneTable(0xDB, new byte[66]),
+        ["a fifth table of quantizers"] = OneTable(0xDB, [4, .. new byte[64]]),
+        ["quantizers of 24 bits"] = OneTable(0xDB, [0x20, .. new byte[192]]),
+        ["fifteen lengths of codes"] = OneTable(0xC4, new byte[16]),
+        ["a symbol too few"] = OneTable(0xC4, [0, 0, 2, .. new byte[14], 1]),
+        ["a fifth table of codes"] = OneTable(0xC4, [0x14, .. new byte[16]]),
+        ["codes of a third kind"] = OneTable(0xC4, [0x20, .. new byte[16]]),
+        ["257 symbols"] = OneTable(0xC4, [0, .. new byte[14], 2, 255, .. new byte[257]]),
         ["a frame"] = [0xFF, 0xD8, .. new TestJpegBuilder().Frame(48, 48, 1).Build()[2..], 0xFF, 0xD9],
         ["a whole JPEG"] = Grey(48, 48),
         ["a second start"] = [0xFF, 0xD8, 0xFF, 0xD8, 0xFF, 0xD9],
@@ -343,40 +354,41 @@ public sealed class TiffJpegDataTests
             Assert.Throws<InvalidDataException>(() => TiffImage.Read(file)).Message);
     }
 
-    // What isn't a table doesn't count, nor do the fill bytes before a marker.
+    // A later table takes the place of an earlier one with its number (T.81, B.2.4). Four of 64 quantizers of 16 bits and eight of
+    // 256 symbols, each in a segment of its own, are the most: 2,748 bytes, which are read again for each strip or tile.
     [Fact]
-    public void ALongListOfTablesIsRefused()
+    public void OnlyTheLastOfEachTableCounts()
     {
-        const int Most = 8_192;
-        var tables = TestTiffJpegs.Tables(Grey(48, 48))[2..^2];
+        const int Most = (4 * (4 + 1 + 128)) + (8 * (4 + 17 + 256));
+        byte[][] quantizers = [.. Enumerable.Range(0, 4).Select(n => (byte[])[(byte)(0x10 + n), .. Enumerable.Repeat((byte)2, 128)])];
+        byte[][] codes =
+        [
+            .. Enumerable.Range(0, 8).Select(n => (byte[])
+                [(byte)((n / 4 * 0x10) + (n % 4)), .. new byte[14], 1, 255, .. Enumerable.Range(0, 256).Select(i => (byte)i)]),
+        ];
+        byte[] apart =
+        [
+            .. quantizers.SelectMany(table => new TestJpegBuilder().Segment(0xDB, table).Build()[2..]),
+            .. codes.SelectMany(table => new TestJpegBuilder().Segment(0xC4, table).Build()[2..]),
+        ];
+        var together = new TestJpegBuilder().Segment(0xDB, [.. quantizers.SelectMany(table => table)])
+            .Segment(0xC4, [.. codes.SelectMany(table => table)]).Build()[2..];
+        byte[] metadata = [.. new TestJpegBuilder().Comment(new string('x', 100)).Segment(0xDD, [0, 1]).Build()[2..], 0xFF, 0xFF];
+        var used = TestTiffJpegs.Tables(Grey(48, 48))[2..^2];
         var strip = TestTiffJpegs.WithoutTables(Grey(48, 48));
-        byte[] metadata = [.. new TestJpegBuilder().Comment(new string('x', 1_000)).Segment(0xDD, [0, 1]).Build()[2..], 0xFF, 0xFF];
 
-        // Tables that no component uses: a quantizer's of 69 bytes, and as many symbols as are missing.
-        byte[] Listed(int length, byte[] between)
-        {
-            var (count, symbols) = Math.DivRem(length - tables.Length - 21, 69);
-            byte[] quantizers = [0xFF, 0xDB, 0, 67, 3, .. Enumerable.Repeat((byte)1, 64), .. between];
-            byte[] codes = [0x13, .. new byte[15], (byte)symbols, .. Enumerable.Range(0, symbols).Select(i => (byte)i)];
-            return
-            [
-                0xFF, 0xD8, .. Enumerable.Repeat(quantizers, count).SelectMany(bytes => bytes),
-                0xFF, 0xC4, 0, (byte)(2 + codes.Length), .. codes, .. tables, 0xFF, 0xD9,
-            ];
-        }
+        byte[] File(byte[] tables) => TestTiffJpegs.Page(48, 48, Black, 1).Segments(strip)
+            .Bytes(TestTiffJpegs.JpegTables, [0xFF, 0xD8, .. tables, 0xFF, 0xD9]).Build();
+        byte[] Read(byte[] file) => TiffPage.Read(file, TiffPages.Read(file)[0]).JpegTables.ToArray();
+        byte[] Often(byte[] tables) => [.. Enumerable.Repeat((byte[])[.. tables, .. metadata], 20).SelectMany(bytes => bytes)];
 
-        byte[] File(int length, byte[] between) =>
-            TestTiffJpegs.Page(48, 48, Black, 1).Segments(strip).Bytes(TestTiffJpegs.JpegTables, Listed(length, between)).Build();
+        Assert.Equal(Most, apart.Length);
+        Assert.All([apart, together, used], tables => Assert.Equal(tables, Read(File([.. tables, .. metadata]))));
+        Assert.All([Often(apart), Often(together), [.. used, .. together]], tables => Assert.Equal(apart, Sorted(Read(File(tables)))));
 
-        var expected = JpegDecoderTests.Rows(JpegDecoderTests.Decoded(Grey(48, 48)));
-        Assert.Equal(expected, TiffImage.Read(File(Most, [])).Decode().Colour);
-        Assert.Equal(expected, TiffImage.Read(File(Most, metadata)).Decode().Colour);
-        foreach (var between in new[] { [], metadata })
-        {
-            Assert.Equal(
-                "The TIFF is damaged: its JPEGTables hold 8,193 bytes of tables, more than a JPEG has.",
-                Assert.Throws<InvalidDataException>(() => TiffImage.Read(File(Most + 1, between))).Message);
-        }
+        var file = File([.. Often(together), .. used]);
+        Assert.InRange(Read(file).Length, used.Length, Most);
+        Assert.Equal(JpegDecoderTests.Rows(JpegDecoderTests.Decoded(Grey(48, 48))), TiffImage.Read(file).Decode().Colour);
     }
 
     [Fact]
@@ -442,4 +454,18 @@ public sealed class TiffJpegDataTests
     private static byte[] InParts(int photometric, int width, int height, (int, int) lumaFactors = default) => TestTiffJpegs.InParts(
         Width, Height, photometric, photometric is Rgb or YCbCr ? 3 : 1, width, height,
         (x, y, channel) => 80 + (2 * x) - y + (channel * (x + y) / 4), lumaFactors).Build();
+
+    private static byte[] OneTable(byte marker, byte[] table) => [.. new TestJpegBuilder().Segment(marker, table).Build(), 0xFF, 0xD9];
+
+    // The segments of a list of tables by their marker, quantizers first, and by the number of the one table in each.
+    private static byte[] Sorted(byte[] list)
+    {
+        var segments = new List<byte[]>();
+        for (var at = 0; at < list.Length; at += segments[^1].Length)
+        {
+            segments.Add(list[at..(at + 2 + BinaryPrimitives.ReadUInt16BigEndian(list.AsSpan(at + 2)))]);
+        }
+
+        return [.. segments.OrderByDescending(segment => segment[1]).ThenBy(segment => segment[4]).SelectMany(segment => segment)];
+    }
 }
