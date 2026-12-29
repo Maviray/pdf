@@ -68,6 +68,10 @@ public static class TiffFile
     /// its transparency and its colour profile. Pages with the same content are embedded once. It doesn't need
     /// <see cref="ImageFormats.Register"/>. <see cref="PageCount(string)"/> says how many pages there are.
     /// </summary>
+    /// <remarks>
+    /// Each call reads the whole file, and so does <see cref="PageCount(string)"/>. To draw many pages of a large one, read it
+    /// once, and give its bytes to <see cref="PageCount(byte[])"/> and <see cref="Tiff(IContainer, byte[], int, ImageFit)"/>.
+    /// </remarks>
     /// <param name="container">The container to fill.</param>
     /// <param name="path">The TIFF file's path.</param>
     /// <param name="page">The page's number, from 1.</param>

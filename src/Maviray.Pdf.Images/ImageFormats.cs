@@ -20,8 +20,17 @@ public static class ImageFormats
     /// profile embedded in it.</para>
     /// <para>A TIFF is drawn in black and white, grey, RGB, CMYK or the colours of its palette, at its own depth, resolution
     /// and turn, with its transparency and the colour profile embedded in it. Its data can be without compression, or in LZW,
-    /// Deflate or PackBits. A TIFF that holds fax or JPEG data is refused, and so are a BigTIFF, Lab colours, and samples that
-    /// aren't whole numbers of 1, 2, 4, 8 or 16 bits.</para>
+    /// Deflate or PackBits. These are refused:</para>
+    /// <list type="bullet">
+    /// <item><description>a BigTIFF;</description></item>
+    /// <item><description>fax and JPEG data, LZW as it was before TIFF 6.0, and every other compression;</description></item>
+    /// <item><description>YCbCr, Lab and every other kind of colour, and inks other than CMYK;</description></item>
+    /// <item><description>samples that aren't unsigned integers of 1, 2, 4, 8 or 16 bits, RGB and CMYK with fewer than 8 bits a
+    /// channel, a palette of 16 bits, and channels of different depths;</description></item>
+    /// <item><description>a palette whose colours are multiplied by an alpha;</description></item>
+    /// <item><description>a predictor other than the horizontal one of 8 or 16 bits, and bits in the order of fax
+    /// (<c>FillOrder</c> 2).</description></item>
+    /// </list>
     /// <para>All others are written without loss. <see cref="SettingsBuilder.DownsampleImages"/> scales a lossy WebP down as
     /// it does a JPEG, and the others as it does a PNG.</para>
     /// </remarks>
