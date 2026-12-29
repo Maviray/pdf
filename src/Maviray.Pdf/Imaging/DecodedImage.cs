@@ -83,7 +83,7 @@ internal abstract class DecodedImage : RasterImage
     /// asked before anything is allocated.
     /// </summary>
     /// <exception cref="NotSupportedException"><paramref name="bytes"/> is over the limit.</exception>
-    protected static void CheckSize(string format, UInt128 bytes)
+    internal static void CheckSize(string format, UInt128 bytes)
     {
         if (bytes > DecodedLimit)
         {
