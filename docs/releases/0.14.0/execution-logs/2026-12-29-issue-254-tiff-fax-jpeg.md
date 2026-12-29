@@ -71,3 +71,29 @@ Issue [#254](https://github.com/Maviray/pdf/issues/254). Plan: [2026-12-29-issue
     - **A list with a table that isn't one,** too short, or with a number that T.81 doesn't have, is damage when the file is read, also for a page that keeps its data. Cost if wrong: a page that no viewer shows is refused.
 
 - **The suite,** on `df9b1ac`: 6,825 tests in Release on Windows, 6,823 passed and the same 2 skipped, so 6,851 are expected on Linux. The eighteen gate files keep 0.13.0's hashes, and the twenty files with object streams theirs (RG-01). The solution builds with no warning.
+
+- **The final review,** by a fresh reviewer for the whole branch, at `b684b4b`: nothing critical, one important finding and three minors. Its verdict was to merge once the important one is fixed.
+  - **What it ran,** on its own copy: 6,240 fax pages from an encoder of its own, and 2,520 JPEG pages, all with the right samples; every twelfth fax page in the four viewers; a scan of 60 pages, whose PDF is 25 KB larger than its TIFF and has the same pixels; 6,048 documents on the base and on the branch, which differ only where the new pages are drawn (RG-01); the real files; veraPDF for both PDF/A levels; the suite; 1,350,941 random changes, with no finding; and sixteen mutants, of which one passed (the third minor).
+  - **Important: two line ends in a row inside Group 3 data were taken for the end of the page,** as ruling 2 has it. With one line end too many, or one row lost, a page of 100 rows was accepted with 30 of them, and the rest was white. Nothing told the caller, against IF-02. T.4 says that a page ends with six line ends in a row (4.1.4 and 4.2.4).
+    - **Fixed** in `f460507`: only six line ends are the end, or fewer where nothing but zeros follows them. A row after fewer is damage, and the message names it.
+    - **Red and green:** `RowsAfterFewerThanSixLineEndsAreDamage` failed before the fix for all three kinds of Group 3, and passes now.
+    - **The mutants:** 7, all caught.
+    - **The real files** give the same samples as before the fix, byte for byte. Another 4,029,581 changed seeds went through the target, 2,756,700 of them accepted: no finding, and the slowest took 0.16 s.
+    - **Ruling: a page with one line end too many is refused,** also where all its rows are there. An empty row can't be told from a lost one. Cost if wrong: such a page is refused, where most viewers show it.
+  - **One minor needs no change:** the copy of Technical Note 2 that was saved with #253's files is an error page. The note's text was read while planning, on the libtiff project's page of [specifications](https://libtiff.gitlab.io/libtiff/specification/technote2.html), and the reviewer found the same rules in the draft of 1995.
+  - **Two minors go to the maintainer,** with a question:
+    - A JPEG page that holds an alpha beside grey or CMYK in one JPEG is refused as "The JPEG has 2 components, and PDF holds 1, 3 or 4". The remarks on `Register` don't list it, and the message doesn't say what is wrong with the TIFF.
+    - No test tells a line end's eleven zeros from ten.
+  - **What the reviewer left to judge stands,** by these rulings:
+    - **RGB by the TIFF's field, and YCbCr in its JPEG,** gives wrong colours. TF-05 has the field decide, and tifffile shows the same. Cost if wrong: a file whose writer set the wrong field has wrong colours.
+    - **A strip or `JPEGTables` without its end marker is damage,** which libtiff reads. Technical Note 2 asks for the marker, and data that lacks it may be cut off. Cost if wrong: such a file is refused by name.
+    - **A page without `PhotometricInterpretation` is damage,** by #253's ruling, five real files among them. Cost if wrong: as above.
+    - **`FillOrder` 2 on a JPEG page is refused,** by TF-02. Cost if wrong: as above.
+    - **Fax data that only libtiff recovers is damage:** Group 4 ended by a single line end, two-dimensional Group 3 without its first line end, and data that contradicts `T4Options`. Cost if wrong: as above.
+    - **A strip's length past the end of the file, and `RowsPerStrip` 0, are damage,** as for every other page. Cost if wrong: as above.
+    - **A stated end before the last row leaves the rest white,** without a diagnostic, as TIFF 6.0 has it. Cost if wrong: a caller isn't told that a scanner stopped early.
+    - **`YCbCrCoefficients` and `ReferenceBlackWhite` aren't read, and YCbCr in planes is refused,** by ruling 6. Cost if wrong: slightly other colours, or a rare file refused by name.
+    - **A last strip that is stored at its full height is compressed again,** by the ruling of Task 4. Cost if wrong: a little quality.
+    - **Compressions 6 and 32771 are refused,** by TF-02. Cost if wrong: a rare file is refused by name.
+
+- **The suite,** after the fix: 6,828 tests in Release on Windows, 6,826 passed and the same 2 skipped, so 6,854 are expected on Linux. The solution builds with no warning, and the classes that use Pillow pass with 12.1.1 too, 410 of 410. The eighteen gate files keep 0.13.0's hashes, and the twenty files with object streams theirs (RG-01).

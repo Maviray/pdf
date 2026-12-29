@@ -318,7 +318,7 @@ This adds to IM-02, whose "Anything else throws `NotSupportedException`" then ho
 
   *Noted 2026-12-29, from [P4.14](../execution-logs/2026-12-29-issue-254-tiff-fax-jpeg.md):*
   - A page in one strip keeps its data where every viewer reads it as T.4 and T.6 have it, and is coded again otherwise: when its data states an end before the last row, lacks a row's last code, or has a run of 0 pixels inside a row, or when its one tile is wider than the page. PDFium and pdf.js show some of these wrong.
-  - Data that states its end before the last row leaves the rest white, as TIFF 6.0 has it. Data that only stops is damage, and so is a row that isn't as long as the page is wide.
+  - Data that states its end before the last row leaves the rest white, as TIFF 6.0 has it. In Group 3 that is six line ends in a row, or fewer that nothing follows. Data that only stops is damage, and so is a row that isn't as long as the page is wide.
   - A page with a side of more than 65,535 pixels, or with a palette, is written as its pixels, without fax compression.
 
 ### TF-05 JPEG pages
