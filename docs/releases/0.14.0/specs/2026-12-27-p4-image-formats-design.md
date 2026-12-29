@@ -191,7 +191,7 @@ This adds to IM-02, whose "Anything else throws `NotSupportedException`" then ho
 - **A kind that this spec doesn't accept** is refused with `NotSupportedException`, whose message names the kind.
 - **A limit:** an image whose decoded samples and soft mask take more than 256 MiB is refused with `NotSupportedException`, from its header, before anything is allocated, as a PNG is (IM-02). The samples are counted as IF-03 writes them, and a lossy WebP's as RGB. JPEG data that goes into the PDF unchanged (TF-05) isn't decoded, so it isn't counted, as a JPEG file's isn't.
 
-  *Noted 2026-12-29, from [P4.13](../execution-logs/2026-12-29-issue-253-tiff.md):* for a TIFF, what the file stores counts too: the tiles' padding to the right, and the channels that are dropped. Both are decoded, and the larger of the two sums is held to the limit.
+  *Noted 2026-12-29, from [P4.13](../execution-logs/2026-12-29-issue-253-tiff.md):* for a TIFF, what the file stores counts too: the tiles' padding to the right, and the channels that are dropped. Both are decoded, and the larger of the two sums is held to the limit. A page of more than 11,184,810 strips or tiles is refused too: the tables of so many take as much as the limit.
 - **What follows the image drawn** is read for its structure only. A WebP's chunks and a TIFF's chain of pages are walked to their end, for the Exif data and the number of pages, and a broken one is damage. The other frames and pages aren't read. A GIF is read to the end of its first frame. *The author's call: a TIFF whose chain breaks has lost pages, which mustn't go unnoticed.*
 - **What isn't read:** metadata beside the size, orientation, resolution and profile.
 - **An animation** draws its first frame, on a canvas of the file's size. The canvas is transparent where the frame doesn't cover it. *The author's call: that is what browsers show first, and both formats' background colours are only hints.*
@@ -298,6 +298,8 @@ This adds to IM-02, whose "Anything else throws `NotSupportedException`" then ho
 | 6, YCbCr | 8, with JPEG only | As the JPEG (TF-05) |
 
 - **Every channel** has the same number of bits, in unsigned integers. Other photometrics, bit depths and sample formats, and inks other than CMYK, are refused.
+
+  *Noted 2026-12-29, from [P4.13](../execution-logs/2026-12-29-issue-253-tiff.md):* samples whose format is 4, "undefined", are read as unsigned integers, as section 19 of TIFF 6.0 suggests.
 - **A palette's** 16-bit colours become 8-bit ones by their high bytes. Where no value is above 255, the values are 8-bit already, as some writers leave them. *The author's call: image programs read such files so.*
 - **Extra channels:** the first that is an alpha becomes the soft mask. An alpha that is multiplied into the colours (`ExtraSamples` 1) is divided out of them, rounded to the nearest. Any other extra channel is dropped.
 
