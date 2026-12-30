@@ -59,7 +59,7 @@ internal static class HiddenColours
         Spread(alphas, 1, width, (from, to) => colours.AsSpan(size * from, size).CopyTo(colours.AsSpan(size * to)));
     }
 
-    /// <summary>The same for a decoded image, whose pixels can be smaller than a byte.</summary>
+    /// <summary>The same for a decoded image. A pixel has whole bytes, or one channel of 1, 2 or 4 bits.</summary>
     /// <param name="alphas">The mask, as <paramref name="layout"/> says.</param>
     /// <param name="colours">The samples, as <paramref name="layout"/> says.</param>
     /// <param name="layout">How both are stored, with a mask.</param>

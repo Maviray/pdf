@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO.Compression;
 using System.Reflection;
 using Maviray.Pdf.Imaging;
+using Maviray.Pdf.Writer;
 
 namespace Maviray.Pdf.Tests.Imaging;
 
@@ -40,16 +41,16 @@ public sealed class PngTimingTests(ITestOutputHelper output)
         }
 
         var image = PngImage.Read(new TestPngBuilder(Width, Height, 0, 1).ImageData(data.ToArray()).Transparency(0).Build());
+        using var file = new PdfFileWriter(new MemoryStream(), new PdfWriterOptions { CompressionLevel = CompressionLevel.Optimal });
 
         var before = GC.GetAllocatedBytesForCurrentThread();
         var clock = Stopwatch.StartNew();
-        var streams = image.AsItIs(null);
+        image.Write(file, file.Reserve(), null);
         clock.Stop();
         var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
 
-        output.WriteLine(
-            $"{data.Length:N0} bytes, written in {clock.Elapsed.TotalSeconds:0.0} s as {streams.Length:N0}, {allocated:N0} allocated");
-        Assert.NotNull(streams.Mask);
+        output.WriteLine($"{data.Length:N0} bytes, written in {clock.Elapsed.TotalSeconds:0.0} s, {allocated:N0} allocated");
+        Assert.True(image.HasSoftMask);
         Assert.True(clock.Elapsed < TimeSpan.FromSeconds(30), $"Writing took {clock.Elapsed.TotalSeconds:0.0} s.");
         Assert.True(allocated < 512L << 20, $"{allocated:N0} bytes were allocated.");
     }
