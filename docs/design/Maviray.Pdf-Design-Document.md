@@ -1,6 +1,6 @@
 # Maviray.Pdf — Fully Managed .NET PDF Generation Library
 
-**Design Document · Draft v0.22** · Dec 27, 2026 · Yan Doldonov
+**Design Document · Draft v0.23** · Dec 30, 2026 · Yan Doldonov
 
 ## Summary
 
@@ -15,7 +15,7 @@ Why fully managed:
 
 The trade-off is that we own the hard parts that Skia and HarfBuzz would otherwise provide: font subsetting, text shaping and line breaking. Scope control is therefore the main risk, and the roadmap is built around it.
 
-This is draft v0.22. Draft v0.2 recorded four decisions: the name Maviray.Pdf, a revenue-gated licence, a public source repository, and net10.0 as the only target framework. Draft v0.3 settled the questions that were still open:
+This is draft v0.23. Draft v0.2 recorded four decisions: the name Maviray.Pdf, a revenue-gated licence, a public source repository, and net10.0 as the only target framework. Draft v0.3 settled the questions that were still open:
 
 - the one document that defines v1;
 - API naming, the default unit and a default font;
@@ -60,6 +60,8 @@ Draft v0.21 takes in the [P4 image downsampling spec](../releases/0.13.0/specs/2
 
 Draft v0.22 takes in the [P4 image formats spec](../releases/0.14.0/specs/2026-12-27-p4-image-formats-design.md). Release 0.14.0 adds an optional package, `Maviray.Pdf.Images`, whose own decoders read WebP, GIF, BMP and TIFF files. One call at startup switches it on, and `Image` then takes every format. A lossy WebP is written as a JPEG of quality 90, or without loss when the document asks for it, and any page of a TIFF can be drawn. It ends P4, whose gate leaves object streams off unless set. A document that draws only JPEG and PNG files doesn't change.
 
+Draft v0.23 takes in the [P5 accessible PDF spec](../releases/0.15.0/specs/2026-12-30-p5-accessible-pdf-design.md), and opens P5, which ships in several releases. Release 0.15.0 adds a setting, off unless set, that writes tags which say what each part of a document is, and in which order to read it, so that the file conforms to PDF/UA-1. The library works out the tags itself. The caller describes the pictures, and saving fails while something is missing. The release also adds a list element, and gives the hidden colours of a transparent PNG the colour of the pixels next to them, in every document. This draft corrects what earlier ones said about roles: no element has had one until now.
+
 It is the input for the functional specification and, later, the implementation plan. Open questions records every answer, and the questions deferred to the phase that needs them.
 
 ## Goals and non-goals
@@ -74,7 +76,7 @@ Version 1 targets data-driven business documents in European languages: invoices
 4. **Zero native dependencies.** The library is safe for trimming and Native AOT and runs in Blazor WebAssembly.
 5. **Small, standards-conformant output.** Files pass qpdf structure checks, and PDF/A output passes veraPDF.
 6. **Fast enough for server batch jobs.** Memory is bounded by the page being written, not by the document. Concrete targets are set after the first benchmark, release 0.7.0's.
-7. **Ready for accessibility.** The element tree is designed so tagged PDF (PDF/UA) can be added without breaking the API.
+7. **Accessible documents.** One setting writes a tagged PDF that conforms to PDF/UA-1, from release 0.15.0, without a break in the API.
 
 **Non-goals for v1**
 
@@ -131,7 +133,7 @@ There are 35 starting requirements, each with an ID that the spec and the tests 
 | FR-19 | Hyperlinks (external and internal), bookmarks, table of contents with page numbers | Should | P3 |
 | FR-20 | OpenType CFF (.otf) fonts | Should | P3 |
 | FR-21 | PDF/A-2b and PDF/A-3b, including embedded files such as ZUGFeRD or Factur-X invoice XML | Must | P2 |
-| FR-22 | Tagged PDF and PDF/UA conformance | Could | P5 |
+| FR-22 | Tagged PDF and PDF/UA-1 conformance, and level A of PDF/A with it | Could | P5 |
 | FR-23 | Encryption and permissions (AES-256) | Could | P5 |
 | FR-24 | SVG subset | Could | P5 |
 | FR-25 | Right-to-left text and complex-script shaping | Could | P5 |
@@ -254,6 +256,7 @@ Document.Create(doc =>
 - **Units.** Points (1/72 inch) are the default in the public API and the only unit inside the library. Every size parameter also has an overload that takes a `Unit`: millimetres, centimetres or inches.
 - **Colours.** A `Color` struct for RGB with hex parsing, and from P4 for CMYK, in percent: `Color.FromCmyk(c, m, y, k)`. `IsCmyk` says which kind a colour is, and `R`, `G` and `B`, or `C`, `M`, `Y` and `K`, give its components (P4 object streams, colour profiles and CMYK spec, NA-01).
 - **Settings.** Document-level options: PDF version, conformance level, compression level, deterministic mode, layout diagnostics, and from P4 object streams and image downsampling, `DownsampleImages(resolution, quality)`, under which an image that should be scaled but is kept as it is raises `ImageNotDownsampled` (P4 image downsampling spec, NA-01).
+- **Accessibility.** From P5, `settings.Accessible()` makes a document a tagged PDF of PDF/UA-1. `Description(text)` says what a picture shows, `Decoration()` marks what a reader should skip, and a table's `RowHeader()` is a cell that names its row. `TableWithoutHeader` and `ContentNotRead` report what a person has to judge (P5 accessible PDF spec, UA-01 to UA-03, AL-01 and TG-05).
 - **Output.** `Save(Stream)`, `Save(string path)` and `byte[] ToBytes()`. Generation is synchronous and CPU-bound. An async overload only wraps stream writes.
 - **Errors.** Content that can never fit throws `LayoutException` with the element path, for example `Page 3 > Content > Column[2] > Table > Row 14`.
 
@@ -343,6 +346,8 @@ A page that ends with a partial fit loops back for the next page. Content that c
 | CornerRadius, Shadow | Round the borders and backgrounds inside, and clip the content; cast a blurred shadow that takes no space | Drawn on every page part | P3 |
 | Columns | Flows its child through columns, each filled in turn | Continues in the first column of the next page | P3 |
 | Wrap | Places items left to right, wrapping from line to line, as words | Splits between lines | P3 |
+| List | Items below each other, each with a bullet, a number or a letter beside it | Splits between and inside items; the marker stays with its item's first line | P5 |
+| Description, Decoration | What a screen reader says in place of the child, or that it skips the child | Follows the child | P5 |
 
 **Key algorithms**
 
@@ -449,7 +454,7 @@ Images are passed through in their original encoding wherever PDF allows it. Dec
 | --- | --- | --- |
 | JPEG (grey, RGB, CMYK) | Compressed data embedded unchanged as DCTDecode, without the file's metadata (Exif, thumbnails, comments); size and components read from the SOF marker; CMYK, stored inverted, gets a `/Decode` array; EXIF orientation applied as a transform | P2 |
 | PNG, no transparency (grey, RGB, palette) | IDAT data embedded as-is with FlateDecode and the PNG predictor (`/Predictor 15`); palettes become an `/Indexed` colour space | P2 |
-| PNG with an alpha channel or `tRNS` | Decoded, then split into a colour image and an `/SMask` alpha image, both Flate-compressed | P2 |
+| PNG with an alpha channel or `tRNS` | Decoded, then split into a colour image and an `/SMask` alpha image, both Flate-compressed. From P5, a pixel that is fully transparent takes the colour of the nearest visible one (P5 accessible PDF spec, IM-13) | P2 |
 | PNG, 16-bit or interlaced | 16-bit kept at 16 bits per component; Adam7 interlacing decoded fully | P2 |
 | Embedded ICC profile | A JPEG's `APP2` chunks or a PNG's `iCCP` chunk, when its header says it is a profile of the image's colour space, written once as an `ICCBased` colour space. One that can't be used, or whose tag table lacks the tags that draw its colours, is ignored, with a diagnostic. PDF/A accepts a CMYK JPEG with a profile, and refuses one without, because it doesn't match the sRGB OutputIntent (P4 object streams, colour profiles and CMYK spec, IC-01 to IC-05; P4 image downsampling spec, IC-06) | P4 |
 | Downsampling, when set | An image drawn at more than 1.5 times the setting's resolution is written once, at the largest size its draws need: a JPEG decoded by the library's own decoder, scaled by an area average and encoded again as a baseline JPEG of the setting's quality; a PNG decoded, scaled and written as a decoded PNG is. One kept smaller as it is, or that can't be decoded within 256 MiB, is written as it is (P4 image downsampling spec, DS-01 to DS-07) | P4 |
@@ -477,11 +482,12 @@ A contents page and `PageNumberOf` spans build on the layout passes, which know 
 | Page labels | `/PageLabels`, with a range for each page set that restarts the numbering, in its format | P3 |
 | PDF/A-2b | All fonts embedded (already true), XMP, sRGB OutputIntent with the library's own ICC profile, no encryption, document ID. A character its font doesn't have is an error, and so is a CMYK JPEG without a colour profile and, from P4, a CMYK colour | P2 |
 | PDF/A-3b and attachments | Embedded files with `/AFRelationship`, e.g. ZUGFeRD or Factur-X e-invoice XML, and the Factur-X XMP extension schema | P2 |
-| Tagged PDF and PDF/UA | Structure tree with marked content (`BDC`/`EMC`), role mapping, alt text, reading order; elements map to Heading, Paragraph, Table and Figure | P5 |
+| Tagged PDF and PDF/UA-1 | When set, a structure tree with marked content (`BDC`/`EMC`), in the order of the document's code. Texts, headings, links, tables, lists and contents pages are tagged by themselves, pictures from their `Description`, and everything else is an artifact. Object streams are on unless switched off (P5 accessible PDF spec, UA-01 and TG-01 to TG-07) | P5 |
+| PDF/A-2a and PDF/A-3a | What a document with a PDF/A conformance is written as when it is accessible, e-invoices included (P5 accessible PDF spec, UA-01) | P5 |
 | Encryption | AES-256 (revision 6) with user and owner passwords and permissions | P5 |
 | Digital signatures | Not planned for v1; reserving signature byte ranges is a later option | Later |
 
-Accessibility is designed in from P1 even though it ships in P5. Elements keep a semantic role (heading level, paragraph, table cell, figure with alt text), and the canvas can wrap drawing in marked-content sequences. Adding PDF/UA later then needs no API break, which matters for consumer-facing documents under the European Accessibility Act.
+Accessibility arrives with release 0.15.0, the first of P5. Up to 0.14.0 the elements have no roles and the canvas can't mark content, although earlier drafts of this document said so. What helps is there: headings with levels, links, a table's header rows, and the language of a document and of a span. So adding PDF/UA needs no API break. Saving an accessible document fails while something is missing that a program can check, such as a title or a picture's description. It matters for documents that go to consumers, for whom the European Accessibility Act asks for accessible ones.
 
 ## Performance, memory and threading
 
@@ -537,12 +543,13 @@ Every layer is tested on its own, and every generated file is checked by tools w
 | Rendering | Same look across viewers | Every page of every gate document rasterized with pdftoppm and PDFium in CI, and compared to PNGs approved under the renderers, Ubuntu packages and platform CI pins (VR-01 to VR-04). The viewer check covers Acrobat, Firefox and Preview |
 | Text engine | NFC normalization and line-break opportunities | Unicode's `NormalizationTest.txt` and `LineBreakTest.txt`, every test, in both globalization modes |
 | Text extraction | ToUnicode correctness for German, Turkish, Cyrillic, Greek | `pdftotext` output compared to the source strings |
-| Conformance | PDF/A and PDF/UA rules; Factur-X metadata and XML | veraPDF in CI from P2, and Mustang for e-invoices |
+| Conformance | PDF/A and PDF/UA rules; Factur-X metadata and XML | veraPDF in CI from P2, from P5 also as PDF/UA-1, and Mustang for e-invoices |
+| Tags | What a screen reader is given, and in which order | From P5, the tags of the gate's accessible files read back by poppler's `pdfinfo -struct-text`, and compared with ones written by hand |
 | Untrusted input | Font and image parsers, and from P4 the JPEG decoder and the `Maviray.Pdf.Images` package's decoders, do not crash or hang | Damage tests in every build; fuzzing with SharpFuzz and libFuzzer on every change to a parser and weekly, its findings replayed in every build. From P4, both also write each JPEG with downsampling on |
 | Image codecs | From P4, the JPEG decoder's samples, the encoder's output and downsampled images | Every test JPEG decoded and compared with Pillow; the encoder's output read by Pillow and qpdf; the gate's downsampled images compared with an exact area average of their files; each kind of WebP, GIF, BMP and TIFF file decoded and compared with Pillow, and a lossy WebP's samples with those of libwebp's `dwebp` |
 | Platforms | Same output everywhere | CI matrix: Windows, Linux, macOS; x64 and ARM64; Native AOT publish; Blazor WebAssembly smoke test |
 
-A manual check on every release covers the viewers that cannot run in CI: Adobe Acrobat and macOS Preview. Preview needs a Mac, so a release checked without one says in its report that Preview wasn't checked.
+A manual check on every release covers the viewers that cannot run in CI: Adobe Acrobat and macOS Preview. Preview needs a Mac, so a release checked without one says in its report that Preview wasn't checked. From P5, the check also covers listening to the accessible gate files in Acrobat Reader on Windows, with the free screen reader NVDA.
 
 ## Packaging, platforms and licensing
 
@@ -615,7 +622,7 @@ Scope is the biggest risk. Each phase therefore ends in a working, usable librar
 
 ## Open questions
 
-Every question that blocks P0, P1 or P2 is decided. The three still open are deferred to the phase that needs them, and each is answered before that phase starts.
+Every question that blocks P0, P1 or P2 is decided. The two still open are deferred to the release that needs them, and each is answered before that release starts.
 
 - [x] **Driving use case for v1.** Decided: a multi-page German invoice to business customers. See Driving document.
 - [x] **Licence model.** Decided: revenue-gated, free below an annual revenue threshold and paid above it. See Packaging and licensing.
@@ -626,13 +633,13 @@ Every question that blocks P0, P1 or P2 is decided. The three still open are def
 - [x] **Target frameworks.** Decided: net10.0 only. .NET 8 reached end of support on 10 November 2026, and netstandard2.0 is not needed.
 - [x] **Public surface of P0.** Decided: only the fluent API is public, so the P0 layers are internal and P0 ships no public API. Release 0.1.0 carries P0 and P1 together. See Architecture.
 - [x] **PDF/A-3 timing.** Decided: PDF/A-2b and PDF/A-3b move from P4 into P2, because the driving document is a German invoice. The library embeds the XML the caller supplies.
-- [x] **Accessibility timing.** Decided: PDF/UA stays in P5 unless a customer needs it earlier. Elements keep their semantic roles from P1, so moving it earlier needs no API break.
+- [x] **Accessibility timing.** Decided: PDF/UA stays in P5 unless a customer needs it earlier. No customer has, and the maintainer made it P5's first release, 0.15.0, on 2026-12-30.
 - [ ] **Complex scripts.** Deferred until after v1. The `IShaper` interface keeps all three options open: never, a managed shaper, or an optional HarfBuzz plug-in that gives up "fully managed" for those who opt in.
 - [x] **Default font.** Decided: Noto Sans in `Maviray.Pdf.Fonts.Default`, from P1. It covers Latin, Cyrillic and Greek under the SIL Open Font License.
 - [x] **API naming.** Decided: keep QuestPDF's shape and its generic layout terms, and give names that are distinctive to QuestPDF names of our own. The functional specification fixes the names. See Public API design.
 - [x] **Default unit.** Decided: points, with an overload that takes a `Unit` for every size.
 - [x] **Hyphenation languages.** Decided: German (reformed orthography), British and American English, Russian and Turkish, from hyph-utf8's files. Their licences, MIT, LPPL and a permissive notice, allow shipping them unchanged in a package of their own (P3 hyphenation spec, HY-03).
-- [ ] **Previewer.** Deferred to P5, where the roadmap puts it. It would be a separate tool, not part of the core package.
+- [ ] **Previewer.** Deferred to its own release in P5. It would be a separate tool, not part of the core package.
 
 ## Roadmap
 
@@ -645,10 +652,10 @@ Seven phases take Maviray.Pdf from a spike to a full-featured library. Each phas
 | **P2 · Business documents** | Table with repeated headers, spans and split rows; JPEG and PNG images. KeepTogether, RequireSpace, components, font fallback, justified text, vector canvas. PDF/A-2b and 3b with XMP, sRGB OutputIntent and embedded files (ZUGFeRD / Factur-X). Visual regression suite, veraPDF and parser fuzzing in CI; public API documented. | The driving invoice matches its approved renders in every viewer, and its PDF/A-3b version with embedded XML passes veraPDF |
 | **P3 · Typography, navigation and layout** | Kerning and ligatures, hyphenation, CFF (.otf) fonts and font collections. Hyperlinks, bookmarks, table of contents; benchmark baseline and targets. Transformations; multi-column and inline flow; page layers and pages that grow with their content; rounded corners and shadows. Inline elements, paragraph spacing and indent, line limits; subscript, superscript, span backgrounds and underline styles; page numbers per section. The `Maviray.Pdf.Fonts.System` package. | Performance targets met on all four benchmark scenarios |
 | **P4 · Output and colour** | Cross-reference streams and object streams. ICC profiles embedded from images; CMYK colour. Images downsampled to a target resolution; WebP, GIF, BMP and TIFF decoders. | Every sample passes qpdf and veraPDF with cross-reference and object streams on |
-| **P5 · Advanced** | Tagged PDF and PDF/UA, AES-256 encryption, SVG subset. Right-to-left and complex scripts; colour fonts and emoji; previewer tool. | PDF/UA machine checks pass in veraPDF |
+| **P5 · Advanced** | Tagged PDF and PDF/UA, AES-256 encryption, SVG subset. Right-to-left and complex scripts; colour fonts and emoji; previewer tool. | The accessible gate files pass veraPDF's PDF/UA-1 checks, and the maintainer has listened to them |
 | **P6 · Existing documents and other outputs** | `Maviray.Pdf.Operations`: a managed, fuzzed reader for existing PDFs; merge, overlay and underlay, select pages, encrypt and decrypt. `Maviray.Pdf.Export`: pages as PNG, SVG and XPS through canvases of its own. | The driving invoice merged with an existing PDF and encrypted passes qpdf, and its PNG pages match its approved renders |
 
-P1 is the first release worth dogfooding. Release 0.1.0 carries P0 and P1 together, because P0 has no public API. P2 ships in several releases. 0.2.0 carries its PDF/A and e-invoice part, which needs no tables or images and has a date: the German e-invoice rules of January 2027. 0.3.0 carries tables and keep-together, 0.4.0 images and the fuzzing of the parsers, 0.5.0 components, page conditions, tallies and layers, and 0.6.0 justified text, widow and orphan control, font fallback, the vector canvas and the rendering checks. P2's gate is checked when its last part, 0.6.0, ships. P3 ships in several releases too, in the order the maintainer chose on 2026-12-06: 0.7.0 the benchmarks, kerning and ligatures; 0.8.0 links, bookmarks, a table of contents and page numbering; 0.9.0 hyphenation and richer paragraphs and spans; 0.10.0 transformations and the new layouts; and 0.11.0 CFF fonts, font collections, the system fonts package and P3's gate. P4 ships in three, in the order the maintainer chose on 2026-12-21: 0.12.0 object streams, colour profiles from images and CMYK colours; 0.13.0 images downsampled to a target resolution; and 0.14.0 the WebP, GIF, BMP and TIFF decoders and P4's gate. The phases have no dates yet. Size them after P0, when the real pace of the writer and font work is known.
+P1 is the first release worth dogfooding. Release 0.1.0 carries P0 and P1 together, because P0 has no public API. P2 ships in several releases. 0.2.0 carries its PDF/A and e-invoice part, which needs no tables or images and has a date: the German e-invoice rules of January 2027. 0.3.0 carries tables and keep-together, 0.4.0 images and the fuzzing of the parsers, 0.5.0 components, page conditions, tallies and layers, and 0.6.0 justified text, widow and orphan control, font fallback, the vector canvas and the rendering checks. P2's gate is checked when its last part, 0.6.0, ships. P3 ships in several releases too, in the order the maintainer chose on 2026-12-06: 0.7.0 the benchmarks, kerning and ligatures; 0.8.0 links, bookmarks, a table of contents and page numbering; 0.9.0 hyphenation and richer paragraphs and spans; 0.10.0 transformations and the new layouts; and 0.11.0 CFF fonts, font collections, the system fonts package and P3's gate. P4 ships in three, in the order the maintainer chose on 2026-12-21: 0.12.0 object streams, colour profiles from images and CMYK colours; 0.13.0 images downsampled to a target resolution; and 0.14.0 the WebP, GIF, BMP and TIFF decoders and P4's gate. P5 ships in several releases as well. 0.15.0 carries accessible PDFs, which the maintainer chose on 2026-12-30, and with them P5's gate. The author proposes AES-256 encryption next, then SVG, right-to-left and complex scripts, colour fonts, and the previewer; the maintainer settles each when its release starts. The phases have no dates yet. Size them after P0, when the real pace of the writer and font work is known.
 
 ## References
 
