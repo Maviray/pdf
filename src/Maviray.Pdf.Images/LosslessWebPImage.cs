@@ -3,7 +3,10 @@ namespace Maviray.Pdf.Imaging;
 /// <summary>A lossless WebP, or an animation whose first frame is lossless (spec WP-02), written without loss.</summary>
 internal sealed class LosslessWebPImage(string digest, WebPFile file, SampleLayout layout) : WebPImage(digest, file, layout)
 {
-    /// <summary>The canvas's colours and alphas: black at alpha 0 where the frame doesn't cover it.</summary>
+    /// <summary>
+    /// The canvas's colours and alphas, which are 0 where the frame doesn't cover it. A transparent pixel has the colour of the
+    /// visible one nearest to it (IF-03).
+    /// </summary>
     public override (byte[] Colour, byte[]? Mask) Decode()
     {
         var colour = new byte[3 * PixelWidth * PixelHeight];

@@ -7,7 +7,7 @@ namespace Maviray.Pdf.Imaging;
 /// Puts a TIFF page's pixels together from its strips or tiles (specs TF-02, TF-03), as <see cref="SampleLayout"/> has them: a
 /// pixel's colours beside one another, 16 bits with the high byte first, 0 as black, and the alpha apart from them and not
 /// multiplied into them. The rows go through one small buffer, so that nothing else is held, but for a byte a pixel while the
-/// colours that a multiplied alpha has lost are filled in.
+/// transparent ones take the colours of the visible ones nearest to them (IF-03).
 /// </summary>
 /// <param name="page">The page.</param>
 /// <param name="segments">The bytes of its strips or tiles, as they are stored.</param>

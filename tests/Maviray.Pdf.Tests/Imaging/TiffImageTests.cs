@@ -36,7 +36,6 @@ public sealed class TiffImageTests
 
     public static TheoryData<int, int> Colours => DataOf(TiffKinds.Colours);
 
-    // A palette's colours can't be multiplied by an alpha.
     public static TheoryData<string> FileNames => [.. Files.Keys];
 
     public static TheoryData<string> PairNames => [.. Pairs.Keys];
