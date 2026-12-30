@@ -33,4 +33,19 @@ internal static class DecodedPixels
 
         return pixels;
     }
+
+    /// <summary>
+    /// Another reader's pixels as the images package writes them: under an alpha of 0, the colour of the nearest visible pixel.
+    /// </summary>
+    /// <param name="pixels">The pixels, each one's colours and then its alpha, a byte each.</param>
+    /// <param name="width">The image's width in pixels.</param>
+    /// <param name="channels">The number of a pixel's colours.</param>
+    public static byte[] WithHiddenColours(byte[] pixels, int width, int channels)
+    {
+        var (size, written) = (channels + 1, (byte[])pixels.Clone());
+        byte[] alphas = [.. Enumerable.Range(0, pixels.Length / size).Select(i => pixels[(size * i) + channels])];
+        HiddenColours.Spread(
+            alphas, 1, width, (from, to) => written.AsSpan(size * from, channels).CopyTo(written.AsSpan(size * to)));
+        return written;
+    }
 }

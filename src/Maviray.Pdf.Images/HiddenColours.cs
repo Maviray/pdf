@@ -42,6 +42,16 @@ internal static class HiddenColours
         }
     }
 
+    /// <summary>The same for an image whose pixels have whole bytes, with an alpha of 1 byte each.</summary>
+    /// <param name="alphas">The alphas, row by row.</param>
+    /// <param name="width">The image's width in pixels.</param>
+    /// <param name="colours">The colours, each pixel's bytes together.</param>
+    public static void Spread(byte[] alphas, int width, byte[] colours)
+    {
+        var size = colours.Length / alphas.Length;
+        Spread(alphas, 1, width, (from, to) => colours.AsSpan(size * from, size).CopyTo(colours.AsSpan(size * to)));
+    }
+
     // Takes the colour of the neighbour that is nearest to a visible pixel, of the one beside it and the three in the row
     // above, or below.
     private static void Take(byte[] distances, int width, int pixel, int direction, Action<int, int> copy)

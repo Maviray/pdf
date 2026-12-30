@@ -80,9 +80,7 @@ internal sealed class TiffPixels(TiffPage page, ReadOnlyMemory<byte>[] segments)
             }
         }
 
-        // Multiplied by an alpha of 0, a colour is lost. Black in its place would darken the edge of what is visible, as viewers
-        // scale the colours apart from the mask.
-        if (mask is not null && page.IsAssociated)
+        if (mask is not null)
         {
             HiddenColours.Spread(mask, layout.MaskBits / 8, page.Width, (from, to) => CopyPixel(colour, rowBytes, from, to));
         }

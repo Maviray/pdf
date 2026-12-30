@@ -37,8 +37,6 @@ public sealed class TiffImageTests
     public static TheoryData<int, int> Colours => DataOf(TiffKinds.Colours);
 
     // A palette's colours can't be multiplied by an alpha.
-    public static TheoryData<int, int> ColoursThatAreMultiplied => DataOf(TiffKinds.Colours.Where(kind => kind.Photometric != Palette));
-
     public static TheoryData<string> FileNames => [.. Files.Keys];
 
     public static TheoryData<string> PairNames => [.. Pairs.Keys];
@@ -47,11 +45,11 @@ public sealed class TiffImageTests
     [MemberData(nameof(Colours))]
     public void EachKindGivesItsPixels(int photometric, int bits)
     {
-        foreach (var (name, file, layout, colour, mask, losesColours) in TiffKinds.All(photometric, bits))
+        foreach (var (name, file, layout, colour, mask) in TiffKinds.All(photometric, bits))
         {
             var image = TiffImage.Read(file());
             var (colours, alphas) = image.Decode();
-            if (losesColours && alphas is not null)
+            if (alphas is not null)
             {
                 TiffKinds.ClearHidden(layout, colours, alphas);
             }
@@ -94,7 +92,10 @@ public sealed class TiffImageTests
         var pixels = PixelsAsPillowHasThem(TiffImage.Read(file));
 
         Assert.Equal((expected.Mode, expected.Width, expected.Height), (pixels.Mode, pixels.Width, pixels.Height));
-        Assert.Equal(expected.Samples, pixels.Samples);
+        var written = expected.Mode.EndsWith('A')
+            ? DecodedPixels.WithHiddenColours(expected.Samples, expected.Width, expected.Mode.Length - 1)
+            : expected.Samples;
+        Assert.Equal(written, pixels.Samples);
     }
 
     // To the nearest, and no more than full: a colour can't be brighter than its alpha, but a file can say so.
@@ -129,33 +130,38 @@ public sealed class TiffImageTests
         }
     }
 
-    // Multiplied by an alpha of 0, a colour is lost. Viewers scale the colours apart from the mask, so black there would darken
-    // the edge of what is visible.
+    // Viewers scale the colours apart from the mask, so black under an alpha of 0, which most files have there, would darken the
+    // edge of what is visible. Multiplied by that alpha, a colour is lost anyway.
     [Theory]
-    [MemberData(nameof(ColoursThatAreMultiplied))]
+    [MemberData(nameof(Colours))]
     public void TransparentPixelsTakeTheNearestColour(int photometric, int bits)
     {
         const int Width = 37;
         const int Height = 23;
-        var (random, top, channels) = (new Random(bits), (1 << bits) - 1, photometric switch { Rgb => 3, Cmyk => 4, _ => 1 });
-        int[] samples = [.. Enumerable.Range(0, Width * Height).SelectMany(_ =>
+        var (top, channels) = ((1 << bits) - 1, photometric switch { Rgb => 3, Cmyk => 4, _ => 1 });
+        foreach (var extra in photometric == Palette ? [TiffKinds.Unassociated] : new[] { TiffKinds.Associated, TiffKinds.Unassociated })
         {
-            var alpha = random.Next(6) == 0 ? random.Next(1, top + 1) : 0;
-            return Enumerable.Range(0, channels).Select(_ => random.Next(top + 1)).Append(alpha);
-        })];
-        var file = new TestTiffBuilder().Page(Width, Height, bits, photometric, samples).Extra(TiffKinds.Associated).Build();
+            var random = new Random(bits);
+            int[] samples = [.. Enumerable.Range(0, Width * Height).SelectMany(_ =>
+            {
+                var alpha = random.Next(6) == 0 ? random.Next(1, top + 1) : 0;
+                return Enumerable.Range(0, channels).Select(_ => random.Next(top + 1)).Append(alpha);
+            })];
+            var file = new TestTiffBuilder().Page(Width, Height, bits, photometric, samples).Extra(extra);
+            _ = photometric == Palette ? file.Field(ColorMap, 3, new long[3 << bits]) : file;
 
-        var image = TiffImage.Read(file);
-        var (colours, alphas) = image.Decode();
+            var image = TiffImage.Read(file.Build());
+            var (colours, alphas) = image.Decode();
 
-        var pixels = TiffKinds.Pixels(image.Layout, colours);
-        var visible = Enumerable.Range(0, Width * Height).Where(i => alphas![i * (bits == 16 ? 2 : 1)] != 0
-            || (bits == 16 && alphas[(2 * i) + 1] != 0)).ToList();
-        Assert.InRange(visible.Count, 1, Width * Height / 2);
-        for (var i = 0; i < pixels.Length; i++)
-        {
-            var nearest = visible.Min(other => Distance(i, other));
-            Assert.Contains(pixels[i], visible.Where(other => Distance(i, other) == nearest).Select(other => pixels[other]));
+            var pixels = TiffKinds.Pixels(image.Layout, colours);
+            var visible = Enumerable.Range(0, Width * Height).Where(i => alphas![i * (bits == 16 ? 2 : 1)] != 0
+                || (bits == 16 && alphas[(2 * i) + 1] != 0)).ToList();
+            Assert.InRange(visible.Count, 1, Width * Height / 2);
+            for (var i = 0; i < pixels.Length; i++)
+            {
+                var nearest = visible.Min(other => Distance(i, other));
+                Assert.Contains(pixels[i], visible.Where(other => Distance(i, other) == nearest).Select(other => pixels[other]));
+            }
         }
 
         static int Distance(int one, int other)

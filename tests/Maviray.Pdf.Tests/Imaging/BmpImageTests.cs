@@ -41,9 +41,9 @@ public sealed class BmpImageTests
     [Theory]
     [InlineData("5-5-5", 16, 40, new uint[] { 0x7C00, 0x3E0, 0x1F }, new uint[] { 3 << 10, 3 << 5, 3, 0x7FFF }, new byte[] { 25, 0, 0, 0, 25, 0, 0, 0, 25, 255, 255, 255 })]
     [InlineData("5-6-5", 16, 40, new uint[] { 0xF800, 0x7E0, 0x1F }, new uint[] { 3 << 11, 10 << 5, 3, 0xFFFF }, new byte[] { 25, 0, 0, 0, 40, 0, 0, 0, 25, 255, 255, 255 })]
-    [InlineData("5-5-5-1", 16, 56, new uint[] { 0x7C00, 0x3E0, 0x1F, 0x8000 }, new uint[] { 0x8000 | (3 << 10), 3 << 5, 3, 0xFFFF }, new byte[] { 25, 0, 0, 0, 25, 0, 0, 0, 25, 255, 255, 255 })]
-    [InlineData("4-4-4-4", 16, 56, new uint[] { 0xF00, 0xF0, 0xF, 0xF000 }, new uint[] { 0x100, 0xF010, 1, 0x1FFF }, new byte[] { 17, 0, 0, 0, 17, 0, 0, 0, 17, 255, 255, 255 })]
-    [InlineData("10-10-10-2", 32, 56, new uint[] { 0x3FF00000, 0xFFC00, 0x3FF, 0xC0000000 }, new uint[] { 512u << 20, 512 << 10, 0x40000200, 0xFFFFFFFF }, new byte[] { 128, 0, 0, 0, 128, 0, 0, 0, 128, 255, 255, 255 })]
+    [InlineData("5-5-5-1", 16, 56, new uint[] { 0x7C00, 0x3E0, 0x1F, 0x8000 }, new uint[] { 0x8000 | (3 << 10), 0x8000 | (3 << 5), 0x8003, 0x7FFF }, new byte[] { 25, 0, 0, 0, 25, 0, 0, 0, 25, 0, 0, 25 })]
+    [InlineData("4-4-4-4", 16, 56, new uint[] { 0xF00, 0xF0, 0xF, 0xF000 }, new uint[] { 0x1100, 0xF010, 0x2001, 0xFFF }, new byte[] { 17, 0, 0, 0, 17, 0, 0, 0, 17, 0, 0, 17 })]
+    [InlineData("10-10-10-2", 32, 56, new uint[] { 0x3FF00000, 0xFFC00, 0x3FF, 0xC0000000 }, new uint[] { 0x60000000, 0xC0080000, 0x80000200, 0x3FFFFFFF }, new byte[] { 128, 0, 0, 0, 128, 0, 0, 0, 128, 0, 0, 128 })]
     [InlineData("no red", 32, 40, new uint[] { 0, 0xFF00, 0xFF }, new uint[] { 0xFFFFFFFF, 0x1234, 0, 0xFF0000 }, new byte[] { 0, 255, 255, 0, 0x12, 0x34, 0, 0, 0, 0, 0, 0 })]
     [InlineData("32 bits of blue", 32, 40, new uint[] { 0, 0, 0xFFFFFFFF }, new uint[] { 0xFFFFFFFF, 0x80000000, 0x7FFFFFFF, 0 }, new byte[] { 0, 0, 255, 0, 0, 128, 0, 0, 127, 0, 0, 0 })]
     public void OtherMasksAreScaledToTheNearest(string kind, int bits, int header, uint[] masks, uint[] pixels, byte[] expected)
@@ -55,9 +55,9 @@ public sealed class BmpImageTests
         Assert.True(expected.AsSpan().SequenceEqual(colour), $"{kind}: {string.Join(' ', colour)}");
         byte[]? alphas = kind switch
         {
-            "5-5-5-1" => [255, 0, 0, 255],
-            "4-4-4-4" => [0, 255, 0, 17],
-            "10-10-10-2" => [0, 0, 85, 255],
+            "5-5-5-1" => [255, 255, 255, 0],
+            "4-4-4-4" => [17, 255, 34, 0],
+            "10-10-10-2" => [85, 255, 170, 0],
             _ => null,
         };
         Assert.Equal(alphas, mask);
@@ -77,10 +77,12 @@ public sealed class BmpImageTests
         var some = Read(Pixels(255, 0, 255, 255));
         var withoutBitfields = Read(Pixels(255, 128, 7, 255), compression: 0);
 
-        foreach (var image in new[] { none, full, some, withoutBitfields })
+        foreach (var image in new[] { none, full, withoutBitfields })
         {
             Assert.Equal([1, 2, 3, 2, 4, 6, 3, 6, 9, 4, 8, 12], image.Decode().Colour);
         }
+
+        Assert.Equal([1, 2, 3, 1, 2, 3, 3, 6, 9, 4, 8, 12], some.Decode().Colour);
 
         Assert.False(none.HasSoftMask);
         Assert.Null(none.Decode().Mask);

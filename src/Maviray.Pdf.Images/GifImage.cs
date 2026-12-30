@@ -111,6 +111,11 @@ internal sealed class GifImage : DecodedImage
             }
         }
 
+        if (mask is not null)
+        {
+            HiddenColours.Spread(mask, PixelWidth, colour);
+        }
+
         return (colour, mask);
     }
 

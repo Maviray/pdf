@@ -208,6 +208,8 @@ This adds to IM-02, whose "Anything else throws `NotSupportedException`" then ho
 | A JPEG-compressed TIFF page | `/DCTDecode` (TF-05) |
 
 - **Transparency** becomes a soft mask, an `/SMask` image of the same size, Flate-compressed, when any pixel isn't fully opaque. *The author's call: many files have an alpha channel that is opaque throughout, and a soft mask gives the page a transparency group for nothing.*
+
+  *Noted 2026-12-30, from [P4.15](../execution-logs/2026-12-30-issue-255-gate.md):* a fully transparent pixel takes the colour of the visible one nearest to it. Nobody sees what a file has there, but viewers scale the colours apart from the mask, and the black that most files have there drew a faint dark line around a light picture. A lossy WebP at its own size shows no such line, and keeps its file's colours there.
 - **Orientation, size and resolution:** Exif's orientation and resolution for a WebP, and the tags of their own for a TIFF; a resolution for a BMP; and 96 pixels to the inch where the file gives none, as IM-03 and IM-05 have it. GIF's pixel aspect ratio is ignored, as browsers ignore it.
 - **Colour profiles** are read from WebP, BMP and TIFF files, and used, shared or ignored with a diagnostic, by IC-02, IC-03, IC-05 and IC-06. A palette's profile is RGB.
 - **Sharing:** images are told apart by the SHA-256 of their files' bytes (IM-07), and pages of one TIFF by the file and the page.
@@ -361,6 +363,8 @@ They pass when:
 - qpdf passes all four, and veraPDF the PDF/A-2b version;
 - `pdfimages -list` gives each image the size, the encoding and the colour space that this spec gives it;
 - **each image stored without loss,** read back from the PDF, equals its file as Pillow decodes it, sample for sample. Where Pillow gives fewer bits than the file has, or follows another rule than this spec, the samples equal the ones that the test script works out by this spec's rules. *Found by the builder check:* Pillow cuts off where BP-01 and TF-03 round, fills the canvas around a GIF's first frame, keeps a BMP's alphas that are all 0, and reads a palette's 8-bit values as 16-bit ones;
+
+  *Noted 2026-12-30, from [P4.15](../execution-logs/2026-12-30-issue-255-gate.md):* that is said of the pixels that can be seen. Under an alpha of 0 the PDF holds a visible neighbour's colour (IF-03).
 - **each lossy WebP's JPEG** matches the WebP, both decoded by Pillow, within a mean and a largest difference that the plan pins, and with `ExactPixels` within a smaller one;
 - **each fax page's** pixels equal its file's. A JPEG page's compressed data is its file's where TF-05 leaves it unchanged, and any other JPEG page matches its file as a lossy WebP does;
 - their renders by poppler and PDFium are approved (VR-03);

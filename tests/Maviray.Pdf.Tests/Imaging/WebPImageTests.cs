@@ -39,7 +39,7 @@ public sealed class WebPImageTests
 
         var expected = Pillow.ReadRgba(path);
         Assert.Equal((expected.Width, expected.Height), (image.PixelWidth, image.PixelHeight));
-        Assert.Equal(expected.Samples, DecodedPixels.Rgba(image));
+        Assert.Equal(DecodedPixels.WithHiddenColours(expected.Samples, expected.Width, 3), DecodedPixels.Rgba(image));
     }
 
     // Around it is transparent, where Pillow draws black without the file's alpha flag.
@@ -56,7 +56,8 @@ public sealed class WebPImageTests
         for (var i = 0; i < 20 * 15; i++)
         {
             var (x, y) = ((i % 20) - 4, (i / 20) - 6);
-            var expected = x is >= 0 and < Width && y is >= 0 and < Height ? pixels[(y * Width) + x] : 0;
+            var nearest = pixels[(Math.Clamp(y, 0, Height - 1) * Width) + Math.Clamp(x, 0, Width - 1)];
+            var expected = x is >= 0 and < Width && y is >= 0 and < Height ? nearest : nearest & 0xFFFFFF;
             Assert.Equal(expected, Argb(actual.AsSpan(4 * i, 4)));
         }
     }
@@ -209,10 +210,10 @@ public sealed class WebPImageTests
             pixels[i] = distance < 30 ? pixels[i] : distance < 50 ? (pixels[i] & 0xFFFFFF) | 0x80000000 : 0x00FF0000;
         }
 
-        ushort[] samples = [.. pixels.SelectMany(pixel => transparent
-            ? new ushort[] { (byte)(pixel >> 16), (byte)(pixel >> 8), (byte)pixel, (byte)(pixel >> 24) }
-            : [(byte)(pixel >> 16), (byte)(pixel >> 8), (byte)pixel])];
-        var png = new TestPngBuilder(24, 18, transparent ? 6 : 2, 8).Pixels(samples).Build();
+        // The PNG has the colours that the WebP gets there.
+        byte[] rgba = [.. pixels.SelectMany(pixel => new[] { (byte)(pixel >> 16), (byte)(pixel >> 8), (byte)pixel, (byte)(pixel >> 24) })];
+        var written = DecodedPixels.WithHiddenColours(rgba, 24, 3).Where((_, i) => transparent || i % 4 != 3);
+        var png = new TestPngBuilder(24, 18, transparent ? 6 : 2, 8).Pixels([.. written.Select(sample => (ushort)sample)]).Build();
 
         var expected = PngImage.Read(png).Downsampled(12, 9, 85, null, out _)!;
         var scaled = WebPImage.Read(TestWebP.File(TestWebP.Chunk("VP8L", new TestVp8lWriter(24, 18, pixels).Build())))

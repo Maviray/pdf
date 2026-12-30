@@ -3,8 +3,7 @@ using Maviray.Pdf.Imaging;
 namespace Maviray.Pdf.Tests.Imaging;
 
 /// <summary>
-/// What the transparent pixels of a lossy WebP are given before it is scaled to a JPEG, and those of a TIFF whose alpha is
-/// multiplied into its colours.
+/// What the transparent pixels of an image are given: the colour of the nearest visible one.
 /// </summary>
 public sealed class HiddenColoursTests
 {
@@ -84,6 +83,51 @@ public sealed class HiddenColoursTests
         Assert.Equal([1, 1, 1, 4, 4, 4], pixels);
     }
 
-    private static void Spread(byte[] rgb, byte[] alphas, int width) =>
-        HiddenColours.Spread(alphas, 1, width, (from, to) => rgb.AsSpan(3 * from, 3).CopyTo(rgb.AsSpan(3 * to)));
+    [Theory]
+    [InlineData(1)]
+    [InlineData(4)]
+    public void APixelsBytesStayTogether(int size)
+    {
+        byte[] Pixels(params int[] from) =>
+            [.. from.SelectMany(pixel => Enumerable.Range(size * pixel, size).Select(value => (byte)value))];
+        var colours = Pixels(0, 1, 2, 3, 4, 5);
+
+        HiddenColours.Spread([0, 9, 0, 0, 0, 255], 3, colours);
+
+        Assert.Equal(Pixels(1, 1, 1, 1, 1, 5), colours);
+    }
+
+    // A logo of one colour, its edge half transparent, on transparent black: libwebp puts black there, and most programs do.
+    [Theory]
+    [InlineData("gif")]
+    [InlineData("webp")]
+    [InlineData("bmp")]
+    [InlineData("tiff")]
+    public void NoFormatLeavesAFringe(string format)
+    {
+        const int Side = 16;
+        const uint Solid = 0xFFC81E3C;
+        const uint Edge = 0x80C81E3C;
+        uint[] pixels = [.. Enumerable.Range(0, Side * Side).Select(i => (i % Side) switch { < 7 => Solid, 7 => Edge, _ => 0u })];
+
+        var written = DecodedPixels.Rgba(Read()).Chunk(4).ToList();
+
+        // A GIF's pixel is there or not.
+        Assert.All(written, pixel => Assert.Equal([200, 30, 60], pixel[..3]));
+        Assert.Equal(pixels.Select(pixel => format == "gif" && pixel != 0 ? 255 : pixel >> 24), written.Select(pixel => (uint)pixel[3]));
+
+        DecodedImage Read() => format switch
+        {
+            "gif" => GifImage.Read(new TestGifBuilder(Side, Side, [(0, 0, 0), (200, 30, 60)]).Transparent(0)
+                .Pixels([.. pixels.Select(pixel => (byte)(pixel == 0 ? 0 : 1))]).Build()),
+            "webp" => WebPImage.Read(TestWebP.File(TestWebP.Chunk("VP8L", new TestVp8lWriter(Side, Side, pixels).Build()))),
+            "bmp" => BmpImage.Read(new TestBmpBuilder(Side, Side, 32).Header(56).Masks(0xFF0000, 0xFF00, 0xFF, 0xFF000000)
+                .Values(pixels).Build()),
+            _ => TiffImage.Read(new TestTiffBuilder()
+                .Page(Side, Side, 8, 2, [.. pixels.SelectMany(pixel => new[] { 16, 8, 0, 24 }.Select(bit => (int)(byte)(pixel >> bit)))])
+                .Extra(TiffKinds.Unassociated).Build()),
+        };
+    }
+
+    private static void Spread(byte[] rgb, byte[] alphas, int width) => HiddenColours.Spread(alphas, width, rgb);
 }

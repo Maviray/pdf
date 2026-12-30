@@ -38,8 +38,7 @@ internal static class LossyStreams
         var channels = colour.Length / (width * height);
         if (mask is not null)
         {
-            HiddenColours.Spread(
-                mask, 1, width, (from, to) => colour.AsSpan(channels * from, channels).CopyTo(colour.AsSpan(channels * to)));
+            HiddenColours.Spread(mask, width, colour);
         }
 
         return Of(width, height, colourSpace, JpegEncoder.Encode(colour, width, height, channels, lumaFactors, quality), mask);

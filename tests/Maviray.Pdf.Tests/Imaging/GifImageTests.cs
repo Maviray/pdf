@@ -73,8 +73,8 @@ public sealed class GifImageTests
             for (var x = 0; x < 19; x++)
             {
                 var inside = x is >= 5 and < 14 && y is >= 4 and < 10;
-                var expected = inside ? (indices[((y - 4) * 9) + x - 5], (byte)255) : ((byte)0, (byte)0);
-                Assert.Equal(expected, (colour[(y * 19) + x], mask![(y * 19) + x]));
+                var nearest = indices[(Math.Clamp(y - 4, 0, 5) * 9) + Math.Clamp(x - 5, 0, 8)];
+                Assert.Equal((nearest, inside ? (byte)255 : (byte)0), (colour[(y * 19) + x], mask![(y * 19) + x]));
             }
         }
     }
@@ -108,7 +108,7 @@ public sealed class GifImageTests
         Assert.Null(unused.Decode().Mask);
         Assert.True(used.HasSoftMask);
         var (colour, mask) = used.Decode();
-        Assert.Equal(indices, colour);
+        AssertWritten(indices, 1, colour);
         Assert.Equal(indices.Select(index => index == 1 ? (byte)0 : (byte)255), mask!);
     }
 
@@ -122,7 +122,7 @@ public sealed class GifImageTests
         var image = GifImage.Read(new TestGifBuilder(9, 6, Colours(128)).CodeSize(8).Transparent(200).Pixels(indices).Build());
 
         var (colour, mask) = image.Decode();
-        Assert.Equal(indices.Select(index => index == 200 ? (byte)0 : index), colour);
+        AssertWritten(indices, 200, colour);
         Assert.Equal(indices.Select(index => index == 200 ? (byte)0 : (byte)255), mask!);
     }
 
@@ -302,10 +302,11 @@ public sealed class GifImageTests
         foreach (var streams in new[] { opaque, masked })
         {
             Assert.Equal($"<<{Entries} {Palette} /BitsPerComponent 8>>", Serialized.Of(streams.Colours.Dictionary));
-            Assert.Equal(indices, streams.Colours.Data.ToArray());
             Assert.Null(streams.Colours.EncodedWith);
         }
 
+        Assert.Equal(indices, opaque.Colours.Data.ToArray());
+        AssertWritten(indices, 2, masked.Colours.Data.ToArray());
         Assert.Null(opaque.Mask);
         Assert.Equal($"<<{Entries} /DeviceGray /BitsPerComponent 8>>", Serialized.Of(masked.Mask!.Dictionary));
         Assert.Equal(indices.Select(index => index == 2 ? (byte)0 : (byte)255), masked.Mask.Data.ToArray());
@@ -368,6 +369,14 @@ public sealed class GifImageTests
     {
         Assert.Equal(expected.Colour, actual.Colour);
         Assert.Equal(expected.Mask, actual.Mask);
+    }
+
+    // Under a transparent pixel is a visible one's colour, so its own index is nowhere.
+    private static void AssertWritten(byte[] indices, byte transparent, byte[] colour)
+    {
+        Assert.Equal(indices.Length, colour.Length);
+        Assert.DoesNotContain(transparent, colour);
+        Assert.All(Enumerable.Range(0, indices.Length).Where(i => indices[i] != transparent), i => Assert.Equal(indices[i], colour[i]));
     }
 
     private static void AssertSamePixels(byte[] expected, byte[] actual)

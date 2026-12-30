@@ -33,6 +33,11 @@ internal sealed class LosslessWebPImage(string digest, WebPFile file, SampleLayo
             }
         }
 
+        if (mask is not null)
+        {
+            HiddenColours.Spread(mask, PixelWidth, colour);
+        }
+
         return (colour, mask);
     }
 

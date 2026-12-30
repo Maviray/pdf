@@ -26,10 +26,10 @@ internal static class TiffKinds
         [(1, false), (5, false), (5, true), (8, false), (8, true), (32_946, false), (32_773, false)];
 
     /// <summary>
-    /// Every file of the given colours: its name, how to build it, and what is to be written. Where the alpha is multiplied in,
-    /// the colours under an alpha of 0 are lost, and are given as 0 here (<see cref="ClearHidden"/>).
+    /// Every file of the given colours: its name, how to build it, and what is to be written. The colours under an alpha of 0
+    /// are a visible pixel's, not the file's, and are given as 0 here (<see cref="ClearHidden"/>).
     /// </summary>
-    public static IEnumerable<(string Name, Func<byte[]> File, SampleLayout Layout, byte[] Colour, byte[]? Mask, bool LosesColours)> All(
+    public static IEnumerable<(string Name, Func<byte[]> File, SampleLayout Layout, byte[] Colour, byte[]? Mask)> All(
         int photometric, int bits)
     {
         var channels = photometric switch { 2 => 3, 5 => 4, _ => 1 };
@@ -44,7 +44,7 @@ internal static class TiffKinds
                     ? Enumerable.Range(0, 3 << bits).Select(i => (byte)(map[(i % 3 << bits) + (i / 3)] >> 8)).ToArray()
                     : [];
                 var layout = new SampleLayout(width, height, channels, bits, mask is null ? 0 : Math.Max(8, bits), palette);
-                if (extra == Associated && mask is not null)
+                if (mask is not null)
                 {
                     ClearHidden(layout, colour, mask);
                 }
@@ -71,7 +71,7 @@ internal static class TiffKinds
 
                             var name = $"{width} by {height}, photometric {photometric} at {bits} bits, extra {extra?.ToString() ?? "none"}, "
                                 + $"{arrangement}, compression {compression}{(predictor ? " with the predictor" : "")}, {(bigEndian ? "MM" : "II")}";
-                            yield return (name, Build, layout, colour, mask, extra == Associated);
+                            yield return (name, Build, layout, colour, mask);
                         }
                     }
                 }
