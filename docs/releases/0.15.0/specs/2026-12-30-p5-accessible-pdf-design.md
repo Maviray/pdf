@@ -285,7 +285,7 @@ It changes how IM-06 writes a PNG with transparency, in every document.
 - **It covers** PNGs with an alpha channel and with `tRNS`, at every bit depth. A PNG with neither, without a fully transparent pixel, or without a visible one, is written as before.
 - **No visible pixel changes.** A palette is written whole, as before, so a hidden colour can stay in it unused.
 - **There is no setting for it,** by the maintainer's call.
-- **Approved files change:** the downsampling sampler and its PDF/A-2b version, which [#264](https://github.com/Maviray/pdf/issues/264) names, and up to six more, which it doesn't: the invoice and the e-invoice, whose logo hides magenta, and the image, navigation, paragraph and colour samplers. So do their copies with object streams. Each is compared with its approved render, and approved again where only the edges of transparent pictures differ.
+- **Approved files change:** the downsampling sampler and its PDF/A-2b version, which [#264](https://github.com/Maviray/pdf/issues/264) names, and five more, which it doesn't: the invoice and the e-invoice, whose logo hides magenta, and the image, navigation and paragraph samplers. So do their copies with object streams. Each is compared with its approved render, and approved again where only the edges of transparent pictures differ. *Corrected 2026-12-31, during P5.1: the colour sampler was named here too, but its PNGs have no transparency, so it doesn't change.*
 
 ### RG-01 What doesn't change
 
