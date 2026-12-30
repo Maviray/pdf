@@ -13,7 +13,7 @@ Release 0.14.0 is the third and last part of phase P4 of the [design document](.
 | [#252](https://github.com/Maviray/pdf/issues/252) P4.12 | WebP, lossy, and `ExactPixels` | Merged, 2026-12-29, in [#260](https://github.com/Maviray/pdf/pull/260) as `473f54f`. Plan: [issue 252](plans/2026-12-28-issue-252-webp-lossy.md). Log: [issue 252](execution-logs/2026-12-28-issue-252-webp-lossy.md) |
 | [#253](https://github.com/Maviray/pdf/issues/253) P4.13 | TIFF: scans and design exports, any page, and the pages left out reported | Merged, 2026-12-29, in [#261](https://github.com/Maviray/pdf/pull/261) as `9820b9f`. Plan: [issue 253](plans/2026-12-28-issue-253-tiff.md). Log: [issue 253](execution-logs/2026-12-29-issue-253-tiff.md) |
 | [#254](https://github.com/Maviray/pdf/issues/254) P4.14 | TIFF, fax and JPEG | Merged, 2026-12-30, in [#262](https://github.com/Maviray/pdf/pull/262) as `555bad8`. Plan: [issue 254](plans/2026-12-29-issue-254-tiff-fax-jpeg.md). Log: [issue 254](execution-logs/2026-12-29-issue-254-tiff-fax-jpeg.md) |
-| [#255](https://github.com/Maviray/pdf/issues/255) P4.15 | The 0.14.0 gate, and P4's | In review, 2026-12-30, in [#263](https://github.com/Maviray/pdf/pull/263). Plan: [issue 255](plans/2026-12-30-issue-255-gate.md). Log: [issue 255](execution-logs/2026-12-30-issue-255-gate.md) |
+| [#255](https://github.com/Maviray/pdf/issues/255) P4.15 | The 0.14.0 gate, and P4's | In review, 2026-12-30, in [#263](https://github.com/Maviray/pdf/pull/263). Plan: [issue 255](plans/2026-12-30-issue-255-gate.md). Log: [issue 255](execution-logs/2026-12-30-issue-255-gate.md). Left open: [#264](https://github.com/Maviray/pdf/issues/264), the faint dark line around transparent PNGs |
 
 ## Layout
 
