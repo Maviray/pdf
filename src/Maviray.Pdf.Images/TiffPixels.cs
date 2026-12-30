@@ -7,7 +7,7 @@ namespace Maviray.Pdf.Imaging;
 /// Puts a TIFF page's pixels together from its strips or tiles (specs TF-02, TF-03), as <see cref="SampleLayout"/> has them: a
 /// pixel's colours beside one another, 16 bits with the high byte first, 0 as black, and the alpha apart from them and not
 /// multiplied into them. The rows go through one small buffer, so that nothing else is held, but for a byte a pixel while the
-/// colours that a multiplied alpha has lost are filled in.
+/// transparent ones take the colours of the visible ones nearest to them (IF-03).
 /// </summary>
 /// <param name="page">The page.</param>
 /// <param name="segments">The bytes of its strips or tiles, as they are stored.</param>
@@ -80,9 +80,7 @@ internal sealed class TiffPixels(TiffPage page, ReadOnlyMemory<byte>[] segments)
             }
         }
 
-        // Multiplied by an alpha of 0, a colour is lost. Black in its place would darken the edge of what is visible, as viewers
-        // scale the colours apart from the mask.
-        if (mask is not null && page.IsAssociated)
+        if (mask is not null)
         {
             HiddenColours.Spread(mask, layout.MaskBits / 8, page.Width, (from, to) => CopyPixel(colour, rowBytes, from, to));
         }

@@ -73,8 +73,9 @@ internal sealed class GifImage : DecodedImage
     internal static InvalidDataException Damaged(string problem) => new($"The GIF is damaged: {problem}.");
 
     /// <summary>
-    /// The canvas's indices, and alpha 0 where the frame doesn't cover it or has its transparent index. Such an index past the
-    /// colour table becomes 0, since PDF looks it up.
+    /// The canvas's indices, and alpha 0 where the frame doesn't cover it or has its transparent index. A transparent pixel has
+    /// the index of the visible one nearest to it (IF-03). Where none is visible, an index past the colour table becomes 0, since
+    /// PDF looks it up.
     /// </summary>
     public override (byte[] Colour, byte[]? Mask) Decode()
     {
@@ -109,6 +110,11 @@ internal sealed class GifImage : DecodedImage
                     pixels.Replace(transparent, (byte)0);
                 }
             }
+        }
+
+        if (mask is not null)
+        {
+            HiddenColours.Spread(mask, PixelWidth, colour);
         }
 
         return (colour, mask);

@@ -40,6 +40,14 @@ public sealed class TableSamplerTests
         CheckRules(Poppler.Render(path));
     }
 
+    [Fact]
+    public void TheTableSamplerWithObjectStreamsPassesItsChecks()
+    {
+        var plainPath = GeneratedFiles.SaveAs(Sampler().ToBytes(), "-without.pdf");
+
+        ObjectStreamsCheck.Check(plainPath, Sampler(objectStreams: true).ToBytes(), [Renderer.Poppler, Renderer.Pdfium]);
+    }
+
     /// <summary>
     /// Each page's body tokens are the rows the plan puts on it, in reading order, with the header's words once before
     /// them and the footer's once after them.
@@ -134,9 +142,9 @@ public sealed class TableSamplerTests
 
     private static string Cell(int row, int column) => $"R{row:00}C{column}";
 
-    private static Document Sampler() => Document.Create(document =>
+    private static Document Sampler(bool objectStreams = false) => Document.Create(document =>
     {
-        document.Settings(settings => settings.Fonts(Fonts));
+        document.Settings(settings => settings.Fonts(Fonts).ObjectStreams(objectStreams));
         document.Page(page =>
         {
             page.Size(420, 600);

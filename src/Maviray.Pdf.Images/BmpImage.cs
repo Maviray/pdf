@@ -89,6 +89,11 @@ internal sealed class BmpImage : DecodedImage
             }
         }
 
+        if (mask is not null)
+        {
+            HiddenColours.Spread(mask, PixelWidth, colour);
+        }
+
         return (colour, mask);
     }
 

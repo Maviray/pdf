@@ -13,7 +13,7 @@ of file, each saved at quality 88."""
 import math
 import random
 
-from PIL import Image, ImageChops, ImageDraw, ImageOps
+from PIL import Image, ImageChops, ImageDraw, ImageFont, ImageOps
 
 WIDTH, HEIGHT = 48, 32
 QUALITY = dict(quality=95, subsampling=0)
@@ -238,4 +238,68 @@ rgb.convert('1').save('texture-group3.tif', 'TIFF', compression='group3', tiffin
 # strips of 16 rows; and as inks, in one strip.
 rgb.convert('YCbCr').save('texture-jpeg.tif', 'TIFF', compression='jpeg', quality=90, strip_size=3 * 61 * 16)
 texture('CMYK', 4).save('texture-jpeg-cmyk.tif', 'TIFF', compression='jpeg', quality=90)
+
+# The image formats sampler's files (P4.15 plan, ruling 2): the landscape at 320 x 240 as WebP files, by libwebp, a GIF, by
+# Pillow, and TIFFs with JPEG data, by libtiff; and a scan of three pages in fax compression, by libtiff. The sampler's other
+# files are made in memory from the lossless WebP, which keeps the colours under its transparent pixels.
+small = picture.resize((320, 240), Image.LANCZOS)
+ring = Image.new('L', small.size)
+drawn = ImageDraw.Draw(ring)
+drawn.ellipse((4, 3, 315, 236), fill=160)
+drawn.ellipse((16, 12, 303, 227), fill=255)
+clear = small.convert('RGBA')
+clear.putalpha(ring)
+small.save('sampler-lossy.webp', 'WEBP', quality=80, method=6)
+clear.save('sampler-lossy-alpha.webp', 'WEBP', quality=80, method=6)
+with open('../Profiles/DisplayP3-v4.icc', 'rb') as file:
+    small.transpose(Image.Transpose.ROTATE_90).save(
+        'sampler-lossy-turned.webp', 'WEBP', quality=80, method=6, exif=exif(x0112=6), icc_profile=file.read())
+clear.save('sampler-lossless-alpha.webp', 'WEBP', lossless=True, quality=100, method=6, exact=True)
+
+# The animation's first frame is a part of its canvas, as libwebp cuts off what is transparent around it.
+frame = Image.new('RGBA', small.size)
+frame.paste(small.quantize(64).convert('RGB').crop((40, 30, 280, 210)), (40, 30))
+frame.save('sampler-frames.webp', 'WEBP', lossless=True, quality=100, method=6, save_all=True,
+           append_images=[frame.rotate(180)], duration=500, loop=0)
+
+indices = small.quantize(255)
+indices.paste(255, (0, 0), ring.point(lambda alpha: 0 if alpha == 255 else 255))
+indices.save('sampler-interlaced.gif', 'GIF', transparency=255, interlace=1, optimize=False)
+
+small.convert('YCbCr').save('sampler-jpeg.tif', 'TIFF', compression='jpeg', quality=85, strip_size=3 * 320 * 240)
+small.convert('YCbCr').save('sampler-jpeg-strips.tif', 'TIFF', compression='jpeg', quality=85, strip_size=3 * 320 * 48)
+
+
+def letter(number):
+    """A page of a letter as a scanner sees it, A4 at 150 pixels an inch: text, a ruled table, and a signature."""
+    page = Image.new('L', (1240, 1754), 255)
+    draw = ImageDraw.Draw(page)
+    fonts = '../../../../src/Maviray.Pdf.Fonts.Default/Fonts/NotoSans-'
+    bold, plain = ImageFont.truetype(fonts + 'Bold.ttf', 52), ImageFont.truetype(fonts + 'Regular.ttf', 26)
+    draw.text((130, 130), f'Scanned page {number}', font=bold, fill=0)
+    words = 'The quick brown fox jumps over the lazy dog while seven wizards pack my box with five dozen jugs'.split()
+    order = random.Random(255 + number)
+    for line in range(28 if number < 3 else 14):
+        text = ''
+        while plain.getlength(text) < 900:
+            text += order.choice(words) + ' '
+        draw.text((130, 250 + 40 * line), text.strip(), font=plain, fill=0)
+    if number < 3:
+        for row in range(4):
+            draw.rectangle((130, 1430 + 45 * row, 1110, 1475 + 45 * row), outline=0, width=2)
+        draw.line((620, 1430, 620, 1610), fill=0, width=2)
+    else:
+        draw.line([(700 + 3 * i, 1100 + int(50 * math.sin(i / 7) * math.cos(i / 19))) for i in range(130)], fill=0, width=5)
+        draw.line((680, 1170, 1110, 1170), fill=0, width=2)
+    return page.rotate(0.4 * (-1) ** number, Image.BICUBIC, fillcolor=255).convert('1', dither=Image.Dither.NONE)
+
+
+scans = [letter(number) for number in (1, 2, 3)]
+for number, (page, how) in enumerate(zip(scans, [
+        dict(compression='group4', strip_size=155 * 1754),
+        dict(compression='group4', strip_size=155 * 200),
+        dict(compression='group3', strip_size=155 * 1754)]), 1):
+    page.encoderinfo = dict(how, dpi=(150, 150))
+scans[0].save('sampler-scan.tif', 'TIFF', save_all=True, append_images=scans[1:], dpi=(150, 150),
+              compression='group4', strip_size=155 * 1754)
 print('ok')

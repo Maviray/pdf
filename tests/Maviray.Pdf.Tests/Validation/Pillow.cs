@@ -75,12 +75,13 @@ internal static class Pillow
     public static RawImage ReadPage(string imagePath, int page) => Raw("page", imagePath, page);
 
     /// <summary>
-    /// The image at <paramref name="imagePath"/> scaled down to <paramref name="width"/> by <paramref name="height"/> pixels
-    /// by an exact area average, which the script works out in whole numbers (P4 image downsampling spec, RG-02): as
-    /// stored, a palette as its colours, and a colour weighted by its alpha. The test fails if the script can't.
+    /// A page of the image at <paramref name="imagePath"/>, counted from 1, scaled down to <paramref name="width"/> by
+    /// <paramref name="height"/> pixels by an exact area average, which the script works out in whole numbers (P4 image
+    /// downsampling spec, RG-02): as stored, a palette as its colours, and a colour weighted by its alpha. The test fails if
+    /// the script can't.
     /// </summary>
-    public static RawImage AreaAverage(string imagePath, int width, int height) =>
-        Raw("area", imagePath, width, height);
+    public static RawImage AreaAverage(string imagePath, int width, int height, int page = 1) =>
+        Raw("area", imagePath, page, width, height);
 
     /// <summary>
     /// The image at <paramref name="imagePath"/>, which has no transparency, scaled down by whole factors by Pillow's own
@@ -88,6 +89,13 @@ internal static class Pillow
     /// </summary>
     public static RawImage Reduce(string imagePath, int across, int down) =>
         Raw("reduce", imagePath, across, down);
+
+    /// <summary>
+    /// What a PDF must hold of a page of the image at <paramref name="imagePath"/>, counted from 1, when it is stored without
+    /// loss: as Pillow decodes it, or as the script works it out where Pillow cuts off what the spec rounds (P4 image formats
+    /// spec, RG-02). The test fails if the script can't.
+    /// </summary>
+    public static RawImage Samples(string imagePath, int page = 1) => Raw("samples", imagePath, page);
 
     private static RawImage Raw(string mode, string imagePath, params int[] sizes)
     {

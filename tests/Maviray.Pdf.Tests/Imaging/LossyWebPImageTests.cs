@@ -43,8 +43,9 @@ public sealed class LossyWebPImageTests(ITestOutputHelper output)
         Assert.Equal((expected.Width, expected.Height), (image.PixelWidth, image.PixelHeight));
         var actual = DecodedPixels.Rgba(image);
         Assert.Equal(expected.Samples.Where((_, i) => i % 4 == 3), actual.Where((_, i) => i % 4 == 3));
-        AssertNear(Colours(expected.Samples), Colours(actual), 2, 0.5);
-        AssertNear(Colours(expected.Samples), ReadJpeg(image.AsItIs(null), Safe(name)), 32, 4);
+        var colours = Colours(DecodedPixels.WithHiddenColours(expected.Samples, expected.Width, 3));
+        AssertNear(colours, Colours(actual), 2, 0.5);
+        AssertNear(colours, ReadJpeg(image.AsItIs(null), Safe(name)), 32, 4);
     }
 
     [Theory]
@@ -191,18 +192,7 @@ public sealed class LossyWebPImageTests(ITestOutputHelper output)
     [InlineData("a yellow disc on black")]
     public void TransparentEdgesStayCleanAtEverySize(string name)
     {
-        const int Side = 160;
-        var isDisc = name.Contains("disc", StringComparison.Ordinal);
-        var vp8 = Flat(Side, Side, index => (isDisc, Math.Max(Math.Abs((2 * (index % 10)) - 9), Math.Abs((2 * (index / 10)) - 9)) < 9) switch
-        {
-            (true, true) => (210, 16, 146),
-            (true, false) => (16, 128, 128),
-            (false, true) => (200, 128, 128),
-            _ => (41, 240, 110),
-        });
-        byte[] alphas = [.. Enumerable.Range(0, Side * Side).Select(i => Alpha((i % Side) - 79.5, (i / Side) - 79.5))];
-        var image = WebPImage.Read(File(vp8, TestWebPAlpha.Data(alphas, Side)));
-
+        var image = Logo(name);
         var worst = new List<int>();
         for (var side = 150; side >= 20; side -= 13)
         {
@@ -216,10 +206,57 @@ public sealed class LossyWebPImageTests(ITestOutputHelper output)
 
         output.WriteLine($"{name}: {string.Join(", ", worst)}");
         Assert.All(worst, difference => Assert.InRange(difference, 0, 2));
+    }
 
-        byte Alpha(double x, double y) => isDisc
-            ? (byte)Math.Round(255 * Math.Clamp(48.5 - Math.Sqrt((x * x) + (y * y)), 0, 1))
-            : (byte)(Math.Max(Math.Abs(x), Math.Abs(y)) < 48 ? 255 : 0);
+    // At its own size it is the viewer that scales it, the colours apart from the mask. So no pixel may keep the hidden colour,
+    // with exact pixels or without (IF-03).
+    [Theory]
+    [InlineData("a light square on blue")]
+    [InlineData("a yellow disc on black")]
+    public void HiddenPixelsTakeTheNearestColour(string name)
+    {
+        var image = Logo(name);
+        var decoded = DecodedPixels.Rgba(image);
+
+        Assert.Single(decoded.Chunk(4).Select(pixel => (pixel[0], pixel[1], pixel[2])).Distinct());
+        Assert.Equal(Colours(decoded), image.WithExactPixels.AsItIs(null).Colours.Data.ToArray());
+        AssertNear(Colours(decoded), ReadJpeg(image.AsItIs(null), Safe(name)), 2, 1);
+    }
+
+    // Two by two pixels share their chroma, so it is seen when any of the four is: here one in each four, in red beside blue.
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(1, 0)]
+    [InlineData(0, 1)]
+    [InlineData(1, 1)]
+    public void ChromaIsKeptWhereAnyOfItsPixelsIsSeen(int column, int row)
+    {
+        var vp8 = Flat(32, 16, index => index == 0 ? (81, 90, 240) : (41, 240, 110));
+        byte[] alphas = [.. Enumerable.Range(0, 32 * 16)
+            .Select(i => (byte)(i % 32 >= 16 || (i % 2 == column && i / 32 % 2 == row) ? 255 : 0))];
+        var image = WebPImage.Read(File(vp8, TestWebPAlpha.Data(alphas, 32)));
+
+        var written = ReadJpeg(image.AsItIs(null), $"red-and-blue-{column}-{row}").Chunk(3).ToArray();
+
+        // The middles of both, away from where a reader interpolates between them.
+        Assert.All(Enumerable.Range(0, 16 * 12), i => Assert.InRange(written[(i / 12 * 32) + (i % 12)][0], 245, 255));
+        Assert.All(Enumerable.Range(0, 16 * 12), i => Assert.InRange(written[(i / 12 * 32) + 20 + (i % 12)][0], 0, 10));
+    }
+
+    // One pixel is hidden, whose colours are its neighbours', so nothing may change: every row is where it was.
+    [Theory]
+    [InlineData(80, 80)]
+    [InlineData(33, 49)]
+    public void ThePlanesAreThePictures(int width, int height)
+    {
+        var vp8 = Flat(width, height, index => (60 + (5 * index), 100 + (3 * index), 160 - (2 * index)));
+        byte[] alphas = [.. Enumerable.Range(0, width * height).Select(i => (byte)(i == (5 * width) + 5 ? 0 : 255))];
+
+        var opaque = WebPImage.Read(File(vp8)).AsItIs(null);
+        var streams = WebPImage.Read(File(vp8, TestWebPAlpha.Data(alphas, width))).AsItIs(null);
+
+        Assert.Equal(alphas, streams.Mask!.Data.ToArray());
+        Assert.Equal(opaque.Colours.Data.ToArray(), streams.Colours.Data.ToArray());
     }
 
     [Fact]
@@ -374,6 +411,26 @@ public sealed class LossyWebPImageTests(ITestOutputHelper output)
             _ => [0, -4, 4],
         },
     };
+
+    // 160 by 160 pixels, whose hidden colour is far from the visible one.
+    private static WebPImage Logo(string name)
+    {
+        const int Side = 160;
+        var isDisc = name.Contains("disc", StringComparison.Ordinal);
+        var vp8 = Flat(Side, Side, index => (isDisc, index % 10 is > 0 and < 9 && index / 10 is > 0 and < 9) switch
+        {
+            (true, true) => (210, 16, 146),
+            (true, false) => (16, 128, 128),
+            (false, true) => (200, 128, 128),
+            _ => (41, 240, 110),
+        });
+        byte[] alphas = [.. Enumerable.Range(0, Side * Side).Select(i => Alpha((i % Side) - 79.5, (i / Side) - 79.5))];
+        return WebPImage.Read(File(vp8, TestWebPAlpha.Data(alphas, Side)));
+
+        byte Alpha(double x, double y) => isDisc
+            ? (byte)Math.Round(255 * Math.Clamp(48.5 - Math.Sqrt((x * x) + (y * y)), 0, 1))
+            : (byte)(Math.Max(Math.Abs(x), Math.Abs(y)) < 48 ? 255 : 0);
+    }
 
     // Each macroblock has one colour, given as its luma and chroma: what is added to the prediction from the left or from above.
     private static TestVp8Writer Flat(int width, int height, Func<int, (int Luma, int Blue, int Red)> colour)

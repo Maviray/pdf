@@ -1,6 +1,6 @@
 # Viewer check
 
-Status: 2026-12-27
+Status: 2026-12-30
 
 A check by hand that the gate files open cleanly and read correctly in the viewers CI can't run. It is repeated for each release (design document, Testing and validation).
 - **The hello-world file** is the P0 gate.
@@ -20,6 +20,7 @@ A check by hand that the gate files open cleanly and read correctly in the viewe
 - **The colour sampler**, a test document with CMYK colours and images with ICC profiles (P4 object streams, colour profiles and CMYK spec, RG-02), joins the 0.12.0 release check.
 - **The invoice file written with object streams on** joins it too. It must look as the invoice does (RG-02).
 - **The downsampling sampler**, a test document whose images are scaled down to 150 pixels per inch (P4 image downsampling spec, RG-02), joins the 0.13.0 release check.
+- **The image formats sampler**, a test document with WebP, GIF, BMP and TIFF images (P4 image formats spec, RG-02), joins the 0.14.0 release check.
 - **Since 0.8.0, which ships 0.7.0's work, text is kerned and ligated by default** (0.7.0's RG-01), so every file but hello world, the fonts file and the image sampler sets its letters a little differently from 0.6.0's.
 - **Since 0.4.0, the invoice and e-invoice files carry a logo** with transparency (images spec IM-11), the image viewers differ most on.
 - **Since 0.5.0, they carry their subtotal from page to page** (composition spec CO-11): a `Zwischensumme` row at the end of every page but the last, and an `Übertrag` row at the start of every page but the first.
@@ -48,6 +49,7 @@ This checklist is never ticked. For each run, copy the report template at the en
    - The font sampler: `FontSamplerTests/TheFontSamplerPassesItsChecks.pdf`. Its source strings, one to a line, page 1's and then, after a blank line, page 2's, `TheFontSamplerPassesItsChecks.txt`, are beside it.
    - The colour sampler: `ColourSamplerTests/TheColourSamplerPassesItsChecks.pdf`. Its source strings, one to a line, page 1's and then, after a blank line, page 2's, `TheColourSamplerPassesItsChecks.txt`, are beside it.
    - The downsampling sampler: `DownsamplingSamplerTests/TheDownsamplingSamplerPassesItsChecks.pdf`. Its source strings, one to a line, page 1's and then, after a blank line, page 2's, `TheDownsamplingSamplerPassesItsChecks.txt`, are beside it. So is the same document with its images as they are in their files, `TheDownsamplingSamplerPassesItsChecks-without.pdf`, to compare it with.
+   - The image formats sampler: `ImageFormatsSamplerTests/TheImageFormatsSamplerPassesItsChecks.pdf`. Its source strings, one to a line, page 1's and then, after a blank line, page 2's, `TheImageFormatsSamplerPassesItsChecks.txt`, are beside it. So are the images' own files, to compare its pictures with: `Sampler.` and a name, such as `Sampler.lossy.webp`.
 4. Note each PDF's SHA-256 for the report: `Get-FileHash <path> -Algorithm SHA256` in PowerShell. The writer's output is deterministic, so a later commit that produces the same hash is covered by the same verdicts.
 
 The other files in the artifact belong to other tests. Some are broken on purpose, to prove that the validators catch errors, so don't use them for this check.
@@ -431,6 +433,35 @@ Two A4 pages in portrait, white, inside a margin of 36 pt, about 1.3 cm. The tex
   - `Two flat colours, smaller as they are`: diagonal stripes of dark teal and pale green, 72 pt wide.
 - **What to look out for:** no picture is missing, turned, stretched or inverted, and none has a black corner.
 
+## What the image formats sampler should look like
+
+Two A4 pages in portrait, white, inside a margin of 36 pt, about 1.3 cm. The text is dark grey, in Noto Sans at 10 pt, and the headings are bold. Each page has `Image formats sampler, page n` centred at its foot.
+- **Page 1:** `Image formats sampler`, large and bold, a sentence under it, and twenty small pictures of the same size, 96 pt wide, five to a row, each with its label in small type under it. Every one is the same drawn landscape: three balloons with coloured stripes and a pale sun in a blue sky, hills, a house with a red roof, and a white fence. Where a picture is transparent, a pale yellow ground shows:
+
+  | Label | What differs from the plain picture | File to compare it with |
+  | --- | --- | --- |
+  | under `WebP`: `Lossy` | nothing | `Sampler.lossy.webp` |
+  | `Lossy, with an alpha channel` | an ellipse on the yellow ground, with a ring at its edge that the ground shows through | `Sampler.lossy-alpha.webp` |
+  | `In Display P3, turned by orientation 6` | a little more vivid where a viewer applies profiles; upright | `Sampler.lossy-turned.webp` |
+  | `Lossless, with an alpha channel` | an ellipse with a ring | `Sampler.lossless-alpha.webp` |
+  | `An animation, by its first frame` | the middle of the picture, in fewer colours, with the yellow ground around it | `Sampler.frames.webp` |
+  | under `GIF`: `Transparent and interlaced` | an ellipse with a hard edge | `Sampler.interlaced.gif` |
+  | `A first frame smaller than its canvas` | the middle of the picture, with some grain, and the yellow ground around it | `Sampler.frame.gif` |
+  | under `BMP`: `24 bits` | nothing | `Sampler.24.bmp` |
+  | `32 bits, with an alpha channel` | an ellipse with a ring | `Sampler.32.bmp` |
+  | `16 bits, by masks of 5, 6 and 5` | nothing to see at 100% | `Sampler.16.bmp` |
+  | `A palette of 8 bits` | some grain | `Sampler.palette.bmp` |
+  | `Run lengths, RLE8` | flat bands of colour: the sky in blue, violet and pale green | `Sampler.rle8.bmp` |
+  | under `TIFF`: `RGB in LZW, with the predictor` | nothing | `Sampler.lzw.tif` |
+  | `Grey at 16 bits, in Deflate` | grey | `Sampler.grey16.tif` |
+  | `A palette, in PackBits` | some grain | `Sampler.palette.tif` |
+  | `RGB with an alpha channel, uncompressed` | an ellipse with a ring | `Sampler.alpha.tif` |
+  | `JPEG in one strip`, `JPEG in several strips`, `JPEG in tiles` | nothing | `Sampler.jpeg.tif`, `Sampler.jpeg-strips.tif`, `Sampler.jpeg-tiles.tif` |
+  | `CMYK, with a press profile` | paler and duller | `Sampler.cmyk.tif` |
+
+- **Page 2:** `A scan of three pages`, bold, and under it three scanned pages side by side, each 165 pt wide in a thin dark border, black on white and very slightly tilted: `Scanned page 1` and `Scanned page 2`, each with a page of text and a ruled table under it, and `Scanned page 3`, with half a page of text, a signature and a line under that. Their labels are `Page 1, Group 4 in one strip`, `Page 2, Group 4 in several strips` and `Page 3, Group 3`. All three are pages of `Sampler.scan.tif`.
+- **What to look out for:** no picture is missing, turned, stretched or inverted, and none has a black corner or a black ground.
+
 ## Viewers
 
 | Viewer | Engine | Make sure that |
@@ -444,14 +475,14 @@ Two A4 pages in portrait, white, inside a margin of 36 pt, about 1.3 cm. The tex
 
 1. **Opens cleanly.** The file opens with no error, warning or "repaired" message. Acrobat's PDF/A bar on the e-invoice file is neither.
 2. **Looks right.**
-   - The page matches its description above. For the hello-world file, that's the four elements, their sizes, positions and colours, and nothing else. For the fonts file, it's the 24 lines in their styles, with every character and accent drawn. For the text file, it's the six paragraphs, their alignment and their decorations. For the invoice, it's the ten pages, with the header, its logo and the footer on each and the totals on the last. For the e-invoice, it's the same ten pages. For the image sampler, it's the five pages: each image at its size and place, upright, in its colours, the CMYK ones not inverted, and white where a PNG is transparent. For the composition sampler, it's the four pages: the header's, the footer's and the content's lines on each as listed, the blue-grey area under the text, and `SAMPLE` over it at the same place on every page. For the typography sampler, it's the seven pages: page 1's lines flush at both edges but for those that end short, its spaces, page 2's symbols on their baselines, and each case's lines on the pages listed. For the canvas sampler, it's the two pages: each row's drawings as listed, the caps, joins and overlaps as described, and the framed drawing at the top of page 2. For the shaping sampler, it's the two pages: the unkerned lines a little wider than their kerned twins, the ligatures joined where listed and apart where not, and the justified paragraph flush at both edges. For the navigation sampler, it's the eleven pages as listed, the contents' entries with their dots and numbers, and no border round any link. For the paragraph sampler, it's the four pages: the specimens' lines flush at both edges but for each paragraph's last, the hyphens where listed, page 3's indents and address lines, the inline elements where described, and each line style in red. For the layout sampler, it's the twelve pages as listed: the block turned across its upright frame, its corners outside it, the mirrored texts reversed, the turned headings reading upward, the rounded corners and the shadows as described, `SAMPLE` over every A5 page, the columns side by side, and the tags in their lines. For the font sampler, it's the two pages as listed: the text in serifs, in two weights, the ligatures joined, the Chinese drawn with none of it as boxes, the collection lines bold, and the two columns, serif and sans, with the same words. For the colour sampler, it's the two pages as listed: every colour on page 1 in its place, and the seven images on page 2, each in its quadrants and none inverted. For the downsampling sampler, it's the two pages as listed: the fourteen pictures on page 1, all upright and of the same size, and page 2's images at their widths.
+   - The page matches its description above. For the hello-world file, that's the four elements, their sizes, positions and colours, and nothing else. For the fonts file, it's the 24 lines in their styles, with every character and accent drawn. For the text file, it's the six paragraphs, their alignment and their decorations. For the invoice, it's the ten pages, with the header, its logo and the footer on each and the totals on the last. For the e-invoice, it's the same ten pages. For the image sampler, it's the five pages: each image at its size and place, upright, in its colours, the CMYK ones not inverted, and white where a PNG is transparent. For the composition sampler, it's the four pages: the header's, the footer's and the content's lines on each as listed, the blue-grey area under the text, and `SAMPLE` over it at the same place on every page. For the typography sampler, it's the seven pages: page 1's lines flush at both edges but for those that end short, its spaces, page 2's symbols on their baselines, and each case's lines on the pages listed. For the canvas sampler, it's the two pages: each row's drawings as listed, the caps, joins and overlaps as described, and the framed drawing at the top of page 2. For the shaping sampler, it's the two pages: the unkerned lines a little wider than their kerned twins, the ligatures joined where listed and apart where not, and the justified paragraph flush at both edges. For the navigation sampler, it's the eleven pages as listed, the contents' entries with their dots and numbers, and no border round any link. For the paragraph sampler, it's the four pages: the specimens' lines flush at both edges but for each paragraph's last, the hyphens where listed, page 3's indents and address lines, the inline elements where described, and each line style in red. For the layout sampler, it's the twelve pages as listed: the block turned across its upright frame, its corners outside it, the mirrored texts reversed, the turned headings reading upward, the rounded corners and the shadows as described, `SAMPLE` over every A5 page, the columns side by side, and the tags in their lines. For the font sampler, it's the two pages as listed: the text in serifs, in two weights, the ligatures joined, the Chinese drawn with none of it as boxes, the collection lines bold, and the two columns, serif and sans, with the same words. For the colour sampler, it's the two pages as listed: every colour on page 1 in its place, and the seven images on page 2, each in its quadrants and none inverted. For the downsampling sampler, it's the two pages as listed: the fourteen pictures on page 1, all upright and of the same size, and page 2's images at their widths. For the image formats sampler, it's the two pages as listed: the twenty pictures on page 1, all upright and of the same size, and the three scanned pages on page 2.
    - Check the page size in the viewer's document properties:
      - Acrobat: *File › Properties › Page Size*;
      - Chrome: *⋮ › Document properties*;
      - Firefox: *» › Document Properties*.
 
      The size is A4, 210 × 297 mm (8.27 × 11.69 in), portrait. The image sampler's 595 × 842 pt may show as 209.9 × 297 mm. The composition sampler isn't A4: its 420 × 600 pt show as 148.2 × 211.7 mm (5.83 × 8.33 in), portrait. The typography, canvas, shaping, navigation, paragraph, font and colour samplers are A5: 148 × 210 mm (5.83 × 8.27 in), 419.5 × 595.3 pt, portrait. So are the layout sampler's first nine pages. Its last three, the receipts, are 80 mm wide and 57.2, 124.2 and 78.3 mm tall: 226.8 pt by 162, 352 and 222 pt.
-3. **Text copies out exactly.** The image sampler has no text, the composition and canvas samplers are checked by their look, the navigation sampler by its look and check 6, the paragraph sampler by its look and check 7, the layout sampler by its look and check 8, the font sampler by its look and check 9, the colour sampler by its look and check 10, and the downsampling sampler by its look and check 11, so this check applies to none of them. For the typography and shaping samplers, it applies to page 1 only.
+3. **Text copies out exactly.** The image sampler has no text, the composition and canvas samplers are checked by their look, the navigation sampler by its look and check 6, the paragraph sampler by its look and check 7, the layout sampler by its look and check 8, the font sampler by its look and check 9, the colour sampler by its look and check 10, the downsampling sampler by its look and check 11, and the image formats sampler by its look and check 12, so this check applies to none of them. For the typography and shaping samplers, it applies to page 1 only.
    - Select all the text on the page, copy it, then run the file's snippet below in PowerShell. Both compare character by character (ordinal), so a lookalike or a decomposed accent, such as `o` followed by U+0308 instead of `ö`, counts as a difference. PowerShell's own `-ceq` and `Compare-Object` treat those as equal.
    - For the hello-world file, the snippet holds the two lines:
 
@@ -630,6 +661,16 @@ Two A4 pages in portrait, white, inside a margin of 36 pt, about 1.3 cm. The tex
     - **What is recorded,** and passes either way: what shows at 400%. A scaled picture is softer there than its original, since it has fewer pixels: about half as many each way, and about a quarter for `A palette with tRNS` and `Grey at 1 bit`. The pictures that page 2 keeps as they are look the same in both files.
     - **What it copies.** Select the text of page 1, copy it, then run check 9's snippet with the path of `TheDownsamplingSamplerPassesItsChecks.txt` in its second line, in place of the font sampler's. Then select and copy the text of page 2, and run it again with `$page = 2`.
     - **What passes:** the look in Acrobat, Chrome and Firefox, and what Acrobat copies: `Exact` for page 2, and for page 1 `Exact`, or `Missing` only for headings and for labels under the pictures. A viewer may copy the rows of pictures in another order, which says nothing of the file, so search the copied text for each string the snippet names: every one must be there. What the other viewers copy is recorded.
+12. **The image formats sampler only: images of other formats.**
+    - **The look.** At 100%, and again at 400%, compare each picture with its own file, which the sampler's description names. Open a WebP or a GIF in a browser, and a BMP or a TIFF in an image viewer, such as Windows Photos. Each looks as its file does, but for what this list names:
+      - the pictures with transparency stand on the yellow ground. A browser or an image viewer shows its own ground there;
+      - an animation plays in a browser. The sampler shows its first frame.
+    - **No dark line.** At 400%, none of the seven pictures with transparency has a dark line around it, between the picture and the yellow ground. The ring at the edge of an ellipse is the picture's own.
+    - **What may differ,** and passes:
+      - `CMYK, with a press profile`, since many image viewers show such a file without its profile, in stronger colours, or not at all;
+      - `In Display P3, turned by orientation 6`, a little less vivid in a viewer that ignores profiles. Its file is on its side in Chrome and Firefox, which ignore a WebP's orientation, and in an image viewer that does. In the sampler it is upright.
+    - **What it copies.** Select the text of page 1, copy it, then run check 9's snippet with the path of `TheImageFormatsSamplerPassesItsChecks.txt` in its second line, in place of the font sampler's. Then select and copy the text of page 2, and run it again with `$page = 2`. The scanned pages are pictures, so their words aren't copied.
+    - **What passes:** the look and no dark line in Acrobat, Chrome and Firefox, and what Acrobat copies: `Exact`, or `Missing` only for headings and for labels under the pictures, by check 11's rule. What the other viewers copy is recorded.
 
 A viewer passes when all its checks pass. A viewer that can't be checked, such as Preview without a Mac, is recorded as "not checked", with the reason.
 
@@ -822,6 +863,17 @@ Checklist: [viewer-check.md](../checklists/viewer-check.md). Files from the `gen
 `DownsamplingSamplerTests/TheDownsamplingSamplerPassesItsChecks.pdf`, SHA-256 `<hash>`.
 
 | Viewer | Version | Opens cleanly | Looks right | No blocks, fringes or darker edges at 100% | What shows at 400% | Page 1's copy: `Exact`, or what the snippet printed | Page 2's copy | No repair (Acrobat) | Verdict |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Adobe Acrobat Reader | | | | | | | | | |
+| Google Chrome | | | | | | | | n/a | |
+| Mozilla Firefox | | | | | | | | n/a | |
+| macOS Preview | | | | | | | | n/a | |
+
+## Image formats sampler
+
+`ImageFormatsSamplerTests/TheImageFormatsSamplerPassesItsChecks.pdf`, SHA-256 `<hash>`.
+
+| Viewer | Version | Opens cleanly | Looks right | Each picture as its file | No dark line at 400% | Page 1's copy: `Exact`, or what the snippet printed | Page 2's copy | No repair (Acrobat) | Verdict |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Adobe Acrobat Reader | | | | | | | | | |
 | Google Chrome | | | | | | | | n/a | |

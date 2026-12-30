@@ -12,7 +12,7 @@ internal sealed class LossyWebPImage(string digest, WebPFile file, SampleLayout 
 {
     public override RasterImage WithExactPixels => new LossyWebPImage(Digest, File, Layout, isExact: true);
 
-    /// <summary>The canvas's colours and alphas.</summary>
+    /// <summary>The canvas's colours and alphas. A transparent pixel has the colour of the visible one nearest to it (IF-03).</summary>
     public override (byte[] Colour, byte[]? Mask) Decode()
     {
         var rows = new LossyRows(File);
@@ -23,7 +23,13 @@ internal sealed class LossyWebPImage(string digest, WebPFile file, SampleLayout 
             rows.CopyRgb(y, colour.AsSpan(y * stride, stride));
         }
 
-        return (colour, Mask(rows));
+        var mask = Mask(rows);
+        if (mask is not null)
+        {
+            HiddenColours.Spread(mask, PixelWidth, colour);
+        }
+
+        return (colour, mask);
     }
 
     public override ImageStreams AsItIs(PdfReference? profile)
@@ -33,9 +39,12 @@ internal sealed class LossyWebPImage(string digest, WebPFile file, SampleLayout 
             return base.AsItIs(profile);
         }
 
+        // Only where a pixel is hidden are the planes held whole. The others are read as the encoder goes.
         var rows = new LossyRows(File);
-        var jpeg = JpegEncoder.Encode(rows.CopyPlane, PixelWidth, PixelHeight, LossyStreams.Quality);
-        return LossyStreams.Of(PixelWidth, PixelHeight, ColourSpace(profile), jpeg, Mask(rows));
+        var mask = Mask(rows);
+        PlaneRow planes = mask is null || !mask.Contains((byte)0) ? rows.CopyPlane : new LossyPlanes(rows, mask, PixelWidth).CopyRow;
+        var jpeg = JpegEncoder.Encode(planes, PixelWidth, PixelHeight, LossyStreams.Quality);
+        return LossyStreams.Of(PixelWidth, PixelHeight, ColourSpace(profile), jpeg, mask);
     }
 
     public override ImageStreams? Downsampled(int width, int height, int quality, PdfReference? profile, out string? problem)
