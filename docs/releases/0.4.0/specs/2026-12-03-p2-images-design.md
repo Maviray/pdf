@@ -1,6 +1,6 @@
 # P2 Images: design
 
-**Status:** approved, 2026-12-03; IM-02 amended 2026-12-27, by IF-01 of the [P4 image formats spec](../../0.14.0/specs/2026-12-27-p4-image-formats-design.md). Release 0.4.0. The third spec for phase P2 of the [design document](../../../design/Maviray.Pdf-Design-Document.md) (draft v0.9). It builds on the [P0 foundations spec](../../0.1.0/specs/2026-11-19-p0-foundations-design.md), the [P1 layout spec](../../0.1.0/specs/2026-11-23-p1-layout-design.md), the [P2 e-invoices spec](../../0.2.0/specs/2026-11-30-p2-e-invoices-design.md) and the [P2 tables spec](../../0.3.0/specs/2026-12-02-p2-tables-design.md).
+**Status:** approved, 2026-12-03; IM-02 amended 2026-12-27, by IF-01 of the [P4 image formats spec](../../0.14.0/specs/2026-12-27-p4-image-formats-design.md); IM-06 amended 2026-12-30, by IM-13 of the [P5 accessible PDF spec](../../0.15.0/specs/2026-12-30-p5-accessible-pdf-design.md). Release 0.4.0. The third spec for phase P2 of the [design document](../../../design/Maviray.Pdf-Design-Document.md) (draft v0.9). It builds on the [P0 foundations spec](../../0.1.0/specs/2026-11-19-p0-foundations-design.md), the [P1 layout spec](../../0.1.0/specs/2026-11-23-p1-layout-design.md), the [P2 e-invoices spec](../../0.2.0/specs/2026-11-30-p2-e-invoices-design.md) and the [P2 tables spec](../../0.3.0/specs/2026-12-02-p2-tables-design.md).
 
 ## Intent
 
@@ -230,6 +230,7 @@ So the compressed image is the file's own, and a photo's Exif data (location, ca
 - The soft mask is `/DeviceGray`. An alpha channel keeps its bit depth. `tRNS` gives 8 bits: a pixel is transparent where it matches the key colour (grey and RGB), or as transparent as its palette entry says.
 - 16 bits stay 16 bits, which PDF 1.5 allows.
 - PNG's alpha isn't premultiplied, which is what a soft mask expects, so there is no `/Matte`.
+- *Amended 2026-12-30, by [P5 accessible PDF, IM-13](../../0.15.0/specs/2026-12-30-p5-accessible-pdf-design.md):* a pixel that is fully transparent takes the colour of the visible pixel nearest to it.
 - The chunks that describe colour, `gAMA`, `cHRM`, `sRGB` and `iCCP`, are ignored. The samples are read as sRGB, which PDF/A's OutputIntent declares.
 
 ### IM-07 Writing and sharing
