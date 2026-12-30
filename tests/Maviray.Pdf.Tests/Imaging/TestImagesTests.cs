@@ -6,7 +6,8 @@ public sealed class TestImagesTests
 {
     // The checksums of the files make_images.py wrote with Pillow 13.0.0 and libjpeg-turbo, recorded in the P2.11 log, the
     // textures' in #232's, the landscapes' in #235's plan, the GIFs' and BMPs' in #250's, the WebPs' in #251's and #252's,
-    // and the TIFFs' in #253's and #254's. A replaced or re-encoded file fails here before any image test can pass for the wrong reason.
+    // the TIFFs' in #253's and #254's, and the sampler's in #255's. A replaced or re-encoded file fails here before any image
+    // test can pass for the wrong reason.
     [Theory]
     [InlineData("cmyk-adobe.jpg", "9105f8a09120200410515edd53ab9cfdf62e91318a9c60585d5c7fa06ab0347c")]
     [InlineData("cmyk-plain.jpg", "14065b699256cb3dc5cac067953edca8ddf8138d4e377c4a565f58c9e951d1e5")]
@@ -33,6 +34,15 @@ public sealed class TestImagesTests
     [InlineData("rgb-144dpi.jpg", "33a4cfdfebe3ca30d7a8d5ec9c541f34a8e4ca4794eab62fe398ac2f48f8cea0")]
     [InlineData("rgb-ids.jpg", "1c059f70ddb22cfba0e9fe9c162f041658aee25540f5d51cc5f9819ecd16deca")]
     [InlineData("rgb.jpg", "b292272cc39ffe12a4fe7bc5d80dae86bb8d348029790e82c189dadf9fa52a10")]
+    [InlineData("sampler-frames.webp", "d457fb9c85be8d8cf02690d899db1175f814da2793d181c838dfc0410c4965ce")]
+    [InlineData("sampler-interlaced.gif", "24aff0ef92ab233fc189936cf47f1ea3915435d90995dfd650656900b177eb23")]
+    [InlineData("sampler-jpeg-strips.tif", "381836e8caa986d9a3977f31d3f97432c63804061eb99ffc2f7b32557e942690")]
+    [InlineData("sampler-jpeg.tif", "1e4e3661edb97ad24f76f0aef5d96ed705524d1eedbb63468d2d54d35a245965")]
+    [InlineData("sampler-lossless-alpha.webp", "d796277b4864155b38def04921c69349a96d2bc9b899191267e0969d34eea94c")]
+    [InlineData("sampler-lossy-alpha.webp", "504c8e627bdcba63d1e35ddf3ff34d4384d076f1296b5db4c0a439fab92a398e")]
+    [InlineData("sampler-lossy-turned.webp", "f59993fe130b8b844952372ed7c5f8731e27fc0d142b6b28f6ec2db2676cb6eb")]
+    [InlineData("sampler-lossy.webp", "9da8e1529920eef1232eaea98b78f14cfe0899ec624d0a2c79fef26e13ab852d")]
+    [InlineData("sampler-scan.tif", "62667db63572799b47803a3d83cf4a8e25e3c19fe8fec9bc54801b267e6699e7")]
     [InlineData("texture-1-bit.bmp", "96ce9d92ae317e08dbd546543a7b81e7d130cdb94306bc02f22736ba5ff5c244")]
     [InlineData("texture-32-bit.bmp", "d83fd000bbb4b3209cc53b3ef3d8de17409e5bf84e5798d790501ca0d80a3a26")]
     [InlineData("texture-420.jpg", "a6b7b7851637266c36ff6fb12151c6a1e91eb665e45231ffde289dec60bd5e22")]
