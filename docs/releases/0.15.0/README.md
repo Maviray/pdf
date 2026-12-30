@@ -6,7 +6,7 @@ Release 0.15.0 is the first part of phase P5 of the [design document](../../desi
 
 | Work item | Scope | Status |
 | --- | --- | --- |
-| P5 accessible PDF spec | Design of 0.15.0 and its six work items | In review, 2026-12-30, in [#267](https://github.com/Maviray/pdf/pull/267). Design: [P5 accessible PDF](specs/2026-12-30-p5-accessible-pdf-design.md) |
+| P5 accessible PDF spec | Design of 0.15.0 and its six work items | In review, 2026-12-30, in [#267](https://github.com/Maviray/pdf/pull/267), whose CI run [52849646247](https://github.com/Maviray/pdf/actions/runs/52849646247) passed. Design: [P5 accessible PDF](specs/2026-12-30-p5-accessible-pdf-design.md) |
 
 ## Layout
 
