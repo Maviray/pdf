@@ -1,6 +1,6 @@
 # Release 0.14.0: Image formats
 
-**Status:** in progress, updated 2026-12-29.
+**Status:** in progress, updated 2026-12-30.
 
 Release 0.14.0 is the third and last part of phase P4 of the [design document](../../design/Maviray.Pdf-Design-Document.md). It adds an optional package, `Maviray.Pdf.Images`, which reads WebP, GIF, BMP and TIFF files with decoders of the library's own. One call at startup switches it on, and `Image` then takes every format. A lossy WebP is written as a JPEG, or without loss when the document asks for it, and any page of a TIFF can be drawn. It ends with P4's gate: every sample passes qpdf and veraPDF with object streams on, which stay off unless set. Work items are GitHub issues in the milestone v0.14.0, created once the spec is approved.
 
@@ -12,7 +12,8 @@ Release 0.14.0 is the third and last part of phase P4 of the [design document](.
 | [#258](https://github.com/Maviray/pdf/issues/258) bug | A word wider than its line, cut too early under negative letter spacing | Merged, 2026-12-28, in [#259](https://github.com/Maviray/pdf/pull/259) as `5a9329d`. The random round trip found it, with `SEED=1804234159`: where letter spacing is more negative than a glyph is wide, a longer piece of a word can be narrower than a shorter one, and text that doesn't kern was cut at the first piece that doesn't fit. Every cut now takes the most that fits, by the bound that kerned text had. [T-09](../0.1.0/specs/2026-11-23-p1-text-design.md) and [KL-04](../0.7.0/specs/2026-12-06-p3-kerning-ligatures-benchmarks-design.md) have a dated line. That seed and 127 others pass, and every gate file keeps its hash. Its CI run [52393338361](https://github.com/Maviray/pdf/actions/runs/52393338361), on `305cb72`, passed: 5,833 of 5,833, none skipped; 558 of 558 without ICU; the allocation guard within its ceilings; and the same gate files. The run on its CI record, [52394603757](https://github.com/Maviray/pdf/actions/runs/52394603757), on `2ec9dea`, passed too, with the same counts |
 | [#252](https://github.com/Maviray/pdf/issues/252) P4.12 | WebP, lossy, and `ExactPixels` | Merged, 2026-12-29, in [#260](https://github.com/Maviray/pdf/pull/260) as `473f54f`. Plan: [issue 252](plans/2026-12-28-issue-252-webp-lossy.md). Log: [issue 252](execution-logs/2026-12-28-issue-252-webp-lossy.md) |
 | [#253](https://github.com/Maviray/pdf/issues/253) P4.13 | TIFF: scans and design exports, any page, and the pages left out reported | Merged, 2026-12-29, in [#261](https://github.com/Maviray/pdf/pull/261) as `9820b9f`. Plan: [issue 253](plans/2026-12-28-issue-253-tiff.md). Log: [issue 253](execution-logs/2026-12-29-issue-253-tiff.md) |
-| [#254](https://github.com/Maviray/pdf/issues/254) P4.14 | TIFF, fax and JPEG | In review, 2026-12-29, in [#262](https://github.com/Maviray/pdf/pull/262). Plan: [issue 254](plans/2026-12-29-issue-254-tiff-fax-jpeg.md). Log: [issue 254](execution-logs/2026-12-29-issue-254-tiff-fax-jpeg.md) |
+| [#254](https://github.com/Maviray/pdf/issues/254) P4.14 | TIFF, fax and JPEG | Merged, 2026-12-30, in [#262](https://github.com/Maviray/pdf/pull/262) as `555bad8`. Plan: [issue 254](plans/2026-12-29-issue-254-tiff-fax-jpeg.md). Log: [issue 254](execution-logs/2026-12-29-issue-254-tiff-fax-jpeg.md) |
+| [#255](https://github.com/Maviray/pdf/issues/255) P4.15 | The 0.14.0 gate, and P4's | In review, 2026-12-30, in [#263](https://github.com/Maviray/pdf/pull/263). Plan: [issue 255](plans/2026-12-30-issue-255-gate.md). Log: [issue 255](execution-logs/2026-12-30-issue-255-gate.md) |
 
 ## Layout
 

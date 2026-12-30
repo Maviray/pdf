@@ -100,9 +100,11 @@ Issue [#254](https://github.com/Maviray/pdf/issues/254). Plan: [2026-12-29-issue
 
 - **The suite,** after the fix: 6,828 tests in Release on Windows, 6,826 passed and the same 2 skipped, so 6,854 are expected on Linux. The solution builds with no warning, and the classes that use Pillow pass with 12.1.1 too, 410 of 410. The eighteen gate files keep 0.13.0's hashes, and the twenty files with object streams theirs (RG-01).
 - **The suite,** after the minors: 6,829 tests, 6,827 passed and the same 2 skipped, so 6,855 are expected on Linux. No warning, 411 of 411 with Pillow 12.1.1, and the same hashes of the gate files.
-- **CI** on pull request [#262](https://github.com/Maviray/pdf/pull/262):
+- **CI** on pull request [#262](https://github.com/Maviray/pdf/pull/262), which was merged on 2026-12-30 as `555bad8`:
 
   | Run | Commit | Result |
   | --- | --- | --- |
   | [52564774460](https://github.com/Maviray/pdf/actions/runs/52564774460) | `daa7a2e` | Build passed: 6,855 of 6,855, none skipped; 558 of 558 without ICU; and the allocation guard within its ceilings: invoice 1,246,744 bytes, report 142,176,544, table 328,827,056, catalogue 617,926,336. The eighteen gate files in its `generated-pdfs` artifact keep 0.13.0's hashes, and the twenty files with object streams theirs |
   | [52564774597](https://github.com/Maviray/pdf/actions/runs/52564774597) | `daa7a2e` | Fuzz passed: `font`, `jpeg`, `png`, `webp`, `gif`, `bmp` and `tiff` each an hour, from 16:33 to 17:34 UTC on 2026-12-29, with no finding. `tiff`, whose fax and JPEG pages are new, went from 8,211 features to 21,630 in 27,907,854 runs |
+  | [52576201644](https://github.com/Maviray/pdf/actions/runs/52576201644) | `4eaf336`, this record | Build passed: the same counts, and the allocation guard within its ceilings: invoice 1,246,744 bytes, report 142,023,400, table 328,585,088, catalogue 617,915,304. The gate files as before |
+  | [52576201648](https://github.com/Maviray/pdf/actions/runs/52576201648) | `4eaf336` | Fuzz passed: the seven targets each an hour, from 17:34 to 18:36 UTC on 2026-12-29, with no finding. `tiff` reached 20,208 features in 10,874,479 runs |
