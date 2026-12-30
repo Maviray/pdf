@@ -98,6 +98,7 @@ public sealed class HiddenColoursTests
     }
 
     // A logo of one colour, its edge half transparent, on transparent black: libwebp puts black there, and most programs do.
+    // A lossy WebP's is in LossyWebPImageTests.HiddenPixelsTakeTheNearestColour.
     [Theory]
     [InlineData("gif")]
     [InlineData("webp")]

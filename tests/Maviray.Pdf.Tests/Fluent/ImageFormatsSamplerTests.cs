@@ -41,7 +41,7 @@ public sealed class ImageFormatsSamplerTests
     [
         new("lossy.webp", "Lossy", Jpeg(1.65, 26), Rgb with { Mean = 0.25, Largest = 2 }, Jpeg(3.1, 82)),
         new("lossy-alpha.webp", "Lossy, with an alpha channel",
-            Jpeg(1.85, 29), Rgb with { Mean = 0.25, Largest = 2 }, Jpeg(3.5, 82), Mask: true),
+            Jpeg(1.85, 32), Rgb with { Mean = 0.25, Largest = 2 }, Jpeg(3.5, 82), Mask: true),
         new("lossy-turned.webp", "In Display P3, turned by orientation 6",
             Jpeg(1.65, 26, "icc"), Rgb with { Color = "icc", Mean = 0.25, Largest = 2 }, Jpeg(3.1, 82, "icc"), IsTurned: true),
         new("lossless-alpha.webp", "Lossless, with an alpha channel", Rgb, Scaled: Rgb, Mask: true),
@@ -176,6 +176,7 @@ public sealed class ImageFormatsSamplerTests
         Assert.Equal(bytes, Exact().ToBytes());
         var images = CheckImages(path, Lossy, image => image.Exact!, isScaled: false);
         CheckSamples(path, images, image => Pillow.Samples(image.Saved, image.Page));
+        CheckHiddenColours(path, images);
         CheckKeptData(path, images);
     }
 
