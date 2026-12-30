@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <PackageId>Maviray.Pdf.Images</PackageId>
+    <Description>Reads WebP, GIF, BMP and TIFF images for Maviray.Pdf, a TIFF's fax and JPEG pages among them, in managed code: call ImageFormats.Register() once, when the application starts, and Image takes these files as it takes JPEG and PNG.</Description>
+    <PackageTags>pdf;images;webp;gif;bmp;tiff;maviray</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Packing turns this into a dependency on the Maviray.Pdf package of exactly the same version (specs L-15, IF-01),
+         pinned by src/Directory.Build.targets. -->
+    <ProjectReference Include="..\Maviray.Pdf\Maviray.Pdf.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Only ImageFormats is public; the tests and the fuzz harness reach the decoders directly (specs IF-01, IM-09). -->
+    <InternalsVisibleTo Include="Maviray.Pdf.Tests" />
+    <InternalsVisibleTo Include="Maviray.Pdf.Fuzz" />
+  </ItemGroup>
+
+</Project>

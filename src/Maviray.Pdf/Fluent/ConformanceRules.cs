@@ -96,7 +96,7 @@ internal static class ConformanceRules
                     : "";
                 throw new InvalidOperationException(string.Create(
                     CultureInfo.InvariantCulture,
-                    $"{(conformance == PdfConformance.PdfA2b ? "PDF/A-2b" : "PDF/A-3b")} doesn't allow the CMYK JPEG of {image.PixelWidth} × {image.PixelHeight} pixels: it has no usable colour profile, and PDF/A needs its colours to match the document's sRGB profile or a profile of their own.{ignored} Convert the image to RGB, give it a colour profile, or leave the conformance unset."));
+                    $"{(conformance == PdfConformance.PdfA2b ? "PDF/A-2b" : "PDF/A-3b")} doesn't allow the CMYK {image.Format} of {image.PixelWidth} × {image.PixelHeight} pixels: it has no usable colour profile, and PDF/A needs its colours to match the document's sRGB profile or a profile of their own.{ignored} Convert the image to RGB, give it a colour profile, or leave the conformance unset."));
             }
         }
     }

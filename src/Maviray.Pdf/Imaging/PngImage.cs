@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using System.Globalization;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using Maviray.Pdf.Writer;
@@ -12,11 +11,8 @@ namespace Maviray.Pdf.Imaging;
 /// transparency and the joined image data. Its colour profile, in the first <c>iCCP</c> chunk, is inflated and checked
 /// (IC-01).
 /// </summary>
-internal sealed class PngImage : RasterImage
+internal sealed class PngImage : DecodedImage
 {
-    /// <summary>The most bytes a PNG's samples and soft mask may take decoded (IM-02).</summary>
-    internal const long DecodedLimit = 268_435_456;
-
     private const string DamagedProfileChunk = "its iCCP chunk is damaged";
 
     private static ReadOnlySpan<byte> Signature => [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
@@ -36,6 +32,7 @@ internal sealed class PngImage : RasterImage
         Palette = palette;
         Transparency = transparency;
         ImageData = imageData;
+        Layout = LayoutOf(header, palette, transparency);
     }
 
     public PngHeader Header { get; }
@@ -54,7 +51,7 @@ internal sealed class PngImage : RasterImage
 
     public override string Format => "PNG";
 
-    public override bool HasSoftMask => Header.HasAlpha || !Transparency.IsEmpty;
+    public override SampleLayout Layout { get; }
 
     /// <summary>Reads <paramref name="file"/>, which must start with PNG's signature.</summary>
     /// <exception cref="ArgumentNullException"><paramref name="file"/> is null.</exception>
@@ -213,19 +210,16 @@ internal sealed class PngImage : RasterImage
 
     /// <summary>
     /// The image as its file gives it (IM-06): the image data as it is, with the PNG predictor, where PDF reads it, and
-    /// otherwise the decoded colour samples, with a soft mask when the image has transparency. Its colours are in its
-    /// profile's <c>ICCBased</c> space when it has one (IC-03); a soft mask's stay grey.
+    /// otherwise the decoded samples.
     /// </summary>
     public override ImageStreams AsItIs(PdfReference? profile)
     {
-        var (size, colours) = ((Header.Width, Header.Height), ColourSpace(profile));
         if (!PassesThrough)
         {
-            var (colour, mask, maskBits) = PngDecoder.Decode(this);
-            return Streams(size, colours, Header.BitDepth, colour, mask, maskBits);
+            return base.AsItIs(profile);
         }
 
-        var dictionary = ImageStreams.Dictionary(Header.Width, Header.Height, colours, Header.BitDepth)
+        var dictionary = ImageStreams.Dictionary(Header.Width, Header.Height, ColourSpace(profile), Header.BitDepth)
             .Set(new PdfName("DecodeParms"), new PdfDictionary()
                 .Set(new PdfName("Predictor"), new PdfInteger(15))
                 .Set(new PdfName("Colors"), new PdfInteger(Header.Channels))
@@ -234,48 +228,20 @@ internal sealed class PngImage : RasterImage
         return new ImageStreams(new PdfStream(dictionary, ImageData) { EncodedWith = PdfName.FlateDecode }, null);
     }
 
-    /// <summary>
-    /// The image scaled down (P4 image downsampling spec, DS-05): grey or RGB, which a palette image becomes, at 8 or 16
-    /// bits, with a soft mask when the image has transparency.
-    /// </summary>
-    public override ImageStreams? Downsampled(int width, int height, int quality, PdfReference? profile, out string? problem)
+    public override (byte[] Colour, byte[]? Mask) Decode()
     {
-        // The stored samples as if all were expanded at once, the scaler's rows, and the new image and its compressed copy
-        // (DS-06; P4.8 plan, ruling 6).
-        var format = PngSamples.FormatOf(this);
-        problem = OverTheLimit(format.Size(PixelWidth, PixelHeight) + AreaScaler.RowBytes(PixelWidth, width, format) + (2 * format.Size(width, height)));
-        if (problem is not null)
-        {
-            return null;
-        }
-
-        var (colour, mask) = AreaScaler.Scale(PngSamples.Decode(this).CopyRow, (PixelWidth, PixelHeight), (width, height), format);
-        return Streams((width, height), Colours(profile), 8 * format.ColourBytes, colour, mask, 8 * format.MaskBytes);
+        var (colour, mask, _) = PngDecoder.Decode(this);
+        return (colour, mask);
     }
 
-    // The colours' image and, of the same size, its soft mask's.
-    private static ImageStreams Streams(
-        (int Width, int Height) size, PdfObject colourSpace, int bits, byte[] colour, byte[]? mask, int maskBits)
-    {
-        PdfStream Image(PdfObject space, int depth, byte[] samples) =>
-            new(ImageStreams.Dictionary(size.Width, size.Height, space, depth), samples);
-
-        return new ImageStreams(Image(colourSpace, bits, colour), mask is null ? null : Image(new PdfName("DeviceGray"), maskBits, mask));
-    }
-
-    // The colours of a pixel, grey or RGB, or the ICCBased space of a profile, in their place (IC-03).
-    private PdfObject Colours(PdfReference? profile) => profile is not null
-        ? new PdfArray(new PdfName("ICCBased"), profile)
-        : new PdfName(Header.ColourType is 0 or 4 ? "DeviceGray" : "DeviceRGB");
-
-    // Those colours, or for a palette image a palette on them, whose string holds PLTE's bytes (IM-06).
-    private PdfObject ColourSpace(PdfReference? profile)
-    {
-        var colours = Colours(profile);
-        return Header.ColourType == 3
-            ? new PdfArray(new PdfName("Indexed"), colours, new PdfInteger((Palette.Length / 3) - 1), new PdfString(Palette, PdfStringForm.Hex))
-            : colours;
-    }
+    // As PngDecoder gives the samples: alpha at the bit depth, or tRNS at 8 bits, apart from the colours.
+    private static SampleLayout LayoutOf(PngHeader header, ReadOnlyMemory<byte> palette, ReadOnlyMemory<byte> transparency) => new(
+        header.Width,
+        header.Height,
+        header.HasAlpha ? header.Channels - 1 : header.Channels,
+        header.BitDepth,
+        header.HasAlpha ? header.BitDepth : transparency.IsEmpty ? 0 : 8,
+        palette);
 
     private static PngImage Finish(
         byte[] file,
@@ -313,14 +279,7 @@ internal sealed class PngImage : RasterImage
         transparency = header.HasAlpha || transparency is null || transparency.Length == 0 ? [] : transparency;
 
         // Whole rows, and a tRNS mask of a byte per pixel, before anything is inflated (ruling 3).
-        var decoded = ((UInt128)(uint)header.Height * (UInt128)(ulong)header.RowBytes(header.Width))
-            + (transparency.Length > 0 ? (UInt128)(uint)header.Width * (uint)header.Height : 0);
-        if (decoded > DecodedLimit)
-        {
-            throw new NotSupportedException(string.Create(
-                CultureInfo.InvariantCulture,
-                $"The PNG takes {decoded.ToString("N0", CultureInfo.InvariantCulture)} bytes decoded, more than the {DecodedLimit:N0} the library decodes."));
-        }
+        CheckSize("PNG", LayoutOf(header, palette, transparency).Size);
 
         var entries = palette is null ? 0 : palette.Length / 3;
         // The data is checked as it inflates, and a palette's indices as its rows are unfiltered (ruling 5).

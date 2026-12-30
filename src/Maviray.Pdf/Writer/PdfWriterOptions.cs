@@ -36,6 +36,9 @@ internal sealed class PdfWriterOptions
     /// </summary>
     public ImageDownsampling? Downsampling { get; init; }
 
+    /// <summary>Whether no image is decoded and compressed again as a JPEG (P4 image formats spec, IF-04).</summary>
+    public bool ExactPixels { get; init; }
+
     /// <summary>The values of the document information dictionary (L-12) and the XMP metadata (E-02), or null for the
     /// producer alone.</summary>
     public PdfDocumentInfo? Info { get; init; }

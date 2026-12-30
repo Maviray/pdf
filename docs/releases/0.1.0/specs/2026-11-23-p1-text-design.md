@@ -250,6 +250,7 @@ The paragraph's height is the sum of its lines' heights. There is no spacing bet
 If the line ends at a soft hyphen, the hyphen's advance counts.
 
 **Words too wide for a line.** When no segment end fits, the first segment is cut. If it fits without the hyphen its soft hyphen would draw, the line takes it whole. Otherwise it is broken between grapheme clusters, and the line takes the most clusters that fit, and at least one. The rest continues on the next line, where normal breaking resumes. No hyphen is drawn at such a break.
+  - *Noted 2026-12-28, [#258](https://github.com/Maviray/pdf/issues/258).* Until 0.14.0, a word was cut before the first cluster that didn't fit, and since 0.7.0 only where its text doesn't kern. Under letter spacing more negative than a narrow cluster is wide, that isn't the most clusters that fit, and the round trip below failed. Every cut takes the most now.
 
 **Overflow.** A line can be wider than the available width plus the tolerance only when it holds a single cluster. The engine reports that line's true width, and the layout spec decides what an overflow means (FR-09).
 

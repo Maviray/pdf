@@ -1,0 +1,276 @@
+# Made by make_vp8_samples.py with dwebp 1.6.0 from libwebp-1.6.0-windows-x64.zip,
+# whose SHA-256 is 48886f506b21f62e4661f0f4cbfca19800897c385128e8902542d29a950c93f1.
+8ae40a3583aef6697d2c2eff57eb915ed0bda54aaa92812ad97982743ac06f37  1 by 1
+69bbe7acb9f6e9e9e6a254def11bbb8abc047166ed172e86485a3e288222026b  1 by 17
+8d25950fe97ce02867db4f5244f39ae4facd656ca1e524dc84bac68befeb253e  10 by 17
+f582a8c2e09fbac3132d126d593d2c4c35e9d22da5e2038e4b959fa0aa50ae4a  11 by 17
+176081f8f61459d73c964e49ba30470d4ede29dc2929ae47abc7236a71d24c63  12 by 17
+2f1a287d0af55594d6b5a7d78e2c7b2718482adf09e5a9ec6937d315e80c1b6d  13 by 17
+210f28fdd0cca9d95261ff827cd1900364003dd0f5d440c4365ecf7628825f78  14 by 17
+53a755ed65fbeef3e1bf512e2a407833fb7d1d56a1565b106232721a3ab469d7  15 by 17
+5e2bc9fdcf7322b9df88098cb0239b89b402b31259aefebf01526db35a454b35  16 by 17
+ca147c59d9f77873da7afc8c9c6b4668924530f08b473c817f4ba3c0daf979e9  17 by 1
+88696c85bfdb3332826bd9879c94149cb9c3c3c9c2f52dc9614ea2687b775fe8  17 by 10
+200e8e60182e5605a5e05f3838e7ccb196efae368e4fb6aee67953853a362004  17 by 11
+refused  17 by 112, the first partition less 1
+refused  17 by 112, the first partition less 2
+c0a4807d23beb62bc047dd2390e0dc3909799f2560f9a08f0cfed745c2192711  17 by 112, the other partition less 1
+refused  17 by 112, the other partition less 2
+4b620108f7471f32b84c385b99ba4937bdbb78f06a1e6296e6b2228218df4243  17 by 12
+ccab9ee8fb5a042af0c157e3dba3af8a77b36e3ec2886fe16d81d77aafde5928  17 by 128, the first partition less 1
+refused  17 by 128, the first partition less 2
+refused  17 by 128, the other partition less 1
+refused  17 by 128, the other partition less 2
+88752bea6027353f339977d30220f61216b7186b0b75c96869c5be0d730fc97c  17 by 13
+17f6d6969ad806d6466c0b491d43522c469496876401afff827baf59b8c242c5  17 by 14
+refused  17 by 144, the first partition less 1
+refused  17 by 144, the first partition less 2
+refused  17 by 144, the other partition less 1
+refused  17 by 144, the other partition less 2
+9055c88baa1166f5e814a145ba51a7320ac0c251115ad887990a8a7487c5b6e1  17 by 15
+9fe84beee8d692978680dffcea0562eca377dc9c4db86e2726095878adc50d76  17 by 16
+refused  17 by 160, the first partition less 1
+refused  17 by 160, the first partition less 2
+refused  17 by 160, the other partition less 1
+refused  17 by 160, the other partition less 2
+bf2de4dcc911d034663cba40f9209cf336396f31311300e805ed8210f21b00ac  17 by 17
+9c7a6a19880804ca8420a190445009a476188ee8f371f3caf2e4334c7947f5b4  17 by 176, the first partition less 1
+refused  17 by 176, the first partition less 2
+9c7a6a19880804ca8420a190445009a476188ee8f371f3caf2e4334c7947f5b4  17 by 176, the other partition less 1
+refused  17 by 176, the other partition less 2
+8c23353acf3e664a8b6181a5df5880423b63699a7875c8f4c0a03641a09681bb  17 by 18
+b1b1fbb551654190bd0b5898acfa5a22db7fbbda6a91f5a83f8e3572479ca48f  17 by 19
+refused  17 by 192, the first partition less 1
+refused  17 by 192, the first partition less 2
+refused  17 by 192, the other partition less 1
+refused  17 by 192, the other partition less 2
+5e0f81dbc719d38e5d6888240e8d466eecbe7b19690b5f4aecb8178696e1091b  17 by 2
+7dfc130f14fc710f2afdb659d1af36741525e2d7f4582fac78eb9248d43dfcb5  17 by 20
+refused  17 by 208, the first partition less 1
+refused  17 by 208, the first partition less 2
+refused  17 by 208, the other partition less 1
+refused  17 by 208, the other partition less 2
+a66bfe06ae7588531da5876f6694e4c9a16d48c7b9fd85c41b7ac1e0b3dc265c  17 by 21
+1d1714cba369d3640d8cce776797a1013bf5c7307a9cf092ba1e1cf5899e903b  17 by 22
+3c5e1cfa801269e4ab33ef0bbe3f7c96d416bb852b1694e041d6acb7ed1d10c8  17 by 23
+50ce0d1742635fd6c98c7361f278fb9835db3ec873bfdc3efa3f55b360be391b  17 by 24
+40ea7c2930a803d93677db20ad95323e1b8677e72a183e4dd5ded73de020d136  17 by 25
+9ef341bdf255a3fabc0e3fa13b040bd97958f478f4478fe67e256d1005ff61b1  17 by 26
+4f133d37ee1f89d5e27e92c94fdc0f84d3a79865f518c9a0661d382376adebc0  17 by 27
+f14c56b36680945e9bb0a59cdf88e2282d498662498b9bfe1178d0315f65fa2c  17 by 28
+2ba384991c35f5d929dad2e5ca04fc1b89a0ac0c78fa12a48699dbe57695114a  17 by 29
+02362c5861bc31e32c719d4b3bf3e27f72191d097163d8343ab107c2eec1c2f4  17 by 3
+bf12e76ab7612e9ff4333a221fced5da07790119cf30c7d90a6963d4d92bce9f  17 by 30
+07bd94a009e7b303aa677f6fa54cc36eaf738c01badde1700a5192559ef75f55  17 by 31
+refused  17 by 32, the first partition less 1
+refused  17 by 32, the first partition less 2
+refused  17 by 32, the other partition less 1
+refused  17 by 32, the other partition less 2
+9dd536118d726b55b1f3ecd5c9705c09aa942bebb5648707566206b435ff8b59  17 by 32
+9176413002b900020963c366e4044a15e88f47cc8515833634ab0c1a480a6209  17 by 33
+f8f66357bb212006d561ad9c300ee505b84274f2b3e55dfbd284b560eb7b7484  17 by 4
+refused  17 by 48, the first partition less 1
+refused  17 by 48, the first partition less 2
+refused  17 by 48, the other partition less 1
+refused  17 by 48, the other partition less 2
+b2af846f103a160dd5425338b0b2215f77f0887c5027b1c1809b19a1da6b700e  17 by 5
+0f5da2acc07a8e440db86770943a20d5a3b34d2c7c771b90be25045c57d0b9e9  17 by 6
+refused  17 by 64, the first partition less 1
+refused  17 by 64, the first partition less 2
+01a342388f8be9294d79e19729c926b2085b03df27b5a6eb0fbcef15e33da790  17 by 64, the other partition less 1
+refused  17 by 64, the other partition less 2
+fa4bf3b8b48902d44d2e1e2c3ff91eca60ab0896239749efb2fda39c1c806f6f  17 by 7
+6d77077e1f6f9feec820ceb670362e68e20bd2d4c1bd7223893d5bb2d510d7d9  17 by 8
+refused  17 by 80, the first partition less 1
+refused  17 by 80, the first partition less 2
+4ec4417832f4345cefca150f68602c952d2742ca0c1b90dfc01cd0171b42e81f  17 by 80, the other partition less 1
+refused  17 by 80, the other partition less 2
+d6d454c18521c0f75bc33aa87e3be8ebccfee9d2219358285690589075c1b854  17 by 9
+35d332b0781480648c4df7371117ae82496979f6b98f7ea0a983b55d9ab3d92f  17 by 96, the first partition less 1
+refused  17 by 96, the first partition less 2
+35d332b0781480648c4df7371117ae82496979f6b98f7ea0a983b55d9ab3d92f  17 by 96, the other partition less 1
+refused  17 by 96, the other partition less 2
+84bccdb41cd4a16a23243b71f4f5de3c2939664aec972c0e4e8c7620836f4715  18 by 17
+b299416284ecc3641bb143572f2d931ecc9103cf57b4b3a5a7c30d214a31dfad  19 by 17
+6a69f3cbf027c973b9e53929376e93460f5d172de029c1b10493490b01d40c57  2 by 17
+4636d192d86cf4140a99a319df5c5e276f8c7e10dce6b32e1727e908fd8782b1  2 partitions
+3aa17b759422c40593cf7c0a9d88fec018f671937131892489c6545b521319b3  20 by 17
+c3387189b1be958ec17491702ac5f7b6776b034fa66f551bc93a6be0a0287574  21 by 17
+ce4db8c0b3a7f419f61ed420a126a961a9fa75bd78d3c845e8c789750ed337ae  22 by 17
+78f75c55047a7e5df2ba7d8264c4b64e44629d74b68c803bfe0e6d0f56bf15f3  23 by 17
+26ad2fcc49d7c265528ee0ba90ce00b1a01d73af81f920183921f848d748c5d2  24 by 17
+a43faa2201fc64ef778c374f1db5e7b155df8adeeaeace3b6cf82bced84296be  25 by 17
+c306eda5d20d3aaa123d0807cb94b891ae680a6d893f2f2fbe8492123cc741ce  26 by 17
+ff58a110586a5676d5825c1b4f74af62bb670bbee230ea9127a5665c6975bb89  27 by 17
+711bc57c75f0e8037a08cd07e288ce9aef415aa7d1700eae5bc37a4fc56d7fd5  28 by 17
+54a4bc1e1d90560d4d65662677469424cd11b60ebca11ac5d3259026c4b10355  29 by 17
+903d3919bfb156e5ec24c9fba7a49506263bac8ecb8a574b69848ff1653f162a  3 by 17
+0b5d6ada62f82496785ff997185cf7e011f01183de5d7ef96f53e6e0cafb1d2c  30 by 17
+323eed808881db322114d1110a927041119737cc9435f35f99873e27399efa6e  31 by 17
+aeb57e114cc808e0527702eb614138695863282086c260f16f66d8edfa8a825e  32 by 17
+23d8ffd128094c7988980f6f44cae9a5b279599ece447b11188603771090ef47  33 by 17
+d839575e0d07e5bde901b0df5d033a0a616d7745000b802e9e1b4d438bb5a8c9  4 by 17
+4636d192d86cf4140a99a319df5c5e276f8c7e10dce6b32e1727e908fd8782b1  4 partitions
+a5a8f8ccf6ce4badb209263edfe7c08e52afee7cca32eac860e298b69eb51d7c  5 by 17
+1aa6bc7b37e783355483756e1db36ba37cba9f10c57b66eebb8a242ac12c15e4  6 by 17
+fb46c428f59d3e6c16fd45085905c793afcbac40cbc13373534bc0a32ec9adfc  7 by 17
+49ccd6c63866e95cc39d5a8a2e86342f1a18d611b1e49657cd5e444ad87da630  8 by 17
+6f0c5ad741ac7e324ac4bf5e5ea5ef798c48e09ed8592f2173906af2a4251bb9  8 partitions, 10 rows
+4636d192d86cf4140a99a319df5c5e276f8c7e10dce6b32e1727e908fd8782b1  8 partitions
+cde4f46037305eb586373200ef0de315194fb88ecfd266e382d963d8f6004650  9 by 17
+8ea7dad44bc6e6cdbf396f2187789404c2dbcd67752babd0191f48e2056b0b26  blocks of sixteen zeros
+39d6e630f84243387990703382cce4c23d14471c984d5b872ff13ce15ae4e03d  chroma Dc
+920e728ecef2bcb2ef0b40e277e6af093838d5c2472a9f6b0b6aa156e8d125c2  chroma Horizontal
+568f4e7b55874055e84d27f7f4ebf035f4f985796e5dc4debed02b217c8e86aa  chroma TrueMotion
+0452afe5051afb37c0f9bd1c748d7181af158a851795d357e742d1b5335a9d61  chroma Vertical
+530f1fa1e3a637c01eaa9451457adcea248554195419f104a4646c52332a6602  every size of coefficient
+9beb9b0f84cbf955155396d67e7701b8d6741f7c9c928931b0e5ddf7cf1a1003  extreme coefficients
+e7830c0fe47f1d69113bd133e4d1d8b5fb4e5021882c3ac7825625047d35baf2  filter deltas below 0 and back
+a060e1b0c17ab0453edc44a7f2d16a0daee8e50692e21ac26e3eb1db893af01d  filter deltas without values
+b892098fda417785752a51e4130d44c0ed6c6392fa7da912d6bc273852cd617b  filter deltas
+4636d192d86cf4140a99a319df5c5e276f8c7e10dce6b32e1727e908fd8782b1  ignored bits
+12f186d627576653614279a649639ecc0fd8897603e55476e6f7039b725c7c04  luma Dc
+bba2b9a398707b84225348c8edfff2713fca3894e62b3243db070ebb27f3bcf9  luma Horizontal
+f7034a43c854eca28693e0de16ad23ee9569db6d64d601c8e9285cce83e885bc  luma TrueMotion
+01fd8ac1b06c37bee60e885504c57374c1ac07b40249d0082f758beb07286277  luma Vertical
+4636d192d86cf4140a99a319df5c5e276f8c7e10dce6b32e1727e908fd8782b1  mixed
+95da8ff585da00443fd6d94ed6194888b50a716614b11cda7c90882e1cfe4f94  no filter
+21b3f90d2c9d497479c924c30164dd6767cf224ab791b3ee166903a003a43428  no marks for skipping
+0782d53ee6bbeb4693674a5ee0ccb7260bea10f2c086b4772b059ccc2ae52f74  normal filter 1, sharpness 0
+0782d53ee6bbeb4693674a5ee0ccb7260bea10f2c086b4772b059ccc2ae52f74  normal filter 1, sharpness 3
+0782d53ee6bbeb4693674a5ee0ccb7260bea10f2c086b4772b059ccc2ae52f74  normal filter 1, sharpness 7
+b873bb3e837846f9cecf6e7a8178f0e57de377b49da9b451d2889a6458993bae  normal filter 14, sharpness 0
+be1735a16f78be264f1122a600394caacb1819d000086e33ce70ab6a8f7f55e6  normal filter 14, sharpness 3
+7417c7681b62f3366e25f834e4068131381052872ca740a3a0ffd907b3aff4b5  normal filter 14, sharpness 7
+0acfbcc8b2b9478621e56ec648c5fee6af38ab7bfdf65bd32caad578ad7dfbdd  normal filter 15, sharpness 0
+4066696b658378d3fc3efbdf4a4e099d46674a334af173fdcfcfc415987f1c9d  normal filter 15, sharpness 3
+fbc47546b79f92079cacdd4a794c4d93d0a80615e76bb8307e9f2e70863a9d45  normal filter 15, sharpness 7
+8a79bc1d64c2fd08b99a00612f0e8dad7492f5d59656a60e797713df547244a7  normal filter 39, sharpness 0
+dce24cb348fb08e69912278493b2f7ac0025d92f584d57fb7aa736504cd46090  normal filter 39, sharpness 3
+712046856c958b61ba8ba53352b0a5750e4bae0a052cd06f14e4cf3625fc6512  normal filter 39, sharpness 7
+deda96dc064050f339f11058fb2ec375ec22eaa441632ce1afe834a7d57b7a0c  normal filter 40, sharpness 0
+dc0eae3e1d3ecbde9afaa6bf72a20751d2819491b371bc219dde4669718dd782  normal filter 40, sharpness 3
+71bf25452ff725f55565402e3cc4c5af9a22b47aa32777a8de94f27e4a9ac6cc  normal filter 40, sharpness 7
+120d6426ee2f5559b2852e1f34bd4105b2f2e8ac940f2935ea2bdb7d9bd13bfe  normal filter 63, sharpness 0
+dc0eae3e1d3ecbde9afaa6bf72a20751d2819491b371bc219dde4669718dd782  normal filter 63, sharpness 3
+71bf25452ff725f55565402e3cc4c5af9a22b47aa32777a8de94f27e4a9ac6cc  normal filter 63, sharpness 7
+f6fe975bbecd246bd0c3cdba0e3fd5dc781c25978306404a8f264febbe09c25b  normal filter 8, sharpness 1
+f6fe975bbecd246bd0c3cdba0e3fd5dc781c25978306404a8f264febbe09c25b  normal filter 8, sharpness 4
+bec9e89431737bbb0108e8d2edea8d1471e9a1c932223284339c64e5ca3ed821  normal filter 8, sharpness 5
+4636d192d86cf4140a99a319df5c5e276f8c7e10dce6b32e1727e908fd8782b1  probabilities changed
+0577c9d42e1f41692bee82b8c2a9f967136b9b6e45b4ddb375d573b18f85641a  quantizer 0
+4be08e97aee42a7dc18a6dd78b7e9a52c9d1ffc6b586d8f2f8ff13e87b6e5e88  quantizer 127
+17520d63dd91dba18f01cc6b229ff8ddcda704608e982c1e29cb50020b02f6b1  quantizer delta 0 of -15
+efa4ce7b8dfacb14877f3c1d847a011bebc790daf14e3afbf6e33d5b89be5156  quantizer delta 0 of 15
+75f55cae39370dfec03abdde722147ab054eda5393584e2b10721c93b2df7b5f  quantizer delta 1 of -15
+a6f3436d410fed0b9610661de7d386106af5928f679fab5846e45256a784aecb  quantizer delta 1 of 15
+741e8cf7b63ddff1018a9101474ee2799b8ebfe474dcb843c2da7cecf44f4646  quantizer delta 2 of -15
+bf712c3831b8d688efed9fa83c48d4606e4d024bd55e17ffc79a98a3f7cf58c8  quantizer delta 2 of 15
+207208c8c174018f346283b0f18e98a4d979fc8cf464e179234767b518847619  quantizer delta 3 of -15
+28db77cb3356a3c8529a7253d0624989ada48b872581ae5dc0981258bed3fd33  quantizer delta 3 of 15
+0651f72b10072a791776c953b5e180fa317514560a1fe29d3211a7c7f7d3e28a  quantizer delta 4 of -15
+86310dced224b063d3d6e05ba7443141c2cf2ed6ea5cac7ed372b2debd1ae081  quantizer delta 4 of 15
+d5979c9b56bec52091766dd6bdf976098affa01031fafb13e726e8df94c66a10  second-order blocks of zeros
+40c6329887f8bb6f12a06f7dcdf31a50c319755ab1a0558655528638b21b6d74  segments without a map
+fe5fd59ffe69b2d7282baae75cb1bd3ecb5f0f0a5e033839fcfa4768bd58d72d  segments without values
+98536a05c1f0a84859941bd06da76e79a409cc8eadda3472e27e4f7800e8bbb2  segments, absolute
+cb91e8654c70e0c33e06c0f8c8bd4e9022257e3e44b48e9efc407e7d4bf9387b  segments, added past the ends
+97e5fcb7fe491eba19c8a23509b9d2be1a540ab76a64b89bf4b3d3b6eb0ef8aa  segments, added
+95222d44b9fd5acdff4d95f0f7931e805a74a5428e613cfc49037ac6a3fd5db5  simple filter 1, sharpness 0
+95222d44b9fd5acdff4d95f0f7931e805a74a5428e613cfc49037ac6a3fd5db5  simple filter 1, sharpness 3
+95222d44b9fd5acdff4d95f0f7931e805a74a5428e613cfc49037ac6a3fd5db5  simple filter 1, sharpness 7
+79cf67c59a10f7855e11a42c645345d302aa6ec33cd77ca4e7aabb6d2c875499  simple filter 15, sharpness 0
+f5f7b7a5e975f4be7a143f3e5f7698697baccbbdfd478128f80e21bdbcd039d3  simple filter 15, sharpness 3
+561f3098aae25b60e4cd9ac9d942d032f8db0b9984e24550f815b6023f9c3ab0  simple filter 15, sharpness 7
+8fb20487f05a37f2e60866e02ee061721fbdb2cb8a44102d5de3a6829549f237  simple filter 40, sharpness 0
+f2ac084166bf09201c6f1ff4a5f243f4495bee85ca5e359aa8f8783081c4c5e2  simple filter 40, sharpness 3
+c569f87ab8ddb2811ce080b83577b56844cb2464c4114eaedbccfdfce16ee70f  simple filter 40, sharpness 7
+bd3be0d1c112800ccfb92e4166a9d139c0d64a0f827ac56153454aab11b748ec  simple filter 63, sharpness 0
+bd3be0d1c112800ccfb92e4166a9d139c0d64a0f827ac56153454aab11b748ec  simple filter 63, sharpness 3
+bd3be0d1c112800ccfb92e4166a9d139c0d64a0f827ac56153454aab11b748ec  simple filter 63, sharpness 7
+a5388c5dd072ef5399239d97f914a2de5a56497962b68cef30da068afb6f946a  skipped macroblocks
+d3878231c4d8bdcb5940c6e3751b2f3ae99ea6da599c403150b94f97b3cfc5fd  subblocks Dc
+3becab5ff72e70866227ff30b2cf4053f564a12d701cdb32ffad4cc6249cdaf3  subblocks Horizontal
+f00450d8f79aeba5692e11ed93e7bd093d02f6190cf4a6c2342ca0079876d815  subblocks HorizontalDown
+1c6b246e961c6b887fcb2bb601c64020275d5c2f31c0dfcba11efe3445ef83aa  subblocks HorizontalUp
+78aeccf871fdde46285098629d70b69b105b211f45e76661612e87eb9a0e813e  subblocks LeftDown
+6929905c51d1b46102568722a11399d322bd1f2d62316a028dea854bea2680d6  subblocks RightDown
+9930f2f62ea8b970f08dc66856930cfba40e4c232d1ebf612a11d271297fbfd5  subblocks TrueMotion
+2d88d887e53d4b36edafe36c19a46640dc6d396c2d1a532781fa23b338dfefb2  subblocks Vertical
+94960cc977b3f2bc6f9e56836097daca8c5c10e1fbdda88d5fd6ad7200dc30c4  subblocks VerticalLeft
+5e254ac5fe31d0be7712fbae825a886155b6805fc85063bca28f23981f2e8288  subblocks VerticalRight
+refused  the first partition less 1
+refused  the first partition less 10
+refused  the first partition less 11
+refused  the first partition less 12
+refused  the first partition less 13
+refused  the first partition less 14
+refused  the first partition less 15
+refused  the first partition less 16
+refused  the first partition less 17
+refused  the first partition less 18
+refused  the first partition less 19
+refused  the first partition less 2
+refused  the first partition less 20
+refused  the first partition less 21
+refused  the first partition less 22
+refused  the first partition less 23
+refused  the first partition less 24
+refused  the first partition less 3
+refused  the first partition less 4
+refused  the first partition less 5
+refused  the first partition less 6
+refused  the first partition less 7
+refused  the first partition less 8
+refused  the first partition less 9
+refused  the other partition less 1
+refused  the other partition less 10
+refused  the other partition less 11
+refused  the other partition less 12
+refused  the other partition less 13
+refused  the other partition less 14
+refused  the other partition less 15
+refused  the other partition less 16
+refused  the other partition less 17
+refused  the other partition less 18
+refused  the other partition less 19
+refused  the other partition less 2
+refused  the other partition less 20
+refused  the other partition less 21
+refused  the other partition less 22
+refused  the other partition less 23
+refused  the other partition less 24
+refused  the other partition less 3
+refused  the other partition less 4
+refused  the other partition less 5
+refused  the other partition less 6
+refused  the other partition less 7
+refused  the other partition less 8
+refused  the other partition less 9
+refused  the second of four less 1
+refused  the second of four less 10
+refused  the second of four less 11
+refused  the second of four less 12
+refused  the second of four less 13
+refused  the second of four less 14
+refused  the second of four less 15
+refused  the second of four less 16
+refused  the second of four less 17
+refused  the second of four less 18
+refused  the second of four less 19
+refused  the second of four less 2
+refused  the second of four less 20
+refused  the second of four less 21
+refused  the second of four less 22
+refused  the second of four less 23
+refused  the second of four less 24
+refused  the second of four less 3
+refused  the second of four less 4
+refused  the second of four less 5
+refused  the second of four less 6
+refused  the second of four less 7
+refused  the second of four less 8
+refused  the second of four less 9
+4636d192d86cf4140a99a319df5c5e276f8c7e10dce6b32e1727e908fd8782b1  version 1
+4636d192d86cf4140a99a319df5c5e276f8c7e10dce6b32e1727e908fd8782b1  version 2
+4636d192d86cf4140a99a319df5c5e276f8c7e10dce6b32e1727e908fd8782b1  version 3

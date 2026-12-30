@@ -80,10 +80,7 @@ internal sealed class JpegEncoder
         (int Horizontal, int Vertical) lumaFactors,
         int quality)
     {
-        ArgumentOutOfRangeException.ThrowIfLessThan(width, 1);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(width, LargestSide);
-        ArgumentOutOfRangeException.ThrowIfLessThan(height, 1);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(height, LargestSide);
+        CheckSizeAndQuality(width, height, quality);
         if (channels is not (1 or 3 or 4))
         {
             throw new ArgumentOutOfRangeException(nameof(channels), channels, "An image has 1, 3 or 4 channels.");
@@ -94,8 +91,6 @@ internal sealed class JpegEncoder
             throw new ArgumentOutOfRangeException(nameof(lumaFactors), lumaFactors, "Y's sampling factors are 1 or 2.");
         }
 
-        ArgumentOutOfRangeException.ThrowIfLessThan(quality, 1);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(quality, 100);
         if (channels != 3 && lumaFactors != (1, 1))
         {
             throw new ArgumentException("Only RGB has chroma to subsample.", nameof(lumaFactors));
@@ -107,17 +102,56 @@ internal sealed class JpegEncoder
         }
 
         var encoder = new JpegEncoder(width, height, channels, lumaFactors, quality);
-        encoder.Transform(samples);
+        encoder.Transform(samples, null);
         return encoder.Write();
     }
 
-    private void Transform(ReadOnlySpan<byte> samples)
+    /// <summary>
+    /// The JPEG of an image's luma and chroma as they are, at 4:2:0. <paramref name="read"/> is asked for each row once: 16 of
+    /// luma, then the 8 of blue chroma that go with them, then those of red, and so on from the top.
+    /// </summary>
+    /// <param name="read">Gives the rows.</param>
+    /// <param name="width">The pixels across, 1 to 65,535.</param>
+    /// <param name="height">The pixels down, 1 to 65,535.</param>
+    /// <param name="quality">1 to 100, as for the samples of an image.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="read"/> is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">An argument isn't one of those values.</exception>
+    public static byte[] Encode(PlaneRow read, int width, int height, int quality)
     {
+        ArgumentNullException.ThrowIfNull(read);
+        CheckSizeAndQuality(width, height, quality);
+        var encoder = new JpegEncoder(width, height, 3, (2, 2), quality);
+        encoder.Transform([], read);
+        return encoder.Write();
+    }
+
+    private static void CheckSizeAndQuality(int width, int height, int quality)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(width, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(width, LargestSide);
+        ArgumentOutOfRangeException.ThrowIfLessThan(height, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(height, LargestSide);
+        ArgumentOutOfRangeException.ThrowIfLessThan(quality, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(quality, 100);
+    }
+
+    // From the image's samples, or, with a way to read them, from its luma and chroma.
+    private void Transform(ReadOnlySpan<byte> samples, PlaneRow? read)
+    {
+        // What a row of MCUs takes of each component.
+        byte[][] strips = read is null
+            ? []
+            : [.. _components.Select(component => new byte[_mcusWide * component.Blocks * InverseDct.BlockSize])];
         Span<short> block = stackalloc short[InverseDct.BlockSize];
         var next = _coefficients.AsSpan();
         for (var mcu = 0; mcu < _mcusWide * _mcusHigh; mcu++)
         {
             var (down, across) = Math.DivRem(mcu, _mcusWide);
+            for (var c = 0; read is not null && across == 0 && c < _components.Length; c++)
+            {
+                ReadStrip(read, c, down, strips[c]);
+            }
+
             for (var c = 0; c < _components.Length; c++)
             {
                 var component = _components[c];
@@ -125,11 +159,51 @@ internal sealed class JpegEncoder
                 {
                     var (row, column) = Math.DivRem(i, component.Horizontal);
                     var (left, top) = ((across * component.Horizontal) + column, (down * component.Vertical) + row);
-                    ReadBlock(samples, c, 8 * left, 8 * top, block);
+                    if (read is null)
+                    {
+                        ReadBlock(samples, c, 8 * left, 8 * top, block);
+                    }
+                    else
+                    {
+                        CopyBlock(strips[c], 8 * component.Horizontal * _mcusWide, 8 * left, 8 * row, block);
+                    }
+
                     ForwardDct.Transform(block, _quantizers[component.Table], next);
                     next = next[InverseDct.BlockSize..];
                 }
             }
+        }
+    }
+
+    // The rows of a component that a row of MCUs takes. Its last column and row are repeated to whole MCUs (spec JE-01).
+    private void ReadStrip(PlaneRow read, int component, int mcuRow, byte[] strip)
+    {
+        var (luma, own) = (_components[0], _components[component]);
+        var width = CeilingOf(_width * own.Horizontal, luma.Horizontal);
+        var height = CeilingOf(_height * own.Vertical, luma.Vertical);
+        var (stride, rows) = (8 * own.Horizontal * _mcusWide, 8 * own.Vertical);
+        for (var i = 0; i < rows; i++)
+        {
+            var row = strip.AsSpan(i * stride, stride);
+            var y = (mcuRow * rows) + i;
+            if (y < height)
+            {
+                read(component, y, row[..width]);
+                row[width..].Fill(row[width - 1]);
+            }
+            else
+            {
+                strip.AsSpan((i - 1) * stride, stride).CopyTo(row);
+            }
+        }
+    }
+
+    // The block whose first sample is at (left, top) of the strip, less 128 each (T.81, A.3.1).
+    private static void CopyBlock(ReadOnlySpan<byte> strip, int stride, int left, int top, Span<short> block)
+    {
+        for (var i = 0; i < block.Length; i++)
+        {
+            block[i] = (short)(strip[((top + (i >> 3)) * stride) + left + (i & 7)] - 128);
         }
     }
 

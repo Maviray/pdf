@@ -142,6 +142,30 @@ internal static class Poppler
     }
 
     /// <summary>
+    /// The images on every page, taken out by <c>pdfimages</c> and saved beside the PDF, in the order of
+    /// <see cref="ListImages"/> (P4.13 plan, Task 4). Fails on a nonzero exit code.
+    /// </summary>
+    /// <param name="path">The PDF.</param>
+    /// <param name="format">The option that says as what: TIFFs, or with <c>-j</c> JPEGs as the PDF holds them.</param>
+    public static IReadOnlyList<string> SaveImages(string path, string format = "-tiff")
+    {
+        var folder = Path.Combine(Path.GetDirectoryName(path)!, Path.GetFileNameWithoutExtension(path) + "-images");
+        if (Directory.Exists(folder))
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+
+        Directory.CreateDirectory(folder);
+        var result = ExternalTool.Run("pdfimages", format, path, Path.Combine(folder, "image"));
+        if (result.ExitCode != 0)
+        {
+            Assert.Fail($"pdfimages {format} exited with {result.ExitCode} for {path}:\n{result.StandardError}");
+        }
+
+        return [.. Directory.GetFiles(folder).Order(StringComparer.Ordinal)];
+    }
+
+    /// <summary>
     /// Parses <c>pdfimages -list</c>: two heading lines, then one line per image whose columns are page, num, type,
     /// width, height, color, comp, bpc, enc, interp, object, generation, x-ppi, y-ppi, size and ratio.
     /// </summary>

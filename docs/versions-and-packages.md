@@ -1,8 +1,8 @@
 # Versions and packages
 
-Status: 2026-12-20
+Status: 2026-12-27
 
-This page covers how the four NuGet packages, `Maviray.Pdf`, `Maviray.Pdf.Fonts.Default`, `Maviray.Pdf.Hyphenation` and `Maviray.Pdf.Fonts.System`, are built, versioned and published. All four are packed from the same commit and carry the same version. `Maviray.Pdf.Fonts.Default`, `Maviray.Pdf.Hyphenation` and `Maviray.Pdf.Fonts.System` each depend on exactly that version of `Maviray.Pdf`, so they are always upgraded together. The workflow is [`.github/workflows/publish-nuget.yml`](../.github/workflows/publish-nuget.yml), and the version rules are in [`GitVersion.yml`](../GitVersion.yml).
+This page covers how the five NuGet packages, `Maviray.Pdf`, `Maviray.Pdf.Fonts.Default`, `Maviray.Pdf.Hyphenation`, `Maviray.Pdf.Fonts.System` and `Maviray.Pdf.Images`, are built, versioned and published. All five are packed from the same commit and carry the same version. `Maviray.Pdf.Fonts.Default`, `Maviray.Pdf.Hyphenation`, `Maviray.Pdf.Fonts.System` and `Maviray.Pdf.Images` each depend on exactly that version of `Maviray.Pdf`, so they are always upgraded together. The workflow is [`.github/workflows/publish-nuget.yml`](../.github/workflows/publish-nuget.yml), and the version rules are in [`GitVersion.yml`](../GitVersion.yml).
 
 ## Where packages go
 
@@ -25,8 +25,10 @@ On Linux and macOS, also add `--store-password-in-clear-text`, because those pla
 
 | Trigger | Who can start it | What it publishes |
 | --- | --- | --- |
-| A merge into `main` | Automatic. The rulesets let in only pull requests that are approved and whose *Build and test* check passed. | A release, such as `0.1.0`. The workflow tags the commit `v0.1.0` and creates a GitHub release with every package attached. |
+| A merge into `main` | Automatic. The rulesets let in only pull requests that are approved and whose *Build and test* and *Test as a release build* checks passed. | A release, such as `0.1.0`. The workflow tags the commit `v0.1.0` and creates a GitHub release with every package attached. |
 | Run by hand, on any branch | Repository admins only. Anyone else's run stops at its first step. | A pre-release of that branch, such as `0.2.0-alpha.my-feature.5`. |
+
+A pull request into `main` is also tested as a release build, before the merge that publishes it. The [build workflow](../.github/workflows/build.yml)'s *Test as a release build* job restores, builds and tests as the publish workflow does, under a made-up version. *Build and test* builds `0.0.0-dev`, and every PDF names the version, so a test that holds only for a development build passes there and would fail in the publish run. A pull request into `develop` skips it, which GitHub counts as passed.
 
 Merges into `develop` don't publish anything. To try a change through a real package before it merges, run the workflow on its branch:
 

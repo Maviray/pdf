@@ -33,7 +33,7 @@ internal sealed class PdfDocumentWriter : IDisposable
         _options = options ?? new PdfWriterOptions();
         _file = new PdfFileWriter(output, _options);
         _fonts = new FontResources(_file);
-        _images = new ImageResources(_file, _options.Downsampling);
+        _images = new ImageResources(_file, _options.Downsampling, _options.ExactPixels);
 
         // Reserved first, so every page dictionary can name its /Parent as soon as it is written.
         _pageTree = _file.Reserve();

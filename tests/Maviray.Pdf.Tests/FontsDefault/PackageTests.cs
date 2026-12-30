@@ -5,10 +5,10 @@ using Maviray.Pdf.Tests.Validation;
 
 namespace Maviray.Pdf.Tests.FontsDefault;
 
-// The packages (L-15, HY-03, SF-01): `dotnet pack` builds each from the build this test run uses, and each carries what
-// the spec lists. The default fonts, hyphenation and system fonts packages depend on Maviray.Pdf at exactly their own
-// version. The first two hold their fonts and patterns only inside their DLLs, and the system fonts package holds no
-// font and ships its XML docs. The core holds no pattern files at all.
+// The packages (L-15, HY-03, SF-01, IF-01): `dotnet pack` builds each from the build this test run uses, and each carries
+// what the spec lists. The default fonts, hyphenation, system fonts and images packages depend on Maviray.Pdf at exactly
+// their own version. The first two hold their fonts and patterns only inside their DLLs, and the system fonts package
+// holds no font. It and the images package ship their XML docs. The core holds no pattern files at all.
 public sealed class PackageTests
 {
     private const string Version = "9.9.9-pack";
@@ -29,11 +29,13 @@ public sealed class PackageTests
             Pack("src/Maviray.Pdf.Fonts.Default/Maviray.Pdf.Fonts.Default.csproj", output.FullName);
             Pack("src/Maviray.Pdf.Hyphenation/Maviray.Pdf.Hyphenation.csproj", output.FullName);
             Pack("src/Maviray.Pdf.Fonts.System/Maviray.Pdf.Fonts.System.csproj", output.FullName);
+            Pack("src/Maviray.Pdf.Images/Maviray.Pdf.Images.csproj", output.FullName);
 
             using var core = ZipFile.OpenRead(Path.Combine(output.FullName, $"Maviray.Pdf.{Version}.nupkg"));
             using var fonts = ZipFile.OpenRead(Path.Combine(output.FullName, $"Maviray.Pdf.Fonts.Default.{Version}.nupkg"));
             using var hyphenation = ZipFile.OpenRead(Path.Combine(output.FullName, $"Maviray.Pdf.Hyphenation.{Version}.nupkg"));
             using var system = ZipFile.OpenRead(Path.Combine(output.FullName, $"Maviray.Pdf.Fonts.System.{Version}.nupkg"));
+            using var images = ZipFile.OpenRead(Path.Combine(output.FullName, $"Maviray.Pdf.Images.{Version}.nupkg"));
             var coreEntries = core.Entries.Select(entry => entry.FullName).ToHashSet(StringComparer.Ordinal);
             var fontEntries = fonts.Entries.Select(entry => entry.FullName).ToHashSet(StringComparer.Ordinal);
             var hyphenationEntries = hyphenation.Entries.Select(entry => entry.FullName).ToHashSet(StringComparer.Ordinal);
@@ -56,6 +58,11 @@ public sealed class PackageTests
             string[] fontExtensions = [".ttf", ".otf", ".ttc", ".otc"];
             Assert.DoesNotContain(systemEntries, entry => fontExtensions.Any(extension => entry.EndsWith(extension, StringComparison.OrdinalIgnoreCase)));
             Assert.Equal([("Maviray.Pdf", $"[{Version}]")], Dependencies(system.GetEntry("Maviray.Pdf.Fonts.System.nuspec")!));
+
+            Assert.Superset(
+                Set("lib/net10.0/Maviray.Pdf.Images.dll", "lib/net10.0/Maviray.Pdf.Images.xml", "README.md", "LICENSE", "THIRD-PARTY-NOTICES.md"),
+                images.Entries.Select(entry => entry.FullName).ToHashSet(StringComparer.Ordinal));
+            Assert.Equal([("Maviray.Pdf", $"[{Version}]")], Dependencies(images.GetEntry("Maviray.Pdf.Images.nuspec")!));
         }
         finally
         {

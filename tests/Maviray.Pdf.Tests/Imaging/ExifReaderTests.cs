@@ -106,6 +106,28 @@ public sealed class ExifReaderTests
         Assert.Equal(new ExifData(6, null, null), ExifReader.Read(payload));
     }
 
+    // As a WebP holds it, without Exif\0\0 before it (P4.11 plan, Task 1).
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheTiffStructureIsReadAlone(bool bigEndian)
+    {
+        byte[][] payloads =
+        [
+            TestJpegBuilder.ExifPayload(6, bigEndian: bigEndian),
+            TestJpegBuilder.ExifPayload(6, (300, 1), (150, 1), 2, bigEndian),
+            TestJpegBuilder.ExifPayload(null, (100, 1), (50, 1), 3, bigEndian),
+            TestJpegBuilder.ExifPayload(9, (300, 0), (300, 1), 1, bigEndian),
+        ];
+
+        Assert.All(payloads, payload => Assert.Equal(ExifReader.Read(payload), ExifReader.ReadTiff(payload.AsSpan(6))));
+        Assert.Equal(new ExifData(6, 300, 150), ExifReader.ReadTiff(payloads[1].AsSpan(6)));
+
+        // The structure starts at once, and a block cut short is ignored.
+        Assert.Equal(new ExifData(1, null, null), ExifReader.ReadTiff(payloads[1]));
+        Assert.Equal(new ExifData(1, null, null), ExifReader.ReadTiff(payloads[1].AsSpan(6, 7)));
+    }
+
     [Fact]
     public void EveryTruncationIsReadWithoutThrowing()
     {
