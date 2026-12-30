@@ -10,9 +10,6 @@ namespace Maviray.Pdf.Imaging;
 internal sealed class LossyWebPImage(string digest, WebPFile file, SampleLayout layout, bool isExact = false)
     : WebPImage(digest, file, layout)
 {
-    private const int Quality = 90;
-    private const int MostOfAJpeg = 65_535;
-
     public override RasterImage WithExactPixels => new LossyWebPImage(Digest, File, Layout, isExact: true);
 
     /// <summary>The canvas's colours and alphas.</summary>
@@ -37,35 +34,16 @@ internal sealed class LossyWebPImage(string digest, WebPFile file, SampleLayout 
         }
 
         var rows = new LossyRows(File);
-        var jpeg = JpegEncoder.Encode(rows.CopyPlane, PixelWidth, PixelHeight, Quality);
-        return Streams(PixelWidth, PixelHeight, profile, jpeg, Mask(rows));
+        var jpeg = JpegEncoder.Encode(rows.CopyPlane, PixelWidth, PixelHeight, LossyStreams.Quality);
+        return LossyStreams.Of(PixelWidth, PixelHeight, ColourSpace(profile), jpeg, Mask(rows));
     }
 
     public override ImageStreams? Downsampled(int width, int height, int quality, PdfReference? profile, out string? problem)
     {
-        if (!IsWrittenAsAJpeg(width, height))
-        {
-            return base.Downsampled(width, height, quality, profile, out problem);
-        }
-
-        // The scaler's rows, and for each new pixel its RGB and the encoder's coefficients and file, and its alpha and the
-        // compressed copy of that (DS-06; P4.12 plan, ruling 6). The image itself is decoded a few rows at a time.
-        var format = new SampleFormat(3, 1, HasSoftMask ? 1 : 0);
-        var (pixels, coded) = ((long)width * height, (long)Whole(width) * Whole(height));
-        problem = OverTheLimit(AreaScaler.RowBytes(PixelWidth, width, format) + (9 * pixels) + (6 * coded) + (HasSoftMask ? 2 * pixels : 0));
-        if (problem is not null)
-        {
-            return null;
-        }
-
-        var (colour, mask) = AreaScaler.Scale(SampleRows(), (PixelWidth, PixelHeight), (width, height), format);
-        if (mask is not null)
-        {
-            // The scaler leaves the hidden colours as they were, and the JPEG would mix them into the edge of what is visible.
-            HiddenColours.Spread(mask, 1, width, (from, to) => colour.AsSpan(3 * from, 3).CopyTo(colour.AsSpan(3 * to)));
-        }
-
-        return Streams(width, height, profile, JpegEncoder.Encode(colour, width, height, 3, (2, 2), quality), mask);
+        // The image itself is decoded a few rows at a time.
+        return IsWrittenAsAJpeg(width, height)
+            ? LossyStreams.Scaled(this, SampleRows, 0, width, height, ColourSpace(profile), (2, 2), quality, out problem)
+            : base.Downsampled(width, height, quality, profile, out problem);
     }
 
     /// <summary>
@@ -94,10 +72,7 @@ internal sealed class LossyWebPImage(string digest, WebPFile file, SampleLayout 
         return isOpaque;
     }
 
-    // The side of the whole blocks of 16 that hold it.
-    private static int Whole(int side) => (side + 15) / 16 * 16;
-
-    private bool IsWrittenAsAJpeg(int width, int height) => !isExact && Math.Max(width, height) <= MostOfAJpeg;
+    private bool IsWrittenAsAJpeg(int width, int height) => !isExact && LossyStreams.Fits(width, height);
 
     private SampleRow SampleRows()
     {
@@ -139,8 +114,4 @@ internal sealed class LossyWebPImage(string digest, WebPFile file, SampleLayout 
 
         return mask;
     }
-
-    private ImageStreams Streams(int width, int height, PdfReference? profile, byte[] jpeg, byte[]? mask) => new(
-        new PdfStream(ImageStreams.Dictionary(width, height, ColourSpace(profile), 8), jpeg) { EncodedWith = new PdfName("DCTDecode") },
-        mask is null ? null : new PdfStream(ImageStreams.Dictionary(width, height, new PdfName("DeviceGray"), 8), mask));
 }

@@ -22,6 +22,7 @@ public sealed class TiffImageTests
     private const int SamplesPerPixel = 277;
     private const int XResolution = 282;
     private const int YResolution = 283;
+    private const int T4Options = 292;
     private const int Predictor = 317;
     private const int ColorMap = 320;
     private const int IccProfile = 34675;
@@ -539,6 +540,16 @@ public sealed class TiffImageTests
         TestTiffBuilder Packed(int width, int height, params byte[][] strips) =>
             new TestTiffBuilder().Page(width, height, 8, Black).Compression(32773).Strips(1).Segments(strips);
         TestTiffBuilder Resolution(int x, int y) => Of().Field(XResolution, 5, x, 1).Field(YResolution, 5, y, 1);
+        // In one dimension, runs of 5, 1 and 2. In two, a 1 that says that the row has one dimension, and runs of 3, 3 and 2.
+        TestTiffBuilder Fax(int options) => new TestTiffBuilder().Page(8, 2, 1, White).Compression(3).Field(T4Options, 4, options)
+            .Segments(TestFaxEncoder.Bytes(string.Concat(Enumerable.Repeat(TestFaxEncoder.LineEnd + "11000100111", 2))));
+        TestTiffBuilder Shared(int quantizer)
+        {
+            var jpeg = new TestJpegEncoder(8, 8, (1, 1, 1)).Quantizer(0, quantizer).Build();
+            return TestTiffJpegs.Page(8, 8, Black, 1).Segments(TestTiffJpegs.WithoutTables(jpeg))
+                .Bytes(TestTiffJpegs.JpegTables, TestTiffJpegs.Tables(jpeg));
+        }
+
         TestTiffBuilder Map(int step) =>
             Of(photometric: Palette).Field(ColorMap, 3, [.. Enumerable.Range(0, 768).Select(i => (long)(i * step))]);
         var pairs = new Dictionary<string, (TestTiffBuilder One, TestTiffBuilder Other)>
@@ -552,6 +563,8 @@ public sealed class TiffImageTests
             ["the alpha's kind"] = (Channels(2, TiffKinds.Unassociated), Channels(2, TiffKinds.Associated)),
             ["compression"] = (Packed(2, 1, [255, 7]), Packed(2, 1, [255, 7]).Compression(1)),
             ["predictor"] = (Of(), Of().Field(Predictor, 3, 2)),
+            ["the dimensions of a fax"] = (Fax(0), Fax(1)),
+            ["the tables of a JPEG"] = (Shared(3), Shared(4)),
             ["a tile's width"] = (Of().Tiles(16, 16), Of().Tiles(32, 16)),
             ["a strip's rows"] = (Of(16, 5, strips: 2).Strips(3), Of(16, 5, strips: 2).Strips(4)),
             ["byte order"] = (Of(bits: 16), Of(bits: 16, bigEndian: true)),
@@ -572,7 +585,12 @@ public sealed class TiffImageTests
         const int Width = 37;
         const int Height = 23;
         var files = new Dictionary<string, Func<byte[]>>();
-        foreach (var name in new[] { "texture-lzw.tif", "texture-deflate-16.tif", "texture-packbits.tif", "texture-cmyk.tif", "texture-pages.tif" })
+        string[] images =
+        [
+            "texture-lzw.tif", "texture-deflate-16.tif", "texture-packbits.tif", "texture-cmyk.tif", "texture-pages.tif",
+            "texture-group3.tif", "texture-group4.tif",
+        ];
+        foreach (var name in images)
         {
             files[name] = () => TestImages.Bytes(name);
         }

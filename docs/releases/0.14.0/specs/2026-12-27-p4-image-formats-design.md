@@ -1,6 +1,6 @@
 # P4 image formats: design
 
-**Status:** approved, 2026-12-27, in [#249](https://github.com/Maviray/pdf/pull/249); a note added to IF-02 the same day, one each to WP-02 and WP-03 on 2026-12-28, and to IF-02, IF-03, TF-01, TF-02 and TF-03 on 2026-12-29. Release 0.14.0. The third and last spec for phase P4 of the [design document](../../../design/Maviray.Pdf-Design-Document.md), which this spec amends to draft v0.22. It builds on:
+**Status:** approved, 2026-12-27, in [#249](https://github.com/Maviray/pdf/pull/249); a note added to IF-02 the same day, one each to WP-02 and WP-03 on 2026-12-28, and to IF-02, IF-03 and TF-01 to TF-05 on 2026-12-29. Release 0.14.0. The third and last spec for phase P4 of the [design document](../../../design/Maviray.Pdf-Design-Document.md), which this spec amends to draft v0.22. It builds on:
 - the [P0 foundations spec](../../0.1.0/specs/2026-11-19-p0-foundations-design.md), for numbers, memory and streams (D-03, D-05, D-08);
 - the [P1 layout spec](../../0.1.0/specs/2026-11-23-p1-layout-design.md), for the settings, deterministic mode, diagnostics, the packages and the public API listing (L-11, L-13 to L-16);
 - the [P2 images spec](../../0.4.0/specs/2026-12-03-p2-images-design.md), for how images are read, sized, written and shared, PDF/A's rules for them, and the fuzzing of the parsers (IM-01 to IM-09). This spec adds to its IM-02 (IF-01);
@@ -192,6 +192,8 @@ This adds to IM-02, whose "Anything else throws `NotSupportedException`" then ho
 - **A limit:** an image whose decoded samples and soft mask take more than 256 MiB is refused with `NotSupportedException`, from its header, before anything is allocated, as a PNG is (IM-02). The samples are counted as IF-03 writes them, and a lossy WebP's as RGB. JPEG data that goes into the PDF unchanged (TF-05) isn't decoded, so it isn't counted, as a JPEG file's isn't.
 
   *Noted 2026-12-29, from [P4.13](../execution-logs/2026-12-29-issue-253-tiff.md):* for a TIFF, what the file stores counts too: the tiles' padding to the right, and the channels that are dropped. Both are decoded, and the larger of the two sums is held to the limit. A page of more than 11,184,810 strips or tiles is refused too: the tables of so many take as much as the limit.
+
+  *Noted 2026-12-29, from [P4.14](../execution-logs/2026-12-29-issue-254-tiff-fax-jpeg.md):* a fax page counts at 1 bit a pixel. A JPEG page is held to the limit from its fields only where they say that it has to be decoded: in planes, with a channel that is dropped, in several tiles, or with a side of more than 65,535 pixels. Any other is held to it when it turns out that its data can't go in unchanged.
 - **What follows the image drawn** is read for its structure only. A WebP's chunks and a TIFF's chain of pages are walked to their end, for the Exif data and the number of pages, and a broken one is damage. The other frames and pages aren't read. A GIF is read to the end of its first frame. *The author's call: a TIFF whose chain breaks has lost pages, which mustn't go unnoticed.*
 - **What isn't read:** metadata beside the size, orientation, resolution and profile.
 - **An animation** draws its first frame, on a canvas of the file's size. The canvas is transparent where the frame doesn't cover it. *The author's call: that is what browsers show first, and both formats' background colours are only hints.*
@@ -284,6 +286,8 @@ This adds to IM-02, whose "Anything else throws `NotSupportedException`" then ho
 - **Strips and tiles,** and the channels of a pixel together or in planes. Strips whose lengths add up to more than the file are damaged, so a small file can't ask for much memory by naming the same bytes many times.
 
   *Noted 2026-12-29, from [P4.13](../execution-logs/2026-12-29-issue-253-tiff.md):* an uncompressed strip whose length is missing or 0 is as long as its rows need, and of a longer one only that counts. Pillow and tifffile read such files too.
+
+  *Noted 2026-12-29, from [P4.14](../execution-logs/2026-12-29-issue-254-tiff-fax-jpeg.md):* a fax page in one strip whose length is missing or 0 has its data up to the end of the file. One real file is so.
 - **The horizontal predictor** (2), for LZW and Deflate, at 8 and 16 bits.
 - **Both bit orders** (`FillOrder`) for fax, and 1 for the others.
 
@@ -312,6 +316,11 @@ This adds to IM-02, whose "Anything else throws `NotSupportedException`" then ho
 - **A page in several strips or tiles** is decoded, and coded again as one Group 4 image, which loses nothing.
 - **White and black** follow the photometric tag, by `/BlackIs1`.
 
+  *Noted 2026-12-29, from [P4.14](../execution-logs/2026-12-29-issue-254-tiff-fax-jpeg.md):*
+  - A page in one strip keeps its data where every viewer reads it as T.4 and T.6 have it, and is coded again otherwise: when its data states an end before the last row, lacks a row's last code, or has a run of 0 pixels inside a row, or when its one tile is wider than the page. PDFium and pdf.js show some of these wrong.
+  - Data that states its end before the last row leaves the rest white, as TIFF 6.0 has it. In Group 3 that is six line ends in a row, or fewer that nothing follows. Data that only stops is damage, and so is a row that isn't as long as the page is wide.
+  - A page with a side of more than 65,535 pixels, or with a palette, is written as its pixels, without fax compression.
+
 ### TF-05 JPEG pages
 
 - **Each strip or tile** is a JPEG that may leave its tables to the page's `JPEGTables` tag. Kinds that IM-02 refuses are refused here.
@@ -320,6 +329,12 @@ This adds to IM-02, whose "Anything else throws `NotSupportedException`" then ho
 - **Any other page,** in tiles for example, is decoded strip by strip (JD-01 to JD-03) and written as a JPEG of quality 90, as a lossy WebP is. It is written without loss with `ExactPixels`, or where a side is longer than the 65,535 pixels that a JPEG can hold.
 - **Colours** come from the photometric tag, which `/ColorTransform` passes on: YCbCr, RGB, grey or CMYK. CMYK isn't inverted, unlike in a JPEG file (IM-05).
 - **Damage inside JPEG data that is written unchanged** isn't found, as for a JPEG file (IM-02).
+
+  *Noted 2026-12-29, from [P4.14](../execution-logs/2026-12-29-issue-254-tiff-fax-jpeg.md):*
+  - Strips have "the same tables and sampling" when all that comes before their data is the same, byte for byte, but for the height. Their data then has one scan and no restart marker.
+  - YCbCr is read with its three channels together. In planes, or with other channels, it is refused. So is a JPEG of two channels or of more than four, such as grey or CMYK with an alpha beside it, unless each channel is stored by itself. YCbCr whose components have the ids `R`, `G` and `B` is decoded, as MuPDF takes such data for RGB whatever the PDF says.
+  - An RGB page that is decoded keeps the chroma as fine as its luma, and a YCbCr page as fine as its first strip has it.
+  - Of tables with the same number in `JPEGTables`, the last counts, as T.81 has it, and only that one is kept where there are several.
 
 ### OS-03 The default of object streams
 

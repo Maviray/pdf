@@ -274,6 +274,23 @@ public sealed class JpegImageTests
         Assert.Equal(holdsRgb, JpegImage.Read(file).HoldsRgb);
     }
 
+    // A strip of a TIFF: the page's fields say what it holds, and the PDF gets none of its markers (P4.14 plan, ruling 7).
+    [Fact]
+    public void WithoutMetadataNoMarkerSaysAnything()
+    {
+        byte[] ids = [(byte)'R', (byte)'G', (byte)'B'];
+        var file = new TestJpegBuilder().Jfif().Exif(6).Adobe().App(2, [.. "ICC_PROFILE\0"u8, 1, 1, 0, 0]).App(13, 1, 2, 3).Comment("hello")
+            .Tables().Frame(48, 32, ids: ids).Scan(1, 2).End().Build();
+        var expected = new TestJpegBuilder().Tables().Frame(48, 32, ids: ids).Scan(1, 2).End().Build();
+
+        var image = JpegImage.WithoutMetadata(file);
+
+        Assert.Equal(expected, image.Data.ToArray());
+        Assert.Equal((true, JpegColours.AsStored, 1, 96.0), (image.HoldsRgb, image.Colours, image.Orientation, image.HorizontalResolution));
+        Assert.Equal((null, null), (image.Profile, image.IgnoredProfileReason));
+        Assert.Equal((false, 6), (JpegImage.Read(file).HoldsRgb, JpegImage.Read(file).Orientation));
+    }
+
     // P4.6 plan, ruling 2. An Adobe marker's transform decides, whatever the ids; without one, 3 components are YCbCr
     // unless they are named R, G and B and there is no JFIF marker.
     [Theory]

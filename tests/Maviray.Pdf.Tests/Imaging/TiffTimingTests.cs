@@ -14,6 +14,7 @@ namespace Maviray.Pdf.Tests.Imaging;
 public sealed class TiffTimingTests(ITestOutputHelper output)
 {
     private const int Side = 16_384;
+    private const int YCbCrSide = 9_456;
 
     // The most calls into each decoder for its bytes, and then the most work for a page's pixels.
     private static readonly Dictionary<string, Func<byte[]>> Pages = new()
@@ -30,6 +31,10 @@ public sealed class TiffTimingTests(ITestOutputHelper output)
             .Segments(TestTiffCodes.Deflate(new byte[Side * Side])).Build(),
         ["a multiplied alpha, all but one pixel transparent"] = () => Grey(Side, Side / 2).Extra(TiffKinds.Associated).Field(277, 3, 2)
             .Field(258, 3, 8, 8).Compression(8).Segments(TestTiffCodes.Deflate([255, 255, .. new byte[(Side * Side) - 2]])).Build(),
+        ["Group 4, strips of 64 rows"] = () => Grey(46_336, 46_336, 1).Compression(4).Strips(64)
+            .Segments(Same(Group4Encoder.Encode(Runs(46_336, 64, 100), 46_336, 64), 46_336 / 64)).Build(),
+        ["YCbCr in JPEG tiles of 16 by 16"] = () => InTiles(16, 16, JpegEncoder.Encode(new byte[16 * 16 * 3], 16, 16, 3, (2, 2), 90)),
+        ["YCbCr in one JPEG tile"] = () => InTiles(YCbCrSide, YCbCrSide + 16, Photo(YCbCrSide, YCbCrSide + 16)),
     };
 
     public static TheoryData<string> PageNames => [.. Pages.Keys];
@@ -45,13 +50,34 @@ public sealed class TiffTimingTests(ITestOutputHelper output)
         var image = TiffImage.Read(file);
         var read = clock.Elapsed;
         clock.Restart();
-        var (colour, _) = image.Decode();
-        var decoded = clock.Elapsed;
+        var length = image.AsItIs(null).Length;
+        var written = clock.Elapsed;
 
-        output.WriteLine($"{file.Length:N0} bytes, read in {read.TotalSeconds:0.0} s, decoded in {decoded.TotalSeconds:0.0} s to {colour.Length:N0}");
-        Assert.InRange(colour.LongLength, DecodedImage.DecodedLimit / 2, DecodedImage.DecodedLimit);
+        output.WriteLine(
+            $"{file.Length:N0} bytes, read in {read.TotalSeconds:0.0} s, written in {written.TotalSeconds:0.0} s to {length:N0}");
+        Assert.InRange((long)image.Layout.Size, DecodedImage.DecodedLimit / 2, DecodedImage.DecodedLimit);
         Assert.True(read < TimeSpan.FromSeconds(10), $"Reading took {read.TotalSeconds:0.0} s.");
-        Assert.True(decoded < TimeSpan.FromSeconds(30), $"Decoding took {decoded.TotalSeconds:0.0} s.");
+        Assert.True(written < TimeSpan.FromSeconds(30), $"Writing took {written.TotalSeconds:0.0} s.");
+    }
+
+    // Rows of single pixels: 16 million changes of colour, each a bit. To look for each one's place from the start of the row
+    // above would take minutes.
+    [Fact]
+    public void ALongListOfChangesTakesTimeByItsLength()
+    {
+        const int Width = 65_535;
+        const int Height = 256;
+        SkipWithoutOptimization();
+        var rows = new byte[(Width + 7) / 8 * Height];
+        Array.Fill(rows, (byte)0b0101_0101);
+        var file = Grey(Width, Height, 1).Compression(4).Segments(Group4Encoder.Encode(rows, Width, Height)).Build();
+        Assert.InRange(file.Length, 2_000_000, 2_200_000);
+
+        var clock = Stopwatch.StartNew();
+        TiffImage.Read(file);
+
+        output.WriteLine($"{file.Length:N0} bytes in {clock.Elapsed.TotalSeconds:0.00} s");
+        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(1), $"It took {clock.Elapsed.TotalSeconds:0.0} s.");
     }
 
     // Hashing the 25 MB for each page alone would take twice as long, or more.
@@ -133,6 +159,47 @@ public sealed class TiffTimingTests(ITestOutputHelper output)
     private static TestTiffBuilder Grey(int width, int height, int bits = 8) => new TestTiffBuilder().Page(width, height, bits, 1);
 
     private static byte[][] Same(byte[] segment, int count) => [.. Enumerable.Repeat(segment, count)];
+
+    // Rows of runs of 1 to the most pixels given, less one, black and white in turn.
+    private static byte[] Runs(int width, int height, int most)
+    {
+        var random = new Random(254);
+        var rows = new byte[(width + 7) / 8 * height];
+        for (var y = 0; y < height; y++)
+        {
+            for (int x = random.Next(1, most), end; x < width; x = end + random.Next(1, most))
+            {
+                end = x + random.Next(1, most);
+                for (; x < Math.Min(end, width); x++)
+                {
+                    rows[((width + 7) / 8 * y) + (x / 8)] |= (byte)(0x80 >> (x % 8));
+                }
+            }
+        }
+
+        return rows;
+    }
+
+    // As many copies of a tile as it takes, with their tables once in the page's field.
+    private static byte[] InTiles(int width, int height, byte[] jpeg)
+    {
+        var count = (YCbCrSide + width - 1) / width * ((YCbCrSide + height - 1) / height);
+        return TestTiffJpegs.Page(YCbCrSide, YCbCrSide, 6, 3).Tiles(width, height)
+            .Segments(Same(TestTiffJpegs.WithoutTables(jpeg), count)).Bytes(TestTiffJpegs.JpegTables, TestTiffJpegs.Tables(jpeg)).Build();
+    }
+
+    // Slopes with some grain, at 4:2:0.
+    private static byte[] Photo(int width, int height)
+    {
+        var random = new Random(254);
+        var colour = new byte[3 * width * height];
+        for (var i = 0; i < colour.Length; i++)
+        {
+            colour[i] = (byte)(((i / 64) & 0x7F) + random.Next(32));
+        }
+
+        return JpegEncoder.Encode(colour, width, height, 3, (2, 2), 90);
+    }
 
     // Runs of 128 zeros.
     private static byte[] Runs(int length)

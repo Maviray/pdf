@@ -15,7 +15,8 @@ namespace Maviray.Pdf.Fuzz;
 /// document that draws it is written; a JPEG is also written in one that scales it down, which reports it only when it
 /// doesn't decode or is over the limit (P4.8 plan, Task 5), and so is a WebP, GIF, BMP or TIFF, which is never reported,
 /// each up to a number of pixels (P4.10 plan, ruling 10). A lossy WebP is written both ways again with exact pixels (P4.12
-/// plan, Task 6), and a TIFF's first four pages are each an image (P4.13 plan, Task 6). For a font, that its faces are
+/// plan, Task 6), and so is a TIFF's page whose JPEGs are decoded. One whose JPEG goes in as it is, is checked like a JPEG
+/// (P4.14 plan, Task 5). A TIFF's first four pages are each an image (P4.13 plan, Task 6). For a font, that its faces are
 /// listed, and each of the first four loads, or is refused, as its listing says, the text engine shapes a fixed text with
 /// it, every lookup works, and a subset of its glyphs builds, or, for a font with CFF outlines, its glyphs' programs and the
 /// program a document embeds (P3.26 plan, ruling 11).
@@ -24,6 +25,8 @@ namespace Maviray.Pdf.Fuzz;
 /// </summary>
 internal static class FuzzTargets
 {
+    private const string OverTheLimit = " bytes to decode and scale, more than the 268,435,456 the library allows.";
+
     // Kerned pairs, ligatures and three scripts, for the font target's layout (P3.2 plan, ruling 15).
     private const string ShapingText = "AVATAR Toffee Waffle office affluent fjord Ту ТА Τά";
 
@@ -106,7 +109,7 @@ internal static class FuzzTargets
     /// The settings of exact pixels that an image is written with: without it, and for a lossy WebP, the only kind that they
     /// change, with it too (P4.12 plan, Task 6).
     /// </summary>
-    internal static bool[] ExactPixelsFor(RasterImage image) => image is LossyWebPImage ? [false, true] : [false];
+    internal static bool[] ExactPixelsFor(RasterImage image) => image is LossyWebPImage or TiffLossyImage ? [false, true] : [false];
 
     /// <summary>
     /// A document that draws an image with Contain in a fixed box, so no legitimate size can make it a layout error.
@@ -150,7 +153,7 @@ internal static class FuzzTargets
     /// <paramref name="image"/> doesn't decode, if any. A file over the limit is reported for that whether it decodes or not,
     /// as the limit counts more than the decoder holds, and one of 1 by 1 pixels has nothing to scale, so it isn't reported.
     /// A WebP, GIF, BMP or TIFF has decoded when it was read, and is scaled only when it is far under the limit, so it is never
-    /// reported.
+    /// reported, but for a TIFF's page whose JPEG goes in as it is.
     /// </summary>
     /// <exception cref="InvalidOperationException">The file isn't reported and should be, or is and shouldn't be, or is for
     /// another reason, or twice: a finding.</exception>
@@ -163,7 +166,7 @@ internal static class FuzzTargets
         {
             [] => expected is null,
             [var message] => (expected is not null && message.EndsWith($": {expected}.", StringComparison.Ordinal))
-                || (image is JpegImage && message.EndsWith(" bytes to decode and scale, more than the 268,435,456 the library allows.", StringComparison.Ordinal)),
+                || (image is JpegImage or TiffJpegImage && message.EndsWith(OverTheLimit, StringComparison.Ordinal)),
             _ => false,
         };
         if (!right)
@@ -574,7 +577,8 @@ internal static class FuzzTargets
     // The call reads the file as RasterImage.Read does, or a page of a TIFF as TiffImage.Read does, so the read is that call,
     // and the call in the document reads it again.
     // A JPEG is then decoded, as downsampling decodes it, and drawn in a document that scales it down. A WebP, GIF, BMP or TIFF
-    // is written both ways too, up to the sizes above, so that each run stays short, and a lossy WebP with exact pixels too.
+    // is written both ways too, up to the sizes above, so that each run stays short, and a lossy WebP or a TIFF's decoded JPEGs
+    // with exact pixels too.
     private static bool Image(byte[] file, int? number = null)
     {
         RasterImage? image = null;
@@ -592,18 +596,22 @@ internal static class FuzzTargets
                 foreach (var exact in ExactPixelsFor(image))
                 {
                     WriteAsItIs(file, exact, number);
-                    if (image is JpegImage jpeg)
+                    if (image is JpegImage || (added && pixels <= MostScaledPixels))
                     {
-                        var problem = Decode(jpeg);
-                        CheckDownsampled(jpeg, WriteDownsampled(file, jpeg).Diagnostics, problem);
-                    }
-                    else if (added && pixels <= MostScaledPixels)
-                    {
-                        CheckDownsampled(image, WriteDownsampled(file, image, exact, number).Diagnostics, null);
+                        CheckDownsampled(image, WriteDownsampled(file, image, exact, number).Diagnostics, ProblemOf(image));
                     }
                 }
             });
     }
+
+    /// <summary>Why <paramref name="image"/> can't be scaled down, which only an image whose JPEG was kept undecoded can have:
+    /// its decoder's reason, or null.</summary>
+    internal static string? ProblemOf(RasterImage image) => image switch
+    {
+        JpegImage jpeg => Decode(jpeg),
+        TiffJpegImage page => Decode(page.Jpeg),
+        _ => null,
+    };
 
     // Whether it decodes or not, nothing may be thrown, and each row of the samples copies. It returns why it doesn't, if so.
     private static string? Decode(JpegImage image)

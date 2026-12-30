@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <PackageId>Maviray.Pdf.Images</PackageId>
-    <Description>Reads WebP, GIF, BMP and TIFF images for Maviray.Pdf, in managed code: call ImageFormats.Register() once, when the application starts, and Image takes these files as it takes JPEG and PNG.</Description>
+    <Description>Reads WebP, GIF, BMP and TIFF images for Maviray.Pdf, a TIFF's fax and JPEG pages among them, in managed code: call ImageFormats.Register() once, when the application starts, and Image takes these files as it takes JPEG and PNG.</Description>
     <PackageTags>pdf;images;webp;gif;bmp;tiff;maviray</PackageTags>
   </PropertyGroup>
 

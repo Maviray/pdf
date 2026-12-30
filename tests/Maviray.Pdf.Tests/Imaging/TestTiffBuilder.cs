@@ -48,6 +48,18 @@ internal sealed class TestTiffBuilder(bool bigEndian = false)
         return this;
     }
 
+    /// <summary>The page's data is fax data, with the fields that go with it.</summary>
+    public TestTiffBuilder Fax(TestFax fax)
+    {
+        (Last.Compression, Last.Fax) = (fax.Compression, fax);
+        if (fax.Turned)
+        {
+            Field(266, 3, 2);
+        }
+
+        return fax.Compression == 3 ? Field(292, 4, fax.Options) : this;
+    }
+
     /// <summary>The page is in strips of <paramref name="rows"/> rows, and not in one strip.</summary>
     public TestTiffBuilder Strips(int rows)
     {
@@ -232,6 +244,8 @@ internal sealed class TestTiffBuilder(bool bigEndian = false)
 
         public bool Predictor { get; set; }
 
+        public TestFax? Fax { get; set; }
+
         public (int Width, int Height) Segment { get; set; } = (width, height);
 
         public bool Tiled { get; set; }
@@ -334,7 +348,9 @@ internal sealed class TestTiffBuilder(bool bigEndian = false)
                 {
                     for (var x = 0; x < width; x += Segment.Width)
                     {
-                        yield return Change(number++, Compress(Pack(file, plane, x, y), Rows(y)));
+                        yield return Change(number++, Fax is { } fax
+                            ? TestFaxEncoder.Encode([.. Enumerable.Range(y, Rows(y)).Select(row => Row(plane, x, row))], fax)
+                            : Compress(Pack(file, plane, x, y), Rows(y)));
                     }
                 }
             }
@@ -350,15 +366,7 @@ internal sealed class TestTiffBuilder(bool bigEndian = false)
             var channels = Planes ? 1 : _channels;
             for (var y = top; y < top + Rows(top); y++)
             {
-                var row = new int[Segment.Width * channels];
-                for (var i = 0; i < row.Length; i++)
-                {
-                    var x = left + (i / channels);
-                    row[i] = x < width && y < height
-                        ? samples[(((y * width) + x) * _channels) + (Planes ? plane : i % channels)]
-                        : Padding & ((1 << bits) - 1);
-                }
-
+                var row = Row(plane, left, y);
                 for (var i = Predictor ? row.Length - 1 : 0; i >= channels; i--)
                 {
                     row[i] = (row[i] - row[i - channels]) & ((1 << bits) - 1);
@@ -380,6 +388,22 @@ internal sealed class TestTiffBuilder(bool bigEndian = false)
             }
 
             return [.. bytes];
+        }
+
+        // A row's samples in a strip or tile, which may reach past the page.
+        private int[] Row(int plane, int left, int y)
+        {
+            var channels = Planes ? 1 : _channels;
+            var row = new int[Segment.Width * channels];
+            for (var i = 0; i < row.Length; i++)
+            {
+                var x = left + (i / channels);
+                row[i] = x < width && y < height
+                    ? samples[(((y * width) + x) * _channels) + (Planes ? plane : i % channels)]
+                    : Padding & ((1 << bits) - 1);
+            }
+
+            return row;
         }
 
         private byte[] Compress(byte[] bytes, int rows)

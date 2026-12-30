@@ -7,10 +7,19 @@ namespace Maviray.Pdf.Imaging;
 /// <param name="segmentName">The page's <see cref="TiffPage.SegmentName"/>, for messages.</param>
 internal abstract class TiffData(string segmentName) : IDisposable
 {
-    // The number of the strip that is read, from 0.
-    private int _segment;
+    /// <summary>The number of the strip that is read, from 0.</summary>
+    protected int Segment { get; private set; }
 
-    /// <summary>What reads data of <paramref name="compression"/>, one that <see cref="TiffPage"/> lets through.</summary>
+    /// <summary>What reads the data of <paramref name="page"/>.</summary>
+    public static TiffData For(TiffPage page) => page.Compression switch
+    {
+        TiffPage.Huffman or TiffPage.Group3 or TiffPage.Group4 => new TiffFaxData(page),
+        TiffPage.Jpeg => new TiffJpegData(page),
+        var compression => For(compression, page.SegmentName),
+    };
+
+    /// <summary>What reads data of <paramref name="compression"/>, one that <see cref="TiffPage"/> lets through and that
+    /// doesn't depend on its other fields.</summary>
     public static TiffData For(int compression, string segmentName) => compression switch
     {
         TiffPage.Lzw => new TiffLzwData(segmentName),
@@ -23,9 +32,10 @@ internal abstract class TiffData(string segmentName) : IDisposable
     /// <param name="data">Its bytes in the file.</param>
     /// <param name="segment">Its number, from 0.</param>
     /// <exception cref="NotSupportedException">The data is of a kind that the library doesn't read.</exception>
+    /// <exception cref="InvalidDataException">The data is damaged.</exception>
     public void Start(ReadOnlyMemory<byte> data, int segment)
     {
-        _segment = segment;
+        Segment = segment;
         Start(data);
     }
 
@@ -51,8 +61,8 @@ internal abstract class TiffData(string segmentName) : IDisposable
     {
     }
 
-    protected InvalidDataException EndsEarly() => TiffPage.EndsEarly(segmentName, _segment);
+    protected InvalidDataException EndsEarly() => TiffPage.EndsEarly(segmentName, Segment);
 
     /// <summary>The error for damaged data, with what is wrong with the strip.</summary>
-    protected InvalidDataException Damaged(string problem) => TiffPages.Damaged($"its {segmentName} {_segment + 1} {problem}");
+    protected InvalidDataException Damaged(string problem) => TiffPages.Damaged($"its {segmentName} {Segment + 1} {problem}");
 }

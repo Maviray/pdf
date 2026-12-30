@@ -115,7 +115,8 @@ internal sealed class ImageResources
         }
 
         // The image as it is may have to be decoded again, and its compressed copy is held only while it isn't longer. So
-        // comparing takes no more than scaling did (DS-06), except for a lossy WebP: the JPEG of all its pixels is made whole.
+        // comparing takes no more than scaling did (DS-06), except where a JPEG of all its pixels is made whole: for a lossy
+        // WebP, and for a TIFF's JPEG page that is decoded.
         (image.AsItIs(profile).Encoded(_file, scaled.Length) ?? scaled).Write(_file, reference);
     }
 

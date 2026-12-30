@@ -160,14 +160,14 @@ public sealed class TiffTests
     [Fact]
     public void APageThatIsntReadKeepsNoOther()
     {
-        var file = new TestTiffBuilder().Page(4, 2, 8, 1, new int[8]).Page(4, 2, 8, 1).Compression(7).Page(4, 2, 8, 2, new int[24]).Build();
+        var file = new TestTiffBuilder().Page(4, 2, 8, 1, new int[8]).Page(4, 2, 8, 1).Compression(9).Page(4, 2, 8, 2, new int[24]).Build();
         var (first, second, third) = (new ContainerSlot(), new ContainerSlot(), new ContainerSlot());
 
         first.Tiff(file, 1);
         var error = Assert.Throws<NotSupportedException>(() => second.Tiff(file, 2));
         third.Tiff(file, 3);
 
-        Assert.Equal("The TIFF has compression 7, which the library doesn't read.", error.Message);
+        Assert.Equal("The TIFF has compression 9, which the library doesn't read.", error.Message);
         Assert.NotNull(first.Child);
         Assert.Null(second.Child);
         Assert.NotNull(third.Child);

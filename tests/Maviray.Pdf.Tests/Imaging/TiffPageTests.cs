@@ -13,6 +13,7 @@ public sealed class TiffPageTests
     private const int BitsPerSample = 258;
     private const int Compression = 259;
     private const int Photometric = 262;
+    private const int FillOrder = 266;
     private const int StripOffsets = 273;
     private const int Orientation = 274;
     private const int SamplesPerPixel = 277;
@@ -21,6 +22,7 @@ public sealed class TiffPageTests
     private const int XResolution = 282;
     private const int YResolution = 283;
     private const int Planar = 284;
+    private const int T4Options = 292;
     private const int ResolutionUnit = 296;
     private const int Predictor = 317;
     private const int ColorMap = 320;
@@ -39,10 +41,13 @@ public sealed class TiffPageTests
     // What each file has, between "The TIFF " and the full stop.
     private static readonly Dictionary<string, (byte[] File, string Refusal)> Refusals = new()
     {
-        ["compression 2"] = (Grey().Field(Compression, Short, 2).Build(), "has compression 2, which the library doesn't read"),
-        ["compression 3"] = (Grey().Field(Compression, Short, 3).Build(), "has compression 3, which the library doesn't read"),
-        ["compression 4"] = (Grey().Field(Compression, Short, 4).Build(), "has compression 4, which the library doesn't read"),
-        ["compression 7"] = (Grey().Field(Compression, Short, 7).Build(), "has compression 7, which the library doesn't read"),
+        ["fax of 8 bits"] =
+            (Grey().Field(Compression, Short, 2).Build(), "has fax data with 1 channel of 8 bits, which the library doesn't read"),
+        ["fax of 2 channels"] =
+            (new TestTiffBuilder().Page(1, 1, 1, 0, 1, 1).Field(Compression, Short, 3).Build(),
+                "has fax data with 2 channels of 1 bit, which the library doesn't read"),
+        ["fax in RGB"] =
+            (Rgb().Field(Compression, Short, 4).Build(), "has fax data with 3 channels of 8 bits, which the library doesn't read"),
         ["compression 50000"] = (Grey().Field(Compression, Short, 50_000).Build(), "has compression 50000, which the library doesn't read"),
         ["the old JPEG"] =
             (Grey().Field(Compression, Short, 6).Build(), "is compressed as an old-style JPEG (compression 6), which the library doesn't read"),
@@ -251,6 +256,49 @@ public sealed class TiffPageTests
         {
             Assert.Equal([(8, 2), (10, 1)], Read(file).Segments);
         }
+    }
+
+    [Theory]
+    [InlineData(2, 0, 1)]
+    [InlineData(3, 0, 1)]
+    [InlineData(3, 1, 2)]
+    [InlineData(3, 4, 1)]
+    [InlineData(3, 7, 2)]
+    [InlineData(4, 1, 2)]
+    public void AFaxPagesFieldsAreRead(int compression, int options, int fillOrder)
+    {
+        var file = new TestTiffBuilder().Page(9, 3, 1, 0).Segments([1, 2, 3])
+            .Field(Compression, Short, compression).Field(T4Options, Long, options).Field(FillOrder, Short, fillOrder)
+            .Field(Predictor, Short, 2);
+
+        var page = Read(file.Build());
+
+        Assert.True(page.IsFax);
+        Assert.Equal((compression, false), (page.Compression, page.HasPredictor));
+        Assert.Equal((compression == 3 && options % 2 == 1, fillOrder == 2), (page.IsTwoDimensional, page.HasTurnedBits));
+        Assert.Equal(new SampleLayout(9, 3, 1, 1, 0, default), page.Layout);
+        Assert.False(Read(Grey().Build()).IsFax);
+    }
+
+    // One real file says 0. Its strip goes on to the end of the file, and its rows say where its data ends.
+    [Fact]
+    public void AFaxPageInOneStripNeedsNoByteCount()
+    {
+        TestTiffBuilder Fax(int rows = 3) => new TestTiffBuilder().Page(9, 3, 1, 0).Strips(rows).Compression(4)
+            .Segments([.. Enumerable.Repeat<byte[]>([1, 2, 3], 3 / rows)]);
+        foreach (var file in new[] { Fax().Without(StripByteCounts).Build(), Fax().Field(StripByteCounts, Long, 0).Build() })
+        {
+            Assert.Equal([(8, file.Length - 8)], Read(file).Segments);
+        }
+
+        Assert.Equal([(8, 0), (12, 0), (16, 0)], Read(Fax(1).Field(StripByteCounts, Long, 0, 0, 0).Build()).Segments);
+        Assert.Equal(
+            "The TIFF is damaged: it has no StripByteCounts.",
+            Assert.Throws<InvalidDataException>(() => Read(Fax(1).Without(StripByteCounts).Build())).Message);
+        var past = Fax().Without(StripByteCounts).Field(StripOffsets, Long, 9_999).Build();
+        Assert.Equal(
+            "The TIFF is damaged: its strip 1 runs past the end of the file.",
+            Assert.Throws<InvalidDataException>(() => Read(past)).Message);
     }
 
     [Theory]
@@ -474,7 +522,7 @@ public sealed class TiffPageTests
         .Field(StripOffsets, Long, [.. Enumerable.Repeat(8L, 10)]).Field(StripByteCounts, Long, [.. Enumerable.Repeat(1_000L, 10)]);
 
     // A field's number of values, and where they are, changed in the file.
-    private static byte[] WithCount(byte[] file, int tag, uint count) => Changed(file, tag, 4, count);
+    internal static byte[] WithCount(byte[] file, int tag, uint count) => Changed(file, tag, 4, count);
 
     private static byte[] WithOffset(byte[] file, int tag, uint offset) => Changed(file, tag, 8, offset);
 

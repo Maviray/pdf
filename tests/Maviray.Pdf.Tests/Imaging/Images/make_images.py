@@ -228,4 +228,14 @@ Image.frombytes('I;16', rgb.size, deep).save('texture-deflate-16.tif', 'TIFF', c
 palette.save('texture-packbits.tif', 'TIFF', compression='packbits')
 texture('CMYK', 4).save('texture-cmyk.tif', 'TIFF', compression='tiff_lzw')
 rgb.convert('L').save('texture-pages.tif', 'TIFF', save_all=True, append_images=[rgb, rgb.convert('1')])
+
+# The texture as fax pages (P4.14 plan, Task 2), by libtiff: in Group 4, in one strip; and in Group 3 with two dimensions,
+# its line ends filled up to a byte, in strips of 11 rows.
+rgb.convert('1').save('texture-group4.tif', 'TIFF', compression='group4', strip_size=8 * 47, dpi=(204, 98))
+rgb.convert('1').save('texture-group3.tif', 'TIFF', compression='group3', tiffinfo={292: 5}, strip_size=8 * 11)
+
+# The texture as JPEG pages (P4.14 plan, Task 3), by libtiff, each with its tables in JPEGTables: as luma and chroma, in
+# strips of 16 rows; and as inks, in one strip.
+rgb.convert('YCbCr').save('texture-jpeg.tif', 'TIFF', compression='jpeg', quality=90, strip_size=3 * 61 * 16)
+texture('CMYK', 4).save('texture-jpeg-cmyk.tif', 'TIFF', compression='jpeg', quality=90)
 print('ok')

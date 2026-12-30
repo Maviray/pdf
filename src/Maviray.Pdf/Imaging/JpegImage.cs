@@ -59,7 +59,16 @@ internal sealed class JpegImage : RasterImage
     /// <exception cref="ArgumentNullException"><paramref name="file"/> is null.</exception>
     /// <exception cref="NotSupportedException">The file isn't a JPEG, or is a kind that PDF can't hold.</exception>
     /// <exception cref="InvalidDataException">The file is damaged.</exception>
-    public static new JpegImage Read(byte[] file)
+    public static new JpegImage Read(byte[] file) => Read(file, isBare: false);
+
+    /// <summary>
+    /// Reads <paramref name="file"/> as a part of another file, which says itself what the picture is (P4 image formats spec,
+    /// TF-05): no marker that is only metadata is read or kept, so neither JFIF's nor Adobe's says what the components hold.
+    /// </summary>
+    /// <inheritdoc cref="Read(byte[])"/>
+    public static JpegImage WithoutMetadata(byte[] file) => Read(file, isBare: true);
+
+    private static JpegImage Read(byte[] file, bool isBare)
     {
         ArgumentNullException.ThrowIfNull(file);
         if (file.Length < 3 || file[0] != 0xFF || file[1] != 0xD8 || file[2] != 0xFF)
@@ -165,6 +174,8 @@ internal sealed class JpegImage : RasterImage
                     output.Write(segment);
                     position = CopyScan(file, position, output);
                     break;
+                case >= 0xE0 and <= 0xEF when isBare:
+                    break;
                 case 0xE0:
                     // JFIF's own, at least 14 bytes, is kept without its thumbnail; JFXX's thumbnails go (ruling 7).
                     if (jfif is null && payload.Length >= 14 && payload.StartsWith("JFIF\0"u8))
@@ -225,9 +236,21 @@ internal sealed class JpegImage : RasterImage
     /// components, and its chroma as fine as the file has it. A file that holds RGB becomes YCbCr, as the encoder writes,
     /// which PDF reads without <c>/ColorTransform</c>.
     /// </summary>
-    public override ImageStreams? Downsampled(int width, int height, int quality, PdfReference? profile, out string? problem)
+    public override ImageStreams? Downsampled(int width, int height, int quality, PdfReference? profile, out string? problem) =>
+        Scaled(width, height, quality, Colours, out problem) is { } data ? Streams(Dictionary(width, height, profile), data) : null;
+
+    /// <summary>
+    /// A JPEG file of the image scaled down, as <see cref="Downsampled"/> has it, or null and the <paramref name="problem"/> that
+    /// keeps it from being scaled.
+    /// </summary>
+    /// <param name="width">The new width in pixels.</param>
+    /// <param name="height">The new height in pixels.</param>
+    /// <param name="quality">The new JPEG's quality, 1 to 100.</param>
+    /// <param name="colours">What the components hold, whatever the file says.</param>
+    /// <param name="problem">A phrase about the JPEG, or null.</param>
+    public byte[]? Scaled(int width, int height, int quality, JpegColours colours, out string? problem)
     {
-        if (JpegDecoder.Decode(this, out problem, BytesBeside(width, height)) is not { } samples)
+        if (JpegDecoder.Decode(this, out problem, BytesBeside(width, height), colours) is not { } samples)
         {
             return null;
         }
@@ -245,8 +268,7 @@ internal sealed class JpegImage : RasterImage
             (PixelWidth, PixelHeight),
             (width, height),
             new SampleFormat(Components, ColourBytes: 1, MaskBytes: 0));
-        var data = JpegEncoder.Encode(colour, width, height, Components, samples.LumaFactors, quality);
-        return Streams(Dictionary(width, height, profile), data);
+        return JpegEncoder.Encode(colour, width, height, Components, samples.LumaFactors, quality);
     }
 
     // What scaling holds beside the decoder's blocks (DS-06; P4.8 plan, ruling 6): the scaler's rows and the row it reads;
