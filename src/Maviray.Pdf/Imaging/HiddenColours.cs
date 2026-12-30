@@ -14,8 +14,8 @@ internal static class HiddenColours
     private const byte Furthest = 254;
     private const byte Unreached = 255;
 
-    /// <summary>Gives each transparent pixel the colour of the visible one nearest to it. An image without a visible pixel stays
-    /// as it is.</summary>
+    /// <summary>Gives each fully transparent pixel the colour of the visible one nearest to it. An image without a visible pixel
+    /// stays as it is.</summary>
     /// <param name="alphas">The alphas, row by row.</param>
     /// <param name="alphaBytes">The bytes of an alpha: 1 or 2.</param>
     /// <param name="width">The image's width in pixels.</param>
@@ -24,6 +24,13 @@ internal static class HiddenColours
     public static void Spread(ReadOnlySpan<byte> alphas, int alphaBytes, int width, Action<int, int> copy)
     {
         ArgumentNullException.ThrowIfNull(copy);
+
+        // An alpha of 0 has a byte of 0, whatever its size, and most images have none.
+        if (!alphas.Contains((byte)0))
+        {
+            return;
+        }
+
         var distances = new byte[alphas.Length / alphaBytes];
         for (var i = 0; i < distances.Length; i++)
         {

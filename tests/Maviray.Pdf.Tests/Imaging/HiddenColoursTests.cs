@@ -104,6 +104,7 @@ public sealed class HiddenColoursTests
     [InlineData("webp")]
     [InlineData("bmp")]
     [InlineData("tiff")]
+    [InlineData("png")]
     public void NoFormatLeavesAFringe(string format)
     {
         const int Side = 16;
@@ -124,6 +125,8 @@ public sealed class HiddenColoursTests
             "webp" => WebPImage.Read(TestWebP.File(TestWebP.Chunk("VP8L", new TestVp8lWriter(Side, Side, pixels).Build()))),
             "bmp" => BmpImage.Read(new TestBmpBuilder(Side, Side, 32).Header(56).Masks(0xFF0000, 0xFF00, 0xFF, 0xFF000000)
                 .Values(pixels).Build()),
+            "png" => PngImage.Read(new TestPngBuilder(Side, Side, 6, 8)
+                .Pixels([.. pixels.SelectMany(pixel => new[] { 16, 8, 0, 24 }.Select(bit => (ushort)(byte)(pixel >> bit)))]).Build()),
             _ => TiffImage.Read(new TestTiffBuilder()
                 .Page(Side, Side, 8, 2, [.. pixels.SelectMany(pixel => new[] { 16, 8, 0, 24 }.Select(bit => (int)(byte)(pixel >> bit)))])
                 .Extra(TiffKinds.Unassociated).Build()),

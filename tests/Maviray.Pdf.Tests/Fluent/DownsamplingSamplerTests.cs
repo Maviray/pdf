@@ -239,6 +239,15 @@ public sealed class DownsamplingSamplerTests
             {
                 var alphas = Qpdf.DecodedData(path, ObjectOf(dictionary.GetProperty("/SMask").GetString()!));
                 actual = [.. alphas.SelectMany((alpha, i) => actual[(3 * i)..(3 * (i + 1))].Append(alpha))];
+
+                // Nobody sees the colours under an alpha of 0, which the library fills in (IM-13).
+                for (var i = 0; i < actual.Length; i += 4)
+                {
+                    if (expected.Samples[i + 3] == 0 && actual[i + 3] == 0)
+                    {
+                        expected.Samples.AsSpan(i, 3).CopyTo(actual.AsSpan(i));
+                    }
+                }
             }
         }
         else
