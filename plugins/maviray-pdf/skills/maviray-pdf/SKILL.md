@@ -152,6 +152,7 @@ static byte[] CreateInvoice(Invoice invoice)
 | a style has no effect | Return the new style: `style => { style.FontSize(12); return style; }` changes nothing. |
 | long words aren't hyphenated | Register patterns, and set the document's `Language`. |
 | the background leaves out the padding | Call `Background` before `Padding`. |
+| part of a box's content is on the next page | `Height` is a height on each page, and what doesn't fit goes on. Let the box grow with `MinHeight(40)`, or make the content fit with `Height(40).ShrinkToFit()`. |
 | saving is slow | Move the loading of data out of the callback. |
 | two saves differ | A file has a date and an ID of its own. For equal bytes, call `Deterministic()` in the settings. |
 
@@ -164,10 +165,12 @@ static byte[] CreateInvoice(Invoice invoice)
 | `RelativeItem(2)`, `ConstantItem(80)`, `AutoItem()` | `Flex(2)`, `Fixed(80)`, `Auto()` |
 | `RelativeColumn()`, `ConstantColumn(80)` | `Flex()`, `Fixed(80)` |
 | `Cell().ColumnSpan(2)` | `Cell(columnSpan: 2)`; a cell can't be given a row or column of its own |
+| `table.Cell().Element(CellStyle)` | `CellStyle(table.Cell())` |
 | `CurrentPageNumber()`, `TotalPages()` | `PageNumber()`, `PageCount()` |
 | `BeginPageNumberOfSection("x")` | `PageNumberOf("x")` |
 | `SectionLink("x")` | `Link("x")` |
 | `LineHorizontal(1)`, `LineVertical(1)` | `HorizontalLine`, `VerticalLine`, with a colour |
+| `SemiBold()` | `Weight(FontWeight.SemiBold)`, if the font has a file of that weight |
 | `Border(1).BorderColor(...)` | `Border(1, color)` |
 | `Colors.Blue.Medium` | `Color.FromHex("#1F4E79")`: there is no palette |
 | `ShowEntire()`, `EnsureSpace(60)` | `KeepTogether()`, `RequireSpace(60)` |
@@ -192,4 +195,5 @@ static byte[] CreateInvoice(Invoice invoice)
 
 **The library can't** convert HTML, read, merge or edit PDF files, draw a PDF as an image, or make form fields,
 signatures, encrypted files or tagged PDF (PDF/UA). It can't set right-to-left or complex scripts, such as Arabic and
-Hindi, or colour emoji. Say so before you start, if the task needs one of these.
+Hindi, or colour emoji. It has no barcodes or QR codes: make one with another library, and place it as an image or draw it
+with `Canvas`. Say so before you start, if the task needs one of these.

@@ -71,6 +71,18 @@ var letter = Document.Create(document =>
 });
 ```
 
+**Ship your font files with the application.** In a folder `fonts` of the project, this copies them to the output, also when
+the application is published:
+
+```xml
+<ItemGroup>
+  <None Update="fonts/**" CopyToOutputDirectory="PreserveNewest" />
+</ItemGroup>
+```
+
+Register them by their full path, such as `Path.Combine(AppContext.BaseDirectory, "fonts", "CompanySans-Regular.ttf")`. A
+relative path depends on the folder that the application is started from. Check that the font's licence allows it.
+
 For a collection, `FontRegistry.ReadFaces(path)` lists the faces, and `Register(family, path, faceIndex)` registers one.
 
 ### Installed fonts

@@ -1,9 +1,17 @@
+using System.Text.RegularExpressions;
+using Maviray.Pdf.Tests.Fluent;
+using Maviray.Pdf.Tests.Text;
+
 namespace Maviray.Pdf.Tests.Skill;
 
-/// <summary>Statements of the skill's pages that no sample shows: each is on its page, and the library does what it says.</summary>
+/// <summary>
+/// Statements of the skill's pages that no sample shows: each is on its page, and the library does what it says, or the
+/// licence says the same.
+/// </summary>
 public sealed class SkillStatementsTests
 {
     private const string Layout = "references/layout.md";
+    private const string Installing = "references/installing.md";
     private const string LongRow = "one two three four five six seven eight";
 
     [Fact]
@@ -99,6 +107,109 @@ public sealed class SkillStatementsTests
         Assert.All(calls, call => Assert.Contains(call, sentence, StringComparison.Ordinal));
     }
 
+    [Fact]
+    public void APageComponentInTheContentNeverSplits()
+    {
+        AssertOnPage(
+            Layout,
+            "In the flow of the content, an `IPageComponent` stands on one page: it moves to the next one whole when it doesn't fit, "
+            + "and throws if it is taller than a page. Put a long block into an `IComponent`, which splits.");
+
+        Assert.Equal(["Before", "Start End"], Drawn(column => column.Item().Component((IPageComponent)new TallBlock(300))));
+        Assert.Equal(["Before Start", "End"], Drawn(column => column.Item().Component((IComponent)new TallBlock(300))));
+        Assert.Throws<LayoutException>(() => Drawn(column => column.Item().Component((IPageComponent)new TallBlock(600))));
+
+        static IReadOnlyList<string> Drawn(Action<ColumnBuilder> block) =>
+            SampleDocument.Pages(SampleDocument.SaveContent(container => container.Column(column =>
+            {
+                column.Item().Height(300).Text("Before");
+                block(column);
+            })));
+    }
+
+    [Fact]
+    public void TheLibraryHasNoBarcodes()
+    {
+        AssertOnPage(
+            SkillPages.Main,
+            "It has no barcodes or QR codes: make one with another library, and place it as an image or draw it with `Canvas`.");
+
+        Assert.DoesNotContain(
+            ApiPage.Packages.SelectMany(PublicApiTests.ListingOf),
+            line => Regex.IsMatch(line, "Barcode|QrCode", RegexOptions.IgnoreCase));
+    }
+
+    [Fact]
+    public void ACellStyleIsAMethodAroundTheCell()
+    {
+        AssertOnPage(SkillPages.Main, "| `table.Cell().Element(CellStyle)` | `CellStyle(table.Cell())` |");
+
+        var path = SampleDocument.SaveContent(container => container.Table(table =>
+        {
+            table.Columns(columns => columns.Fixed(100));
+            CellStyle(table.Cell()).Text("Styled");
+        }));
+
+        Assert.Equal(40 + 25, SampleDocument.LeftOf(path, "Styled"), 1.0);
+
+        static IContainer CellStyle(IContainer cell) => cell.PaddingLeft(25);
+    }
+
+    [Fact]
+    public void AWeightNeedsAFileOfItsOwn()
+    {
+        AssertOnPage(SkillPages.Main, "| `SemiBold()` | `Weight(FontWeight.SemiBold)`, if the font has a file of that weight |");
+
+        var faults = new List<Diagnostic>();
+        SampleDocument.Save(document =>
+        {
+            document.Settings(settings => settings.OnDiagnostic(faults.Add));
+            document.Page(page => page.Content().Text("Hello").Weight(FontWeight.SemiBold));
+        });
+
+        Assert.Equal(DiagnosticKind.FontFaceSubstituted, Assert.Single(faults).Kind);
+    }
+
+    [Fact]
+    public void TheLicencesTermsAreSummed()
+    {
+        var licence = Joined(File.ReadAllText(RepositoryFiles.PathOf("LICENSE")));
+
+        Assert.Contains(
+            "reaches the Revenue Threshold while You use the Software under section 2, You may continue under section 2 for 90 days "
+            + "after the end of that financial year.",
+            licence,
+            StringComparison.Ordinal);
+        AssertOnPage(
+            Installing,
+            "An organisation that already uses the library free of charge when its revenue reaches the limit may go on for 90 days "
+            + "after the end of that financial year. After that, it needs a commercial licence.");
+
+        Assert.Contains("On request, and at most once a year, You will confirm Your eligibility", licence, StringComparison.Ordinal);
+        AssertOnPage(Installing, "Maviray may ask, at most once a year, for a confirmation in writing that the free use applies.");
+    }
+
+    [Fact]
+    public void TheLoginsVariableIsNamedAfterTheSource()
+    {
+        var page = Page(Installing);
+        var source = Regex.Match(page, "<add key=\"(?<name>\\w+)\" value=\"https://nuget.pkg.github.com/Maviray/").Groups["name"].Value;
+        var variables = Regex.Matches(page, @"NuGetPackageSourceCredentials_(?<name>\w*)").Select(match => match.Groups["name"].Value);
+
+        Assert.Contains("RUN --mount=type=secret,id=maviray,env=NuGetPackageSourceCredentials_", page, StringComparison.Ordinal);
+        Assert.Contains("docker build --secret id=maviray,env=NuGetPackageSourceCredentials_", page, StringComparison.Ordinal);
+        Assert.All(variables, name => Assert.Equal(source, name));
+        AssertOnPage(Installing, "Give `dotnet publish` the option `--no-restore`, or it restores again, without the login.");
+    }
+
+    [Fact]
+    public void FontFilesAreFoundBesideTheApplication()
+    {
+        const string Text = "references/text.md";
+        AssertOnPage(Text, "<None Update=\"fonts/**\" CopyToOutputDirectory=\"PreserveNewest\" />");
+        AssertOnPage(Text, "`Path.Combine(AppContext.BaseDirectory, \"fonts\", \"CompanySans-Regular.ttf\")`");
+    }
+
     // The text of each page of a table whose last row has eight lines of 15 points. It starts 60 points above the
     // first page's end, and may have a row of one line before that.
     private static IReadOnlyList<string> Rows(
@@ -136,7 +247,21 @@ public sealed class SkillStatementsTests
 
     private static void AssertOnPage(string path, string sentence) => Assert.Contains(sentence, Page(path), StringComparison.Ordinal);
 
-    // The page's text with its lines joined.
-    private static string Page(string path) =>
-        string.Join(' ', SkillPages.Text(path).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+    private static string Page(string path) => Joined(SkillPages.Text(path));
+
+    // The text with its lines joined.
+    private static string Joined(string text) => string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+
+    // A box of this height, as a component of either kind.
+    private sealed class TallBlock(double height) : IComponent, IPageComponent
+    {
+        public void Compose(IContainer container) => container.Column(column =>
+        {
+            column.Item().Height(20).Text("Start");
+            column.Item().Height(height - 40);
+            column.Item().Height(20).Text("End");
+        });
+
+        public void Compose(IContainer container, PageInfo page) => Compose(container);
+    }
 }

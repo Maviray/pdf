@@ -170,6 +170,21 @@ public sealed class SkillMistakesTests
         }).ToBytes();
     }
 
+    [Fact]
+    public void AHeightSendsTheRestToTheNextPage()
+    {
+        Assert.Equal(2, Pages(box => box.Height(40)));
+        Assert.Equal(1, Pages(box => box.MinHeight(40)));
+        Assert.Equal(1, Pages(box => box.Height(40).ShrinkToFit()));
+        Assert.Contains(Rows(), row => row.StartsWith("| part of a box's content is on the next page | ", StringComparison.Ordinal)
+            && row.Contains("`MinHeight(40)`", StringComparison.Ordinal)
+            && row.Contains("`Height(40).ShrinkToFit()`", StringComparison.Ordinal));
+
+        // Four lines, of about 14 points each.
+        static int Pages(Func<IContainer, IContainer> box) => SampleDocument.Pages(SampleDocument.SaveContent(
+            container => box(container).Text("one\ntwo\nthree\nfour"))).Count;
+    }
+
     // The rows of the section's tables.
     private static IEnumerable<string> Rows() =>
         SkillPages.Text(SkillPages.Main).Split('\n')

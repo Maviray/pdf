@@ -183,6 +183,8 @@ page.Footer().ShowWhen(info => info.IsLast).Text("Thank you for your order.");
   is asked once, where the content starts.
 - An `IPageComponent` is composed again for each page, with its `PageInfo`. Both may be asked several times for a page, so
   they must not change anything.
+- In the flow of the content, an `IPageComponent` stands on one page: it moves to the next one whole when it doesn't fit,
+  and throws if it is taller than a page. Put a long block into an `IComponent`, which splits.
 
 ### A subtotal that goes from page to page
 

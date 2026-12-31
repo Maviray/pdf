@@ -81,6 +81,25 @@ restores again needs the variable too.
 GitHub gives no secrets to a workflow that a pull request from a fork starts, so its restore fails. A pull request from
 Dependabot gets only the secrets that are stored for Dependabot, so store both there too if you use it.
 
+**In a Docker build,** give the same variable to the restore as a secret. A build argument or an environment variable of
+the image would stay in it. In the Dockerfile, after the line that copies the project files, `nuget.config` among them:
+
+```dockerfile
+RUN --mount=type=secret,id=maviray,env=NuGetPackageSourceCredentials_maviray dotnet restore
+```
+
+The Dockerfile's first line has to be `# syntax=docker/dockerfile:1`, since `env` needs version 1.10 of the syntax or later.
+Give `dotnet publish` the option `--no-restore`, or it restores again, without the login. List `bin` and `obj` in
+`.dockerignore`, so that a restore of your own machine isn't copied over that of the image. The CI step passes the variable on:
+
+```yaml
+- run: docker build --secret id=maviray,env=NuGetPackageSourceCredentials_maviray .
+  env:
+    NuGetPackageSourceCredentials_maviray: Username=${{ secrets.MAVIRAY_FEED_USER }};Password=${{ secrets.MAVIRAY_FEED_TOKEN }}
+```
+
+On your own machine, set the variable in the shell before the build, with your user name and token in the same form.
+
 ### 4. The packages
 
 ```bash
@@ -133,6 +152,9 @@ The releases, with their notes: https://github.com/Maviray/pdf/releases
 Everyone else needs a commercial licence, from devops@maviray.com. The revenue is that of the organisation together with
 all its affiliates.
 
+- An organisation that already uses the library free of charge when its revenue reaches the limit may go on for 90 days
+  after the end of that financial year. After that, it needs a commercial licence.
+- Maviray may ask, at most once a year, for a confirmation in writing that the free use applies.
 - An application that includes the library must say so in its documentation or third-party notices.
 - The licence doesn't allow passing the library on by itself or as the main value of another library, or offering it as a
   hosted service whose main purpose is to make PDF files.

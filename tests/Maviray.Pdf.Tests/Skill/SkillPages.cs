@@ -20,7 +20,7 @@ internal static class SkillPages
     private const string End = "// skill end: ";
 
     /// <summary>The languages that a fenced block of the pages may name.</summary>
-    private static readonly string[] Languages = ["bash", "csharp", "text", "xml", "yaml"];
+    private static readonly string[] Languages = ["bash", "csharp", "dockerfile", "text", "xml", "yaml"];
 
     /// <summary>The skill's folder.</summary>
     public static string Root { get; } = RepositoryFiles.PathOf(Folder);

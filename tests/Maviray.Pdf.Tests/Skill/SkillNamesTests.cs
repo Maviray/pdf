@@ -16,22 +16,29 @@ public sealed class SkillNamesTests
     // Only in the left column of its table.
     private const string QuestPdf = "from QuestPDF";
 
+    private const string ReadersOwn = "a method that the reader writes";
+
     private const string QuestPdfTable = "| QuestPDF |";
 
     private static readonly Dictionary<string, string> Others = new(StringComparer.Ordinal)
     {
+        ["AppContext"] = DotNet,
         ["ArgumentException"] = DotNet,
         ["AutoItem"] = QuestPdf,
+        ["BaseDirectory"] = DotNet,
         ["BeginPageNumberOfSection"] = QuestPdf,
         ["Blue"] = QuestPdf,
         ["Body"] = AspNet,
         ["BorderColor"] = QuestPdf,
+        ["CellStyle"] = ReadersOwn,
         ["Colors"] = QuestPdf,
         ["ColumnSpan"] = QuestPdf,
+        ["Combine"] = DotNet,
         ["ConstantColumn"] = QuestPdf,
         ["ConstantItem"] = QuestPdf,
         ["CurrentPageNumber"] = QuestPdf,
         ["DocumentOperation"] = QuestPdf,
+        ["Element"] = QuestPdf,
         ["EnsureSpace"] = QuestPdf,
         ["Exception"] = DotNet,
         ["File"] = AspNet,
@@ -68,7 +75,8 @@ public sealed class SkillNamesTests
 
     private static readonly Regex Quoted = new("\"[^\"]*\"");
 
-    private static readonly Regex FileName = new(@"^[\w./<>~*-]*\.(?:config|cs|csproj|json|md|otc|otf|pdf|props|tex|ttc|ttf|txt|xml|yml)$");
+    private static readonly Regex FileName =
+        new(@"^[\w./<>~*-]*\.(?:config|cs|csproj|dockerignore|json|md|otc|otf|pdf|props|tex|ttc|ttf|txt|xml|yml)$");
 
     private static readonly Regex Name = new(@"(?:\b(?<type>[A-Z]\w*)\.)?(?<![\w-])(?<name>[A-Za-z]\w*)(?<call>\()?");
 
