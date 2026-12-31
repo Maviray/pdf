@@ -6,7 +6,7 @@ Release 0.14.1 changes nothing in the API. It adds a public plugin for Claude Co
 
 | Work item | Scope | Status |
 | --- | --- | --- |
-| [#264](https://github.com/Maviray/pdf/issues/264) P5.1 | The dark line around transparent PNGs | In review, 2026-12-31, in [#273](https://github.com/Maviray/pdf/pull/273). Its design, plan and log are in [0.15.0's folder](../0.15.0/README.md) |
+| [#264](https://github.com/Maviray/pdf/issues/264) P5.1 | The dark line around transparent PNGs | Merged, 2026-12-31, in [#273](https://github.com/Maviray/pdf/pull/273) as `aec0cae`. Its CI runs, design, plan and log are in [0.15.0's folder](../0.15.0/README.md) |
 | [#274](https://github.com/Maviray/pdf/issues/274) | The Claude Code plugin | Built, 2026-12-31. Design: [Claude Code plugin](specs/2026-12-31-claude-code-plugin-design.md). Plan: [issue 274](plans/2026-12-31-issue-274-claude-code-plugin.md). Log: [issue 274](execution-logs/2026-12-31-issue-274-claude-code-plugin.md) |
 
 ## After the release
