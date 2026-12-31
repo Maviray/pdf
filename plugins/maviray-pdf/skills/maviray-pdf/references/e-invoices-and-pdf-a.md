@@ -89,7 +89,8 @@ document.Metadata(metadata => metadata
 
 ## Diagnostics
 
-Some faults don't stop a document. Each is reported once per document, and only to the handler that the settings name.
+Some faults don't stop a document. They are reported only to the handler that the settings name, each fault once: a
+character that a font lacks, for instance, once per document, however often it stands there.
 **Without a handler, nothing tells you.** Set one, and write what it gets to your log.
 
 ```csharp

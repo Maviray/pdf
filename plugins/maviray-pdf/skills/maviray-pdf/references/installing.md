@@ -59,7 +59,9 @@ repository's file has the name already. NuGet finds the login by the source's na
 dotnet nuget add source https://nuget.pkg.github.com/Maviray/index.json --name maviray --username <github-user> --password <token>
 ```
 
-On Linux and macOS, add `--store-password-in-clear-text`, since they can't encrypt the stored token.
+On Linux and macOS, add `--store-password-in-clear-text`, since they can't encrypt the stored token. If your
+configuration has a source `maviray` already, or the token is a new one, run `dotnet nuget update source maviray` with the
+same `--username` and `--password`.
 
 ### 3. The login in CI
 
@@ -73,7 +75,8 @@ Keep a classic token with `read:packages` as a secret, and run this in the repos
 ```
 
 It writes the login into the checked-out `nuget.config`, so don't commit that file from CI. GitHub gives no secrets to a
-workflow that a pull request from a fork starts, so its restore fails.
+workflow that a pull request from a fork starts, so its restore fails. A pull request from Dependabot gets only the
+secrets that are stored for Dependabot, so store both there too if you use it.
 
 ### 4. The packages
 
@@ -124,6 +127,12 @@ The releases, with their notes: https://github.com/Maviray/pdf/releases
 - Registered charities and non-profits.
 - A 30-day evaluation that doesn't go into production.
 
-Everyone else needs a commercial licence, from devops@maviray.com. An application that includes the library must say so in
-its documentation or third-party notices. The PDF files it makes are the user's own, without restrictions. The full
-text is at https://github.com/Maviray/pdf/blob/main/LICENSE.
+Everyone else needs a commercial licence, from devops@maviray.com. The revenue is that of the organisation together with
+all its affiliates.
+
+- An application that includes the library must say so in its documentation or third-party notices.
+- The licence doesn't allow passing the library on by itself or as the main value of another library, or offering it as a
+  hosted service whose main purpose is to make PDF files.
+- The PDF files it makes are the user's own, without restrictions.
+
+This is a summary. The full text counts: https://github.com/Maviray/pdf/blob/main/LICENSE

@@ -176,7 +176,8 @@ page.Header().Column(header =>
 page.Footer().ShowWhen(info => info.IsLast).Text("Thank you for your order.");
 ```
 
-- In the flow of the content, the condition is asked once, where the content starts.
+- In a page's header and footer, and in a table's, the condition is asked for every page. In the flow of the content, it
+  is asked once, where the content starts.
 - An `IPageComponent` is composed again for each page, with its `PageInfo`. Both may be asked several times for a page, so
   they must not change anything.
 
@@ -231,7 +232,8 @@ table's: test `TallyBefore` instead of `IsFirst`, and write the total as a last 
 
 Use the page's `Background()`, which lies under the text, or `Foreground()`, which lies over it. Text has no opacity, so
 give a watermark a light colour. For a picture on the whole page, use `page.Background().Image(path, ImageFit.Stretch)`,
-which distorts it if its sides have another ratio than the page's.
+which distorts it if its sides have another ratio than the page's. The library can't crop an image, so cut a photo to the
+page's ratio first, with an image program or another library.
 
 ```csharp
 page.Background().AlignMiddle().AlignCenter().Rotate(-45).Text("DRAFT").FontSize(96).FontColor(Color.FromHex("#E5E5E5"));

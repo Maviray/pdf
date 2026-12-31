@@ -25,7 +25,8 @@ This skill describes the latest release. The installed version is in the project
 ## Set up
 
 1. **Packages:** `Maviray.Pdf` and `Maviray.Pdf.Fonts.Default`, from a feed that needs a login: see
-   [references/installing.md](references/installing.md).
+   [references/installing.md](references/installing.md). Hyphenation, installed fonts and the image formats beyond JPEG
+   and PNG are packages of their own.
 2. **Fonts:** no font is built in, and any text needs one. Register Noto Sans, the family of the default text style, once,
    when the application starts, with the call below. A second call does nothing.
 3. **Output:** `Document.Create(...)`, then `Save(path)`, `Save(stream)` or `ToBytes()`.
