@@ -78,18 +78,21 @@ public sealed class PngSamplesTests
         var (type, channels, samples) = (builder.ColourType, builder.Channels, builder.Samples!);
         var hasAlpha = type is 4 or 6;
         var pixels = samples.Chunk(channels).ToArray();
-        ushort[] colours = type switch
-        {
-            3 => [.. pixels.SelectMany(pixel => new ushort[] { Palette[pixel[0]].R, Palette[pixel[0]].G, Palette[pixel[0]].B })],
-            0 when depth < 8 => [.. samples.Select(sample => (ushort)(sample * 255 / ((1 << depth) - 1)))],
-            _ => [.. pixels.SelectMany(pixel => hasAlpha ? pixel[..^1] : pixel)],
-        };
         ushort[]? alphas = (hasAlpha, transparency, type) switch
         {
             (true, _, _) => [.. pixels.Select(pixel => pixel[^1])],
             (_, false, _) => null,
             (_, _, 3) => [.. samples.Select(index => index < Alphas(depth).Length ? Alphas(depth)[index] : (ushort)255)],
             _ => [.. pixels.Select(pixel => pixel.SequenceEqual(pixels[0]) ? (ushort)0 : (ushort)255)],
+        };
+        var written = alphas is null
+            ? pixels
+            : DecodedPixels.WithHiddenColours(pixels, alphas, builder.Width, hasAlpha ? channels - 1 : channels);
+        ushort[] colours = type switch
+        {
+            3 => [.. written.SelectMany(pixel => new ushort[] { Palette[pixel[0]].R, Palette[pixel[0]].G, Palette[pixel[0]].B })],
+            0 when depth < 8 => [.. written.Select(pixel => (ushort)(pixel[0] * 255 / ((1 << depth) - 1)))],
+            _ => [.. written.SelectMany(pixel => hasAlpha ? pixel[..^1] : pixel)],
         };
         var bytes = depth == 16 ? 2 : 1;
         return (colours, alphas, new SampleFormat(type is 0 or 4 ? 1 : 3, bytes, alphas is null ? 0 : hasAlpha ? bytes : 1));

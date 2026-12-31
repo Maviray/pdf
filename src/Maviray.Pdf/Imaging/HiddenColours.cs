@@ -14,8 +14,8 @@ internal static class HiddenColours
     private const byte Furthest = 254;
     private const byte Unreached = 255;
 
-    /// <summary>Gives each transparent pixel the colour of the visible one nearest to it. An image without a visible pixel stays
-    /// as it is.</summary>
+    /// <summary>Gives each fully transparent pixel the colour of the visible one nearest to it. An image without a visible pixel
+    /// stays as it is.</summary>
     /// <param name="alphas">The alphas, row by row.</param>
     /// <param name="alphaBytes">The bytes of an alpha: 1 or 2.</param>
     /// <param name="width">The image's width in pixels.</param>
@@ -24,6 +24,13 @@ internal static class HiddenColours
     public static void Spread(ReadOnlySpan<byte> alphas, int alphaBytes, int width, Action<int, int> copy)
     {
         ArgumentNullException.ThrowIfNull(copy);
+
+        // An alpha of 0 has a byte of 0, whatever its size, and most images have none.
+        if (!alphas.Contains((byte)0))
+        {
+            return;
+        }
+
         var distances = new byte[alphas.Length / alphaBytes];
         for (var i = 0; i < distances.Length; i++)
         {
@@ -50,6 +57,34 @@ internal static class HiddenColours
     {
         var size = colours.Length / alphas.Length;
         Spread(alphas, 1, width, (from, to) => colours.AsSpan(size * from, size).CopyTo(colours.AsSpan(size * to)));
+    }
+
+    /// <summary>The same for a decoded image. A pixel has whole bytes, or one channel of 1, 2 or 4 bits.</summary>
+    /// <param name="alphas">The mask, as <paramref name="layout"/> says.</param>
+    /// <param name="colours">The samples, as <paramref name="layout"/> says.</param>
+    /// <param name="layout">How both are stored, with a mask.</param>
+    public static void Spread(byte[] alphas, byte[] colours, SampleLayout layout)
+    {
+        var (bits, width, rowBytes) = (layout.Channels * layout.BitDepth, layout.Width, (int)layout.RowBytes);
+        Spread(alphas, layout.MaskBits / 8, width, bits >= 8 ? CopyBytes : CopyBits);
+
+        void CopyBytes(int from, int to) => colours.AsSpan(from * (bits / 8), bits / 8).CopyTo(colours.AsSpan(to * (bits / 8)));
+
+        void CopyBits(int from, int to)
+        {
+            var (source, sourceShift) = Place(from);
+            var (target, targetShift) = Place(to);
+            var ones = (1 << bits) - 1;
+            var value = (colours[source] >> sourceShift) & ones;
+            colours[target] = (byte)((colours[target] & ~(ones << targetShift)) | (value << targetShift));
+        }
+
+        // Each row starts with a byte of its own, and its first pixel is in the high bits.
+        (int Byte, int Shift) Place(int pixel)
+        {
+            var bit = (long)(pixel % width) * bits;
+            return ((pixel / width * rowBytes) + (int)(bit / 8), 8 - bits - (int)(bit % 8));
+        }
     }
 
     // Takes the colour of the neighbour that is nearest to a visible pixel, of the one beside it and the three in the row

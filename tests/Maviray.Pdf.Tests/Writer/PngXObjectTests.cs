@@ -163,12 +163,14 @@ public sealed class PngXObjectTests
     private static (byte[] Colour, byte[]? Mask, int MaskBits) Expected(TestPngBuilder builder, PngImage image)
     {
         var header = image.Header;
-        var samples = builder.Samples!;
         var colourChannels = header.HasAlpha ? builder.Channels - 1 : builder.Channels;
+        var pixels = builder.Samples!.Chunk(builder.Channels).ToArray();
+        var transparency = image.Transparency.ToArray();
+        var alphas = pixels.Select(AlphaOf).ToArray();
+        var samples = DecodedPixels.WithHiddenColours(pixels, alphas, header.Width, colourChannels).SelectMany(pixel => pixel).ToArray();
         var rowBytes = ((header.Width * colourChannels * header.BitDepth) + 7) / 8;
         var colour = new byte[rowBytes * header.Height];
         byte[]? mask = header.HasAlpha ? new byte[header.Width * header.Height * header.BitDepth / 8] : image.Transparency.IsEmpty ? null : new byte[header.Width * header.Height];
-        var transparency = image.Transparency.ToArray();
         for (var y = 0; y < header.Height; y++)
         {
             for (var x = 0; x < header.Width; x++)
@@ -196,7 +198,7 @@ public sealed class PngXObjectTests
 
                 if (header.HasAlpha)
                 {
-                    var alpha = samples[pixel + colourChannels];
+                    var alpha = alphas[(y * header.Width) + x];
                     if (header.BitDepth == 16)
                     {
                         mask![(((y * header.Width) + x) * 2)] = (byte)(alpha >> 8);
@@ -209,17 +211,22 @@ public sealed class PngXObjectTests
                 }
                 else if (mask is not null)
                 {
-                    mask[(y * header.Width) + x] = header.ColourType switch
-                    {
-                        3 => samples[pixel] < transparency.Length ? transparency[samples[pixel]] : (byte)255,
-                        0 => samples[pixel] == ((transparency[0] << 8) | transparency[1]) ? (byte)0 : (byte)255,
-                        _ => Enumerable.Range(0, 3).All(c => samples[pixel + c] == ((transparency[c * 2] << 8) | transparency[(c * 2) + 1])) ? (byte)0 : (byte)255,
-                    };
+                    mask[(y * header.Width) + x] = (byte)alphas[(y * header.Width) + x];
                 }
             }
         }
 
         return (colour, mask, header.HasAlpha ? header.BitDepth : 8);
+
+        ushort AlphaOf(ushort[] pixel) => header.ColourType switch
+        {
+            4 or 6 => pixel[^1],
+            _ when transparency.Length == 0 => 255,
+            3 => pixel[0] < transparency.Length ? transparency[pixel[0]] : (ushort)255,
+            _ => Enumerable.Range(0, pixel.Length).All(c => pixel[c] == ((transparency[c * 2] << 8) | transparency[(c * 2) + 1]))
+                ? (ushort)0
+                : (ushort)255,
+        };
     }
 
     /// <summary>The image written alone into an uncompressed file: its text, and each object's text by number.</summary>

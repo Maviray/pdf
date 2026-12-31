@@ -74,7 +74,29 @@ public sealed class DownsampledPngTests
         Assert.All(streams!.Colours.Data.ToArray().Chunk(3), pixel => Assert.Equal([1, 2, 3], pixel));
     }
 
+    // A logo of one colour on transparent black. Where a new pixel is hidden, its colour is the average of colours that were
+    // filled in (IM-13).
+    [Theory]
+    [InlineData(6)]
+    [InlineData(3)]
+    public void AScaledLogoHasNoFringe(int type)
+    {
+        const int Side = 64;
+        ushort[] logo = type == 3 ? [1] : [200, 30, 60, 255];
+        var pixels = Enumerable.Range(0, Side * Side).SelectMany(i => (i % Side) is > 20 and < 41 && (i / Side) is > 9 and < 50
+            ? logo
+            : new ushort[logo.Length]);
+        var builder = new TestPngBuilder(Side, Side, type, 8).Pixels([.. pixels]);
+        var image = PngImage.Read((type == 3 ? builder.Palette((0, 0, 0), (200, 30, 60)).Transparency(0) : builder).Build());
+
+        var streams = image.Downsampled(24, 24, 85, null, out _)!;
+
+        Assert.Contains((byte)0, streams.Mask!.Data.ToArray());
+        Assert.All(streams.Colours.Data.ToArray().Chunk(3), pixel => Assert.Equal([200, 30, 60], pixel));
+    }
+
     // P4.8 plan, ruling 6: the samples expanded, a stored row and two rows of sums, and the new image twice.
+    // Filling in the hidden colours takes a byte a pixel more, which the limit doesn't count (DS-06).
     [Theory]
     [InlineData(0, 1, false)]
     [InlineData(0, 16, true)]
@@ -91,7 +113,8 @@ public sealed class DownsampledPngTests
         var (channels, bytes) = (type is 0 or 4 ? 1 : 3, depth == 16 ? 2 : 1);
         var (mask, sums) = image.HasSoftMask ? (type >= 4 ? bytes : 1, (2 * channels) + 1) : (0, channels);
         var pixel = (channels * bytes) + mask;
-        var counted = (800 * 600 * pixel) + (800 * 2 * (channels + Math.Min(mask, 1))) + (2 * 500 * 8 * sums) + (2 * 500 * 400 * pixel);
+        var counted = (800 * 600 * pixel) + (800 * 2 * (channels + Math.Min(mask, 1))) + (2 * 500 * 8 * sums) + (2 * 500 * 400 * pixel)
+            + (image.HasSoftMask ? 800 * 600 : 0);
         using var file = new PdfFileWriter(new MemoryStream(), new PdfWriterOptions { CompressionLevel = CompressionLevel.Optimal });
         _ = image.Downsampled(500, 400, 85, null, out _)!.Encoded(file);
         var before = GC.GetAllocatedBytesForCurrentThread();

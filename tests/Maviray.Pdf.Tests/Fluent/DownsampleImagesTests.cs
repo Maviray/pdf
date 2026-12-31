@@ -58,7 +58,7 @@ public sealed class DownsampleImagesTests
     }
 
     // The hash is of the file that the library wrote before it had the setting, at 443d31a, in a development build (issue
-    // #147).
+    // #147), but for the transparent PNG's hidden colours, which are filled in since 0.15.0 (IM-13).
     [Fact]
     public void WithoutItNothingChanges()
     {
@@ -68,7 +68,7 @@ public sealed class DownsampleImagesTests
         var lastPage = structure.Text.LastIndexOf("/Type /Page /Parent ", StringComparison.Ordinal);
         Assert.All(DownsampledImagesTests.Images(bytes), image => Assert.True(structure.Offsets[image.Number] < lastPage, $"Image {image.Number} is written after the last page."));
         DevelopmentBuild.SkipUnless();
-        Assert.Equal("74d75003342ae5b0fc1cb0cf09d6ae949e0a8fd358fff651c2372899d92998a8", Convert.ToHexStringLower(SHA256.HashData(bytes)));
+        Assert.Equal("bbb0284f6913e630a6f7049cce27e093414cb8fcc5f16f608f982600af72abd6", Convert.ToHexStringLower(SHA256.HashData(bytes)));
     }
 
     // At 144 pixels per inch, 2 for each point.
