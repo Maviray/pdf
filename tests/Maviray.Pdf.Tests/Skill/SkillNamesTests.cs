@@ -15,6 +15,7 @@ public sealed class SkillNamesTests
 
     private static readonly Dictionary<string, string> Others = new(StringComparer.Ordinal)
     {
+        ["ArgumentException"] = DotNet,
         ["Body"] = AspNet,
         ["Exception"] = DotNet,
         ["File"] = AspNet,
