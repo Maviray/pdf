@@ -54,7 +54,7 @@ years. Neither makes a document accessible. Saving throws for what PDF/A forbids
 
 - a character that no font of the style has, with a `LayoutException`: see fallback families in [text.md](text.md);
 - a colour from `Color.FromCmyk`, and a CMYK image without a colour profile that can be used;
-- an e-invoice or an attachment in a document that has no date.
+- in a document that has no date: an e-invoice, or an attachment without a `ModificationDate`.
 
 A document has a date by itself, unless its settings say `Deterministic()`. Then set `CreationDate` in the metadata.
 

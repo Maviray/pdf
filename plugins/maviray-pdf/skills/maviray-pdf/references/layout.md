@@ -85,7 +85,10 @@ container.Column(column =>
   row by row. There is no call for a row: the next cell goes to the next free place.
 - `Cell(columnSpan: 2)` and `Cell(rowSpan: 3)` take more places.
 - The header and the footer repeat on each page that the table is on. For a total at the end only, add a last row of cells.
-- A row that doesn't fit on the page moves to the next one whole. Only a row taller than a page is split.
+- A row that doesn't fit below the rows before it moves to the next page whole. The first row on a page splits instead, also
+  when the table starts near the page's end. To keep that one whole too, call `KeepTogether()` in its cells, or
+  `RequireSpace` before the table.
+- Rows that a `rowSpan` joins stay on one page, and throw if they are taller than it.
 - A cell has no border or padding of its own. Put a repeated look into a method that takes and returns `IContainer`.
 
 ```csharp

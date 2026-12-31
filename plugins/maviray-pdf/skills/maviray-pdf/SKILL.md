@@ -141,7 +141,7 @@ static byte[] CreateInvoice(Invoice invoice)
 | "call Columns before Cell" | Move `Columns` to the start of the table. |
 | "it can never fit" | The element that the message names is larger than its space: change its size, or that of a box around it. An image in a `Height` needs `ImageFit.Contain`. |
 | "its fixed and auto items and spacing need" | The row is wider than its space. Turn one item into `Flex`. |
-| "is drawn in the document" | A `Link` names a place that no `Section` has, or one that isn't drawn. |
+| "is drawn in the document" | A `Link` or a `PageNumberOf` names a place that no `Section` has, or one that isn't drawn. |
 | "call ImageFormats.Register() once" | Add `Maviray.Pdf.Images`, and make that call at the start. |
 | "PDF/A doesn't allow .notdef" | The font lacks a character. Name a fallback family: `FontFamily("Noto Sans", "...")`. |
 | "doesn't allow the CMYK colour" | Use an RGB colour in a PDF/A file. |
@@ -152,7 +152,8 @@ static byte[] CreateInvoice(Invoice invoice)
 | a style has no effect | Return the new style: `style => { style.FontSize(12); return style; }` changes nothing. |
 | long words aren't hyphenated | Register patterns, and set the document's `Language`. |
 | the background leaves out the padding | Call `Background` before `Padding`. |
-| saving is slow, or two saves differ | Move the loading of data out of the callback. |
+| saving is slow | Move the loading of data out of the callback. |
+| two saves differ | A file has a date and an ID of its own. For equal bytes, call `Deterministic()` in the settings. |
 
 ## Coming from QuestPDF
 
@@ -186,7 +187,7 @@ static byte[] CreateInvoice(Invoice invoice)
 | style text, use your own or installed fonts, print symbols a font lacks, justify, hyphenate | [references/text.md](references/text.md) |
 | add images (JPEG, PNG, WebP, GIF, BMP, TIFF), make files smaller, draw shapes, use CMYK | [references/images-and-drawing.md](references/images-and-drawing.md) |
 | add links, bookmarks, a contents page, or page numbers that restart | [references/navigation.md](references/navigation.md) |
-| make an e-invoice or PDF/A, attach files, set the title and language, get warnings | [references/e-invoices-and-pdf-a.md](references/e-invoices-and-pdf-a.md) |
+| make an e-invoice or PDF/A, attach files, set the title and language, get warnings, get equal bytes for a test | [references/e-invoices-and-pdf-a.md](references/e-invoices-and-pdf-a.md) |
 | add the packages, set up CI, or check a version or the licence | [references/installing.md](references/installing.md) |
 
 **The library can't** convert HTML, read, merge or edit PDF files, draw a PDF as an image, or make form fields,

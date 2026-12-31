@@ -108,7 +108,8 @@ container.Canvas(200, 100, canvas =>
 - A canvas has no text. For labels, put the canvas and texts into `Layers` or into a table, or a text under each part of a
   `Row`.
 - A canvas never splits, and one that is wider than its space throws.
-- `Path` takes `MoveTo`, `LineTo`, `CurveTo`, `Arc` and `Close`. An arc's angles are in degrees, clockwise from the right.
+- `Path` takes `MoveTo`, `LineTo`, `CurveTo`, `Arc`, `Close`, `Rectangle` and `Ellipse`. An arc's angles are in degrees,
+  clockwise from the right.
 - `Clip` draws shapes only inside a path.
 - Boxes, lines, rounded corners and shadows need no canvas: see [layout.md](layout.md).
 

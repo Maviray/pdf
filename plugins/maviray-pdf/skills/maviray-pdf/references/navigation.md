@@ -68,8 +68,8 @@ entries.
 - The numbers run through the whole document, over all its page sets.
 - `PageNumbers(format, start)` on a page set starts the numbers again there. They go on through the page sets after it,
   until the next that calls it.
-- `PageCount()`, and the `Number` and `Count` of a `PageInfo`, then count within that run. Entries of a contents page and
-  the viewer's own page box show the same numbers.
+- `PageCount()` and the `Count` of a `PageInfo` are then the number of the run's last page: a page set of two pages that
+  starts at 5 shows "5 of 6" and "6 of 6". Entries of a contents page and the viewer's own page box show the same numbers.
 - `NumberFormat` has `Decimal`, `LowerRoman`, `UpperRoman`, `LowerLetters` and `UpperLetters`.
 
 ```csharp

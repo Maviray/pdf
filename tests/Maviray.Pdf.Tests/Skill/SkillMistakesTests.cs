@@ -150,6 +150,24 @@ public sealed class SkillMistakesTests
         document.ToBytes();
         document.ToBytes();
         Assert.Equal(2, runs);
+        Assert.Contains("| saving is slow | Move the loading of data out of the callback. |", Rows());
+    }
+
+    [Fact]
+    public void TwoSavesDifferUnlessTheDocumentIsDeterministic()
+    {
+        FontRegistry.Default.RegisterNotoSans();
+
+        Assert.NotEqual(Save(settings => settings), Save(settings => settings));
+        Assert.Equal(Save(settings => settings.Deterministic()), Save(settings => settings.Deterministic()));
+        Assert.Contains(Rows(), row => row.StartsWith("| two saves differ | ", StringComparison.Ordinal)
+            && row.Contains("`Deterministic()`", StringComparison.Ordinal));
+
+        static byte[] Save(Func<SettingsBuilder, SettingsBuilder> configure) => Document.Create(document =>
+        {
+            document.Settings(settings => configure(settings));
+            document.Page(page => page.Content().Text("Hello"));
+        }).ToBytes();
     }
 
     // The rows of the section's tables.

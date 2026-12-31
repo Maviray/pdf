@@ -25,7 +25,7 @@ https://nuget.pkg.github.com/Maviray/index.json
 ```
 
 **GitHub asks for a login, although the packages are public:** a personal access token (classic) with the `read:packages`
-scope. GitHub Packages takes no other kind of token.
+scope. A fine-grained token doesn't work.
 
 ### 1. The project's `nuget.config`
 
@@ -65,18 +65,21 @@ same `--username` and `--password`.
 
 ### 3. The login in CI
 
-Keep a classic token with `read:packages` as a secret, and run this in the repository, before the restore:
+Keep a classic token with `read:packages` as a secret, and give the login to the restore in a variable:
 
 ```yaml
-- run: dotnet nuget update source maviray --username "$FEED_USER" --password "$FEED_TOKEN" --store-password-in-clear-text
+- run: dotnet restore
   env:
-    FEED_USER: ${{ secrets.MAVIRAY_FEED_USER }}
-    FEED_TOKEN: ${{ secrets.MAVIRAY_FEED_TOKEN }}
+    NuGetPackageSourceCredentials_maviray: Username=${{ secrets.MAVIRAY_FEED_USER }};Password=${{ secrets.MAVIRAY_FEED_TOKEN }}
+- run: dotnet build --no-restore
 ```
 
-It writes the login into the checked-out `nuget.config`, so don't commit that file from CI. GitHub gives no secrets to a
-workflow that a pull request from a fork starts, so its restore fails. A pull request from Dependabot gets only the
-secrets that are stored for Dependabot, so store both there too if you use it.
+The variable's name ends with the source's name. NuGet reads it and stores it nowhere. The command of step 2 would store the
+token in the configuration of the runner's own account, where it stays after the job on a machine of yours. A later step that
+restores again needs the variable too.
+
+GitHub gives no secrets to a workflow that a pull request from a fork starts, so its restore fails. A pull request from
+Dependabot gets only the secrets that are stored for Dependabot, so store both there too if you use it.
 
 ### 4. The packages
 
@@ -109,7 +112,7 @@ Every release has what the earlier ones had. 0.7.0 wasn't published.
 | 0.6.0 | `Canvas`, `Justify`, `Orphans`, `Widows`, fallback families in `FontFamily` |
 | 0.8.0 | `Section`, `Link`, `Hyperlink`, `Heading`, `TableOfContents`, `PageNumberOf`, `PageNumbers`, `Kerning`, `Ligatures` |
 | 0.9.0 | `Maviray.Pdf.Hyphenation`, `Hyphenate`, `Inline`, `ParagraphSpacing`, `FirstLineIndent`, `MaxLines`, `Superscript`, `Subscript`, `BackgroundColor`, `TextLineStyle` |
-| 0.10.0 | `Rotate`, `TurnLeft`, `TurnRight`, `Scale`, `ShrinkToFit`, `AspectRatio`, `CornerRadius`, `Shadow`, `Wrap`, `Foreground`, `AutoHeight`, and text in columns, with `Columns` of a container |
+| 0.10.0 | `Rotate`, `TurnLeft`, `TurnRight`, `FlipHorizontal`, `FlipVertical`, `Translate`, `Scale`, `ShrinkToFit`, `AspectRatio`, `CornerRadius`, `Shadow`, `Wrap`, `Foreground`, `AutoHeight`, and text in columns, with `Columns` of a container |
 | 0.11.0 | `Maviray.Pdf.Fonts.System`, fonts from `.otf` and `.ttc` files, `ReadFaces` |
 | 0.12.0 | `FromCmyk`, `ObjectStreams`, colour profiles taken from images |
 | 0.13.0 | `DownsampleImages` |
