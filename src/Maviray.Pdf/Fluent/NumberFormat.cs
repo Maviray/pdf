@@ -3,7 +3,8 @@ using System.Diagnostics.CodeAnalysis;
 namespace Maviray.Pdf;
 
 /// <summary>
-/// How a page set writes its page numbers, set by <see cref="PageBuilder.PageNumbers"/> (spec PN-01, PN-04).
+/// How a page set writes its page numbers, set by <see cref="PageBuilder.PageNumbers"/> (spec PN-01, PN-04), and a list
+/// its items' numbers, set by <see cref="ListBuilder.Numbered"/> (LS-01).
 /// </summary>
 public enum NumberFormat
 {

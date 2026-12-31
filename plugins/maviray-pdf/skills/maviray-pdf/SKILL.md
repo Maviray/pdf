@@ -186,7 +186,7 @@ static byte[] CreateInvoice(Invoice invoice)
 
 | To... | Read |
 | --- | --- |
-| set page sizes, place things side by side, build tables, keep blocks on one page, repeat a subtotal, add a watermark | [references/layout.md](references/layout.md) |
+| set page sizes, place things side by side, build tables, make lists (from 0.15.0), keep blocks on one page, repeat a subtotal, add a watermark | [references/layout.md](references/layout.md) |
 | style text, use your own or installed fonts, print symbols a font lacks, justify, hyphenate | [references/text.md](references/text.md) |
 | add images (JPEG, PNG, WebP, GIF, BMP, TIFF), make files smaller, draw shapes, use CMYK | [references/images-and-drawing.md](references/images-and-drawing.md) |
 | add links, bookmarks, a contents page, or page numbers that restart | [references/navigation.md](references/navigation.md) |

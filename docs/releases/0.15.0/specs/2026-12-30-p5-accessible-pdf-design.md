@@ -271,6 +271,7 @@ column.Item().List(list =>
 - **Across pages,** a list splits between its items, and inside an item as the item's content does. A marker is always on the page where its item starts, beside its first line.
 - **A nested list** is a list inside an item. It indents by itself.
 - **In paths** it is `List`, and its items `Item 1`, `Item 2`. An empty list takes no space.
+- *Settled 2026-12-31, in [P5.2's plan](../plans/2026-12-31-issue-268-list-element.md):* an indent that the widest marker doesn't fit in counts as unset, so a list that grows neither fails nor prints its numbers over its items. An empty marker is refused at the call. A number past 3,999 in Roman numerals or letters is refused when the document is laid out, as a page's is (PN-01).
 
 ### LS-02 A list's tags
 

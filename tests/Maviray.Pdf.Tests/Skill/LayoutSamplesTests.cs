@@ -118,6 +118,36 @@ public sealed class LayoutSamplesTests
     }
 
     [Fact]
+    public void AListIsNumberedAndNested()
+    {
+        var path = SampleDocument.SaveContent(container =>
+        {
+            // skill begin: lists
+            container.List(list =>
+            {
+                list.Numbered();
+                list.Spacing(4);
+                list.Item().Text("Check the order number.");
+                list.Item().Column(item =>
+                {
+                    item.Item().Text("Compare the two addresses:");
+                    item.Item().List(inner =>
+                    {
+                        inner.Item().Text("where the invoice goes");
+                        inner.Item().Text("where the parcel goes");
+                    });
+                });
+                list.Item().Text("Sign, and send it back.");
+            });
+            // skill end: lists
+        });
+
+        Assert.Equal(
+            "1. Check the order number. 2. Compare the two addresses: \u2022 where the invoice goes \u2022 where the parcel goes 3. Sign, and send it back.",
+            Assert.Single(SampleDocument.Pages(path), page => page.Length > 0));
+    }
+
+    [Fact]
     public void AKeptBlockIsOnOnePage()
     {
         var path = SampleDocument.SaveContent(container =>

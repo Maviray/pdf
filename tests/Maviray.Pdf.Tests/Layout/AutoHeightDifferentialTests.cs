@@ -17,7 +17,7 @@ public sealed class AutoHeightDifferentialTests
     private static readonly Color Head = Color.FromRgb(0, 0, 255);
     private static readonly Color Foot = Color.FromRgb(255, 0, 0);
 
-    public static TheoryData<string> Trees => ["blocks", "paragraphs", "table", "navigation", "decorated", "breaks", "transformed", "columns", "wrap"];
+    public static TheoryData<string> Trees => ["blocks", "paragraphs", "table", "navigation", "decorated", "breaks", "transformed", "columns", "wrap", "list"];
 
     [Theory]
     [MemberData(nameof(Trees))]
@@ -131,6 +131,29 @@ public sealed class AutoHeightDifferentialTests
                 {
                     Compose("blocks", column.Item());
                     Compose("paragraphs", column.Item());
+                });
+                break;
+            case "list":
+                // A list drawn at the size it measured has the same markers and items (P5.2 plan, ruling 3). It is centred,
+                // so that size is its own, and an item that takes no height comes first.
+                content.Column(column =>
+                {
+                    column.Item().Height(35).Background(Grey);
+                    column.Item().AlignCenter().List(list =>
+                    {
+                        list.Numbered().Spacing(5);
+                        _ = list.Item();
+                        for (var n = 1; n <= 9; n++)
+                        {
+                            list.Item().Height(20 + (9 * n % 40)).Width(150).Background(Grey);
+                        }
+
+                        list.Item().List(inner =>
+                        {
+                            _ = inner.Item();
+                            inner.Item().Text(string.Join(' ', Enumerable.Repeat("word", 90)));
+                        });
+                    });
                 });
                 break;
             case "wrap":

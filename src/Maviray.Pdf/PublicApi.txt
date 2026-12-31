@@ -129,6 +129,7 @@ static class Maviray.Pdf.ContainerExtensions
   static void Image(this Maviray.Pdf.IContainer container, byte[] data, Maviray.Pdf.ImageFit fit = Maviray.Pdf.ImageFit.Width)
   static void Image(this Maviray.Pdf.IContainer container, string path, Maviray.Pdf.ImageFit fit = Maviray.Pdf.ImageFit.Width)
   static void Layers(this Maviray.Pdf.IContainer container, System.Action<Maviray.Pdf.LayersBuilder> layers)
+  static void List(this Maviray.Pdf.IContainer container, System.Action<Maviray.Pdf.ListBuilder> compose)
   static void PageBreak(this Maviray.Pdf.IContainer container)
   static void Row(this Maviray.Pdf.IContainer container, System.Action<Maviray.Pdf.RowBuilder> compose)
   static void Table(this Maviray.Pdf.IContainer container, System.Action<Maviray.Pdf.TableBuilder> compose)
@@ -234,6 +235,15 @@ enum Maviray.Pdf.LineJoin : int
   Bevel = 2
   Miter = 0
   Round = 1
+sealed class Maviray.Pdf.ListBuilder
+  Maviray.Pdf.IContainer Item()
+  Maviray.Pdf.ListBuilder Bullet(string marker)
+  Maviray.Pdf.ListBuilder Indent(double indent)
+  Maviray.Pdf.ListBuilder Indent(double indent, Maviray.Pdf.Unit unit)
+  Maviray.Pdf.ListBuilder MarkerStyle(System.Func<Maviray.Pdf.TextStyle, Maviray.Pdf.TextStyle> style)
+  Maviray.Pdf.ListBuilder Numbered(Maviray.Pdf.NumberFormat format = Maviray.Pdf.NumberFormat.Decimal, int start = 1)
+  Maviray.Pdf.ListBuilder Spacing(double spacing)
+  Maviray.Pdf.ListBuilder Spacing(double spacing, Maviray.Pdf.Unit unit)
 sealed class Maviray.Pdf.MetadataBuilder
   Maviray.Pdf.MetadataBuilder Author(string author)
   Maviray.Pdf.MetadataBuilder CreationDate(System.DateTimeOffset date)

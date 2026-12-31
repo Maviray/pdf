@@ -13,17 +13,24 @@ namespace Maviray.Pdf.Elements;
 /// <item>Its width is the widest item's. Each item is drawn at the full width and its own measured height, and a
 /// finished item never draws again.</item>
 /// </list>
+/// A list is a column of items with markers, under a name of its own (LS-01).
 /// </summary>
-internal sealed class Column : Element
+internal class Column : Element
 {
-    private readonly Slot[] _items;
+    private readonly Element[] _items;
     private readonly double _spacing;
     private int _cursor;
 
     /// <param name="items">The items, in order.</param>
     /// <param name="spacing">The space in points between two items on one page, zero or more and finite.</param>
     public Column(IEnumerable<Element> items, double spacing)
-        : base("Column")
+        : this("Column", Slots(items), spacing)
+    {
+    }
+
+    /// <summary>A column under another name, whose items name themselves.</summary>
+    protected Column(string name, IEnumerable<Element> items, double spacing)
+        : base(name)
     {
         ArgumentNullException.ThrowIfNull(items);
         if (!double.IsFinite(spacing) || spacing < 0)
@@ -32,7 +39,7 @@ internal sealed class Column : Element
         }
 
         _spacing = spacing;
-        _items = [.. items.Select((item, i) => Adopt(new Slot($"Item {i + 1}", item)))];
+        _items = [.. items.Select(Adopt)];
     }
 
     public override bool ShowsPageCount => _items.Any(item => item.ShowsPageCount);
@@ -52,6 +59,15 @@ internal sealed class Column : Element
         {
             item.Reset();
         }
+    }
+
+    /// <summary>The name in paths of the item at <paramref name="index"/>, from 0: <c>Item n</c>, from 1.</summary>
+    internal static string ItemName(int index) => $"Item {index + 1}";
+
+    private static IEnumerable<Element> Slots(IEnumerable<Element> items)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        return items.Select((item, i) => new Slot(ItemName(i), item));
     }
 
     /// <summary>

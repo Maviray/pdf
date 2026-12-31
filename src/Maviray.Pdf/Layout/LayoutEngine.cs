@@ -249,8 +249,7 @@ internal static class LayoutEngine
 
         if (PageLabel.IsCapped(numbering.Format) && number > PageLabel.Cap)
         {
-            var written = PageLabel.IsRoman(numbering.Format) ? "Roman numerals" : "letters";
-            throw new LayoutException($"Page {Invariant(position)}", $"the page would be number {Invariant(number)}, and {written} end at {Invariant(PageLabel.Cap)}.", double.NaN, double.NaN);
+            throw new LayoutException($"Page {Invariant(position)}", $"the page would be number {Invariant(number)}, and {PageLabel.Written(numbering.Format)} end at {Invariant(PageLabel.Cap)}.", double.NaN, double.NaN);
         }
 
         return new PageLabel((int)number, numbering.Format);
