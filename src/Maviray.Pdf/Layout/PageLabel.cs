@@ -29,6 +29,9 @@ internal readonly record struct PageLabel(int Number, NumberFormat Format)
     /// <summary>Whether <paramref name="format"/> writes Roman numerals.</summary>
     public static bool IsRoman(NumberFormat format) => format is NumberFormat.LowerRoman or NumberFormat.UpperRoman;
 
+    /// <summary>What <paramref name="format"/>, one that ends at <see cref="Cap"/> or not, writes, for a message.</summary>
+    public static string Written(NumberFormat format) => IsRoman(format) ? "Roman numerals" : IsCapped(format) ? "letters" : "numbers";
+
     /// <summary>The label's text.</summary>
     /// <exception cref="ArgumentOutOfRangeException">The number is below 1, or past <see cref="Cap"/> in Roman numerals
     /// or letters.</exception>

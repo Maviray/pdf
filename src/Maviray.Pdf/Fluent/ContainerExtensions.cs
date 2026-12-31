@@ -26,6 +26,22 @@ public static class ContainerExtensions
     }
 
     /// <summary>
+    /// A list: items one below the other, each with a bullet, a number or a letter at its top left. An item holds any
+    /// content, and a list inside an item is a nested list. A list breaks across pages between its items, and inside them
+    /// as their content does; an item's marker is on the page where the item starts.
+    /// </summary>
+    /// <param name="container">The container to fill.</param>
+    /// <param name="compose">Adds the items, and sets the markers, the spacing and the indent.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="compose"/> is null.</exception>
+    public static void List(this IContainer container, Action<ListBuilder> compose)
+    {
+        ArgumentNullException.ThrowIfNull(compose);
+        var node = new ListNode();
+        ContainerSlot.Of(container).Set(node);
+        compose(new ListBuilder(node));
+    }
+
+    /// <summary>
     /// Content stacked in layers, such as a watermark over the text or a background under it. The main layer decides the
     /// size of the stack and how it splits across pages, and every other layer is laid out in the same space on each page
     /// the main layer draws a part of.

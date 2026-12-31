@@ -129,6 +129,7 @@ void HorizontalLine(double thickness[, Unit unit], Color color)
 void Image(byte[] data, ImageFit fit = ImageFit.Width)
 void Image(string path, ImageFit fit = ImageFit.Width)
 void Layers(Action<LayersBuilder> layers)
+void List(Action<ListBuilder> compose)
 void PageBreak()
 void Row(Action<RowBuilder> compose)
 void Table(Action<TableBuilder> compose)
@@ -268,6 +269,17 @@ string ElementPath { get; }
 ### `enum LineJoin`
 
 `Bevel`, `Miter`, `Round`
+
+### `sealed class ListBuilder`
+
+```text
+IContainer Item()
+ListBuilder Bullet(string marker)
+ListBuilder Indent(double indent[, Unit unit])
+ListBuilder MarkerStyle(Func<TextStyle, TextStyle> style)
+ListBuilder Numbered(NumberFormat format = NumberFormat.Decimal, int start = 1)
+ListBuilder Spacing(double spacing[, Unit unit])
+```
 
 ### `sealed class MetadataBuilder`
 
