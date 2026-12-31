@@ -31,6 +31,7 @@ Use synthetic content only, never real customer documents.
 - **Write the failing test first,** then the code that makes it pass. A change in behaviour needs a test that pins it.
 - **Keep it focused.** Make one change per pull request, and put unrelated fixes in their own.
 - **One type per file.** Each class, record, struct, enum and interface lives in its own file, named after the type. Don't use partial classes.
+- **Keep the Claude Code skill in step.** A change to the public API, or to behaviour that the skill describes, updates the skill in the same pull request, and the review checks it: see [the Claude Code skill](#the-claude-code-skill).
 - **Add no runtime dependencies.** The core package references no NuGet packages and no native libraries. Packages used only by tests are fine.
 
 ## Running the tests
@@ -92,6 +93,23 @@ A PDF/A file carries an ICC profile, `src/Maviray.Pdf/Writer/sRGB.icc`, which th
 ```bash
 MAVIRAY_PDF_WRITE_ICC_PROFILE=true dotnet test --project tests/Maviray.Pdf.Tests --filter-class "Maviray.Pdf.Tests.Writer.SrgbProfileTests"
 ```
+
+## The Claude Code skill
+
+`plugins/maviray-pdf` is a plugin for Claude Code, with one skill for developers who use the library. It describes the latest release, because Claude Code reads it from `main`. The tests in `tests/Maviray.Pdf.Tests/Skill/` hold it to the library:
+
+- **The API page,** `references/api.md`, is written from the public API. Don't edit it by hand. After a change to the API, rewrite it together with the API's listings:
+
+  ```bash
+  MAVIRAY_PDF_WRITE_PUBLIC_API=true dotnet test --project tests/Maviray.Pdf.Tests --filter-class "Maviray.Pdf.Tests.Fluent.PublicApiTests" --filter-class "Maviray.Pdf.Tests.Skill.ApiPageTests"
+  ```
+
+- **Every C# sample** is code of a test, between `// skill begin: <name>` and `// skill end: <name>`. Change it there, and copy it into the page. A test compares the two.
+- **Every name** in code style must exist in the public API. Names of .NET, NuGet and QuestPDF are listed in `SkillNamesTests`.
+- **Every message** in the table of common mistakes is one that a test gets from the library.
+- **What the pages say about behaviour** can't be tested in full. Check a new statement against the code or by a run, and update the pages that describe what you changed. A new feature is marked with its release where the pages describe it, such as "(from 0.15.0)", and gets a row in the table of versions in `references/installing.md`.
+
+`SKILL.md` has at most 12,288 bytes, because Claude Code reads all of it whenever the skill is used. Details belong on the other pages.
 
 ## Test data and fonts
 

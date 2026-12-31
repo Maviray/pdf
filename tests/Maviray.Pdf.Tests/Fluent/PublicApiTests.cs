@@ -9,7 +9,7 @@ namespace Maviray.Pdf.Tests.Fluent;
 // protected member as its signature. Setting MAVIRAY_PDF_WRITE_PUBLIC_API=true rewrites the listings.
 public sealed class PublicApiTests
 {
-    private const string WriteVariable = "MAVIRAY_PDF_WRITE_PUBLIC_API";
+    internal const string WriteVariable = "MAVIRAY_PDF_WRITE_PUBLIC_API";
 
     private const BindingFlags Declared =
         BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
@@ -65,6 +65,9 @@ public sealed class PublicApiTests
                 $"{listingPath}, line {i + 1}:\n  listed: {want}\n  actual: {got}\nIf the change is intended, run the tests with {WriteVariable}=true and review the listing's diff.");
         }
     }
+
+    /// <summary>The lines of an assembly's listing, which the plugin's API page is made from (plugin spec, SK-03).</summary>
+    internal static IReadOnlyList<string> ListingOf(string assemblyName) => new PublicApiTests().Listing(Assembly.Load(assemblyName));
 
     private List<string> Listing(Assembly assembly)
     {

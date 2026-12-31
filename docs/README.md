@@ -1,10 +1,10 @@
 # Documentation
 
-Status: 2026-12-30
+Status: 2026-12-31
 
 This folder holds two kinds of document. **Living docs** describe the library and its processes as they are today, and are corrected whenever that changes. **Records** describe one piece of work on the date they were written: a spec, a plan, an execution log, a test-run report. A record isn't rewritten after its work ships.
 
-The current release is [0.15.0](releases/0.15.0/README.md), which is in progress. The published one is [0.14.0](releases/0.14.0/README.md).
+The current release is [0.14.1](releases/0.14.1/README.md), which is in progress, and [0.15.0](releases/0.15.0/README.md) comes after it. The published one is [0.14.0](releases/0.14.0/README.md).
 
 ## Layout
 
@@ -25,6 +25,8 @@ docs/
 ```
 
 A folder is created with its first document.
+
+The pages under `plugins/maviray-pdf/` aren't part of this folder: they are a Claude Code skill for developers who use the library. They are living docs too, and [CONTRIBUTING](../CONTRIBUTING.md#the-claude-code-skill) says how they stay in step with the code.
 
 ## Names
 
