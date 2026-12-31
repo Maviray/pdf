@@ -1,7 +1,8 @@
 # Layout
 
-Pages, columns, rows, tables, page breaks, components, content that depends on the page, running totals, watermarks and text
-in columns. In the samples, `container` is any container, such as `page.Content()`, `column.Item()` or `table.Cell()`.
+Pages, columns, rows, tables, lists, page breaks, components, content that depends on the page, running totals, watermarks
+and text in columns. In the samples, `container` is any container, such as `page.Content()`, `column.Item()` or
+`table.Cell()`.
 
 ## Pages
 
@@ -115,6 +116,37 @@ container.Table(table =>
 
 static IContainer HeaderCell(IContainer cell) => cell.BorderBottom(1, Color.Black).PaddingVertical(4);
 static IContainer BodyCell(IContainer cell, Color fill) => cell.Background(fill).PaddingVertical(3);
+```
+
+## Lists
+
+`List` (from 0.15.0) sets items one below the other, each with a marker at its top left.
+
+- `Item()` is a container for any content. A list inside an item is a nested list, with settings of its own.
+- The markers are bullets. `Bullet("-")` takes another text, and `Numbered(NumberFormat.LowerLetters, start: 3)` sets
+  numbers or letters, each with a full stop after it, which line up.
+- `Spacing` stands between the items. `Indent` is the distance from the list's left edge to its items. Leave it out, and it
+  fits the widest marker. `MarkerStyle(style => style.Bold())` styles the markers only.
+- An item without height, such as one that `ShowWhen` hides, has no marker, and the next one gets its number.
+- A list breaks across pages between its items, and inside them. A marker is on the page where its item starts.
+
+```csharp
+container.List(list =>
+{
+    list.Numbered();
+    list.Spacing(4);
+    list.Item().Text("Check the order number.");
+    list.Item().Column(item =>
+    {
+        item.Item().Text("Compare the two addresses:");
+        item.Item().List(inner =>
+        {
+            inner.Item().Text("where the invoice goes");
+            inner.Item().Text("where the parcel goes");
+        });
+    });
+    list.Item().Text("Sign, and send it back.");
+});
 ```
 
 ## Page breaks
