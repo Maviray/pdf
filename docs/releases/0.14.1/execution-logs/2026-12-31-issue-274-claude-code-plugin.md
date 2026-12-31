@@ -1,0 +1,60 @@
+# #274 The Claude Code plugin: execution log
+
+Issue [#274](https://github.com/Maviray/pdf/issues/274). Spec: [Claude Code plugin](../specs/2026-12-31-claude-code-plugin-design.md). Plan: [2026-12-31-issue-274-claude-code-plugin.md](../plans/2026-12-31-issue-274-claude-code-plugin.md).
+
+- **Approval:** the maintainer approved the spec and the plan on 2026-12-31, with local commits, the public milestone v0.14.1, and #264 in it. The push and the pull request need a yes of their own.
+- **The branch:** `feature/274-claude-plugin`, cut from `develop` at `a6762a3`, the merge of [#267](https://github.com/Maviray/pdf/pull/267).
+- **How it was built:** the six trial tasks ran without the skill before any page was written. Each page's samples are code of the tests, and page mutants show that the tests of the pages can fail. One fresh reviewer read the whole branch at the end.
+- **No file under `src/` changes.**
+
+## 2026-12-31
+
+- **The trial without the skill:** six fresh agents, one for each task of SK-08, on a scratch project with the five packages in a local feed. All six passed, and learned the API from the XML documentation in the package folder, one member at a time. So there was no failure to fix. The skill is a reference, which has to hold what the runs had to find out, and must not make a run worse.
+
+- **Task 1, the manifest and the API page** (`22ffe63`):
+  - **What was built:** `references/api.md`, 572 lines, written by `ApiPage` from the public API of the five packages. A method and its overload with a `Unit` share a line, namespaces are left out, and an enum is one line.
+  - **Red, then green:** 7 of 7.
+  - **The mutants:** a line taken from the page, and a method added to `Document`, both caught.
+  - **Ruling: the page is made from the assemblies, not from the `PublicApi.txt` files,** so writing both in one run can't read a half-written file. Cost if wrong: none, since a test compares the two.
+  - **Ruling: a base class stays in a type's heading, and interfaces and an enum's number type don't.** They say nothing to a caller here. Cost if wrong: a reader looks in the XML documentation.
+
+- **Task 2, `SKILL.md` and how to install** (`14e6e8d`):
+  - **Red:** 10 of 15, without the page. **Green:** 16 of 16.
+  - **The mutants:** 12 in the pages, all caught.
+  - **`claude plugin validate`** passes. Its two warnings, no version and no icon, stay, as in the other libraries' plugins.
+  - **Where the statements come from:** a scratch web application, in which `Save(Response.Body)` is refused and 200 requests at once pass; a feed with a made-up login, for where NuGet finds the login and which error a missing one gives; GitHub's documentation, for the kind of token; and the tags of this repository, for the versions table, whose 60 names were looked up in the listings of each release.
+  - **Ruling: the test of the names also refuses a member of another type,** such as `Color.Red`, and tests pin ASCII, the languages of the code blocks and the licence's four free uses. Cost if wrong: a stricter test than the plan asked for.
+
+- **Task 3, the reference pages** (`63f2176`):
+  - **What was built:** five pages, and 31 samples in five test classes, whose documents are checked with qpdf, poppler, PDFium and veraPDF.
+  - **Green:** 52 of 52 in the ten classes. The samples' pages were looked at.
+  - **The mutants:** 16 in the pages, all caught.
+  - **Where the statements come from:** the XML documentation of each member, the code where that says nothing, and two scratch programs that try the edges.
+  - **Ruling: a sample registers hyphenation patterns in a registry of its own.** In the default one, they would change the gate documents. Cost if wrong: none.
+
+- **Task 4, the common mistakes and QuestPDF** (`ab3d6e8`):
+  - **What was built:** a table of 11 messages and 5 silent mistakes, and one of 19 rows for code that comes from QuestPDF.
+  - **Red:** 13 of 16. **Green:** 31 of 31 in the four classes of the pages.
+  - **The mutants:** 11 in the pages, all caught.
+  - **The clean-room rule:** QuestPDF's names come from its public documentation on questpdf.com. No source code was read.
+  - **Ruling: a name of QuestPDF is allowed only in the left column of its table.** Otherwise the skill could give `ShowEntire` as a name of this library, unnoticed. Cost if wrong: none.
+
+- **Task 5, the trial with the skill** (`0f04391`):
+  - **Twelve runs,** each in a fresh agent on `sonnet`: the six tasks once, and then twice more those three whose runs had named a gap. All twelve passed. The author built and ran each program again, except for the set-up task, which has none, and looked at every document. Trials 1 to 5 each read `SKILL.md` and the pages for their task, and none guessed a name.
+
+    | Task | Without the skill | With the skill |
+    | --- | --- | --- |
+    | 1. Invoice | Passed. The totals were split at first, which the agent fixed | Passed, on the first build: 3 pages, 48,963.87 |
+    | 2. Web endpoint | Passed: 2,000 requests, 64 at once | Passed, on the first build: 1,000 requests, 64 at once, and a 404 for an unknown number |
+    | 3. Report | Passed: 15 pages, 39,016.72 | Passed three times: 16, 17 and 16 pages, 39,016.72 |
+    | 4. Letter | Passed | Passed three times, each on the first build |
+    | 5. E-invoice | Passed: veraPDF and Mustang accept it | Passed, on the second build: veraPDF and Mustang accept it |
+    | 6. Installing | Passed, with what the agent found online | Passed three times |
+
+  - **What the runs missed, and the pages say now:** an image can't be cropped; hyphenation, installed fonts and further image formats are packages of their own; what to do when the feed is set up already; that Dependabot has secrets of its own; what the licence doesn't allow; that each fault is reported once; and that a condition in a table's header is asked for each page.
+  - **Not a gap:** the set-up runs found that 0.14.1 isn't released. It will be when this skill is on `main`.
+  - **Ruling: the sentences added after the second round weren't tried again,** as they add facts that no run got wrong. Cost if wrong: a sentence that isn't clear yet.
+
+- **Task 6, the rules and the records:**
+  - `CONTRIBUTING.md` has a point under *Pull requests* and a section on the skill: how to rewrite the API page, where the samples live, and what the tests can't check.
+  - **The suite:** 6,943 tests in Release on Windows, 6,941 passed and the 2 of the baseline skipped, `LinksToFilesAreRead` and `ANamedPipeDoesntHoldUpTheSearch`. The gate files keep their hashes, 20 of 20 and 22 of 22, as nothing under `src/` changes. The command that `CONTRIBUTING.md` gives for the API page was run, and changed nothing.
