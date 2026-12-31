@@ -174,6 +174,21 @@ public sealed class ColumnTests
         Assert.Equal("Page 1 > Column > Item 1 > Row", error.ElementPath);
     }
 
+    // The column has said that it fits in 30, where its block is 20 high. At an infinite width the block is 30 high, and the
+    // row below it has no room. Moving the row on would lose it.
+    [Fact]
+    public void ARowOfAColumnThatSaidItFitsIsNamed()
+    {
+        var page = new PageContext(1, 1, isRenderPass: true);
+        var column = new Column([new LowerWhereWider("Block", 40, 30, 300, 20, Blue), WideRow(10)], 0);
+
+        Assert.Equal(Fit.Full, column.Measure(new Size(300, 742), page).Fit);
+        Assert.Equal(Fit.Partial, column.Measure(new Size(double.PositiveInfinity, 30), page).Fit);
+
+        var error = Assert.Throws<LayoutException>(() => column.Measure(new Size(40, 30), page));
+        Assert.Equal("Page 1 > Column > Item 2 > Row", error.ElementPath);
+    }
+
     // The column fits on page 1. On page 2 a block stands above its row.
     [Fact]
     public void AColumnThatFitOnOnePageMayStopOnTheNext()

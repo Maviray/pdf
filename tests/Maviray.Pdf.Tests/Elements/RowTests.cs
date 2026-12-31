@@ -1,3 +1,4 @@
+using Maviray.Pdf.Drawing;
 using Maviray.Pdf.Elements;
 using Maviray.Pdf.Layout;
 using Maviray.Pdf.Tests.Drawing;
@@ -115,6 +116,121 @@ public sealed class RowTests
         Assert.All(canvas.Pages[1].Calls, call => Assert.Equal(115, call.X));
     }
 
+    // On page 2 the side is finished, and one line of 10 is left. The inner row measures the side again at an infinite
+    // width, and it doesn't fit in the 10 that the column gives the item there (#280).
+    [Fact]
+    public void AFinishedItemHigherThanTheRestLosesNothing()
+    {
+        var inner = new Row([Flex(1, new SplittingBlock("Lines", 40, 10, 75, Blue)), Flex(1, new FixedBlock("Side", 40, 100, Blue))], 0);
+
+        var canvas = Generate(new Column([new Row([Auto(inner)], 0), new FixedBlock("Next", 20, 20, Blue)], 0));
+
+        Assert.Equal(2, canvas.Pages.Count);
+        Assert.Equal([(50.0, 40.0, 10.0), (60, 20, 20)], canvas.Pages[1].Calls.Select(call => (call.Y, call.Width, call.Height)));
+    }
+
+    // The block is lower where it is wider, as a table is that goes on over a page. At an infinite width the column needs 40.
+    // As wide as its second item it needs 30, where that item would find no room if the width were measured again.
+    [Fact]
+    public void TheRowIsAsHighAsItsAutoWidthsNeed()
+    {
+        var canvas = Generate(new Column([new Row([Auto(LowerThenWide())], 0), new FixedBlock("Next", 20, 20, Blue)], 0));
+
+        Assert.Equal([(50.0, 20.0), (70, 10), (90, 20)], Assert.Single(canvas.Pages).Calls.Select(call => (call.Y, call.Height)));
+    }
+
+    // Here the first item gives the width, in the 30 too, so the row needs no more than its content. The flex item isn't
+    // measured for a width.
+    [Fact]
+    public void TheRowIsNoHigherThanItsContentWhereItsWidthsStay()
+    {
+        var column = new Column([new FixedBlock("Wide", 100, 10, Blue), new LowerWhereWider("Block", 40, 30, 100, 20, Blue)], 0);
+
+        var measurement = new Row([Auto(column), Flex(1, new FixedBlock("Flex", 10, 5, Blue))], 0).Measure(new Size(300, 700), Page());
+
+        Assert.Equal((Fit.Full, new Size(300, 30)), (measurement.Fit, measurement.Size));
+    }
+
+    // L-03: at the size it measured, and in every height between that and the space it had, a row answers the same. Whatever
+    // was measured before makes no difference.
+    [Theory]
+    [InlineData(400)]
+    [InlineData(double.PositiveInfinity)]
+    public void ARowAnswersTheSameAtItsOwnSize(double width)
+    {
+        var inner = new Row([Auto(LowerThenWide()), Flex(1, new LowerWhereWider("Flex", 10, 35, 200, 5, Blue))], 5);
+        var row = new Row([Auto(new Column([inner, new FixedBlock("Wider", 250, 10, Blue)], 0)), Auto(LowerThenWide())], 5);
+        for (var height = 100; height >= 40; height--)
+        {
+            var measurement = row.Measure(new Size(width, height), Page());
+            for (var lower = height; lower >= measurement.Size.Height; lower--)
+            {
+                var again = row.Measure(new Size(width, lower), Page());
+                Assert.Equal((height, lower, measurement.Fit, measurement.Size), (height, lower, again.Fit, again.Size));
+            }
+        }
+    }
+
+    // In the 20 that it needs, it fits nothing at an infinite width, and nothing is as wide as it is.
+    [Fact]
+    public void AnAutoItemWithoutWidthKeepsTheHeightItFitsIn()
+    {
+        var row = new Row([Auto(new LowerWhereWider("Line", 0, 30, 0, 20, Blue))], 0);
+
+        Assert.Equal(new Size(0, 30), row.Measure(new Size(300, 700), Page()).Size);
+    }
+
+    // In the 10 that its block needs, the picture's place has no height and so no width, and the row in it throws.
+    [Fact]
+    public void AnAutoItemThatThrowsInTheLowerHeightKeepsTheHigherOne()
+    {
+        var picture = new AspectRatio(1, new Row([new RowItem(RowItemKind.Fixed, 20, new FixedBlock("Picture", 20, 10, Blue))], 0));
+        var row = new Row([Auto(new Column([new FixedBlock("Wide", 100, 10, Blue), picture], 0))], 0);
+
+        var measurement = row.Measure(new Size(300, 60), Page());
+
+        Assert.Equal((Fit.Partial, new Size(100, 60)), (measurement.Fit, measurement.Size));
+    }
+
+    // The side is higher than page 2 has room for. It still counts for the width, so what is beside it stays where it was.
+    [Fact]
+    public void AFinishedFlexItemNeedntFitAtInfiniteWidth()
+    {
+        var row = new Row([Flex(1, new SplittingBlock("Lines", 40, 10, 75, Blue)), Flex(1, new FixedBlock("Side", 60, 700, Blue))], 0);
+        Assert.True(row.Draw(new Size(120, 742), NullCanvas.Instance, Page()));
+
+        var measurement = row.Measure(new Size(double.PositiveInfinity, 600), Page());
+
+        Assert.Equal((Fit.Full, new Size(120, 10)), (measurement.Fit, measurement.Size));
+        row.Reset();
+        Assert.Equal(Fit.None, row.Measure(new Size(double.PositiveInfinity, 600), Page()).Fit);
+    }
+
+    // The side was drawn 200 wide and 60 high. At an infinite width it would be 100 high, more than where it was drawn, so it
+    // counts for no width. The lines still go on.
+    [Fact]
+    public void AFinishedFlexItemThatDoesntFitWhereItWasDrawnStopsNothing()
+    {
+        var side = new LowerWhereWider("Side", 60, 100, 200, 60, Blue);
+        var row = new Row([Flex(1, new SplittingBlock("Lines", 40, 10, 7, Blue)), Flex(1, side)], 0);
+        Assert.True(row.Draw(new Size(400, 60), NullCanvas.Instance, Page()));
+
+        var measurement = row.Measure(new Size(double.PositiveInfinity, 600), Page());
+
+        Assert.Equal((Fit.Full, new Size(80, 10)), (measurement.Fit, measurement.Size));
+    }
+
+    // The side is finished, and the other item sets the height: 40, as in TheRowIsAsHighAsItsAutoWidthsNeed.
+    [Fact]
+    public void AFinishedFlexItemDoesntCountForTheHeight()
+    {
+        var after = new Column([new PageBreak(), LowerThenWide()], 0);
+        var row = new Row([Flex(1, new FixedBlock("Side", 40, 100, Blue)), Auto(after)], 0);
+        Assert.True(row.Draw(new Size(400, 100), NullCanvas.Instance, Page()));
+
+        Assert.Equal(new Size(140, 40), row.Measure(new Size(double.PositiveInfinity, 600), Page()).Size);
+    }
+
     // At a page's foot an auto item that fits nothing makes the Row None, rather than being measured at width 0.
     [Fact]
     public void AnAutoItemThatFitsNothingMakesTheRowNone()
@@ -191,6 +307,16 @@ public sealed class RowTests
 
     [Fact]
     public void RefusesNegativeSpacing() => Assert.Throws<ArgumentOutOfRangeException>(() => new Row([Auto(Probe(1, 1))], -1));
+
+    private static Column LowerThenWide() =>
+        new([new LowerWhereWider("Block", 40, 30, 100, 20, Blue), new FixedBlock("Wide", 100, 10, Blue)], 0);
+
+    private static RecordingCanvas Generate(Element content)
+    {
+        var canvas = new RecordingCanvas();
+        LayoutEngine.Generate([new PageSet(595, 842, new Margins(50, 50, 50, 50), null, null, content, null)], canvas);
+        return canvas;
+    }
 
     private static SpaceProbe Probe(double width, double height) => new("Probe", width, height, Blue);
 

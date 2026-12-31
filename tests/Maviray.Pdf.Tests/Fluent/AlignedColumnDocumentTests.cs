@@ -86,33 +86,6 @@ public sealed class AlignedColumnDocumentTests
             error.Message);
     }
 
-    // The last row fits at an infinite width. The table keeps its first page's width, so on the next page the column is
-    // narrower than the row, and an error is better than a document without it.
-    [Fact]
-    public void ARowThatNoLongerFitsItsColumnIsNotLeftOut()
-    {
-        var error = Assert.Throws<LayoutException>(() => Save(content => content.Column(column =>
-        {
-            column.Item().Row(row => row.Auto().Column(inner =>
-            {
-                inner.Item().Table(table =>
-                {
-                    table.Columns(columns => columns.Flex());
-                    table.Cell().Column(cell =>
-                    {
-                        cell.Item().Text("short text");
-                        cell.Item().PageBreak();
-                        cell.Item().Text("after the break");
-                    });
-                });
-                Row(inner.Item());
-            }));
-            column.Item().Text("next");
-        })));
-
-        Assert.StartsWith("Page 2 > Content > Column > Item 1 > Row > Auto 1 > Column > Item 2 > Row: its fixed", error.Message, StringComparison.Ordinal);
-    }
-
     // The flexible item is as high as it is wide.
     [Fact]
     public void ARowInAHeaderThatIsTooWideBesideAPictureIsNamed()
