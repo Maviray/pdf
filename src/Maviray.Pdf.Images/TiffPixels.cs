@@ -82,7 +82,7 @@ internal sealed class TiffPixels(TiffPage page, ReadOnlyMemory<byte>[] segments)
 
         if (mask is not null)
         {
-            HiddenColours.Spread(mask, layout.MaskBits / 8, page.Width, (from, to) => CopyPixel(colour, rowBytes, from, to));
+            HiddenColours.Spread(mask, colour, layout);
         }
 
         return (colour, mask);
@@ -255,20 +255,6 @@ internal sealed class TiffPixels(TiffPage page, ReadOnlyMemory<byte>[] segments)
                 SetSample(colours, sample, (int)Math.Min(colour, (uint)_top));
             }
         }
-    }
-
-    // Gives a pixel the colour of another. From 8 bits on, one pixel follows another without a gap at a row's end.
-    private void CopyPixel(byte[] colours, int rowBytes, int from, int to)
-    {
-        if (page.Bits >= 8)
-        {
-            var size = page.ColourChannels * page.Bits / 8;
-            colours.AsSpan(from * size, size).CopyTo(colours.AsSpan(to * size));
-            return;
-        }
-
-        var row = colours.AsSpan(to / page.Width * rowBytes, rowBytes);
-        SetSample(row, to % page.Width, Sample(colours.AsSpan(from / page.Width * rowBytes, rowBytes), from % page.Width));
     }
 
     // White as 0 to black as 0. The bits after the last pixel stay 0.

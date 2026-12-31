@@ -1,6 +1,6 @@
 # Viewer check
 
-Status: 2026-12-30
+Status: 2026-12-31
 
 A check by hand that the gate files open cleanly and read correctly in the viewers CI can't run. It is repeated for each release (design document, Testing and validation).
 - **The hello-world file** is the P0 gate.
@@ -656,7 +656,7 @@ Two A4 pages in portrait, white, inside a margin of 36 pt, about 1.3 cm. The tex
     - **The look.** Open the sampler, and `TheDownsamplingSamplerPassesItsChecks-without.pdf` beside it, both at 100%. Each picture is the same in both, upright and in the same colours. In the sampler it doesn't gain:
       - blocks, a grid of small squares, which would show most in the sky;
       - coloured fringes at the balloons' stripes or along the fence;
-      - a dark edge, round either of the two ellipses. The pixels outside them are black and transparent, and a viewer can blend a little of that black into a faint line, in both files. It must be no darker in the sampler than in the other file.
+      - a dark edge, round either of the two ellipses. The other file has none either, since 0.15.0.
     - **What may differ at 100%,** and passes: a picture is a little softer in the sampler, most on a high-density screen; the fence's thin lines make another pattern; and `Grey at 1 bit` is smoother, without the original's speckles.
     - **What is recorded,** and passes either way: what shows at 400%. A scaled picture is softer there than its original, since it has fewer pixels: about half as many each way, and about a quarter for `A palette with tRNS` and `Grey at 1 bit`. The pictures that page 2 keeps as they are look the same in both files.
     - **What it copies.** Select the text of page 1, copy it, then run check 9's snippet with the path of `TheDownsamplingSamplerPassesItsChecks.txt` in its second line, in place of the font sampler's. Then select and copy the text of page 2, and run it again with `$page = 2`.
@@ -862,7 +862,7 @@ Checklist: [viewer-check.md](../checklists/viewer-check.md). Files from the `gen
 
 `DownsamplingSamplerTests/TheDownsamplingSamplerPassesItsChecks.pdf`, SHA-256 `<hash>`.
 
-| Viewer | Version | Opens cleanly | Looks right | No blocks, fringes or darker edges at 100% | What shows at 400% | Page 1's copy: `Exact`, or what the snippet printed | Page 2's copy | No repair (Acrobat) | Verdict |
+| Viewer | Version | Opens cleanly | Looks right | No blocks, fringes or dark edges at 100% | What shows at 400% | Page 1's copy: `Exact`, or what the snippet printed | Page 2's copy | No repair (Acrobat) | Verdict |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Adobe Acrobat Reader | | | | | | | | | |
 | Google Chrome | | | | | | | | n/a | |

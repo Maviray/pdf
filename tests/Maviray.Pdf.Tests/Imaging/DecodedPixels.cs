@@ -35,7 +35,25 @@ internal static class DecodedPixels
     }
 
     /// <summary>
-    /// Another reader's pixels as the images package writes them: under an alpha of 0, the colour of the nearest visible pixel.
+    /// A file's pixels as the library writes them: under an alpha of 0, the colours of the nearest visible pixel (IM-13).
+    /// </summary>
+    /// <param name="pixels">The pixels, each one's samples together: its colours, and then its alpha if it has one.</param>
+    /// <param name="alphas">The alphas.</param>
+    /// <param name="width">The image's width in pixels.</param>
+    /// <param name="channels">The number of a pixel's colours.</param>
+    public static ushort[][] WithHiddenColours(ushort[][] pixels, IEnumerable<ushort> alphas, int width, int channels)
+    {
+        ushort[][] written = [.. pixels];
+        HiddenColours.Spread(
+            [.. alphas.Select(alpha => alpha == 0 ? (byte)0 : (byte)1)],
+            1,
+            width,
+            (from, to) => written[to] = [.. written[from][..channels], .. written[to][channels..]]);
+        return written;
+    }
+
+    /// <summary>
+    /// Another reader's pixels as the library writes them: under an alpha of 0, the colour of the nearest visible pixel.
     /// </summary>
     /// <param name="pixels">The pixels, each one's colours and then its alpha, a byte each.</param>
     /// <param name="width">The image's width in pixels.</param>

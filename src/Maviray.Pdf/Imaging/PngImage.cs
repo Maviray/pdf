@@ -228,9 +228,15 @@ internal sealed class PngImage : DecodedImage
         return new ImageStreams(new PdfStream(dictionary, ImageData) { EncodedWith = PdfName.FlateDecode }, null);
     }
 
+    /// <summary>The decoded samples, each fully transparent pixel in the colour of the visible one nearest to it (IM-13).</summary>
     public override (byte[] Colour, byte[]? Mask) Decode()
     {
         var (colour, mask, _) = PngDecoder.Decode(this);
+        if (mask is not null)
+        {
+            HiddenColours.Spread(mask, colour, Layout);
+        }
+
         return (colour, mask);
     }
 
