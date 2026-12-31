@@ -28,7 +28,7 @@ Issue [#268](https://github.com/Maviray/pdf/issues/268). Plan: [2026-12-31-issue
     - **A font that isn't registered was reported at `Page 1 > Text`** where the markers use it. The path is now `Page 1 > Content > List > Item 1 > Marker > Text`.
   - **The reviewer's random comparison,** run again on the fix: 5,728 documents with 22,392 pages, and no difference.
   - **The mutants again:** 32 now, with eight for the fixes, all caught.
-  - **The minor one is deferred:** the skill doesn't say that a list's text size belongs around the list, with `DefaultTextStyle`. Set on each item's text, it leaves the markers at the size outside, and their baselines apart.
+  - **The minor one is fixed too,** as the maintainer decided on 2026-12-31: the skill didn't say that a list's text size belongs around the list, with `DefaultTextStyle`. Set on each item's text, it leaves the markers at the size outside, and their baselines apart.
 - **What the reviewer left to judge stands,** by these rulings:
   - **A marker can stand alone** beside content that takes height but shows nothing, such as `Padding(5)` around something hidden. A column has a gap there too. Cost if wrong: a number that seems to belong to nothing, until the caller puts `ShowWhen` outside the padding.
   - **A marker in another size than its item's text isn't on that text's baseline.** LS-01 says that it stands at the item's top. Cost if wrong: large markers beside small text look low or high.
@@ -39,5 +39,5 @@ Issue [#268](https://github.com/Maviray/pdf/issues/268). Plan: [2026-12-31-issue
 - **Two calls of the fix itself:**
   - **A narrow space is reported by the page, not by the item.** A row throws at once. An item can't, because it can't tell a narrow space from a list that is only drawn narrower on this page. Cost if wrong: in a page header the error says that the header must fit in full, and gives the two widths in place of the sentence about the indent.
   - **Content is asked at a width of 1,000,000 points where the indent doesn't fit,** and no longer at an infinite one, which `Columns` refuses. Cost if wrong: none known, since no page is that wide.
-- **An older fault, seen in the review and not changed here:** a column that is centred, set right or in an `Auto` item fails the document where a page ends between a short text and a row of fixed widths. On that page the column is as wide as the text, and asks the row again at that width. A list inherits this from `Column`.
+- **An older fault, seen in the review and not changed here:** a column that is centred, set right or in an `Auto` item fails the document where a page ends between a short text and a row of fixed widths. On that page the column is as wide as the text, and asks the row again at that width. A list inherits this from `Column`. It has an issue of its own, [#278](https://github.com/Maviray/pdf/issues/278).
 - **The suite,** with the fixes: 7,088 tests, 7,086 passed and the same 2 skipped, so 7,114 are expected on Linux. The gate files keep their hashes, 20 of 20 and 22 of 22, and the build has no warning.

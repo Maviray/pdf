@@ -127,6 +127,8 @@ static IContainer BodyCell(IContainer cell, Color fill) => cell.Background(fill)
   numbers or letters, each with a full stop after it, which line up.
 - `Spacing` stands between the items. `Indent` is the distance from the list's left edge to its items. Leave it out, and it
   fits the widest marker. `MarkerStyle(style => style.Bold())` styles the markers only.
+- Set the text size around the list, as in `DefaultTextStyle(style => style.FontSize(9)).List(...)`. Set on an item's text,
+  it doesn't reach the marker, and the two no longer line up.
 - An item without height, such as one that `ShowWhen` hides, has no marker, and the next one gets its number.
 - A list breaks across pages between its items, and inside them. A marker is on the page where its item starts.
 
