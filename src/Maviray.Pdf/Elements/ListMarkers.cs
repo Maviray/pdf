@@ -10,7 +10,7 @@ namespace Maviray.Pdf.Elements;
 /// <list type="bullet">
 /// <item><b>The indent,</b> unless set, is the widest marker's width and half the markers' font size. For numbers, the
 /// widest is that of all the numbers the list could reach, so it is the same on every page, whatever is hidden. An indent
-/// that the widest marker doesn't fit in counts as unset.</item>
+/// that the widest marker doesn't fit in counts as unset. It is measured once, in the first item that asks.</item>
 /// <item><b>Bullets</b> stand at the list's left edge. <b>Numbers</b> end half a font size before the items, or, where
 /// the indent leaves less, as far to the left as the widest allows, so their full stops line up.</item>
 /// </list>
@@ -52,13 +52,13 @@ internal sealed class ListMarkers
     }
 
     /// <summary>The distance in points from the list's left edge to its items' content.</summary>
-    public double Indent(PageContext page) => Metrics(page).Indent;
+    public double Indent(ListItem item, PageContext page) => Metrics(item, page).Indent;
 
     /// <summary>The height in points of the tallest marker, which every item has at least.</summary>
-    public double Height(PageContext page) => Metrics(page).Height;
+    public double Height(ListItem item, PageContext page) => Metrics(item, page).Height;
 
     /// <summary>The left edge of a marker of <paramref name="width"/> points.</summary>
-    public double Left(double width, PageContext page) => _bullet is null ? Metrics(page).Right - width : 0;
+    public double Left(double width, ListItem item, PageContext page) => _bullet is null ? Metrics(item, page).Right - width : 0;
 
     /// <summary>The next marker's text. It is taken as an item draws it, so only drawn items count.</summary>
     /// <exception cref="LayoutException">The number is past the last that its format writes.</exception>
@@ -84,7 +84,7 @@ internal sealed class ListMarkers
 
     private string Number(long number) => new PageLabel((int)number, _format) + ".";
 
-    private (double Indent, double Right, double Height) Metrics(PageContext page)
+    private (double Indent, double Right, double Height) Metrics(ListItem item, PageContext page)
     {
         if (_metrics is not { } metrics)
         {
@@ -92,7 +92,7 @@ internal sealed class ListMarkers
             // the list starts past the last number, which its first item then reports.
             var last = Math.Min(Last, (long)_start + _count - 1);
             var numbers = Enumerable.Range(0, (int)Math.Max(0, last - _start + 1)).Select(i => Number((long)_start + i));
-            var layout = Element(_bullet ?? string.Join('\n', numbers)).LayoutAt(new Size(double.PositiveInfinity, 0), page);
+            var layout = item.Marker(_bullet ?? string.Join('\n', numbers)).LayoutAt(new Size(double.PositiveInfinity, 0), page);
             var gap = ResolvedTextStyle.Resolve(new TextStyle(), _style, _inherited).Size / 2;
             var indent = _set is { } set && LayoutTolerance.Fits(layout.Width, set) ? set : layout.Width + gap;
             metrics = (indent, Math.Max(layout.Width, indent - gap), _bullet is null ? layout.Lines.Select(line => line.Height).DefaultIfEmpty().Max() : layout.Height);

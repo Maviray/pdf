@@ -9,13 +9,17 @@ namespace Maviray.Pdf.Elements;
 /// <list type="bullet">
 /// <item>The marker is drawn with the first part of the content that takes height, and the item is at least as high as a
 /// marker there. A part that takes none, such as the first of a page break, waits for the next.</item>
-/// <item>Content that takes no height at all has no marker and no size, so the column opens no gap for it, and the next
-/// item gets its number.</item>
-/// <item>Where a marker doesn't fit, the item is <see cref="Fit.None"/>, whatever its content is.</item>
+/// <item>Content that takes no height at all has no marker, so the column opens no gap for it, and the next item gets
+/// its number. It keeps a width that it has, and without one it fits at any width.</item>
+/// <item>Where a marker or the indent doesn't fit, the item is <see cref="Fit.None"/>, whatever its content is. A list
+/// drawn at the size it measured can be narrower than its indent, below an item that has no size.</item>
 /// </list>
 /// </summary>
 internal sealed class ListItem : Element
 {
+    /// <summary>A width in points that no space has. It is finite, because columns refuse an infinite one.</summary>
+    private const double AnyWidth = 1e6;
+
     private readonly Element _content;
     private readonly ListMarkers _markers;
     private TextElement? _marker;
@@ -39,19 +43,21 @@ internal sealed class ListItem : Element
 
     public override Measurement Measure(Size available, PageContext page)
     {
-        var indent = _markers.Indent(page);
+        var indent = _markers.Indent(this, page);
         var fits = LayoutTolerance.Fits(indent, available.Width);
 
-        // Content that takes no height needs no indent, so it is asked first, at any width.
-        var content = _content.Measure(fits ? Inner(available, indent) : new Size(double.PositiveInfinity, available.Height), page);
-        if (content.Fit != Fit.None && content.Size.Height <= 0)
+        // Content without a size needs no indent, so it is asked first, at any width.
+        var content = _content.Measure(fits ? Inner(available, indent) : new Size(AnyWidth, available.Height), page);
+        if (content.Fit != Fit.None && content.Size.Height <= 0 && (fits || content.Size.Width <= 0))
         {
-            return content.Fit == Fit.Full ? Measurement.Full(default, this) : content.WithSize(default);
+            var flat = content.Size.Width > 0 ? new Size(indent + content.Size.Width, 0) : default;
+            return content.Fit == Fit.Full ? Measurement.Full(flat, this) : content.WithSize(flat);
         }
 
         if (!fits)
         {
-            throw LayoutErrors.Error(page, this, $"its content is indented by {LayoutErrors.Length(indent)}, and the space is {LayoutErrors.Length(available.Width)} wide.", available);
+            var reason = $"its content is indented by {LayoutErrors.Length(indent)}, and the space is {LayoutErrors.Length(available.Width)} wide.";
+            return Measurement.None(this, available, new Size(indent, _markers.Height(this, page)), reason);
         }
 
         if (content.Fit == Fit.None)
@@ -62,7 +68,7 @@ internal sealed class ListItem : Element
         var size = new Size(indent + content.Size.Width, content.Size.Height);
         if (!_marked)
         {
-            var height = _markers.Height(page);
+            var height = _markers.Height(this, page);
             size = new Size(size.Width, Math.Max(size.Height, height));
             if (!LayoutTolerance.Fits(height, available.Height))
             {
@@ -82,7 +88,7 @@ internal sealed class ListItem : Element
             _marked = true;
         }
 
-        var indent = _markers.Indent(page);
+        var indent = _markers.Indent(this, page);
         canvas.PushOffset(indent, 0);
         var advanced = _content.Draw(Inner(available, indent), canvas, page);
         canvas.PopOffset();
@@ -96,18 +102,25 @@ internal sealed class ListItem : Element
         _content.Reset();
     }
 
+    /// <summary>A marker's element, which belongs to this item, so an error in it names its place.</summary>
+    internal TextElement Marker(string text)
+    {
+        var marker = _markers.Element(text);
+        _ = Adopt(new Slot("Marker", marker));
+        return marker;
+    }
+
     private void DrawMarker(Size available, ICanvas canvas, PageContext page)
     {
         var text = _markers.Next(this, available, page);
         if (_marker is null || !string.Equals(_text, text, StringComparison.Ordinal))
         {
-            _marker = _markers.Element(text);
+            _marker = Marker(text);
             _text = text;
-            _ = Adopt(new Slot("Marker", _marker));
         }
 
         var layout = _marker.LayoutAt(new Size(double.PositiveInfinity, 0), page);
-        canvas.PushOffset(_markers.Left(layout.Width, page), 0);
+        canvas.PushOffset(_markers.Left(layout.Width, this, page), 0);
         _ = _marker.Draw(new Size(layout.Width, layout.Height), canvas, page);
         canvas.PopOffset();
     }

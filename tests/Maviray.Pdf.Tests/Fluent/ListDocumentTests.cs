@@ -109,6 +109,99 @@ public sealed class ListDocumentTests
         Assert.Equal(words["auto"].XMax + 20, words["after"].XMin, 0.05);
     }
 
+    // Eight points are left at the foot of page 1, so only the first item, which takes no height, is done there. The list
+    // is as wide as that item, and the second has no room for its indent.
+    [Theory]
+    [InlineData("centre", false)]
+    [InlineData("right", false)]
+    [InlineData("auto", false)]
+    [InlineData("nested", false)]
+    [InlineData("centre", true)]
+    [InlineData("auto", true)]
+    public void ItMovesOnWhereOnlyAnEmptyItemFits(string place, bool hidden)
+    {
+        var path = Save(content => content.Column(column =>
+        {
+            column.Item().Height(733.89).Text("top");
+            Place(place, column.Item(), list =>
+            {
+                list.Numbered();
+                var first = list.Item();
+                if (hidden)
+                {
+                    first.ShowWhen(_ => false).Text("hidden");
+                }
+
+                list.Item().Text("second");
+            });
+        }));
+
+        Assert.Equal(["top"], Words(path, 1));
+        Assert.Equal(place == "nested" ? ["\u2022", "1.", "second"] : ["1.", "second"], Words(path, 2));
+    }
+
+    // Columns refuse an infinite width.
+    [Fact]
+    public void ItMovesOnWithColumnsInIt()
+    {
+        var path = Save(content => content.Column(column =>
+        {
+            column.Item().Height(733.89).Text("top");
+            column.Item().AlignCenter().List(list =>
+            {
+                _ = list.Item();
+                list.Item().Columns(2, 10).Text("second");
+            });
+        }));
+
+        Assert.Equal(["top"], Words(path, 1));
+        Assert.Equal(["\u2022", "second"], Words(path, 2));
+    }
+
+    // The first item's row is 100 wide and shows nothing, and the second item is narrower.
+    [Theory]
+    [InlineData("centre")]
+    [InlineData("auto")]
+    [InlineData("cell")]
+    public void ItIsAsWideAsAnItemThatShowsNothing(string place)
+    {
+        var path = Save(content => Place(place, content, list =>
+        {
+            list.Item().Row(row =>
+            {
+                row.Fixed(100).Text("");
+                row.Flex().Text("");
+            });
+            list.Item().Text("short");
+        }));
+
+        Assert.Equal(["\u2022", "short"], Words(path));
+    }
+
+    // A header's error has a text of its own, and the sizes in it tell what is wrong.
+    [Fact]
+    public void AHeadersListNarrowerThanItsIndentSaysWhatItNeeds()
+    {
+        var error = Assert.Throws<LayoutException>(() => Save(
+            content => content.Text("text"),
+            page => page.Header().List(list => list.Indent(500).Item().Text("text"))));
+
+        Assert.StartsWith("Page 1 > Header > List > Item 1: the header must fit in full", error.Message, StringComparison.Ordinal);
+        Assert.Contains("The space is 495.28 \u00D7 741.89 pt, and it needs 500 \u00D7 13.62 pt.", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AMarkersFontThatIsNotRegisteredIsNamedByItsPath()
+    {
+        var error = Assert.Throws<LayoutException>(() => Save(content => content.List(list =>
+        {
+            list.MarkerStyle(style => style.FontFamily("Nowhere"));
+            list.Item().Text("text");
+        })));
+
+        Assert.StartsWith("Page 1 > Content > List > Item 1 > Marker > Text: ", error.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void AMarkerItsFontLacksIsReported()
     {
@@ -125,6 +218,32 @@ public sealed class ListDocumentTests
         var diagnostic = Assert.Single(diagnostics);
         Assert.Equal(DiagnosticKind.MissingGlyph, diagnostic.Kind);
         Assert.Equal("Page 1 > Content > List > Item 1 > Marker > Text", diagnostic.ElementPath);
+    }
+
+    private static void Place(string place, IContainer container, Action<ListBuilder> compose)
+    {
+        switch (place)
+        {
+            case "centre":
+                container.AlignCenter().List(compose);
+                break;
+            case "right":
+                container.AlignRight().List(compose);
+                break;
+            case "auto":
+                container.Row(row => row.Auto().List(compose));
+                break;
+            case "nested":
+                container.AlignCenter().List(outer => outer.Item().List(compose));
+                break;
+            case "cell":
+                container.Table(table =>
+                {
+                    table.Columns(columns => columns.Flex());
+                    table.Cell().AlignMiddle().List(compose);
+                });
+                break;
+        }
     }
 
     private static List<string> Words(string path, int page = 1) =>

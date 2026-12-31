@@ -252,6 +252,27 @@ public sealed class ListTests
         }),
         new Size(500, 700), new Size(200, 120), new Size(160, 14));
 
+    // The first items take no height, one of them with a width, so a part of the list can end with those alone. That
+    // part, at the size it measures, has to answer as it did in the whole space.
+    [Fact]
+    public void ItKeepsTheContractWhereItStartsWithoutHeight() => ElementContract.Check(
+        () => List(list =>
+        {
+            _ = list.Item();
+            Blocks(list, (90, 0), (80, 100));
+            list.Item().Text(string.Join(' ', Enumerable.Repeat("word", 60)));
+        }),
+        new Size(500, 700), new Size(200, 120), new Size(160, 14));
+
+    [Fact]
+    public void AnItemWithoutHeightKeepsItsWidth()
+    {
+        var (measurement, calls) = Draw(list => Blocks(list, (100, 0)));
+
+        Assert.Equal((Fit.Full, Bullet + Gap + 100, 0.0), (measurement.Fit, Math.Round(measurement.Size.Width, 6), measurement.Size.Height));
+        Assert.Empty(Markers(calls));
+    }
+
     [Fact]
     public void AnEmptyListKeepsTheContract() => ElementContract.Check(() => List(_ => { }), new Size(100, 100), new Size(0, 0));
 
@@ -268,9 +289,13 @@ public sealed class ListTests
     [Fact]
     public void ASpaceNarrowerThanTheIndentIsRefused()
     {
-        var error = Assert.Throws<LayoutException>(() => Draw(list => list.Indent(500).Item().Text("text")));
+        Action<ListBuilder>[] lists = [list => list.Indent(500).Item().Text("text"), list => Blocks(list.Indent(500), (100, 0))];
+        foreach (var compose in lists)
+        {
+            var error = Assert.Throws<LayoutException>(() => Generate(compose));
 
-        Assert.Equal("Page 1 > List > Item 1: its content is indented by 500 pt, and the space is 495 pt wide.", error.Message);
+            Assert.Equal("Page 1 > Content > List > Item 1: its content is indented by 500 pt, and the space is 495 pt wide.", error.Message);
+        }
     }
 
     [Theory]
