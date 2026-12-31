@@ -140,8 +140,8 @@ internal sealed class Columns : Element
 
                 if (i < _count - 1)
                 {
-                    _ = _child.Draw(column, NullCanvas.Instance, columnPage.Quiet());
                     drew = true;
+                    _ = _child.Draw(column, NullCanvas.Instance, columnPage.Quiet());
                 }
             }
 
