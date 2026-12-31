@@ -1,0 +1,129 @@
+# Installing the packages
+
+Read this to add the packages to a project, to set up its CI, or to check what an older version can do.
+
+## The packages
+
+| Package | Add it when |
+| --- | --- |
+| `Maviray.Pdf` | Always |
+| `Maviray.Pdf.Fonts.Default` | The document uses Noto Sans, which `RegisterNotoSans()` registers. Without it, register your own font files |
+| `Maviray.Pdf.Hyphenation` | Words are to be hyphenated in German, British or American English, Russian or Turkish |
+| `Maviray.Pdf.Fonts.System` | A document uses fonts that are installed on the machine |
+| `Maviray.Pdf.Images` | Images are WebP, GIF, BMP or TIFF files. JPEG and PNG need no package |
+
+- They target `net10.0`. A project on an earlier .NET can't use them.
+- All five have one version, and each add-on needs exactly its version of `Maviray.Pdf`. Upgrade them together.
+- Before 1.0, any release may change the API.
+
+## The feed
+
+The packages are in the Maviray organisation's feed on GitHub Packages, not on nuget.org:
+
+```text
+https://nuget.pkg.github.com/Maviray/index.json
+```
+
+**GitHub asks for a login, although the packages are public:** a personal access token (classic) with the `read:packages`
+scope. GitHub Packages takes no other kind of token.
+
+### 1. The project's `nuget.config`
+
+Name the feed and map the packages to it. The file goes into the repository, so it holds no login.
+
+```xml
+<?xml version="1.0" encoding="utf-8"?>
+<configuration>
+  <packageSources>
+    <clear />
+    <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
+    <add key="maviray" value="https://nuget.pkg.github.com/Maviray/index.json" />
+  </packageSources>
+  <packageSourceMapping>
+    <packageSource key="nuget.org">
+      <package pattern="*" />
+    </packageSource>
+    <packageSource key="maviray">
+      <package pattern="Maviray.*" />
+    </packageSource>
+  </packageSourceMapping>
+</configuration>
+```
+
+### 2. Each developer's login, once
+
+Run this outside the repository, so that it goes into your own NuGet configuration. Inside, it fails, because the
+repository's file has the name already. NuGet finds the login by the source's name, so keep the name `maviray`.
+
+```bash
+dotnet nuget add source https://nuget.pkg.github.com/Maviray/index.json --name maviray --username <github-user> --password <token>
+```
+
+On Linux and macOS, add `--store-password-in-clear-text`, since they can't encrypt the stored token.
+
+### 3. The login in CI
+
+Keep a classic token with `read:packages` as a secret, and run this in the repository, before the restore:
+
+```yaml
+- run: dotnet nuget update source maviray --username "$FEED_USER" --password "$FEED_TOKEN" --store-password-in-clear-text
+  env:
+    FEED_USER: ${{ secrets.MAVIRAY_FEED_USER }}
+    FEED_TOKEN: ${{ secrets.MAVIRAY_FEED_TOKEN }}
+```
+
+It writes the login into the checked-out `nuget.config`, so don't commit that file from CI. GitHub gives no secrets to a
+workflow that a pull request from a fork starts, so its restore fails.
+
+### 4. The packages
+
+```bash
+dotnet add package Maviray.Pdf
+dotnet add package Maviray.Pdf.Fonts.Default
+```
+
+With central package management, the versions are in `Directory.Packages.props`, and the project's references have none.
+
+### When the restore fails
+
+| Error | Cause |
+| --- | --- |
+| `NU1301` with 401 (Unauthorized) | The login is missing or wrong, or is stored under another source name |
+| `NU1101` | The feed isn't among the project's sources |
+| `NU1100`, "PackageSourceMapping is enabled" | No source is mapped to `Maviray.*` |
+
+## Which release brought what
+
+Every release has what the earlier ones had. 0.7.0 wasn't published.
+
+| Release | New |
+| --- | --- |
+| 0.1.0 | Pages, `Column`, `Row`, `Text`, borders and backgrounds, page numbers, fonts from `.ttf` files |
+| 0.2.0 | `Conformance` for PDF/A, `EInvoice`, `Attachment` |
+| 0.3.0 | `Table`, `KeepTogether`, `RequireSpace` |
+| 0.4.0 | `Image`, for JPEG and PNG |
+| 0.5.0 | `Component`, `ShowWhen`, `Tally`, `Layers` |
+| 0.6.0 | `Canvas`, `Justify`, `Orphans`, `Widows`, fallback families in `FontFamily` |
+| 0.8.0 | `Section`, `Link`, `Hyperlink`, `Heading`, `TableOfContents`, `PageNumberOf`, `PageNumbers`, `Kerning`, `Ligatures` |
+| 0.9.0 | `Maviray.Pdf.Hyphenation`, `Hyphenate`, `Inline`, `ParagraphSpacing`, `FirstLineIndent`, `MaxLines`, `Superscript`, `Subscript`, `BackgroundColor`, `TextLineStyle` |
+| 0.10.0 | `Rotate`, `TurnLeft`, `TurnRight`, `Scale`, `ShrinkToFit`, `AspectRatio`, `CornerRadius`, `Shadow`, `Wrap`, `Foreground`, `AutoHeight`, and text in columns, with `Columns` of a container |
+| 0.11.0 | `Maviray.Pdf.Fonts.System`, fonts from `.otf` and `.ttc` files, `ReadFaces` |
+| 0.12.0 | `FromCmyk`, `ObjectStreams`, colour profiles taken from images |
+| 0.13.0 | `DownsampleImages` |
+| 0.14.0 | `Maviray.Pdf.Images`, with `Tiff`, `PageCount` of a `TiffFile`, and `ExactPixels` |
+| 0.14.1 | Nothing new. It fixes dark lines around transparent PNG files |
+
+The releases, with their notes: https://github.com/Maviray/pdf/releases
+
+## The licence
+
+**Tell the user about it when you add the package,** since it isn't an open-source licence. Use is free in these cases:
+
+- Organisations with annual gross revenue below EUR 1,000,000.
+- Individuals, for personal, non-commercial use.
+- Registered charities and non-profits.
+- A 30-day evaluation that doesn't go into production.
+
+Everyone else needs a commercial licence, from devops@maviray.com. An application that includes the library must say so in
+its documentation or third-party notices. The PDF files it makes are the user's own, without restrictions. The full
+text is at https://github.com/Maviray/pdf/blob/main/LICENSE.
