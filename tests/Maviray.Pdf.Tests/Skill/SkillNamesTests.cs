@@ -13,18 +13,55 @@ public sealed class SkillNamesTests
 
     private const string NuGet = "an error of a NuGet restore";
 
+    // Only in the left column of its table.
+    private const string QuestPdf = "from QuestPDF";
+
+    private const string QuestPdfTable = "| QuestPDF |";
+
     private static readonly Dictionary<string, string> Others = new(StringComparer.Ordinal)
     {
         ["ArgumentException"] = DotNet,
+        ["AutoItem"] = QuestPdf,
+        ["BeginPageNumberOfSection"] = QuestPdf,
+        ["Blue"] = QuestPdf,
         ["Body"] = AspNet,
+        ["BorderColor"] = QuestPdf,
+        ["Colors"] = QuestPdf,
+        ["ColumnSpan"] = QuestPdf,
+        ["ConstantColumn"] = QuestPdf,
+        ["ConstantItem"] = QuestPdf,
+        ["CurrentPageNumber"] = QuestPdf,
+        ["DocumentOperation"] = QuestPdf,
+        ["EnsureSpace"] = QuestPdf,
         ["Exception"] = DotNet,
         ["File"] = AspNet,
+        ["FitArea"] = QuestPdf,
+        ["GenerateImages"] = QuestPdf,
+        ["GeneratePdf"] = QuestPdf,
         ["Globalization"] = DotNet,
+        ["IDynamicComponent"] = QuestPdf,
+        ["Inlined"] = QuestPdf,
+        ["License"] = QuestPdf,
+        ["LineHorizontal"] = QuestPdf,
+        ["LineVertical"] = QuestPdf,
+        ["Medium"] = QuestPdf,
+        ["MultiColumn"] = QuestPdf,
         ["NU1100"] = NuGet,
         ["NU1101"] = NuGet,
         ["NU1301"] = NuGet,
+        ["PageSizes"] = QuestPdf,
+        ["PrimaryLayer"] = QuestPdf,
+        ["RelativeColumn"] = QuestPdf,
+        ["RelativeItem"] = QuestPdf,
         ["Response"] = AspNet,
         ["Results"] = AspNet,
+        ["ScaleToFit"] = QuestPdf,
+        ["SectionLink"] = QuestPdf,
+        ["ShowEntire"] = QuestPdf,
+        ["ShowOnce"] = QuestPdf,
+        ["SkipOnce"] = QuestPdf,
+        ["Svg"] = QuestPdf,
+        ["TotalPages"] = QuestPdf,
     };
 
     private static readonly Regex Code = new("`(?<code>[^`]+)`");
@@ -44,15 +81,19 @@ public sealed class SkillNamesTests
         var known = types.Keys
             .Concat(types.Values.SelectMany(members => members))
             .Concat(ApiPage.Packages.SelectMany(package => package.Split('.')))
-            .Concat(Others.Keys)
+            .Concat(Others.Where(other => other.Value != QuestPdf).Select(other => other.Key))
             .ToHashSet(StringComparer.Ordinal);
         var problems = new List<string>();
         foreach (var path in SkillPages.Paths)
         {
+            var inTable = false;
             foreach (var (line, text) in SkillPages.Prose(path))
             {
-                problems.AddRange(Names(text)
-                    .Where(name => !known.Contains(name.Member) || IsMissing(types, name))
+                inTable = text.StartsWith(QuestPdfTable, StringComparison.Ordinal) || (inTable && text.StartsWith('|'));
+                var column = inTable ? text.IndexOf(" | ", StringComparison.Ordinal) : 0;
+                problems.AddRange(Names(text[..column])
+                    .Where(name => !known.Contains(name.Member) && !Others.ContainsKey(name.Member))
+                    .Concat(Names(text[column..]).Where(name => !known.Contains(name.Member) || IsMissing(types, name)))
                     .Select(name => $"{path}, line {line}: {(name.Type.Length > 0 ? name.Type + "." : "")}{name.Member}"));
             }
         }

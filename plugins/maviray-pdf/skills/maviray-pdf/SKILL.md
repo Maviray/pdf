@@ -129,6 +129,54 @@ static byte[] CreateInvoice(Invoice invoice)
 - **The callback runs again on every save.** Load the data before `Document.Create`.
 - **Content that can never fit throws** a `LayoutException` when the document is saved. Its `ElementPath` says where.
 
+## Common mistakes
+
+| The error says | What to do |
+| --- | --- |
+| "isn't registered, and no family is registered" | Register a font at the start: `FontRegistry.Default.RegisterNotoSans()`. |
+| "The registered families are" | Register the family that the style names, or name one of those listed. |
+| "a container takes one child" | Two calls used the same container. Chain them, as in `Padding(10).Text("...")`, or use a `Column`. |
+| "each slot takes one call" | Call `Content()`, `Header()` and `Footer()` once each, and put a `Column` inside. |
+| "call Columns before Cell" | Move `Columns` to the start of the table. |
+| "it can never fit" | The element that the message names is larger than its space: change its size, or that of a box around it. An image in a `Height` needs `ImageFit.Contain`. |
+| "its fixed and auto items and spacing need" | The row is wider than its space. Turn one item into `Flex`. |
+| "is drawn in the document" | A `Link` names a place that no `Section` has, or one that isn't drawn. |
+| "call ImageFormats.Register() once" | Add `Maviray.Pdf.Images`, and make that call at the start. |
+| "PDF/A doesn't allow .notdef" | The font lacks a character. Name a fallback family: `FontFamily("Noto Sans", "...")`. |
+| "doesn't allow the CMYK colour" | Use an RGB colour in a PDF/A file. |
+
+| No error, but... | What to do |
+| --- | --- |
+| an empty box in place of a character | Name a fallback family. A handler for `OnDiagnostic` in the settings reports such faults. |
+| a style has no effect | Return the new style: `style => { style.FontSize(12); return style; }` changes nothing. |
+| long words aren't hyphenated | Register patterns, and set the document's `Language`. |
+| the background leaves out the padding | Call `Background` before `Padding`. |
+| saving is slow, or two saves differ | Move the loading of data out of the callback. |
+
+## Coming from QuestPDF
+
+| QuestPDF | Maviray.Pdf |
+| --- | --- |
+| `Settings.License` | None: see the licence in [references/installing.md](references/installing.md) |
+| `PageSizes.A4` | `PageSize.A4` |
+| `RelativeItem(2)`, `ConstantItem(80)`, `AutoItem()` | `Flex(2)`, `Fixed(80)`, `Auto()` |
+| `RelativeColumn()`, `ConstantColumn(80)` | `Flex()`, `Fixed(80)` |
+| `Cell().ColumnSpan(2)` | `Cell(columnSpan: 2)`; a cell can't be given a row or column of its own |
+| `CurrentPageNumber()`, `TotalPages()` | `PageNumber()`, `PageCount()` |
+| `BeginPageNumberOfSection("x")` | `PageNumberOf("x")` |
+| `SectionLink("x")` | `Link("x")` |
+| `LineHorizontal(1)`, `LineVertical(1)` | `HorizontalLine`, `VerticalLine`, with a colour |
+| `Border(1).BorderColor(...)` | `Border(1, color)` |
+| `Colors.Blue.Medium` | `Color.FromHex("#1F4E79")`: there is no palette |
+| `ShowEntire()`, `EnsureSpace(60)` | `KeepTogether()`, `RequireSpace(60)` |
+| `ShowOnce()`, `SkipOnce()` in a header | `ShowWhen(info => info.IsFirst)`, `ShowWhen(info => !info.IsFirst)` |
+| `Image(x).FitArea()` | `Image(x, ImageFit.Contain)` |
+| `Inlined`, `MultiColumn`, `ScaleToFit()` | `Wrap`, `Columns`, `ShrinkToFit()` |
+| `PrimaryLayer()` | `Main()` |
+| `IDynamicComponent` | `IPageComponent`, and `Tally` for sums |
+| `GeneratePdf(path)`, `GeneratePdf()` | `Save(path)`, `ToBytes()` |
+| `Svg`, `GenerateImages`, `DocumentOperation` | None |
+
 ## Where to read on
 
 | To... | Read |
