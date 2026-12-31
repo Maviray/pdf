@@ -1,0 +1,12 @@
+{
+  "name": "maviray-pdf",
+  "displayName": "Maviray PDF",
+  "description": "Teaches Claude to create PDF documents with Maviray.Pdf: layout, tables, text and fonts, images, drawing, links and contents pages, PDF/A and Factur-X e-invoices, and the errors to expect.",
+  "author": {
+    "name": "Maviray",
+    "url": "https://github.com/Maviray"
+  },
+  "homepage": "https://github.com/Maviray/pdf",
+  "repository": "https://github.com/Maviray/pdf",
+  "keywords": ["pdf", "invoice", "e-invoice", "factur-x", "zugferd", "pdf-a", "dotnet", "maviray"]
+}
