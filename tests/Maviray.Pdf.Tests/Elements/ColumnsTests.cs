@@ -44,6 +44,18 @@ public sealed class ColumnsTests
         Assert.Equal([new CanvasCall("Rectangle", 0, 0, 240, 30, Blue), new CanvasCall("Rectangle", 260, 0, 240, 80, Blue)], calls);
     }
 
+    // Measuring draws the lines and then throws, and the lines are there again for the next measure (#278).
+    [Fact]
+    public void AChildThatThrowsWhileItIsTriedIsPutBack()
+    {
+        var child = new Column([Lines(10), new DrawThrower("Thrower")], 0);
+        var page = new PageContext(1, 1, isRenderPass: true);
+
+        Assert.Throws<InvalidOperationException>(() => new Columns(2, 20, child).Measure(Space, page));
+
+        Assert.Equal(101, child.Measure(Space, page).Size.Height);
+    }
+
     [Fact]
     public void AKeepTogetherThatDoesntFitMovesToTheNextColumn()
     {

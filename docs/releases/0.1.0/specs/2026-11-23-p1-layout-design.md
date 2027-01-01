@@ -221,6 +221,8 @@ At infinite width, a Row measures its `Flex` items like `Auto` items, a horizont
 
 *Amended 2026-11-24, during P1.10, by the maintainer's decision:* a background or border fills the height it is drawn at, so the cells of a Row line up to the row's height rather than coming out ragged. In a Column item or under an alignment that height is the child's own, so nothing changes there. `stretch: false` keeps the effect on the child's height, as first written. On a page's top-level content, a stretching background fills the whole content area.
 
+*Amended 2026-12-31, by [#278](https://github.com/Maviray/pdf/issues/278):* an alignment and a Row's `Auto` item ask a column in the whole space first, and then draw it as wide as its items on the page. An item that throws in that narrower space moves on to the next page, where the column stopped at or above it in the whole space of the same page. The first item on a page still throws, and so does an item of a column that has said it fits in full in that height, because it would be lost.
+
 ### L-07 Text element
 
 The Text element holds spans, each with a style, and the paragraph's alignment. It uses the text engine (T-14):

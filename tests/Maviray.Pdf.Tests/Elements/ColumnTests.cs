@@ -1,6 +1,9 @@
+using Maviray.Pdf.Drawing;
 using Maviray.Pdf.Elements;
+using Maviray.Pdf.Imaging;
 using Maviray.Pdf.Layout;
 using Maviray.Pdf.Tests.Drawing;
+using Maviray.Pdf.Tests.Imaging;
 using Maviray.Pdf.Tests.Layout;
 using Maviray.Pdf.Writer;
 
@@ -93,6 +96,97 @@ public sealed class ColumnTests
             5),
         new Size(500, 700), new Size(100, 250), new Size(50, 5), new Size(0, 0));
 
+    // Its first page is as wide as A, and the row is wider (#278).
+    [Fact]
+    public void ItKeepsTheContractWhereAWiderItemMovesOn() => ElementContract.Check(
+        () => new Column([Block("A", 80, 100), new Row([new RowItem(RowItemKind.Fixed, 300, Block("B", 90, 60))], 0)], 5),
+        new Size(500, 150), new Size(500, 100), new Size(300, 164));
+
+    // At its own size, 2000 x 1000, the picture is higher than the page. Below A it is as wide as A, and fits.
+    [Fact]
+    public void APictureThatIsLargerThanThePageIsAsWideAsTheItemAboveIt()
+    {
+        var canvas = Generate(Auto(new Column([Block("A", 80, 100), Picture(2000, 1000)], 0)));
+
+        Assert.Equal([(80.0, 100.0), (80.0, 40.0)], Assert.Single(canvas.Pages).Calls.Select(call => (call.Width, call.Height)));
+    }
+
+    // Nothing of the inner column fits in the 52 below A. As wide as A, its picture would fit, and its row wouldn't. On
+    // the next page the picture is as wide as the row.
+    [Fact]
+    public void AColumnThatMovesOnMovesOnWhole()
+    {
+        var inner = new Column([Picture(200, 100), WideRow(60)], 0);
+
+        var canvas = Generate(new Column([Block("Top", 80, 650), Auto(new Column([Block("A", 80, 40), inner], 0))], 0));
+
+        Assert.Equal([650.0, 40], canvas.Pages[0].Calls.Select(call => call.Height));
+        Assert.Equal([150.0, 60], canvas.Pages[1].Calls.Select(call => call.Height));
+    }
+
+    // The first row is too tall where 10 are left below A, so it moves on, and as wide as A it needn't fit. It must where
+    // the column hasn't been asked in the whole space: on another page, in a higher space, once A is drawn, or reset.
+    [Fact]
+    public void ARowThatIsWiderThanTheColumnMovesOnOnlyWhereItDoesInTheWholeSpace()
+    {
+        var page = new PageContext(1, 1, isRenderPass: true);
+        var narrow = new Size(80, 110);
+        var column = new Column([Block("A", 80, 100), WideRow(60), Block("C", 80, 100), WideRow(5)], 0);
+
+        Assert.Equal("Item 2", Thrown(narrow, page));
+        Assert.Equal(new Size(80, 100), column.Measure(new Size(500, 110), page).Size);
+        Assert.Equal(new Size(80, 100), column.Measure(narrow, page).Size);
+        Assert.Equal("Item 2", Thrown(new Size(80, 120), page));
+        Assert.Equal("Item 2", Thrown(narrow, new PageContext(1, 1, isRenderPass: true)));
+
+        // The whole column fits here, so nothing may be left. Its last answer counts, also in a lower space.
+        Assert.Equal(Fit.Full, column.Measure(new Size(500, 265), page).Fit);
+        Assert.Equal("Item 2", Thrown(narrow, page));
+        Assert.Equal(new Size(80, 100), column.Measure(new Size(500, 110), page).Size);
+        Assert.Equal(new Size(80, 100), column.Measure(narrow, page).Size);
+
+        var second = new PageContext(1, 1, isRenderPass: true);
+        Assert.Equal(new Size(300, 160), column.Measure(new Size(500, 160), second).Size);
+        Assert.True(column.Draw(new Size(500, 160), NullCanvas.Instance, second));
+        Assert.Equal("Item 4", Thrown(narrow, second));
+
+        // C and the last row fit in 105. Reset, the column is A and the first row again.
+        Assert.Equal(new Size(300, 105), column.Measure(new Size(500, 110), second).Size);
+        column.Reset();
+        Assert.Equal("Item 2", Thrown(narrow, second));
+        Assert.Equal(new Size(80, 100), column.Measure(new Size(500, 110), second).Size);
+        Assert.Equal(new Size(80, 100), column.Measure(narrow, second).Size);
+
+        string Thrown(Size space, PageContext on) =>
+            Assert.Throws<LayoutException>(() => column.Measure(space, on)).ElementPath.Split(" > ")[2];
+    }
+
+    // A part of the first item fits in the whole space. Moving it on would leave a page with nothing.
+    [Fact]
+    public void AFirstItemThatIsWiderThanTheColumnIsNamed()
+    {
+        var page = new PageContext(1, 1, isRenderPass: true);
+        var column = new Column([new Row([new RowItem(RowItemKind.Fixed, 300, new SplittingBlock("B", 100, 12, 30, Blue))], 0)], 0);
+
+        Assert.Equal(Fit.Partial, column.Measure(new Size(500, 110), page).Fit);
+
+        var error = Assert.Throws<LayoutException>(() => column.Measure(new Size(80, 110), page));
+        Assert.Equal("Page 1 > Column > Item 1 > Row", error.ElementPath);
+    }
+
+    // The column fits on page 1. On page 2 a block stands above its row.
+    [Fact]
+    public void AColumnThatFitOnOnePageMayStopOnTheNext()
+    {
+        var column = new Column([new ShowWhen(Block("A", 80, 100), page => page.Number == 2), WideRow(60)], 0);
+        var second = new PageContext(2, 2, isRenderPass: true);
+
+        Assert.Equal(Fit.Full, column.Measure(new Size(500, 110), new PageContext(1, 2, isRenderPass: true)).Fit);
+        Assert.Equal(Fit.Partial, column.Measure(new Size(500, 110), second).Fit);
+
+        Assert.Equal(new Size(80, 100), column.Measure(new Size(80, 110), second).Size);
+    }
+
     [Fact]
     public void AnEmptyColumnKeepsTheContract() => ElementContract.Check(() => new Column([], 0), new Size(100, 100), new Size(0, 0));
 
@@ -102,6 +196,13 @@ public sealed class ColumnTests
     [InlineData(double.PositiveInfinity)]
     public void RefusesBadSpacing(double spacing) =>
         Assert.Throws<ArgumentOutOfRangeException>(() => new Column([Block("A", 1, 1)], spacing));
+
+    private static Row Auto(Element element) => new([new RowItem(RowItemKind.Auto, 0, element)], 0);
+
+    private static ImageElement Picture(int width, int height) =>
+        new(RasterImage.Read(new TestJpegBuilder().Jfif(1, 72, 72).Tables().Frame(width, height).Scan(1).End().Build()), ImageFit.Width);
+
+    private static Row WideRow(double height) => new([new RowItem(RowItemKind.Fixed, 300, Block("B", 90, height))], 0);
 
     private static FixedBlock Block(string name, double width, double height) => new(name, width, height, Blue);
 
