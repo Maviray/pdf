@@ -89,6 +89,37 @@ public sealed class PageContextTests
         Assert.Equal((3, 7, true, false), (info.Number, info.Count, info.IsFirst, info.IsLast));
     }
 
+    // An element in a line that doesn't fit in its own size is drawn on a page whose content keeps its heights (#285).
+    [Fact]
+    public void APageKeepsOwnHeightsOnceItIsToldTo()
+    {
+        var sink = new DiagnosticSink(null);
+        var tallies = new PageTallies(new Dictionary<string, decimal> { ["n"] = 3m }, new Dictionary<string, decimal> { ["n"] = 5m });
+        var (recorder, navigation, known) = (new TallyRecorder(), new NavigationRecorder(), new NavigationRecorder());
+        var label = new PageLabel(4, NumberFormat.LowerRoman);
+        var page = new PageContext(3, 7, isRenderPass: true, sink, isFirst: true, isLast: true, tallies, recorder, navigation, known, label)
+            .Relaxed(_a);
+
+        var keeping = page.KeepingOwnHeights();
+
+        Assert.Equal((false, false, false), (page.KeepsOwnHeights, page.Relaxed().KeepsOwnHeights, page.Quiet().KeepsOwnHeights));
+        Assert.Equal(
+            (true, true, true, true),
+            (keeping.KeepsOwnHeights, keeping.Relaxed().KeepsOwnHeights, keeping.Relaxed(_b).KeepsOwnHeights,
+                keeping.Quiet().KeepsOwnHeights));
+        Assert.Equal(
+            (3, 7, true, true, true),
+            (keeping.PageNumber, keeping.PageCount, keeping.IsRenderPass, keeping.IsFirst, keeping.IsLast));
+        Assert.Equal((true, false), (keeping.Relaxes(_a), keeping.Relaxes(_b)));
+        Assert.True(page.Relaxed().KeepingOwnHeights().Relaxes(_b));
+        Assert.Same(sink, keeping.Diagnostics);
+        Assert.Same(tallies, keeping.Tallies);
+        Assert.Same(recorder, keeping.Recorder);
+        Assert.Same(navigation, keeping.Navigation);
+        Assert.Same(known, keeping.Known);
+        Assert.Equal(label, keeping.Label);
+    }
+
     // Columns draw their child again to measure it, through a page that records nothing: no diagnostics, tallies or
     // navigation, and otherwise the same page, so the child lays out as it does there (P3.21 plan, ruling 6).
     [Fact]

@@ -20,6 +20,9 @@ namespace Maviray.Pdf.Elements;
 /// <item>An item can be higher at an infinite width than at its own, such as a column whose table needs less width than the
 /// text below it. If the auto widths would then be others in the Row's height, the Row is as high as the items are at an
 /// infinite width. So it is drawn with the widths it was measured with, and all that it said fits is drawn (#280).</item>
+/// <item>An auto item that fills the height, such as a turned picture, is wider in a greater one. On a page whose content
+/// keeps its own heights, the items are as wide and as high as in an unbounded height where the Row fits in full only so
+/// (#285).</item>
 /// </list>
 /// </summary>
 internal sealed class Row : Element
@@ -73,47 +76,11 @@ internal sealed class Row : Element
 
     public override bool ShowsPageCount => _items.Any(item => item.ShowsPageCount);
 
-    public override Measurement Measure(Size available, PageContext page)
-    {
-        if (Widths(available, page, out var widths, out var widthsHeight) is { } none)
-        {
-            return none;
-        }
-
-        var height = 0.0;
-        Measurement? split = null;
-        for (var i = 0; i < _items.Length; i++)
-        {
-            if (_finished[i])
-            {
-                continue;
-            }
-
-            var measurement = _items[i].Measure(new Size(widths[i], available.Height), page);
-            if (measurement.Fit == Fit.None)
-            {
-                return measurement;
-            }
-
-            if (measurement.Fit == Fit.Partial)
-            {
-                split ??= measurement;
-            }
-
-            height = Math.Max(height, measurement.Size.Height);
-        }
-
-        if (!LayoutTolerance.Fits(widthsHeight, height) && !HasWidths(widths, new Size(available.Width, height), page))
-        {
-            height = widthsHeight;
-        }
-
-        var size = new Size(Total(widths), height);
-        return split is { } partial ? partial.WithSize(size) : Measurement.Full(size, this);
-    }
+    public override Measurement Measure(Size available, PageContext page) => MeasureIn(Space(available, page), page);
 
     public override bool Draw(Size available, ICanvas canvas, PageContext page)
     {
+        available = Space(available, page);
         if (Widths(available, page, out var widths, out _) is not null)
         {
             return false;
@@ -164,6 +131,48 @@ internal sealed class Row : Element
         {
             item.Reset();
         }
+    }
+
+    private Size Space(Size available, PageContext page) =>
+        OwnHeights.Space(this, available, page, static (row, space, on) => row.MeasureIn(space, on));
+
+    private Measurement MeasureIn(Size available, PageContext page)
+    {
+        if (Widths(available, page, out var widths, out var widthsHeight) is { } none)
+        {
+            return none;
+        }
+
+        var height = 0.0;
+        Measurement? split = null;
+        for (var i = 0; i < _items.Length; i++)
+        {
+            if (_finished[i])
+            {
+                continue;
+            }
+
+            var measurement = _items[i].Measure(new Size(widths[i], available.Height), page);
+            if (measurement.Fit == Fit.None)
+            {
+                return measurement;
+            }
+
+            if (measurement.Fit == Fit.Partial)
+            {
+                split ??= measurement;
+            }
+
+            height = Math.Max(height, measurement.Size.Height);
+        }
+
+        if (!LayoutTolerance.Fits(widthsHeight, height) && !HasWidths(widths, new Size(available.Width, height), page))
+        {
+            height = widthsHeight;
+        }
+
+        var size = new Size(Total(widths), height);
+        return split is { } partial ? partial.WithSize(size) : Measurement.Full(size, this);
     }
 
     /// <summary>Whether the items have these widths in this space too. An item that throws there hasn't.</summary>

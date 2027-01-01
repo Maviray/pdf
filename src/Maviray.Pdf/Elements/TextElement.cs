@@ -287,7 +287,7 @@ internal sealed class TextElement : Element
                 }
 
                 canvas.PushOffset(run.X, line.Top + box.TopIn(line));
-                _ = _inlines![box.Index].Element.Draw(new Size(box.Width, box.Height), canvas, page);
+                InlineSizing.Draw(_inlines![box.Index].Element, new Size(box.Width, box.Height), canvas, page);
                 canvas.PopOffset();
                 first = r + 1;
             }

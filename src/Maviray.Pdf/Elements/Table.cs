@@ -65,11 +65,11 @@ internal sealed class Table : Element
     /// <summary>The header and footer, as the errors name them: <c>header and footer</c>, <c>header</c> or <c>footer</c>.</summary>
     private string Sections => _header is null ? "footer" : _footer is null ? "header" : "header and footer";
 
-    public override Measurement Measure(Size available, PageContext page) => Run(available, page, null, out _);
+    public override Measurement Measure(Size available, PageContext page) => Run(Space(available, page), page, null, out _);
 
     public override bool Draw(Size available, ICanvas canvas, PageContext page)
     {
-        _ = Run(available, page, canvas, out var advanced);
+        _ = Run(Space(available, page), page, canvas, out var advanced);
         return advanced || _cursor == _body.Bands.Count;
     }
 
@@ -81,6 +81,9 @@ internal sealed class Table : Element
         _body.Reset();
         _footer?.Reset();
     }
+
+    private Size Space(Size available, PageContext page) =>
+        OwnHeights.Space(this, available, page, static (table, space, on) => table.Run(space, on, null, out _));
 
     /// <summary>
     /// The one loop that both measures and, with a <paramref name="canvas"/>, draws, so the two add up the same heights
