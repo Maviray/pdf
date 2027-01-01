@@ -99,7 +99,9 @@ internal sealed class PageContext
 
     /// <summary>
     /// The same page, which records nothing: no diagnostics, tallies or navigation. <c>Columns</c> draw their child again
-    /// through it to measure it, so only the real draw records (spec FL-01; P3.21 plan, ruling 6).
+    /// through it to measure it, so only the real draw records (spec FL-01; P3.21 plan, ruling 6). To an element
+    /// that keeps answers for a page, each call gives another page, so a <c>ShrinkToFit</c> tries each of its scales on one
+    /// (#281).
     /// </summary>
     public PageContext Quiet() => new(PageNumber, PageCount, IsRenderPass, null, IsFirst, IsLast, Tallies, null, null, Known, Label, _relaxed, _relaxesEvery);
 
