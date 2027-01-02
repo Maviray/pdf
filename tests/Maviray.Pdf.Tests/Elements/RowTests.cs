@@ -196,6 +196,213 @@ public sealed class RowTests
         Assert.Equal((Fit.Partial, new Size(100, 60)), (measurement.Fit, measurement.Size));
     }
 
+    // In the 280, the item is 25 wide, as its box doesn't fit at an infinite width. In all that is less, the box alone does,
+    // and it is wider. A column draws the row in the 110 that it took, and an alignment in the 25 too (#289).
+    [Theory]
+    [InlineData(400)]
+    [InlineData(double.PositiveInfinity)]
+    public void ARowThatFitsInFullDoesSoInEveryLowerHeight(double width)
+    {
+        var row = new Row([Auto(WiderWhereLower())], 0);
+        var page = Page();
+        for (var height = 280; height >= 110; height--)
+        {
+            var measurement = row.Measure(new(width, height), page);
+            var atItsWidth = row.Measure(new(25, height), page);
+
+            Assert.Equal((height, Fit.Full, new Size(25, 110)), (height, measurement.Fit, measurement.Size));
+            Assert.Equal((height, Fit.Full, new Size(25, 110)), (height, atItsWidth.Fit, atItsWidth.Size));
+        }
+    }
+
+    [Fact]
+    public void ARowIsDrawnWithTheWidthsThatItFitsWith()
+    {
+        var canvas = Generate(new Column([new Row([Auto(WiderWhereLower())], 0), new FixedBlock("Next", 20, 20, Blue)], 0));
+
+        Assert.Equal(
+            [(50.0, 25.0, 40.0), (90, 25, 12.5), (140, 25, 20), (160, 20, 20)],
+            Assert.Single(canvas.Pages).Calls.Select(call => (call.Y, call.Width, call.Height)));
+    }
+
+    // Here the row is asked in the 160 that the inner column takes. All of the item fits there too where its box is wider,
+    // but in 150, and then nothing is left for the block.
+    [Fact]
+    public void ARowIsNoHigherThanItSaid()
+    {
+        var item = new Column([new FixedBlock("First", 25, 40, Blue), BoxInABox()], 0);
+        var inner = new Column([new Row([Auto(item)], 0), new FixedBlock("Below", 20, 60, Blue)], 0);
+
+        var canvas = Generate(new Column([inner, new FixedBlock("Next", 20, 20, Blue)], 0));
+
+        Assert.Equal([50.0, 90, 140, 200], Assert.Single(canvas.Pages).Calls.Select(call => call.Y));
+    }
+
+    // At an infinite width, the flex item had its own 10. In the 100 it gets the 75 that the auto item leaves.
+    [Fact]
+    public void AFlexItemTakesWhatTheKeptWidthsLeave()
+    {
+        var row = new Row([Auto(WiderWhereLower()), Flex(1, Probe(10, 10))], 0);
+        var page = Page();
+        Assert.Equal(new(35, 110), row.Measure(new(double.PositiveInfinity, 280), page).Size);
+        var canvas = new RecordingCanvas();
+        canvas.BeginPage(595, 842);
+
+        Assert.True(row.Draw(new(100, 110), canvas, page));
+
+        canvas.EndPage();
+        Assert.Equal([(0.0, 25.0), (0, 25), (0, 25), (25, 75)], canvas.Pages[0].Calls.Select(call => (call.X, call.Width)));
+    }
+
+    // In 60 the last block would be the widest at an infinite width, and as wide as that, all would be 45 high, as it was.
+    // But in 45 it would have no room at an infinite width, so the row would be 55 high for it (#280).
+    [Fact]
+    public void ARowWithOtherWidthsThatNeedMoreHeightKeepsItsOwn()
+    {
+        var item = new Column(
+            [
+                new FixedBlock("First", 60, 5, Blue),
+                new PickyAtInfiniteWidth("Picky", 1, 10, 100, Blue),
+                new LowerWhereWider("Lower", 40, 30, 60, 20, Blue),
+                new PickyAtInfiniteWidth("Widest", 70, 10, double.PositiveInfinity, Blue),
+            ],
+            0);
+        var row = new Row([Auto(item)], 0);
+        var page = Page();
+
+        Assert.Equal(new(60, 45), row.Measure(new(300, 300), page).Size);
+        Assert.Equal(new(60, 45), row.Measure(new(300, 60), page).Size);
+        Assert.Equal(new(70, 55), row.Measure(new(300, 60), Page()).Size);
+    }
+
+    // What the row said counts until it is drawn or reset, and on that page only.
+    [Fact]
+    public void ARowForgetsWhatItSaidOnceItIsDrawnOrResetOrOnAnotherPage()
+    {
+        var row = new Row([Auto(WiderWhereLower())], 0);
+        var (whole, lower) = (new Size(400, 280), new Size(400, 110));
+        var page = Page();
+        Assert.Equal(Fit.Full, row.Measure(whole, page).Fit);
+
+        Assert.Equal(Fit.Partial, row.Measure(lower, Page()).Fit);
+        Assert.Equal(Fit.Full, row.Measure(whole, Page()).Fit);
+        Assert.Equal(Fit.Full, row.Measure(lower, page).Fit);
+        row.Reset();
+        Assert.Equal(Fit.Partial, row.Measure(lower, page).Fit);
+
+        // Only the first block fits in 40. What is left doesn't fit at an infinite width.
+        Assert.Equal(Fit.Full, row.Measure(whole, page).Fit);
+        Assert.True(row.Draw(new(400, 40), NullCanvas.Instance, page));
+        Assert.Equal(Fit.None, row.Measure(whole, page).Fit);
+    }
+
+    // A space that is narrower than the row was, or wider or higher than the one that it was asked in, is another question.
+    [Fact]
+    public void ARowSaysNothingAboutOtherSpaces()
+    {
+        var row = new Row([Auto(WiderWhereLower()), Flex(1, Probe(10, 10))], 0);
+        var page = Page();
+        Assert.Equal(Fit.Full, row.Measure(new(100, 280), page).Fit);
+        Assert.Equal(Fit.Partial, row.Measure(new(200, 110), page).Fit);
+
+        row = new([Auto(WiderWhereLower())], 0);
+        Assert.Equal(Fit.Full, row.Measure(new(100, 280), page).Fit);
+        Assert.Throws<LayoutException>(() => row.Measure(new(20, 200), page));
+
+        row = new([Auto(new PickyAtInfiniteWidth("Picky", 40, 10, 100, Blue))], 0);
+        Assert.Equal(Fit.Full, row.Measure(new(200, 100), page).Fit);
+        Assert.Equal(Fit.None, row.Measure(new(200, 101), page).Fit);
+    }
+
+    // Here a block of 200 goes on to the next page. An alignment draws the row in the 25 and the 110 that it took, and the box
+    // is 35 wide there. Where nothing throws, a row that fits in part has its own widths, as the rest isn't lost.
+    [Fact]
+    public void ARowThatFitsInPartDoesntThrowInTheSpaceThatItTook()
+    {
+        var canvas = Generate(new Align(HorizontalAlignment.Center, null, new Row([Auto(GoesOn())], 0)), 380);
+
+        Assert.Equal(2, canvas.Pages.Count);
+        Assert.Equal([(50.0, 40.0), (90, 12.5), (140, 20)], canvas.Pages[0].Calls.Select(call => (call.Y, call.Height)));
+        Assert.Equal([(50.0, 200.0)], canvas.Pages[1].Calls.Select(call => (call.Y, call.Height)));
+
+        var row = new Row([Auto(GoesOn())], 0);
+        var page = Page();
+        Assert.Equal(new(25, 110), row.Measure(new(400, 280), page).Size);
+        Assert.Equal(new(35, 110), row.Measure(new(400, 110), page).Size);
+    }
+
+    // In the 110, only a part fits at first. Once the row has said that all of it fits there, that counts.
+    [Fact]
+    public void ThatARowFitsInFullCountsBeforeThatAPartDoes()
+    {
+        var row = new Row([Auto(WiderWhereLower())], 0);
+        var page = Page();
+
+        Assert.Equal(Fit.Partial, row.Measure(new(400, 110), page).Fit);
+        Assert.Equal(Fit.Full, row.Measure(new(400, 280), page).Fit);
+        Assert.Equal(Fit.Full, row.Measure(new(400, 110), page).Fit);
+    }
+
+    // In 280 the item is 35 wide, and there its last block doesn't fit. In 200 it is 60 wide, and all of it does. In the 75
+    // that this takes, it would be 90 wide, and the space is 85.
+    [Fact]
+    public void ThatARowFitsInFullIsKeptWhereAPartFittedInMore()
+    {
+        var item = new Column(
+            [
+                new FixedBlock("First", 35, 40, Blue),
+                new PickyAtInfiniteWidth("Wider", 60, 10, 170, Blue),
+                new PickyAtInfiniteWidth("Widest", 90, 5, 50, Blue),
+                new LowerWhereWider("Last", 30, 250, 60, 20, Blue),
+            ],
+            0);
+        var row = new Row([Auto(item)], 0);
+        var page = Page();
+
+        foreach (var (height, fit, width, taken) in new[] { (280, Fit.Partial, 35, 55), (200, Fit.Full, 60, 75), (75, Fit.Full, 60, 75) })
+        {
+            var measurement = row.Measure(new(85, height), page);
+
+            Assert.Equal((height, fit, new Size(width, taken)), (height, measurement.Fit, measurement.Size));
+        }
+    }
+
+    // At an infinite width, a flex item is as wide as it is there, as an auto item is.
+    [Fact]
+    public void AFlexItemKeepsItsWidthAtAnInfiniteWidth()
+    {
+        var row = new Row([Flex(1, WiderWhereLower())], 0);
+        var page = Page();
+        foreach (var height in new[] { 280, 110 })
+        {
+            var measurement = row.Measure(new(double.PositiveInfinity, height), page);
+
+            Assert.Equal((Fit.Full, new Size(25, 110)), (measurement.Fit, measurement.Size));
+        }
+    }
+
+    // The block needs a point more than it takes, so in the height that the row took it doesn't fit, whatever the widths.
+    [Fact]
+    public void WhereTheKeptWidthsDontFitEitherTheRowAnswersAsItDoesWithoutThem()
+    {
+        var item = new Column(
+            [
+                new FixedBlock("First", 25, 40, Blue),
+                BoxInABox(),
+                new PickyBlock("Picky", 25, 20),
+            ],
+            0);
+        var row = new Row([Auto(item)], 0);
+        var page = Page();
+        Assert.Equal(new(25, 110), row.Measure(new(400, 280), page).Size);
+
+        var measurement = row.Measure(new(400, 110), page);
+
+        Assert.Equal((Fit.Partial, new Size(35, 110)), (measurement.Fit, measurement.Size));
+        var error = Assert.Throws<LayoutException>(() => row.Measure(new(25, 110), page));
+        Assert.Contains("need 35 pt, and the space is 25 pt", error.Message, StringComparison.Ordinal);
+    }
+
     // The side is higher than page 2 has room for. It still counts for the width, so what is beside it stays where it was.
     [Fact]
     public void AFinishedFlexItemNeedntFitAtInfiniteWidth()
@@ -315,6 +522,10 @@ public sealed class RowTests
 
     // Below 68 points the fixed and auto items and the spacing can never fit, and the Row throws, so no smaller size.
     [Fact]
+    public void ARowWithAnItemThatIsWiderInALowerHeightKeepsTheContract() =>
+        ElementContract.Check(() => new Row([Auto(WiderWhereLower()), Auto(Probe(5, 5))], 5), new Size(400, 280), new Size(400, 110));
+
+    [Fact]
     public void KeepsTheContract() => ElementContract.Check(
         () => new Row(
             [Fixed(40, new SplittingBlock("A", 40, 12, 30, Blue)), Auto(Probe(20, 50)), Flex(2, new SplittingBlock("B", 10, 7, 50, Blue))],
@@ -353,13 +564,23 @@ public sealed class RowTests
 
     private static QuarterTurn TurnedPicture() => new(left: true, new ImageElement(RasterImage.Read(TestImages.Bytes("rgb.jpg")), ImageFit.Contain));
 
+    // In a height h, the box is h / 2 wide at an infinite width, and its content h / 4 high. That fits in its 30 up to an h
+    // of 120. Where the item is 25 wide, as its blocks are, the box is 50 high, and fits.
+    private static Column WiderWhereLower() => new(
+        [new FixedBlock("First", 25, 40, Blue), BoxInABox(), new FixedBlock("Last", 25, 20, Blue)],
+        0);
+
+    private static Column GoesOn() => new([WiderWhereLower(), new FixedBlock("More", 25, 200, Blue)], 0);
+
+    private static AspectRatio BoxInABox() => new(0.5, SizeLimit.MaxHeight(30, new AspectRatio(2, Probe(1, 1))));
+
     private static Column LowerThenWide() =>
         new([new LowerWhereWider("Block", 40, 30, 100, 20, Blue), new FixedBlock("Wide", 100, 10, Blue)], 0);
 
-    private static RecordingCanvas Generate(Element content)
+    private static RecordingCanvas Generate(Element content, double height = 842)
     {
         var canvas = new RecordingCanvas();
-        LayoutEngine.Generate([new(595, 842, new(50, 50, 50, 50), null, null, content, null)], canvas);
+        LayoutEngine.Generate([new(595, height, new(50, 50, 50, 50), null, null, content, null)], canvas);
         return canvas;
     }
 
