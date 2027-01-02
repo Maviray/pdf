@@ -91,7 +91,7 @@ internal sealed class Row : Element
         {
             if (!_finished[i])
             {
-                height = Math.Max(height, _items[i].Measure(new Size(widths[i], available.Height), page).Size.Height);
+                height = Math.Max(height, _items[i].Measure(available with { Width = widths[i] }, page).Size.Height);
             }
         }
 
@@ -152,7 +152,7 @@ internal sealed class Row : Element
                 continue;
             }
 
-            var measurement = _items[i].Measure(new Size(widths[i], available.Height), page);
+            var measurement = _items[i].Measure(available with { Width = widths[i] }, page);
             if (measurement.Fit == Fit.None)
             {
                 return measurement;
@@ -166,7 +166,7 @@ internal sealed class Row : Element
             height = Math.Max(height, measurement.Size.Height);
         }
 
-        if (!LayoutTolerance.Fits(widthsHeight, height) && !HasWidths(widths, new Size(available.Width, height), page))
+        if (!LayoutTolerance.Fits(widthsHeight, height) && !HasWidths(widths, available with { Height = height }, page))
         {
             height = widthsHeight;
         }
@@ -255,7 +255,7 @@ internal sealed class Row : Element
 
         if (!LayoutTolerance.Fits(used, available.Width))
         {
-            throw LayoutErrors.Error(
+            throw LayoutErrors.TooNarrow(
                 page,
                 this,
                 $"its fixed and auto items and spacing need {LayoutErrors.Length(used)}, and the space is {LayoutErrors.Length(available.Width)}.",

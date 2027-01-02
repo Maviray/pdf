@@ -223,6 +223,8 @@ At infinite width, a Row measures its `Flex` items like `Auto` items, a horizont
 
 *Amended 2026-12-31, by [#278](https://github.com/Maviray/pdf/issues/278):* an alignment and a Row's `Auto` item ask a column in the whole space first, and then draw it as wide as its items on the page. An item that throws in that narrower space moves on to the next page, where the column stopped at or above it in the whole space of the same page. The first item on a page still throws, and so does an item of a column that has said it fits in full in that height, because it would be lost.
 
+*Amended 2027-01-02, by [#288](https://github.com/Maviray/pdf/issues/288):* a turned element that needs more width than it has doesn't throw any more, and moves on by itself (TR-03). In that narrower space it still throws, where the column didn't reach it in the whole space, so that its item moves on whole. Otherwise a box above it that is small enough to fit in the narrower space would be drawn there, and would be smaller than on the next page.
+
 *Amended 2026-12-31, by [#280](https://github.com/Maviray/pdf/issues/280):* an `Auto` item can be higher at the infinite width than at its own, as a column is whose table needs less width than the text below it. Where the `Auto` widths would then be others in the Row's height, the Row is as high as its items are at the infinite width. So at the size it measured, a Row has the same widths, as L-03 asks. Until then it was drawn with other widths, or with none, and content that `Measure` had said fits was lost. A finished `Flex` item is measured at the infinite width in the height it was drawn in. It no longer has to fit there, and its height doesn't count, as at a finite width.
 
 ### L-07 Text element

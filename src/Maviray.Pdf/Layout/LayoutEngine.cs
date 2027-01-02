@@ -15,11 +15,11 @@ internal static class LayoutEngine
 {
     // The layout passes a page count alone may take (L-04), and those that page information or places may take (CO-04,
     // TC-02).
-    private const int MaxLayoutPasses = 3;
-    private const int MaxPageInfoPasses = 4;
+    private const int MAX_LAYOUT_PASSES = 3;
+    private const int MAX_PAGE_INFO_PASSES = 4;
 
     // PDF's smallest page side, in points: no page that AutoHeight makes is lower (PG-02).
-    private const double MinPageSide = 3;
+    private const double MIN_PAGE_SIDE = 3;
 
     /// <summary>Generates <paramref name="sets"/> on <paramref name="canvas"/>, as the overload that opens it does.</summary>
     /// <exception cref="LayoutException">Content can't be laid out, or the passes don't settle.</exception>
@@ -54,7 +54,7 @@ internal static class LayoutEngine
         {
             // Without layout passes, a link to a name no section has is found after the render pass, before the document
             // closes (LK-03).
-            var rendered = RunPass(sets, runs, openCanvas(), null, isRenderPass: true, diagnostics, new NavigationRecorder());
+            var rendered = RunPass(sets, runs, openCanvas(), null, isRenderPass: true, diagnostics, new());
             ThrowIfUnresolved(rendered);
             return rendered.Count;
         }
@@ -64,7 +64,7 @@ internal static class LayoutEngine
         // measured one, so a heading nothing lists doesn't hold the passes back (P3.8 plan, ruling 2; P3.8 review,
         // Important 1).
         var tracksPlaces = usesPageInfo || listsPlaces;
-        var cap = tracksPlaces ? MaxPageInfoPasses : MaxLayoutPasses;
+        var cap = tracksPlaces ? MAX_PAGE_INFO_PASSES : MAX_LAYOUT_PASSES;
         var ended = new List<PassEnd>(cap);
         PassEnd? given = null;
         for (var pass = 1; ; pass++)
@@ -78,7 +78,7 @@ internal static class LayoutEngine
             {
                 // Before the canvas opens, so a link to a name no section has writes nothing (LK-03).
                 ThrowIfUnresolved(end);
-                return RunPass(sets, runs, openCanvas(), end, isRenderPass: true, diagnostics, new NavigationRecorder()).Count;
+                return RunPass(sets, runs, openCanvas(), end, isRenderPass: true, diagnostics, new()).Count;
             }
 
             if (pass == cap)
@@ -146,7 +146,17 @@ internal static class LayoutEngine
                 var recorder = new TallyRecorder();
                 // PN-03: a run's first page labels the pages from it on, when the numbering restarts anywhere.
                 var labels = runs.Restarts && runs.StartsRun(s) && pageNumber == first ? numbering : null;
-                done = RunPage(set, canvas, labels, new PageContext(pageNumber, count, isRenderPass, diagnostics, pageNumber == first, isLast, told, recorder, navigation, given?.Navigation, label));
+                try
+                {
+                    done = RunPage(set, canvas, labels, new(pageNumber, count, isRenderPass, diagnostics, pageNumber == first, isLast, told, recorder, navigation, given?.Navigation, label));
+                }
+                catch (LayoutException error)
+                {
+                    // A caller that keeps the error mustn't keep the document.
+                    error.TooNarrow = null;
+                    throw;
+                }
+
                 tallies.Add(new Dictionary<string, decimal>(recorder.Amounts, StringComparer.Ordinal));
             }
             while (!done);
@@ -154,7 +164,7 @@ internal static class LayoutEngine
             setEnds[s] = pageNumber;
         }
 
-        return new PassEnd(pageNumber, setEnds, tallies, navigation);
+        return new(pageNumber, setEnds, tallies, navigation);
     }
 
     /// <summary>
@@ -183,7 +193,7 @@ internal static class LayoutEngine
             }
         }
 
-        return new PageTallies(given.TalliesOf(pageNumber), new Dictionary<string, decimal>(before, StringComparer.Ordinal));
+        return new(given.TalliesOf(pageNumber), new Dictionary<string, decimal>(before, StringComparer.Ordinal));
     }
 
     /// <summary>
@@ -197,7 +207,7 @@ internal static class LayoutEngine
         var reason = places ?? Counted(ended);
 
         // A pass that didn't settle changed something one of them names.
-        return new LayoutException("Document", reason ?? throw new UnreachableException("The passes settled."), double.NaN, double.NaN);
+        return new("Document", reason ?? throw new UnreachableException("The passes settled."), double.NaN, double.NaN);
     }
 
     /// <summary>
@@ -252,7 +262,7 @@ internal static class LayoutEngine
             throw new LayoutException($"Page {Invariant(position)}", $"the page would be number {Invariant(number)}, and {PageLabel.Written(numbering.Format)} end at {Invariant(PageLabel.Cap)}.", double.NaN, double.NaN);
         }
 
-        return new PageLabel((int)number, numbering.Format);
+        return new((int)number, numbering.Format);
     }
 
     private static string Invariant(decimal amount) => amount.ToString(CultureInfo.InvariantCulture);
@@ -268,9 +278,9 @@ internal static class LayoutEngine
         var margins = set.Margins;
         var inner = new Size(Math.Max(0, set.Width - margins.Left - margins.Right), Math.Max(0, set.Height - margins.Top - margins.Bottom));
         var headerHeight = MeasureRepeating(set.Header, inner, page, "header");
-        var footerHeight = MeasureRepeating(set.Footer, new Size(inner.Width, Math.Max(0, inner.Height - headerHeight)), page, "footer");
+        var footerHeight = MeasureRepeating(set.Footer, inner with { Height = Math.Max(0, inner.Height - headerHeight) }, page, "footer");
 
-        var space = new Size(inner.Width, Math.Max(0, inner.Height - headerHeight - footerHeight));
+        var space = inner with { Height = Math.Max(0, inner.Height - headerHeight - footerHeight) };
 
         // Content that can't be kept together splits instead, on this page only, one element at a time (TB-12), or every
         // element where that doesn't help (TB-08). Only the content is relaxed: the header and footer fit in full, and
@@ -287,7 +297,7 @@ internal static class LayoutEngine
         var height = set.Height;
         if (set.AutoHeight)
         {
-            height = Math.Min(set.Height, Math.Max(MinPageSide, margins.Top + headerHeight + content.Size.Height + footerHeight + margins.Bottom));
+            height = Math.Min(set.Height, Math.Max(MIN_PAGE_SIDE, margins.Top + headerHeight + content.Size.Height + footerHeight + margins.Bottom));
             height = Math.Max(height, LayerHeight(set.BackgroundLayer, set, height, page, "background layer"));
             height = Math.Max(height, LayerHeight(set.ForegroundLayer, set, height, page, "foreground layer"));
         }
@@ -314,18 +324,18 @@ internal static class LayoutEngine
 
         // The header goes first, so a page's content stream reads header, content, footer: tools that read it in order,
         // such as screen readers on untagged files, meet them in that order.
-        DrawRepeating(set.Header, canvas, page, margins.Left, margins.Top, new Size(inner.Width, headerHeight));
+        DrawRepeating(set.Header, canvas, page, margins.Left, margins.Top, inner with { Height = headerHeight });
         // With AutoHeight, the content is drawn in the height it measured (PG-02), which gives the same fit and size as
         // the space it was measured in, by L-03's contract. So what stretches to its space ends with the content.
         canvas.PushOffset(margins.Left, margins.Top + headerHeight);
-        var advanced = set.Content.Draw(set.AutoHeight ? new Size(space.Width, content.Size.Height) : space, canvas, contentPage);
+        var advanced = set.Content.Draw(set.AutoHeight ? new(space.Width, content.Size.Height) : space, canvas, contentPage);
         canvas.PopOffset();
         if (content.Fit == Fit.Partial && !advanced)
         {
             throw Error(page, content, "it split across pages but drew nothing of itself on this page. The space is " + LayoutErrors.Size(content.Space) + ".");
         }
 
-        DrawRepeating(set.Footer, canvas, page, margins.Left, pageSize.Height - margins.Bottom - footerHeight, new Size(inner.Width, footerHeight));
+        DrawRepeating(set.Footer, canvas, page, margins.Left, pageSize.Height - margins.Bottom - footerHeight, inner with { Height = footerHeight });
         DrawRepeating(set.ForegroundLayer, canvas, page, 0, 0, pageSize);
         canvas.EndPage();
         return content.Fit == Fit.Full;
@@ -348,7 +358,7 @@ internal static class LayoutEngine
             throw Error(
                 page,
                 measurement,
-                $"the {kind} must fit in full, because it repeats on every page. The space is {LayoutErrors.Size(measurement.Space)}{LayoutErrors.Needs(measurement)}.");
+                measurement.WidthReason ?? $"the {kind} must fit in full, because it repeats on every page. The space is {LayoutErrors.Size(measurement.Space)}{LayoutErrors.Needs(measurement)}.");
         }
 
         return measurement.Size.Height;
@@ -361,9 +371,9 @@ internal static class LayoutEngine
     /// </summary>
     /// <exception cref="LayoutException">The layer doesn't fit in full even on a page of the set's height.</exception>
     private static double LayerHeight(Slot? slot, PageSet set, double height, PageContext page, string kind) =>
-        slot is null || slot.Measure(new Size(set.Width, height), page).Fit == Fit.Full
+        slot is null || slot.Measure(new(set.Width, height), page).Fit == Fit.Full
             ? height
-            : MeasureRepeating(slot, new Size(set.Width, set.Height), page, kind);
+            : MeasureRepeating(slot, new(set.Width, set.Height), page, kind);
 
     /// <summary>
     /// Draws a header or footer at its measured height, or a page layer at the page's size, then resets it, so it draws

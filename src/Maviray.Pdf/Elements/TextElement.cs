@@ -119,7 +119,7 @@ internal sealed class TextElement : Element
             {
                 var inline = inlines![n];
                 ArgumentNullException.ThrowIfNull(inline.Element, nameof(inlines));
-                _inlines[n] = new TextInline(Adopt(new Slot($"Inline {n + 1}", inline.Element)), inline.Alignment);
+                _inlines[n] = inline with { Element = Adopt(new Slot($"Inline {n + 1}", inline.Element)) };
             }
         }
     }
@@ -287,7 +287,7 @@ internal sealed class TextElement : Element
                 }
 
                 canvas.PushOffset(run.X, line.Top + box.TopIn(line));
-                InlineSizing.Draw(_inlines![box.Index].Element, new Size(box.Width, box.Height), canvas, page);
+                InlineSizing.Draw(_inlines![box.Index].Element, new(box.Width, box.Height), canvas, page);
                 canvas.PopOffset();
                 first = r + 1;
             }
@@ -341,7 +341,7 @@ internal sealed class TextElement : Element
         }
 
         var last = layout.Lines[kept - 1];
-        return (kept, new Size(width, last.Top + last.Height));
+        return (kept, new(width, last.Top + last.Height));
     }
 
     /// <summary>
@@ -366,7 +366,7 @@ internal sealed class TextElement : Element
             var extent = Extent(lines[i]);
             if (!LayoutTolerance.Fits(extent, available.Width))
             {
-                throw LayoutErrors.Error(page, this, TooWide(layout, i, available.Width), available);
+                throw LayoutErrors.TooNarrow(page, this, TooWide(layout, i, available.Width), available);
             }
 
             width = Math.Max(width, extent);
@@ -374,7 +374,7 @@ internal sealed class TextElement : Element
             count++;
         }
 
-        return (count, new Size(width, height));
+        return (count, new(width, height));
     }
 
     /// <summary>
@@ -463,6 +463,7 @@ internal sealed class TextElement : Element
             return _infinite;
         }
 
+        // ReSharper disable once CompareOfFloatsByEqualityOperator - any other width can have other lines
         if (_finite is null || _finiteWidth != width || _finiteFrom != from)
         {
             _finite = Fill(prepared, width, from, limit);
@@ -564,7 +565,7 @@ internal sealed class TextElement : Element
             var text = run.Kind switch
             {
                 TextRunKind.PageNumber => page.Label.ToString(),
-                TextRunKind.PageCount => new PageLabel(page.PageCount, page.Label.Format).ToString(),
+                TextRunKind.PageCount => (page.Label with { Number = page.PageCount }).ToString(),
                 TextRunKind.PageNumberOf => page.Known?.PageOf(run.Text) is { } placed ? page.Known.LabelOf(placed).ToString() : page.Label.ToString(),
                 _ => run.Text,
             };
@@ -572,10 +573,10 @@ internal sealed class TextElement : Element
             var language = style.Language ?? _language;
             var patterns = style.Hyphenate && language is not null ? _hyphenation?.Find(language)?.Table : null;
             var spanStyle = new SpanStyle(fonts[0], style.Size, style.LineHeight, style.LetterSpacing * style.Size, style.Underline, style.Strikethrough, fonts[1..], style.Kerning, style.Ligatures, run.Link is not null, patterns, style.Script, style.UnderlineStyle, style.StrikethroughStyle, style.Background is not null);
-            spans.Add(new TextSpan(text, spanStyle));
+            spans.Add(new(text, spanStyle));
             // SP-03: a line without a colour of its own is drawn in the text's; SP-02: a span without a background has none.
             var color = style.Color.ToDevice();
-            paints[i] = new SpanPaint(color, style.UnderlineColor?.ToDevice() ?? color, style.StrikethroughColor?.ToDevice() ?? color, style.Background?.ToDevice());
+            paints[i] = new(color, style.UnderlineColor?.ToDevice() ?? color, style.StrikethroughColor?.ToDevice() ?? color, style.Background?.ToDevice());
         }
 
         if (_inlines is not null)
@@ -583,7 +584,7 @@ internal sealed class TextElement : Element
             SetInlines(spans, paints, sizes, available, page);
         }
 
-        _prepared = new PreparedText(PreparedParagraph.Prepare(new Paragraph(spans, _alignment, _format)), paints, substitutions, number, total, known);
+        _prepared = new(PreparedParagraph.Prepare(new(spans, _alignment, _format)), paints, substitutions, number, total, known);
         _finite = null;
         _infinite = null;
         return _prepared;
@@ -604,7 +605,7 @@ internal sealed class TextElement : Element
                 ?? throw LayoutErrors.Error(page, this, UnknownFamily(family), available);
             if (match.Substituted)
             {
-                substitutions?.Add(new FaceSubstitution(family, style.Weight, style.Italic, match.Face, run, f));
+                substitutions?.Add(new(family, style.Weight, style.Italic, match.Face, run, f));
             }
 
             fonts.Add(match.Face.Font);
@@ -632,17 +633,17 @@ internal sealed class TextElement : Element
 
             if ((r < _cursorSpan || (r == _cursorSpan && _cursorOffset > 0)) && _prepared?.Paragraph.Source.Spans[r] is InlineSpan drawn)
             {
-                sizes[n++] = new Size(drawn.Width, drawn.Height);
+                sizes[n++] = new(drawn.Width, drawn.Height);
                 continue;
             }
 
             var measurement = InlineSizing.Measure(_inlines![n].Element, width, width - indent, page);
             if (measurement.Fit != Fit.Full)
             {
-                throw LayoutErrors.Error(
+                throw LayoutErrors.TooNarrow(
                     page,
                     measurement.Source,
-                    $"an inline element must fit in full, because it is set in a line whole. The space is {LayoutErrors.Size(measurement.Space)}{LayoutErrors.Needs(measurement)}.",
+                    measurement.WidthReason ?? $"an inline element must fit in full, because it is set in a line whole. The space is {LayoutErrors.Size(measurement.Space)}{LayoutErrors.Needs(measurement)}.",
                     measurement.Space);
             }
 
@@ -659,10 +660,12 @@ internal sealed class TextElement : Element
             if (_runs[r].Kind == TextRunKind.Inline)
             {
                 var box = (InlineSpan)spans[r];
+                // ReSharper disable CompareOfFloatsByEqualityOperator - any other size can give other lines
                 if (box.Width != sizes[n].Width || box.Height != sizes[n].Height)
                 {
                     return false;
                 }
+                // ReSharper restore CompareOfFloatsByEqualityOperator
 
                 n++;
             }
@@ -695,19 +698,19 @@ internal sealed class TextElement : Element
             if (source >= 0)
             {
                 var style = spans[source].Style;
-                plain = new SpanStyle(style.Font, style.Size, fallbacks: style.Fonts.Count > 1 ? [.. style.Fonts.Skip(1)] : null);
+                plain = new(style.Font, style.Size, fallbacks: style.Fonts.Count > 1 ? [.. style.Fonts.Skip(1)] : null);
                 color = paints[source].Text;
             }
             else
             {
                 var own = ResolvedTextStyle.Resolve(_runs[i].Style, _style, _inherited);
                 var fonts = MatchFonts(own, i, null, available, page);
-                plain = new SpanStyle(fonts[0], own.Size, fallbacks: fonts[1..]);
+                plain = new(fonts[0], own.Size, fallbacks: fonts[1..]);
                 color = own.Color.ToDevice();
             }
 
             spans[i] = new InlineSpan(plain, n, _inlines![n].Alignment, sizes[n].Width, sizes[n].Height);
-            paints[i] = new SpanPaint(color);
+            paints[i] = new(color);
             n++;
         }
     }

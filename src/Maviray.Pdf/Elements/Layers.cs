@@ -61,11 +61,13 @@ internal sealed class Layers : Element
             var measurement = layer.Measure(available, page);
             if (measurement.Fit != Fit.Full)
             {
+                // Turned content that is too narrow says so, from where it is (#288).
+                var space = measurement.WidthReason is null ? available : measurement.Space;
                 throw new LayoutException(
                     $"Page {page.PageNumber} > {measurement.Source.Path}",
                     measurement.Reason ?? $"a layer must fit in full in the space of its Layers, {LayoutErrors.Size(available)}.",
-                    available.Width,
-                    available.Height);
+                    space.Width,
+                    space.Height);
             }
 
             _ = layer.Draw(available, canvas, page);

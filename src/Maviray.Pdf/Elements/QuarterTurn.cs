@@ -7,12 +7,13 @@ namespace Maviray.Pdf.Elements;
 /// Content turned a quarter and laid out turned (spec TR-03; P3.18 plan, ruling 7): left, counter-clockwise, so its text
 /// reads upward, or right, clockwise, so it reads downward. The child is measured and drawn in the space with its sides
 /// swapped, and the size is the child's, turned. It doesn't split: a child that doesn't fit in full doesn't fit, so the
-/// element moves to the next page.
+/// element moves to the next page. So does one whose child throws because it needs more width, which is the height left on
+/// the page (#288). In an item that a column would move on whole, it throws, so that the column does.
 /// </summary>
 internal sealed class QuarterTurn : Element
 {
     /// <summary>Why a turned element doesn't fit when its content would split (P3.18 plan, ruling 10).</summary>
-    internal const string KeptOnOnePage = "a turned element is kept on one page, and its content doesn't fit in the space.";
+    internal const string KEPT_ON_ONE_PAGE = "a turned element is kept on one page, and its content doesn't fit in the space.";
 
     private readonly bool _left;
     private readonly Element _child;
@@ -28,17 +29,32 @@ internal sealed class QuarterTurn : Element
 
     public override bool ShowsPageCount => _child.ShowsPageCount;
 
-    internal override Element? OnlyChild => _child;
+    internal override Element OnlyChild => _child;
 
     public override Measurement Measure(Size available, PageContext page)
     {
         available = Space(available, page);
-        var measurement = _child.Measure(Turned(available), page);
+        Measurement measurement;
+        try
+        {
+            measurement = _child.Measure(Turned(available), page);
+        }
+        catch (LayoutException error) when (error.TooNarrow is not null)
+        {
+            if (IsMovedOnWhole())
+            {
+                throw;
+            }
+
+            var (source, reason) = error.TooNarrow.Value;
+            return Measurement.TooNarrow(source, new(error.AvailableWidth, error.AvailableHeight), reason);
+        }
+
         if (measurement.Fit == Fit.Full && available.Height <= LayoutTolerance.Points)
         {
             // With no height to take, a picture and a box of a ratio move on rather than vanish, as one that isn't turned does
             // (P2.11 plan, ruling 9; #285). A child that takes none at its own width fits.
-            var own = OwnHeights.InFull(_child, new Size(double.PositiveInfinity, available.Width), page);
+            var own = OwnHeights.InFull(_child, new(double.PositiveInfinity, available.Width), page);
             if (own is not { Width: <= LayoutTolerance.Points })
             {
                 return Measurement.None(this, available, own is { } needed ? Turned(needed) : null);
@@ -48,7 +64,7 @@ internal sealed class QuarterTurn : Element
         return measurement.Fit switch
         {
             Fit.Full => Measurement.Full(Turned(measurement.Size), this),
-            Fit.Partial => Measurement.None(this, available, reason: KeptOnOnePage),
+            Fit.Partial => Measurement.None(this, available, reason: KEPT_ON_ONE_PAGE),
 
             // Content that knows why it can't fit says so, from where it is (P3.18 review, minor 1).
             _ when measurement.Reason is not null => measurement,
@@ -62,14 +78,26 @@ internal sealed class QuarterTurn : Element
         ArgumentNullException.ThrowIfNull(canvas);
         available = Space(available, page);
         canvas.PushTransform(_left
-            ? new Transform(0, -1, 1, 0, 0, available.Height)
-            : new Transform(0, 1, -1, 0, available.Width, 0));
+            ? new(0, -1, 1, 0, 0, available.Height)
+            : new(0, 1, -1, 0, available.Width, 0));
         var advanced = _child.Draw(Turned(available), canvas, page);
         canvas.PopTransform();
         return advanced;
     }
 
     public override void Reset() => _child.Reset();
+
+    /// <summary>Tells every column above that the child is too narrow, and returns whether one moves its item on whole for it.</summary>
+    private bool IsMovedOnWhole()
+    {
+        var movesOn = false;
+        for (var above = Parent; above is not null; above = above.Parent)
+        {
+            movesOn |= above is Column column && column.MovesOnFor();
+        }
+
+        return movesOn;
+    }
 
     /// <summary>
     /// The space for the child, before it is turned. On a page whose content keeps its own heights, that is the child's own
@@ -83,8 +111,8 @@ internal sealed class QuarterTurn : Element
             return available;
         }
 
-        return OwnHeights.InFull(_child, new Size(double.PositiveInfinity, available.Width), page) is { } own && LayoutTolerance.Fits(own.Width, available.Height)
-            ? new Size(available.Width, own.Width)
+        return OwnHeights.InFull(_child, new(double.PositiveInfinity, available.Width), page) is { } own && LayoutTolerance.Fits(own.Width, available.Height)
+            ? available with { Height = own.Width }
             : available;
     }
 
