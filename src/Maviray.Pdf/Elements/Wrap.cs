@@ -126,7 +126,7 @@ internal sealed class Wrap : Element
             {
                 return lines == 0
                     ? Measurement.None(this, available, new Size(bounded ? available.Width : lineWidth, lineHeight))
-                    : Measurement.Partial(new Size(bounded ? available.Width : widest, height), this, available);
+                    : Measurement.Partial(new(bounded ? available.Width : widest, height), this, available);
             }
 
             if (canvas is not null)
@@ -144,7 +144,7 @@ internal sealed class Wrap : Element
             start = end;
         }
 
-        return Measurement.Full(new Size(bounded ? available.Width : widest, height), this);
+        return Measurement.Full(new(bounded ? available.Width : widest, height), this);
     }
 
     /// <summary>

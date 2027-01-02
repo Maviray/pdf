@@ -34,7 +34,7 @@ internal sealed class Table : Element
     /// items at a smaller height than it measures them at, so the widths would depend on where the table is (P2.6
     /// review).
     /// </summary>
-    private const double NeedsHeight = 1e9;
+    private const double NEEDS_HEIGHT = 1e9;
 
     private readonly TableColumns _columns;
     private readonly TableSection? _header;
@@ -53,9 +53,9 @@ internal sealed class Table : Element
         ArgumentNullException.ThrowIfNull(header);
         ArgumentNullException.ThrowIfNull(cells);
         ArgumentNullException.ThrowIfNull(footer);
-        _columns = new TableColumns(columns);
+        _columns = new(columns);
         _header = Section("Header", [.. header]);
-        _body = new TableGrid(_columns, [.. cells], Adopt<TableRow>);
+        _body = new(_columns, [.. cells], Adopt);
         _footer = Section("Footer", [.. footer]);
     }
 
@@ -119,7 +119,7 @@ internal sealed class Table : Element
 
         if (canvas is not null)
         {
-            DrawSection(_header, canvas, page, 0, new Size(width, headerHeight));
+            DrawSection(_header, canvas, page, 0, new(width, headerHeight));
         }
 
         var widths = _columns.Widths(width);
@@ -134,7 +134,7 @@ internal sealed class Table : Element
         {
             if (i == bands.Count)
             {
-                result = Measurement.Full(new Size(total, headerHeight + height + footerHeight), this);
+                result = Measurement.Full(new(total, headerHeight + height + footerHeight), this);
                 break;
             }
 
@@ -145,7 +145,7 @@ internal sealed class Table : Element
             if (measurement.Fit != Fit.Full && i > _cursor)
             {
                 // A band that doesn't fit after others moves to the next page whole.
-                result = Measurement.Partial(new Size(total, headerHeight + height + footerHeight), this, available);
+                result = Measurement.Partial(new(total, headerHeight + height + footerHeight), this, available);
                 break;
             }
 
@@ -166,7 +166,7 @@ internal sealed class Table : Element
             {
                 canvas.PushOffset(0, headerHeight + height);
                 advanced |= single
-                    ? _body.Rows[band.First].Draw(new Size(width, measurement.Size.Height), canvas, page)
+                    ? _body.Rows[band.First].Draw(measurement.Size with { Width = width }, canvas, page)
                     : _body.Draw(band, widths, heights, canvas, page);
                 canvas.PopOffset();
             }
@@ -175,7 +175,7 @@ internal sealed class Table : Element
             if (measurement.Fit == Fit.Partial)
             {
                 // The first row on the page splits inside, and continues on the next.
-                result = measurement.WithSize(new Size(total, headerHeight + height + footerHeight));
+                result = measurement.WithSize(new(total, headerHeight + height + footerHeight));
                 break;
             }
 
@@ -186,7 +186,7 @@ internal sealed class Table : Element
         {
             if (result.Fit != Fit.None)
             {
-                DrawSection(_footer, canvas, page, headerHeight + height, new Size(width, footerHeight));
+                DrawSection(_footer, canvas, page, headerHeight + height, new(width, footerHeight));
             }
 
             _drawnWidth ??= width;
@@ -209,9 +209,9 @@ internal sealed class Table : Element
     /// <returns>Null when both fit, and otherwise the table's measurement.</returns>
     private Measurement? MeasureSections(double width, Size available, PageContext page, out double headerHeight, out double footerHeight)
     {
-        var header = _header?.Measure(new Size(width, available.Height), page);
+        var header = _header?.Measure(available with { Width = width }, page);
         headerHeight = header is { Fit: Fit.Full } fullHeader ? fullHeader.Size.Height : 0;
-        var footer = _footer?.Measure(new Size(width, Math.Max(0, available.Height - headerHeight)), page);
+        var footer = _footer?.Measure(new(width, Math.Max(0, available.Height - headerHeight)), page);
         footerHeight = footer is { Fit: Fit.Full } fullFooter ? fullFooter.Size.Height : 0;
         if (header is not { Fit: Fit.Partial or Fit.None } && footer is not { Fit: Fit.Partial or Fit.None })
         {
@@ -226,7 +226,7 @@ internal sealed class Table : Element
                 continue;
             }
 
-            var tall = section.Measure(new Size(width, NeedsHeight), page);
+            var tall = section.Measure(new(width, NEEDS_HEIGHT), page);
             if (tall.Fit == Fit.None)
             {
                 return real is { Fit: Fit.None } none ? none : tall;
@@ -255,7 +255,7 @@ internal sealed class Table : Element
     /// </summary>
     private Measurement Unsplit(TableBand band, double[] widths, double width, Size available, double sections, PageContext page, Measurement real)
     {
-        var tall = _body.Measure(band, widths, new Size(width, NeedsHeight), page, new double[_body.Rows.Count]);
+        var tall = _body.Measure(band, widths, new(width, NEEDS_HEIGHT), page, new double[_body.Rows.Count]);
         var rows = $"rows {band.First + 1} to {band.Last + 1} are held together by a row span";
         var room = Math.Max(0, available.Height - sections);
         if (tall.Fit == Fit.None)
@@ -277,7 +277,7 @@ internal sealed class Table : Element
                     + $"and {rows} and need {need} in the {LayoutErrors.Length(room)} left.")
             : Measurement.None(
                 _body.Rows[band.First],
-                new Size(width, room),
+                new(width, room),
                 reason: $"{rows} and need {need}, and the space is {LayoutErrors.Length(room)}.");
     }
 
@@ -293,7 +293,7 @@ internal sealed class Table : Element
         var row = _body.Rows[band.First];
         if ((_header is null && _footer is null)
             || (real.Source.KeepsTogether && !page.Relaxes(real.Source))
-            || row.Measure(new Size(width, available.Height), page).Fit == Fit.None)
+            || row.Measure(available with { Width = width }, page).Fit == Fit.None)
         {
             return real;
         }
@@ -305,13 +305,13 @@ internal sealed class Table : Element
                 + $"and row {band.First + 1} can't place anything in the {LayoutErrors.Length(Math.Max(0, available.Height - sections))} left.");
     }
 
-    /// <summary>Each column's need at an infinite width: the width of its widest cell there, at <see cref="NeedsHeight"/>.</summary>
+    /// <summary>Each column's need at an infinite width: the width of its widest cell there, at <see cref="NEEDS_HEIGHT"/>.</summary>
     private double[] Needs(PageContext page)
     {
         var needs = new double[_columns.Count];
-        _header?.AddNeeds(needs, NeedsHeight, page);
-        _body.AddNeeds(needs, NeedsHeight, page);
-        _footer?.AddNeeds(needs, NeedsHeight, page);
+        _header?.AddNeeds(needs, NEEDS_HEIGHT, page);
+        _body.AddNeeds(needs, NEEDS_HEIGHT, page);
+        _footer?.AddNeeds(needs, NEEDS_HEIGHT, page);
         return needs;
     }
 

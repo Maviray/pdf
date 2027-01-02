@@ -1,5 +1,7 @@
 using Maviray.Pdf.Layout;
 
+// ReSharper disable MemberCanBePrivate.Global, IntroduceOptionalParameters.Global - the constructors are the library's API
+
 namespace Maviray.Pdf;
 
 /// <summary>

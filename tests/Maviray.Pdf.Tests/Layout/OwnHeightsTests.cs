@@ -24,20 +24,20 @@ public sealed class OwnHeightsTests
     {
         static Element[] Items() => [Stretched(), new FixedBlock("Block", 48, 30, Blue)];
 
-        Assert.Equal(new Size(48, expected), Space(Items(), new Size(48, height), Keeping));
-        Assert.Equal(new Size(48, height), Space(Items(), new Size(48, height), Page));
+        Assert.Equal(new(48, expected), Space(Items(), new(48, height), Keeping));
+        Assert.Equal(new(48, height), Space(Items(), new(48, height), Page));
     }
 
     [Fact]
     public void TheSpaceStaysWhereTheElementFitsInIt() =>
-        Assert.Equal(new Size(48, 62), Space([Stretched()], new Size(48, 62), Keeping));
+        Assert.Equal(new(48, 62), Space([Stretched()], new(48, 62), Keeping));
 
     [Fact]
     public void AnElementThatThrowsInAnUnboundedHeightGetsTheSpace()
     {
-        var wide = new Row([new RowItem(RowItemKind.Fixed, 80, new FixedBlock("Block", 50, 30, Blue))], 0);
+        var wide = new Row([new(RowItemKind.Fixed, 80, new FixedBlock("Block", 50, 30, Blue))], 0);
 
-        Assert.Equal(new Size(60, 40), Space([wide], new Size(60, 40), Keeping));
+        Assert.Equal(new(60, 40), Space([wide], new(60, 40), Keeping));
     }
 
     [Fact]
@@ -55,11 +55,11 @@ public sealed class OwnHeightsTests
     {
         var probe = new ContextProbe("Probe", 50, 30);
 
-        InlineSizing.Draw(probe, new Size(50, 30), NullCanvas.Instance, Page);
+        InlineSizing.Draw(probe, new(50, 30), NullCanvas.Instance, Page);
 
         var (page, size) = Assert.Single(probe.Draws);
         Assert.Same(Page, page);
-        Assert.Equal(new Size(50, 30), size);
+        Assert.Equal(new(50, 30), size);
     }
 
     // The image, 48 x 32, is stretched over the whole height of 62 in the column, and leaves the probe nothing.
@@ -69,17 +69,17 @@ public sealed class OwnHeightsTests
         var probe = new ContextProbe("Probe", 48, 30);
         var column = new Column([Stretched(), probe], 0);
 
-        InlineSizing.Draw(column, new Size(48, 62), NullCanvas.Instance, Page);
+        InlineSizing.Draw(column, new(48, 62), NullCanvas.Instance, Page);
 
         var (page, size) = Assert.Single(probe.Draws);
         Assert.True(page.KeepsOwnHeights);
-        Assert.Equal(new Size(48, 30), size);
+        Assert.Equal(new(48, 30), size);
     }
 
     [Fact]
     public void AnElementThatFitsInNoSizeThrows()
     {
-        var error = Assert.Throws<LayoutException>(() => InlineSizing.Draw(new PickyBlock("Picky", 50, 30), new Size(50, 30), NullCanvas.Instance, Page));
+        var error = Assert.Throws<LayoutException>(() => InlineSizing.Draw(new PickyBlock("Picky", 50, 30), new(50, 30), NullCanvas.Instance, Page));
 
         Assert.Equal(
             "Page 1 > Picky: an element in a line is drawn in the size that it measured, and it doesn't fit there. The space is 50 \u00D7 30 pt, and it needs 50 \u00D7 31 pt."
@@ -92,15 +92,15 @@ public sealed class OwnHeightsTests
     {
         var turned = new QuarterTurn(left: true, new SplittingBlock("Lines", 40, 12, 30, Blue));
 
-        var error = Assert.Throws<LayoutException>(() => InlineSizing.Draw(turned, new Size(100, 40), NullCanvas.Instance, Page));
+        var error = Assert.Throws<LayoutException>(() => InlineSizing.Draw(turned, new(100, 40), NullCanvas.Instance, Page));
 
-        Assert.Equal("Page 1 > TurnLeft: " + QuarterTurn.KeptOnOnePage, error.Message);
+        Assert.Equal("Page 1 > TurnLeft: " + QuarterTurn.KEPT_ON_ONE_PAGE, error.Message);
     }
 
     [Fact]
     public void AnElementWithoutAHeightHasNothingToLose()
     {
-        var drawn = Record.Exception(() => InlineSizing.Draw(new PickyBlock("Picky", 50, 0), new Size(50, 0), NullCanvas.Instance, Page));
+        var drawn = Record.Exception(() => InlineSizing.Draw(new PickyBlock("Picky", 50, 0), new(50, 0), NullCanvas.Instance, Page));
 
         Assert.Null(drawn);
     }
@@ -117,7 +117,7 @@ public sealed class OwnHeightsTests
         var measurement = default(Measurement);
         foreach (var item in items)
         {
-            measurement = item.Measure(new Size(space.Width, space.Height - height), page);
+            measurement = item.Measure(space with { Height = space.Height - height }, page);
             if (measurement.Fit != Fit.Full)
             {
                 return measurement;
@@ -126,6 +126,6 @@ public sealed class OwnHeightsTests
             height += measurement.Size.Height;
         }
 
-        return measurement.WithSize(new Size(space.Width, height));
+        return measurement.WithSize(space with { Height = height });
     }
 }

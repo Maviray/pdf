@@ -120,7 +120,7 @@ internal class Column : Element
         {
             if (i == _items.Length)
             {
-                result = Measurement.Full(new Size(width, height), this);
+                result = Measurement.Full(new(width, height), this);
                 break;
             }
 
@@ -136,7 +136,7 @@ internal class Column : Element
             }
             catch (LayoutException) when (movesOn)
             {
-                result = Measurement.Partial(new Size(width, height), this, available);
+                result = Measurement.Partial(new(width, height), this, available);
                 break;
             }
             finally
@@ -146,7 +146,7 @@ internal class Column : Element
 
             if (measurement.Fit == Fit.None)
             {
-                result = i == _cursor ? measurement : Measurement.Partial(new Size(width, height), this, available);
+                result = i == _cursor ? measurement : Measurement.Partial(new(width, height), this, available);
                 break;
             }
 
@@ -155,7 +155,7 @@ internal class Column : Element
             if (canvas is not null)
             {
                 canvas.PushOffset(0, itemTop);
-                advanced |= item.Draw(new Size(available.Width, measurement.Size.Height), canvas, page);
+                advanced |= item.Draw(new(available.Width, measurement.Size.Height), canvas, page);
                 canvas.PopOffset();
             }
 
@@ -168,7 +168,7 @@ internal class Column : Element
 
             if (measurement.Fit == Fit.Partial)
             {
-                result = measurement.WithSize(new Size(width, height));
+                result = measurement.WithSize(new(width, height));
                 break;
             }
 
@@ -225,5 +225,5 @@ internal class Column : Element
     }
 
     /// <summary>The space left below <paramref name="used"/> points, never below 0.</summary>
-    private static Size Below(Size available, double used) => new(available.Width, Math.Max(0, available.Height - used));
+    private static Size Below(Size available, double used) => available with { Height = Math.Max(0, available.Height - used) };
 }

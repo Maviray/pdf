@@ -13,7 +13,7 @@ namespace Maviray.Pdf.Elements;
 internal sealed class QuarterTurn : Element
 {
     /// <summary>Why a turned element doesn't fit when its content would split (P3.18 plan, ruling 10).</summary>
-    internal const string KeptOnOnePage = "a turned element is kept on one page, and its content doesn't fit in the space.";
+    internal const string KEPT_ON_ONE_PAGE = "a turned element is kept on one page, and its content doesn't fit in the space.";
 
     private readonly bool _left;
     private readonly Element _child;
@@ -29,7 +29,7 @@ internal sealed class QuarterTurn : Element
 
     public override bool ShowsPageCount => _child.ShowsPageCount;
 
-    internal override Element? OnlyChild => _child;
+    internal override Element OnlyChild => _child;
 
     public override Measurement Measure(Size available, PageContext page)
     {
@@ -47,14 +47,14 @@ internal sealed class QuarterTurn : Element
             }
 
             var (source, reason) = error.TooNarrow.Value;
-            return Measurement.TooNarrow(source, new Size(error.AvailableWidth, error.AvailableHeight), reason);
+            return Measurement.TooNarrow(source, new(error.AvailableWidth, error.AvailableHeight), reason);
         }
 
         if (measurement.Fit == Fit.Full && available.Height <= LayoutTolerance.Points)
         {
             // With no height to take, a picture and a box of a ratio move on rather than vanish, as one that isn't turned does
             // (P2.11 plan, ruling 9; #285). A child that takes none at its own width fits.
-            var own = OwnHeights.InFull(_child, new Size(double.PositiveInfinity, available.Width), page);
+            var own = OwnHeights.InFull(_child, new(double.PositiveInfinity, available.Width), page);
             if (own is not { Width: <= LayoutTolerance.Points })
             {
                 return Measurement.None(this, available, own is { } needed ? Turned(needed) : null);
@@ -64,7 +64,7 @@ internal sealed class QuarterTurn : Element
         return measurement.Fit switch
         {
             Fit.Full => Measurement.Full(Turned(measurement.Size), this),
-            Fit.Partial => Measurement.None(this, available, reason: KeptOnOnePage),
+            Fit.Partial => Measurement.None(this, available, reason: KEPT_ON_ONE_PAGE),
 
             // Content that knows why it can't fit says so, from where it is (P3.18 review, minor 1).
             _ when measurement.Reason is not null => measurement,
@@ -78,8 +78,8 @@ internal sealed class QuarterTurn : Element
         ArgumentNullException.ThrowIfNull(canvas);
         available = Space(available, page);
         canvas.PushTransform(_left
-            ? new Transform(0, -1, 1, 0, 0, available.Height)
-            : new Transform(0, 1, -1, 0, available.Width, 0));
+            ? new(0, -1, 1, 0, 0, available.Height)
+            : new(0, 1, -1, 0, available.Width, 0));
         var advanced = _child.Draw(Turned(available), canvas, page);
         canvas.PopTransform();
         return advanced;
@@ -111,8 +111,8 @@ internal sealed class QuarterTurn : Element
             return available;
         }
 
-        return OwnHeights.InFull(_child, new Size(double.PositiveInfinity, available.Width), page) is { } own && LayoutTolerance.Fits(own.Width, available.Height)
-            ? new Size(available.Width, own.Width)
+        return OwnHeights.InFull(_child, new(double.PositiveInfinity, available.Width), page) is { } own && LayoutTolerance.Fits(own.Width, available.Height)
+            ? available with { Height = own.Width }
             : available;
     }
 

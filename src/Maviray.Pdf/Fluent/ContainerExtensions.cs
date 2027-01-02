@@ -5,6 +5,8 @@ using Maviray.Pdf.Elements;
 using Maviray.Pdf.Fluent.Nodes;
 using Maviray.Pdf.Imaging;
 
+// ReSharper disable MemberCanBePrivate.Global - the overloads are the library's API
+
 namespace Maviray.Pdf;
 
 /// <summary>
@@ -22,7 +24,7 @@ public static class ContainerExtensions
         ArgumentNullException.ThrowIfNull(compose);
         var node = new ColumnNode();
         ContainerSlot.Of(container).Set(node);
-        compose(new ColumnBuilder(node));
+        compose(new(node));
     }
 
     /// <summary>
@@ -38,7 +40,7 @@ public static class ContainerExtensions
         ArgumentNullException.ThrowIfNull(compose);
         var node = new ListNode();
         ContainerSlot.Of(container).Set(node);
-        compose(new ListBuilder(node));
+        compose(new(node));
     }
 
     /// <summary>
@@ -68,7 +70,7 @@ public static class ContainerExtensions
         ArgumentNullException.ThrowIfNull(layers);
         var node = new LayersNode();
         ContainerSlot.Of(container).Set(node);
-        layers(new LayersBuilder(node));
+        layers(new(node));
         if (node.MainCount != 1)
         {
             throw new ArgumentException(
@@ -85,7 +87,7 @@ public static class ContainerExtensions
         ArgumentNullException.ThrowIfNull(compose);
         var node = new RowNode();
         ContainerSlot.Of(container).Set(node);
-        compose(new RowBuilder(node));
+        compose(new(node));
     }
 
     /// <summary>
@@ -114,7 +116,7 @@ public static class ContainerExtensions
         ArgumentNullException.ThrowIfNull(compose);
         var node = new WrapNode();
         ContainerSlot.Of(container).Set(node);
-        compose(new WrapBuilder(node));
+        compose(new(node));
     }
 
     /// <summary>
@@ -132,7 +134,7 @@ public static class ContainerExtensions
         ArgumentNullException.ThrowIfNull(compose);
         var node = new TableNode();
         ContainerSlot.Of(container).Set(node);
-        compose(new TableBuilder(node));
+        compose(new(node));
         if (node.Columns is null)
         {
             throw new InvalidOperationException("A table needs its columns: call Columns in the Table callback.");
@@ -678,7 +680,7 @@ public static class ContainerExtensions
     public static void Text(this IContainer container, Action<TextBuilder> compose)
     {
         ArgumentNullException.ThrowIfNull(compose);
-        compose(new TextBuilder(Wrap(container, new TextNode())));
+        compose(new(Wrap(container, new TextNode())));
     }
 
     /// <summary>
@@ -1094,7 +1096,7 @@ public static class ContainerExtensions
     {
         ArgumentNullException.ThrowIfNull(configure);
         var slot = ContainerSlot.Of(container);
-        var style = configure(new TextStyle()) ?? throw new ArgumentException("The style function returned null.", nameof(configure));
+        var style = configure(new()) ?? throw new ArgumentException("The style function returned null.", nameof(configure));
         var node = new DefaultStyleNode(style);
         slot.Set(node);
         return node.Slot;
