@@ -66,7 +66,7 @@ What was settled after that is marked as the author's call.
 - a small, hostile file hangs the library or takes unbounded memory;
 - a file's bytes differ between platforms;
 - memory grows with the decoded size of the document's images;
-- a public name copies one that is distinctive to QuestPDF.
+- a public name copies one that is distinctive to another library.
 
 ## Constraints
 

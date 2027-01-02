@@ -105,7 +105,7 @@ MAVIRAY_PDF_WRITE_ICC_PROFILE=true dotnet test --project tests/Maviray.Pdf.Tests
   ```
 
 - **Every C# sample** is code of a test, between `// skill begin: <name>` and `// skill end: <name>`. Change it there, and copy it into the page. A test compares the two.
-- **Every name** in code style must exist in the public API. Names of .NET, NuGet and QuestPDF are listed in `SkillNamesTests`.
+- **Every name** in code style must exist in the public API. Names of .NET, NuGet and other PDF libraries are listed in `SkillNamesTests`.
 - **Every message** in the table of common mistakes is one that a test gets from the library.
 - **What the pages say about behaviour** can't be tested in full. Check a new statement against the code or by a run, and update the pages that describe what you changed. A new feature is marked with its release where the pages describe it, such as "(from 0.15.0)", and gets a row in the table of versions in `references/installing.md`.
 
@@ -118,7 +118,7 @@ MAVIRAY_PDF_WRITE_ICC_PROFILE=true dotnet test --project tests/Maviray.Pdf.Tests
 
 ## Clean-room rule
 
-The public API is deliberately similar in shape to QuestPDF, so users can migrate easily. QuestPDF's licence is source-available, not open source, so our implementation must be clean-room:
+The public API deliberately has a shape that users of other PDF libraries know, so they can migrate easily. Some of those libraries are source-available, not open source, so our implementation must be clean-room:
 
-- Don't read, copy or port QuestPDF source code. Its public API and documentation are the only permitted references.
+- Don't read, copy or port the source code of a PDF library that isn't open source. Its public API and documentation are the only permitted references.
 - Design decisions are recorded independently in this repository, starting with the design document.

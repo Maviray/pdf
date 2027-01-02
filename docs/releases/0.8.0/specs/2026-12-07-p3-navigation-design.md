@@ -55,7 +55,7 @@ This spec gives a long document its navigation, FR-19 and FR-32:
 - the number printed on a page and the label in the viewer's page box differ;
 - a PDF/A file with links or bookmarks fails veraPDF;
 - the same document and settings give different bytes in deterministic mode, on any platform;
-- a public name copies one that is distinctive to QuestPDF.
+- a public name copies one that is distinctive to another library.
 
 ## Constraints
 

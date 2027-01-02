@@ -19,7 +19,7 @@
 ## Global Constraints
 
 - No runtime dependencies, no native code, trimming- and AOT-safe, `net10.0` only, one type per file, tests first, only the fluent API public, XML docs on every public member, clean-room.
-- No public name copies QuestPDF's (L-02).
+- No public name copies another library's (L-02).
 - The element protocol is L-03's, unchanged. `LayoutEngine` changes in one place: L-04's error gives a `None`'s reason when it carries one (ruling 1).
 - Every comparison of a length with its space goes through `LayoutTolerance.Fits`, and lengths in messages through `LayoutErrors.Length`.
 - A document without a table is written byte for byte as in 0.2.0 (TB-09). The log compares the hello-world, fonts and text gate files with the SHA-256 values of the [0.2.0 index](../../0.2.0/README.md).

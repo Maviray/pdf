@@ -17,7 +17,7 @@
 ## Global Constraints
 
 - No runtime dependencies, no native code, trimming- and AOT-safe, `net10.0` only, one type per file, tests first, only the fluent API public, XML docs on every public member, clean-room.
-- No public name copies QuestPDF's: `KeepTogether` and `RequireSpace`, not `ShowEntire` and `EnsureSpace` (L-02).
+- No public name copies another library's: `KeepTogether` and `RequireSpace`, not `ShowEntire` and `EnsureSpace` (L-02).
 - The element protocol is L-03's, unchanged: `Measure` has no side effects.
 - Every comparison of a length with its space goes through `LayoutTolerance.Fits`, and lengths in messages through `LayoutErrors.Length`.
 - A document without a table, `KeepTogether` or `RequireSpace` is written byte for byte as in 0.2.0 (TB-09). The log compares the hello-world, fonts and text gate files with the SHA-256 values of the [0.2.0 index](../../0.2.0/README.md).

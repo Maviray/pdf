@@ -63,7 +63,7 @@ The invoice, the library's driving document, uses none of it, and doesn't change
 - the package calls native code, starts a process or reads the registry, or behaves differently when trimmed or compiled ahead of time;
 - the package registers a face the caller didn't ask for, or a face that can't load leaves a family half-registered (SF-04);
 - a document set in an installed font differs by a byte from the same document with the font registered from its path;
-- a public name copies one that is distinctive to QuestPDF, such as `FontManager`, `RegisterFontWithCustomName`, `UseEnvironmentFonts` or `FontDiscoveryPaths`.
+- a public name copies one that is distinctive to another library, such as `FontManager`, `RegisterFontWithCustomName`, `UseEnvironmentFonts` or `FontDiscoveryPaths`.
 
 ## Constraints
 

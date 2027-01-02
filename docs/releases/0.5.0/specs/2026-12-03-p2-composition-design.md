@@ -45,7 +45,7 @@ These come before the vector canvas, justified text and font fallback because th
 - a subtotal prints an amount other than the sum of the amounts on its pages;
 - a layout that keeps changing with its own values loops forever, or fails without saying which value keeps changing;
 - a document that uses none of this comes out different from 0.4.0 by a byte;
-- a public name copies one that is distinctive to QuestPDF, such as `DynamicComponent`, `IDynamicComponent`, `ShowOnce`, `SkipOnce`, `ShowIf` or `PrimaryLayer` (L-02);
+- a public name copies one that is distinctive to another library, such as `DynamicComponent`, `IDynamicComponent`, `ShowOnce`, `SkipOnce`, `ShowIf` or `PrimaryLayer` (L-02);
 - the same document and settings give different bytes in deterministic mode, on any platform.
 
 ## Constraints
@@ -70,7 +70,7 @@ These come before the vector canvas, justified text and font fallback because th
 | Approach | Trade-off | Outcome |
 | --- | --- | --- |
 | **A. Tallies:** each amount is marked where it is laid out, and the library adds up what landed on each page | One call per amount. The paging loop knows what landed where, and the passes it already runs for the page count settle the sums | **Chosen** |
-| B. A component that keeps state from page to page, and lays its own rows out | The caller measures rows and tracks what fits. That is the layout engine's job, done twice. It is also QuestPDF's design | Rejected |
+| B. A component that keeps state from page to page, and lays its own rows out | The caller measures rows and tracks what fits. That is the layout engine's job, done twice. It is also another library's design | Rejected |
 | C. A text span that prints a sum, like `PageCount` | Can't hide the line on the first or last page, or format the amount in a block of its own. It may come later as a shorthand | Not now |
 
 ## Design

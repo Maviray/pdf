@@ -18,9 +18,9 @@ Work item [#274](https://github.com/Maviray/pdf/issues/274). Branch `feature/274
 ## Global Constraints
 
 - **No file under `src/` changes.** Every gate file keeps its hash. If the library surprises the author, the skill describes what it does, and the maintainer hears of it.
-- **Every statement comes from the code, its tests or a run,** never from memory, and never from memory of QuestPDF.
+- **Every statement comes from the code, its tests or a run,** never from memory, and never from memory of another library.
 - **`SKILL.md`** is at most 12,288 bytes. Its `description` starts with "Use when", says when to use the skill and not how, and is under 1,024 characters.
-- **QuestPDF:** only its public API and documentation are used (the clean-room rule in `CONTRIBUTING.md`).
+- **Other PDF libraries:** only their public APIs and documentation are used (the clean-room rule in `CONTRIBUTING.md`).
 - **The process rules hold:** one type per file; tests first; each check proved by a mutant that turns it red; no warnings; added lines ASCII, in the pages too.
 - **Each task ends with one commit,** `#274 <summary>`.
 - **The baseline** is the suite of [#273](https://github.com/Maviray/pdf/pull/273): 6,941 tests on Windows, 6,939 passed and 2 skipped, and 6,967 on Linux.
@@ -120,7 +120,7 @@ Work item [#274](https://github.com/Maviray/pdf/issues/274). Branch `feature/274
 - [ ] **Step 3: green,** with Task 2's checks on the new pages.
 - [ ] **Step 4:** commit `#274 add the skill's reference pages`.
 
-### Task 4: Common mistakes, and coming from QuestPDF
+### Task 4: Common mistakes, and coming from another library
 
 **Files:**
 - Modify: `SKILL.md`
@@ -148,8 +148,8 @@ Work item [#274](https://github.com/Maviray/pdf/issues/274). Branch `feature/274
   | Data read inside the callback | **Silent:** it is read again on every save |
 
 - [ ] **Step 2: the mistakes table,** each row with its fix. Expected: green.
-- [ ] **Step 3: the QuestPDF table,** at most 20 rows, from its documentation: page set-up, rows and table columns, page numbers, sections and links, borders and lines, keeping together, output and components, and what has no counterpart. `SkillNamesTests` checks this library's column. Expected: green, and `SKILL.md` is within its size.
-- [ ] **Step 4:** commit `#274 add the common mistakes and the QuestPDF table`.
+- [ ] **Step 3: the table of another library's names,** at most 20 rows, from its documentation: page set-up, rows and table columns, page numbers, sections and links, borders and lines, keeping together, output and components, and what has no counterpart. `SkillNamesTests` checks this library's column. Expected: green, and `SKILL.md` is within its size.
+- [ ] **Step 4:** commit the common mistakes and the table of names.
 
 ### Task 5: The trial
 
