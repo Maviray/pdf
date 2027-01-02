@@ -16,7 +16,7 @@
 
 ## Global Constraints
 
-- No runtime dependencies, no native code, trimming- and AOT-safe, `net10.0` only, one type per file, tests first, only the fluent API public, XML docs on every public member, clean-room. No public name copies QuestPDF's (`DynamicComponent`, `IDynamicComponent`, `ShowOnce`, `SkipOnce`, `ShowIf`).
+- No runtime dependencies, no native code, trimming- and AOT-safe, `net10.0` only, one type per file, tests first, only the fluent API public, XML docs on every public member, clean-room. No public name copies another library's (`DynamicComponent`, `IDynamicComponent`, `ShowOnce`, `SkipOnce`, `ShowIf`).
 - The public API grows by exactly CO-01's names for this item: `IComponent`, `IPageComponent`, `PageInfo` with `Number`, `Count`, `IsFirst` and `IsLast`, the two `Component` overloads and `ShowWhen`. `PublicApi.txt` lists them. Tallies come in P2.16, and layers in P2.17.
 - A document that uses none of this is written as in 0.4.0, byte for byte, with the same passes (CO-10). The log compares the five gate files with the [0.4.0 index](../../0.4.0/README.md).
 - Each task ends with one commit, subject `#95 <summary>`. The records are the last commit.

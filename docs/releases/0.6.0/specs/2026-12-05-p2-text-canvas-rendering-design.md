@@ -55,7 +55,7 @@ The maintainer chose this scope on 2026-12-05: all of what P2 has left, in one r
 - a character draws as `.notdef` although a fallback family has it, or a fallback glyph changes a line's height;
 - a canvas draws outside its box, or a file that uses opacity fails veraPDF in PDF/A mode;
 - a render check passes when a line has moved or a glyph is missing, or fails when the same file is rendered again;
-- a public name copies one that is distinctive to QuestPDF (L-02);
+- a public name copies one that is distinctive to another library (L-02);
 - the same document and settings give different bytes in deterministic mode, on any platform.
 
 ## Constraints

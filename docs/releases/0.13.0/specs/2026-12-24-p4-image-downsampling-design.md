@@ -23,7 +23,7 @@ It needs two new parts, written in C#: a decoder for every JPEG the library acce
 The invoice, the library's driving document, draws a small logo, doesn't need the setting, and doesn't change.
 
 **The maintainer's calls, 2026-12-24:**
-- **When it applies:** a setting that is off unless set, under which JPEGs stay JPEGs and PNGs stay lossless. It was the author's recommendation, chosen over PNGs becoming JPEGs too and over downsampling by default, as QuestPDF does ("lets go with your pick").
+- **When it applies:** a setting that is off unless set, under which JPEGs stay JPEGs and PNGs stay lossless. It was the author's recommendation, chosen over PNGs becoming JPEGs too and over downsampling by default, as another library does ("lets go with your pick").
 - **The behaviour below** was played back to the maintainer and approved, with one setting for the whole document and no override for a single image ("agreed. lets go with your suggestion"): the 1.5 times threshold, a quality with the default 85, the original kept when it is smaller, the size on the page with `Scale` included, one image for each size it is scaled to (replaced, below), profiles, orientation and CMYK carried over, an average in integers, every kind of JPEG the library accepts decoded, and a memory limit past which an image is kept as it is, with a warning.
 - **How it is built:** in the core package, one image at a time, decoded whole ("lets go with 1").
 - **Profiles' tags:** a profile without the tags needed to draw its colours is ignored, with a diagnostic, and only those tags are checked ("lets go with B").
@@ -63,7 +63,7 @@ What was settled after that is marked as the author's call.
 - a JPEG that 0.12.0 embedded makes a document fail, hang or take unbounded memory with the setting on;
 - a file's bytes differ between platforms;
 - memory grows with the number of images;
-- a public name copies one that is distinctive to QuestPDF.
+- a public name copies one that is distinctive to another library.
 
 ## Constraints
 
@@ -88,7 +88,7 @@ What was settled after that is marked as the author's call.
 | --- | --- | --- |
 | **A. A setting, off unless set; JPEGs stay JPEGs, PNGs stay lossless** | Nothing changes unless set, and logos and screenshots never gain JPEG blur. A photo saved as a PNG shrinks less than it would as a JPEG | **Chosen** |
 | B. A setting; PNGs without transparency become JPEGs too | Files shrink more, but sharp-edged PNGs blur | Rejected |
-| C. On by default, as QuestPDF does at 288 DPI | Smaller files with no code change, but every document's bytes change, the gate files' among them, and images lose quality unasked | Rejected |
+| C. On by default, as another library does at 288 DPI | Smaller files with no code change, but every document's bytes change, the gate files' among them, and images lose quality unasked | Rejected |
 
 **Control.** Played back to the maintainer, and approved: one setting for the whole document. An override for a single image, such as a cover photo kept sharp among small product photos, can be added later without breaking anything.
 

@@ -39,7 +39,7 @@ The branch `feature/37-fluent-api` is stacked on `feature/36-text-element-styles
     - a creation date in deterministic mode.
 - **Task 5, the public API listing:**
   - every type is in `Maviray.Pdf`, and nothing below the fluent layer is public;
-  - every L-02 name is listed, and none of the names L-02 marks as QuestPDF's: `GeneratePdf`, `PageSizes`, `PageColor`, `ConstantItem`, `RelativeItem`, `AutoItem`, `LineHorizontal`, `LineVertical`, `CurrentPageNumber` and `TotalPages`.
+  - every L-02 name is listed, and none of the names L-02 marks as another library's: `GeneratePdf`, `PageSizes`, `PageColor`, `ConstantItem`, `RelativeItem`, `AutoItem`, `LineHorizontal`, `LineVertical`, `CurrentPageNumber` and `TotalPages`.
   - An edited line fails the test at its line number, with both versions shown.
 - **Task 6, the README example:** a one-page invoice in Noto Sans, as a method `SaveInvoice(fontFolder, path)`. The test holds the same lines, runs them, checks the file with qpdf, and fails at the first line where the README differs.
   - **Ruling:** the example made other parts of the README wrong, so they are corrected:

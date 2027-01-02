@@ -58,7 +58,7 @@ It also closes the review minors that 0.7.0 and 0.8.0 left open: four of #135's,
 - content is lost, drawn twice or put out of order in columns or a wrap, within a page or across pages;
 - a tally, section, heading or link is recorded twice, or on the wrong page, because columns measure by drawing again (FL-01);
 - a PDF/A file that uses the new features fails veraPDF;
-- a public name copies one that is distinctive to QuestPDF, such as `MultiColumn`, `Inlined`, `ContinuousSize`, `ScaleToFit`, `RotateLeft` or `RotateRight`.
+- a public name copies one that is distinctive to another library, such as `MultiColumn`, `Inlined`, `ContinuousSize`, `ScaleToFit`, `RotateLeft` or `RotateRight`.
 
 ## Constraints
 
@@ -86,7 +86,7 @@ It also closes the review minors that 0.7.0 and 0.8.0 left open: four of #135's,
 
 | Approach | Trade-off | Outcome |
 | --- | --- | --- |
-| **A. A greyscale mask image, blurred, through which the shadow's colour is drawn** | Looks as CSS's and QuestPDF's shadows do, and stays smooth when zoomed. PDF/A-2 allows soft masks. One small compressed image for each different shadow | **Chosen** |
+| **A. A greyscale mask image, blurred, through which the shadow's colour is drawn** | Looks as CSS's shadows do, and stays smooth when zoomed. PDF/A-2 allows soft masks. One small compressed image for each different shadow | **Chosen** |
 | B. A sharp shadow: the shape, offset, in a transparent colour | Pure vector and tiny, but flat | Rejected, though it is what a blur of 0 draws (DC-02) |
 | C. A blur built from PDF shadings in a soft mask | Vector at any zoom, but the most work, and radial shadings only approximate a blurred corner | Rejected |
 
@@ -146,7 +146,7 @@ The decisions have ids, so plans and tests can refer to them. NA is the public n
 
 *Amended on 2026-12-16, in P3.22's plan: `Spacing(double horizontal, double vertical)` became `HorizontalSpacing` and `VerticalSpacing`, because `Spacing(10, 0)` was ambiguous with `Spacing(double spacing, Unit unit)` and didn't compile.*
 
-The container methods are extension methods on `IContainer`, as today's are. `Rotate`, `Scale`, `Translate`, `FlipHorizontal`, `FlipVertical`, `AspectRatio`, `CornerRadius`, `Shadow`, `Background` and `Foreground` are generic graphics and CSS terms, and stay. QuestPDF's distinctive names get names of our own: `Columns`, `Wrap`, `AutoHeight`, `ShrinkToFit`, `TurnLeft` and `TurnRight`, as the design document's API principles ask.
+The container methods are extension methods on `IContainer`, as today's are. `Rotate`, `Scale`, `Translate`, `FlipHorizontal`, `FlipVertical`, `AspectRatio`, `CornerRadius`, `Shadow`, `Background` and `Foreground` are generic graphics and CSS terms, and stay. Names that are distinctive to another library get names of our own: `Columns`, `Wrap`, `AutoHeight`, `ShrinkToFit`, `TurnLeft` and `TurnRight`, as the design document's API principles ask.
 
 ```csharp
 Document.Create(doc =>

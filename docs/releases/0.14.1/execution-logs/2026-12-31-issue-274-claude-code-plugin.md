@@ -32,12 +32,12 @@ Issue [#274](https://github.com/Maviray/pdf/issues/274). Spec: [Claude Code plug
   - **Where the statements come from:** the XML documentation of each member, the code where that says nothing, and two scratch programs that try the edges.
   - **Ruling: a sample registers hyphenation patterns in a registry of its own.** In the default one, they would change the gate documents. Cost if wrong: none.
 
-- **Task 4, the common mistakes and QuestPDF** (`22fc1ce`):
-  - **What was built:** a table of 11 messages and 5 silent mistakes, and one of 19 rows for code that comes from QuestPDF.
+- **Task 4, the common mistakes and other libraries' names** (`22fc1ce`):
+  - **What was built:** a table of 11 messages and 5 silent mistakes, and one of 19 rows for code that comes from another library.
   - **Red:** 13 of 16. **Green:** 31 of 31 in the four classes of the pages.
   - **The mutants:** 11 in the pages, all caught.
-  - **The clean-room rule:** QuestPDF's names come from its public documentation on questpdf.com. No source code was read.
-  - **Ruling: a name of QuestPDF is allowed only in the left column of its table.** Otherwise the skill could give `ShowEntire` as a name of this library, unnoticed. Cost if wrong: none.
+  - **The clean-room rule:** the names of another library come from its public documentation. No source code was read.
+  - **Ruling: a name of another library is allowed only in the left column of its table.** Otherwise the skill could give `ShowEntire` as a name of this library, unnoticed. Cost if wrong: none.
 
 - **Task 5, the trial with the skill** (`9f31392`):
   - **Twelve runs,** each in a fresh agent on `sonnet`: the six tasks once, and then twice more those three whose runs had named a gap. All twelve passed. The author built and ran each program again, except for the set-up task, which has none, and looked at every document. Trials 1 to 5 each read `SKILL.md` and the pages for their task, and none guessed a name.
@@ -69,10 +69,10 @@ Issue [#274](https://github.com/Maviray/pdf/issues/274). Spec: [Claude Code plug
   - **The suite after the fixes:** 6,950 tests in Release on Windows, 6,948 passed and the same 2 skipped. The gate files keep their hashes, 20 of 20 and 22 of 22.
 
 - **Eight of the review's minor points,** which the maintainer asked for:
-  - **New on the pages:** a `Height` sends what doesn't fit to the next page; the library has no barcodes or QR codes; what stands in the place of QuestPDF's `Element` and `SemiBold`; an `IPageComponent` in the flow of the content never splits; the feed's login in a Docker build; how to ship font files with an application; and the licence's 90 days for a free user whose revenue reaches the limit, and its yearly confirmation.
+  - **New on the pages:** a `Height` sends what doesn't fit to the next page; the library has no barcodes or QR codes; what stands in the place of another library's `Element` and `SemiBold`; an `IPageComponent` in the flow of the content never splits; the feed's login in a Docker build; how to ship font files with an application; and the licence's 90 days for a free user whose revenue reaches the limit, and its yearly confirmation.
   - **New tests:** `SkillStatementsTests` and `SkillMistakesTests` hold these statements. `SkillTablesTests` compares the lists of e-invoice profiles, `DiagnosticKind`, `ImageFit` and `NumberFormat` with the library's own.
   - **Red, then green:** 9 of 48 failed before the pages were changed, and 57 of 57 pass in seven classes of this folder. The four tests of the lists passed from the start, as the lists were right. So twelve faults were put into the pages, one at a time, and all were caught.
-  - **Where the statements come from:** the pages on tables and text styles of questpdf.com, whose table of weights has `SemiBold`; Docker's documentation, for the secret and its `env` option; two scratch projects, for the font files, also published and started from another folder; and `LICENSE`.
+  - **Where the statements come from:** the pages on tables and text styles in that library's documentation, whose table of weights has `SemiBold`; Docker's documentation, for the secret and its `env` option; two scratch projects, for the font files, also published and started from another folder; and `LICENSE`.
   - **One more trial,** of a web shop in Docker with a font, a QR code and semi-bold totals, by a fresh agent: passed. It decoded the QR code from its PDF. It named two gaps, both closed: the 90 days are only for somebody who already uses the library free of charge, and `dotnet publish` in a Docker build restores again unless told not to.
   - **Not run:** the Docker build itself, as Docker doesn't run on the machine that this was built on.
   - **The suite before the last two corrections:** 6,962 tests in Release on Windows, 6,960 passed and the same 2 skipped. The gate files keep their hashes, 20 of 20 and 22 of 22.

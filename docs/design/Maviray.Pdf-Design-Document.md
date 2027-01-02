@@ -4,12 +4,12 @@
 
 ## Summary
 
-Maviray.Pdf is a fully managed .NET library that generates PDF documents from C# code through a fluent layout API, in the spirit of QuestPDF. Every layer is written in C#: PDF writer, font parser and subsetter, text layout, image handling and layout engine. It has no native dependencies.
+Maviray.Pdf is a fully managed .NET library that generates PDF documents from C# code through a fluent layout API. Every layer is written in C#: PDF writer, font parser and subsetter, text layout, image handling and layout engine. It has no native dependencies.
 
 Why fully managed:
 
 - **Runs everywhere .NET runs.** One package covers Windows, Linux and macOS on x64 and ARM64, containers, Azure App Service and Functions, Blazor WebAssembly and Native AOT.
-- **Nothing native to ship or patch.** QuestPDF, for comparison, depends on a custom native Skia build per platform.
+- **Nothing native to ship or patch.** Some PDF libraries, for comparison, depend on a custom native Skia build per platform.
 - **Full control of the output.** File size, determinism, PDF/A and tagged PDF are decided by our own writer, not by a rendering backend.
 - **Own IP.** The library can be licensed, sold or open-sourced on any terms.
 
@@ -38,7 +38,7 @@ Draft v0.10 takes in the [P2 composition spec](../releases/0.5.0/specs/2026-12-0
 
 Draft v0.11 takes in the [P2 text, canvas and rendering spec](../releases/0.6.0/specs/2026-12-05-p2-text-canvas-rendering-design.md). Release 0.6.0 completes P2. Justified text spreads a line between its words, and a paragraph that splits keeps two lines on each side of the break unless it sets other counts. A style names its fallback families with `FontFamily`, each grapheme cluster comes from the first family that covers it, and the first family alone sets the line metrics. The `Canvas` element records its drawing through fluent builders, clips it to its box, and gives each fill and stroke its own opacity. The rendering checks compare every page of every gate document with renders approved under the renderers, packages and platform CI pins.
 
-Draft v0.12 adds to the roadmap what QuestPDF offers and this document didn't plan, at the maintainer's request of 2026-12-05 (FR-26 to FR-38). P3 gains transformations, multi-column and inline flow, page layers and pages that grow with their content, rounded corners and shadows, richer paragraphs and spans, page numbers per section, and the system fonts package. P4 gains image downsampling and more image formats, and P5 colour fonts and emoji. A new phase, P6, holds operations on existing PDFs and output as images, SVG and XPS. Each is a separate package, so the core stays small and free of native code.
+Draft v0.12 adds to the roadmap what other PDF libraries offer and this document didn't plan, at the maintainer's request of 2026-12-05 (FR-26 to FR-38). P3 gains transformations, multi-column and inline flow, page layers and pages that grow with their content, rounded corners and shadows, richer paragraphs and spans, page numbers per section, and the system fonts package. P4 gains image downsampling and more image formats, and P5 colour fonts and emoji. A new phase, P6, holds operations on existing PDFs and output as images, SVG and XPS. Each is a separate package, so the core stays small and free of native code.
 
 Draft v0.13 takes in the [P3 kerning, ligatures and benchmarks spec](../releases/0.7.0/specs/2026-12-06-p3-kerning-ligatures-benchmarks-design.md). Release 0.7.0 starts P3, whose releases follow the order the maintainer chose. Text is kerned from GPOS or the legacy `kern` table, and ligated from GSUB's `liga`, by default, with a switch for each, and a ligature copies out as its letters. A font's layout tables are read on first use, and a damaged one is ignored with a diagnostic. The benchmarks compare the library with PDFsharp/MigraDoc only, release 0.7.0 measures the baseline the performance targets come from, and CI guards allocations.
 
@@ -260,7 +260,7 @@ Document.Create(doc =>
 - **Output.** `Save(Stream)`, `Save(string path)` and `byte[] ToBytes()`. Generation is synchronous and CPU-bound. An async overload only wraps stream writes.
 - **Errors.** Content that can never fit throws `LayoutException` with the element path, for example `Page 3 > Content > Column[2] > Table > Row 14`.
 
-The API shape deliberately resembles QuestPDF so users can migrate easily. Generic layout terms such as Column, Row, Padding, Text and Table stay. Names that are distinctive to QuestPDF get names of our own, for example ShowEntire, EnsureSpace, ShowOnce, SkipOnce, RelativeItem and ConstantItem. The P1 layout spec fixes the public names, and this document uses them. The names of P2 and later elements are still working names, fixed by the spec of their phase. The implementation must be clean-room (see Packaging and licensing).
+The API shape deliberately resembles that of other PDF libraries, so users can migrate easily. Generic layout terms such as Column, Row, Padding, Text and Table stay. Names that are distinctive to another library get names of our own, for example ShowEntire, EnsureSpace, ShowOnce, SkipOnce, RelativeItem and ConstantItem. The P1 layout spec fixes the public names, and this document uses them. The names of P2 and later elements are still working names, fixed by the spec of their phase. The implementation must be clean-room (see Packaging and licensing).
 
 ## Layout engine
 
@@ -518,7 +518,7 @@ One document is generated on one thread, and many documents can be generated in 
 3. A table of 5,000 rows across pages.
 4. An image-heavy catalogue of 50 pages.
 
-PDFsharp/MigraDoc on the same scenarios is the reference point, measuring time, allocations and file size. QuestPDF isn't one, at the maintainer's decision of 2026-12-06. The scenarios live in `benchmarks/Maviray.Pdf.Benchmarks`, and run on demand on one machine, because shared CI runners are too noisy for timings. CI guards each scenario's allocations against a ceiling instead. Release 0.7.0 measured the baseline and proposed the targets, which the maintainer approved (P3 kerning, ligatures and benchmarks spec, BM-01 to BM-04).
+PDFsharp/MigraDoc on the same scenarios is the only reference point, at the maintainer's decision of 2026-12-06, measuring time, allocations and file size. The scenarios live in `benchmarks/Maviray.Pdf.Benchmarks`, and run on demand on one machine, because shared CI runners are too noisy for timings. CI guards each scenario's allocations against a ceiling instead. Release 0.7.0 measured the baseline and proposed the targets, which the maintainer approved (P3 kerning, ligatures and benchmarks spec, BM-01 to BM-04).
 
 **P3's targets.** P3's gate is met when each scenario meets its three, on the maintainer's development machine for the time, and in CI's allocation guard for the allocations. They come from release 0.7.0's [run after shaping](../qa/reports/2026-12-06-benchmark-run-after-shaping.md): its time plus 25%, its allocation ceiling, CI's figure plus 10%, and its file size plus 10%. P3's gate was met on 2026-12-20, in release 0.11.0's [benchmark run](../qa/reports/2026-12-20-benchmark-run.md).
 
@@ -581,7 +581,7 @@ The decision is a revenue-gated licence: free below an annual revenue threshold,
 | --- | --- | --- |
 | MIT or Apache 2.0 | PDFsharp | Widest adoption; no direct revenue |
 | AGPL plus commercial licence | iText | Free for open source; companies buy to avoid AGPL obligations |
-| Free under a revenue threshold, paid above it | QuestPDF | Free for small users; enterprises pay |
+| Free under a revenue threshold, paid above it | Some .NET libraries | Free for small users; enterprises pay |
 | Commercial only | Most component vendors | Revenue from day one; hardest adoption |
 
 The terms are in `LICENSE` (Maviray.Pdf Licence 1.0):
@@ -601,7 +601,7 @@ Version 1.0 was written without legal review. Each release ships with the licenc
 
 Internal engineering material is kept in private repositories and is never committed here.
 
-**Clean-room rule.** QuestPDF's Community License (version 3.0, effective 6 July 2026) is source-available, not open source, and does not grant MIT terms ([source](https://www.questpdf.com/license/community.html)). Maviray.Pdf takes inspiration from its public API and documentation only. Nobody working on Maviray.Pdf reads or ports QuestPDF source code, and design decisions are recorded independently, starting with this document. The licence text is written independently too, not adapted from QuestPDF's.
+**Clean-room rule.** Some PDF libraries are source-available, not open source, and do not grant MIT terms. Maviray.Pdf takes inspiration from their public APIs and documentation only. Nobody working on Maviray.Pdf reads or ports their source code, and design decisions are recorded independently, starting with this document. The licence text is written independently too, not adapted from another library's.
 
 **Font licences.** Users are responsible for the embedding rights of the fonts they register. The library enforces `OS/2.fsType` (see Font subsetting and embedding).
 
@@ -611,14 +611,14 @@ Scope is the biggest risk. Each phase therefore ends in a working, usable librar
 
 | Risk | Impact | Mitigation |
 | --- | --- | --- |
-| Feature creep towards full QuestPDF parity | High | v1 is defined by one real document (see Driving document); phase gates; non-goals list; e-invoice XML stays the caller's |
+| Feature creep towards full parity with other PDF libraries | High | v1 is defined by one real document (see Driving document); phase gates; non-goals list; e-invoice XML stays the caller's |
 | Solo side project stalls before it is useful | High | P1 is small and usable on its own; dogfood it on a real internal document early |
 | Layout engine loops forever or splits content unpredictably | High | Strict measure contract, no-progress detection, element-path errors, recording-canvas tests |
 | Text shaping scope grows (complex scripts, variable fonts) | High | v1 limited to Latin, Cyrillic and Greek; `IShaper` seam for later; clear NotSupported errors |
 | Viewer incompatibilities (Acrobat, PDFium, pdf.js, Preview) | Medium | Multi-viewer rendering checks from P0; qpdf on every file |
 | Font edge cases: CFF, broken tables, odd cmaps | Medium | glyf fonts first, then CFF in P3, with limits on its glyph programs; open-font test corpus; fuzzing |
 | Slower than Skia-based libraries | Medium | Benchmarks from release 0.7.0, and an allocation guard in CI; caching; streaming writer; profiling before optimizing |
-| IP dispute over similarity to QuestPDF | Medium | Clean-room rule; independent design record; distinct naming where practical |
+| IP dispute over similarity to another library | Medium | Clean-room rule; independent design record; distinct naming where practical |
 
 ## Open questions
 
@@ -636,7 +636,7 @@ Every question that blocks P0, P1 or P2 is decided. The two still open are defer
 - [x] **Accessibility timing.** Decided: PDF/UA stays in P5 unless a customer needs it earlier. No customer has, and the maintainer made it P5's first release, 0.15.0, on 2026-12-30.
 - [ ] **Complex scripts.** Deferred until after v1. The `IShaper` interface keeps all three options open: never, a managed shaper, or an optional HarfBuzz plug-in that gives up "fully managed" for those who opt in.
 - [x] **Default font.** Decided: Noto Sans in `Maviray.Pdf.Fonts.Default`, from P1. It covers Latin, Cyrillic and Greek under the SIL Open Font License.
-- [x] **API naming.** Decided: keep QuestPDF's shape and its generic layout terms, and give names that are distinctive to QuestPDF names of our own. The functional specification fixes the names. See Public API design.
+- [x] **API naming.** Decided: keep the shape and the generic layout terms that users of other PDF libraries know, and give names that are distinctive to another library names of our own. The functional specification fixes the names. See Public API design.
 - [x] **Default unit.** Decided: points, with an overload that takes a `Unit` for every size.
 - [x] **Hyphenation languages.** Decided: German (reformed orthography), British and American English, Russian and Turkish, from hyph-utf8's files. Their licences, MIT, LPPL and a permissive notice, allow shipping them unchanged in a package of their own (P3 hyphenation spec, HY-03).
 - [ ] **Previewer.** Deferred to its own release in P5. It would be a separate tool, not part of the core package.
@@ -665,4 +665,3 @@ P1 is the first release worth dogfooding. Release 0.1.0 carries P0 and P1 togeth
 - [UAX #15: Unicode Normalization Forms](https://www.unicode.org/reports/tr15/) and [UAX #29: Unicode Text Segmentation](https://www.unicode.org/reports/tr29/): NFC and grapheme clusters.
 - [Unicode Character Database 16.0.0](https://www.unicode.org/Public/16.0.0/ucd/): the data the text engine's tables are generated from.
 - [veraPDF](https://verapdf.org/home/): open-source validator for every PDF/A level and PDF/UA machine checks, used in CI from P2.
-- [QuestPDF Community License 3.0](https://www.questpdf.com/license/community.html): the licence terms behind the clean-room rule.
