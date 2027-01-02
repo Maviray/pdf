@@ -93,6 +93,76 @@ public sealed class ShrinkToFitDocumentTests
         Assert.Equal(["Photo", "next"], Words(path, 1).Order(StringComparer.Ordinal));
     }
 
+    // An alignment and an Auto item draw the column at its own width. Until #286 the small text found another scale there, was
+    // higher than it measured, and "last" was lost without an error.
+    [Theory]
+    [InlineData("")]
+    [InlineData("Center")]
+    [InlineData("Right")]
+    public void AnItemBelowAShrunkTextWithAnElementInALineIsThere(string place)
+    {
+        var words = Enumerable.Range(1, 40).Select(number => $"word{number}").ToList();
+
+        var path = Save(content => In(content, place).MaxWidth(380).Column(column =>
+        {
+            column.Item().MaxHeight(20).ShrinkToFit().Text(text =>
+            {
+                text.Span("Note: ");
+                text.Inline().Text(string.Join(' ', words));
+                text.Span(" End.");
+            });
+            column.Item().Text("last");
+        }));
+
+        var all = words.Concat(["Note:", "End.", "last", "next"]).Order(StringComparer.Ordinal);
+        Assert.Equal(all, Words(path, 1).Order(StringComparer.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("Center")]
+    [InlineData("Right")]
+    [InlineData("Auto")]
+    [InlineData("CenterInAuto")]
+    public void AnItemBelowAShrinkToFitInAnotherIsThere(string place)
+    {
+        var path = Save(content => In(content, place).Column(column =>
+        {
+            column.Item().MaxHeight(57).ShrinkToFit().Column(inner =>
+            {
+                inner.Spacing(3);
+                inner.Item().MaxHeight(20).ShrinkToFit().Width(39).Height(34).Text("Photo");
+                inner.Item().Width(18).Height(47).Text("ID");
+            });
+            column.Item().Text("last");
+        }));
+
+        Assert.Equal(["Photo", "ID", "last", "next"], Words(path, 1));
+    }
+
+    // An Auto item is measured in an unbounded width first, so it takes other blocks than an alignment to lose the item.
+    [Theory]
+    [InlineData("Auto")]
+    [InlineData("CenterInAuto")]
+    public void AnItemBelowARowOfShrinkToFitsInAnotherIsThereInAnAutoItem(string place)
+    {
+        var path = Save(content => In(content, place).Column(column =>
+        {
+            column.Item().MaxWidth(25).ShrinkToFit().Column(inner =>
+            {
+                inner.Item().ShrinkToFit().Width(5).Height(50);
+                inner.Item().Row(row =>
+                {
+                    row.Auto().ShrinkToFit().Width(40).Height(5);
+                    row.Flex().ShrinkToFit().Width(25).Height(5);
+                });
+            });
+            column.Item().Text("last");
+        }));
+
+        Assert.Equal(["last", "next"], Words(path, 1));
+    }
+
     private static IContainer In(IContainer content, string place)
     {
         switch (place)
