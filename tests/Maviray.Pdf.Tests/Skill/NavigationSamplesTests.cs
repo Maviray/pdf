@@ -37,6 +37,7 @@ public sealed class NavigationSamplesTests
     [Fact]
     public void HeadingsMakeTheBookmarksAndTheContents()
     {
+        FontRegistry.Default.RegisterNotoSans();
         (string Title, string[] Sections)[] chapters = [("Setting up", ["Unpacking", "Connecting"]), ("Daily use", ["Starting"])];
 
         // skill begin: contents
@@ -76,6 +77,7 @@ public sealed class NavigationSamplesTests
     [Fact]
     public void TheFrontMatterIsNumberedInRomanNumerals()
     {
+        FontRegistry.Default.RegisterNotoSans();
         // skill begin: page-numbers
         var report = Document.Create(document =>
         {
