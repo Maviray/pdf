@@ -204,12 +204,12 @@ internal sealed class Row : Element
                 return null;
             }
 
-            if ((none is null && IsAsSaid(said, widths, height, available, page)) || FitWith(kept, available, page, out _) > said.Fit)
+            if ((none is null && IsAsSaid(said, widths, height, available, page)) || FitWith(kept, available, page).Fit > said.Fit)
             {
                 return none;
             }
         }
-        catch (LayoutException) when (FitWith(kept, available, page, out _) <= said.Fit)
+        catch (LayoutException) when (FitWith(kept, available, page).Fit <= said.Fit)
         {
             // The items' own widths need more than the space, and those that the row said don't.
         }
@@ -223,7 +223,7 @@ internal sealed class Row : Element
     /// </summary>
     private bool IsAsSaid(Answer said, double[] widths, double widthsHeight, Size available, PageContext page)
     {
-        var fit = FitWith(widths, available, page, out var height);
+        var (fit, height) = FitWith(widths, available, page);
         return fit <= said.Fit
             && (said.Fit == Fit.Partial
                 || IsIn(new(Total(widths), HeightFor(widths, widthsHeight, height, available, page)), said.Size));
@@ -313,9 +313,9 @@ internal sealed class Row : Element
         LayoutTolerance.Fits(size.Width, space.Width) && LayoutTolerance.Fits(size.Height, space.Height);
 
     /// <summary>How much of the items fits with these widths, and how high the tallest is. Where one throws, nothing does.</summary>
-    private Fit FitWith(double[] widths, Size available, PageContext page, out double height)
+    private (Fit Fit, double Height) FitWith(double[] widths, Size available, PageContext page)
     {
-        height = 0;
+        var height = 0.0;
         var fit = Fit.Full;
         try
         {
@@ -331,10 +331,10 @@ internal sealed class Row : Element
         }
         catch (LayoutException)
         {
-            return Fit.None;
+            return (Fit.None, height);
         }
 
-        return fit;
+        return (fit, height);
     }
 
     /// <summary>

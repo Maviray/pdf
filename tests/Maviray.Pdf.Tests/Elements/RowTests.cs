@@ -562,11 +562,11 @@ public sealed class RowTests
         () => new Row([Auto(new SplittingBlock("Short", 60, 10, 3, Blue)), Auto(new SplittingBlock("Long", 100, 10, 100, Blue))], 5),
         new Size(495, 50.5), new Size(300.25, 742));
 
-    // Below 68 points the fixed and auto items and the spacing can never fit, and the Row throws, so no smaller size.
     [Fact]
     public void ARowWithAnItemThatIsWiderInALowerHeightKeepsTheContract() =>
         ElementContract.Check(() => new Row([Auto(WiderWhereLower()), Auto(Probe(5, 5))], 5), new Size(400, 280), new Size(400, 110));
 
+    // Below 68 points the fixed and auto items and the spacing can never fit, and the Row throws, so no smaller size.
     [Fact]
     public void KeepsTheContract() => ElementContract.Check(
         () => new Row(
