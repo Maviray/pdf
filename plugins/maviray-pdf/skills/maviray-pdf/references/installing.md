@@ -137,6 +137,7 @@ Every release has what the earlier ones had. 0.7.0 wasn't published.
 | 0.13.0 | `DownsampleImages` |
 | 0.14.0 | `Maviray.Pdf.Images`, with `Tiff`, `PageCount` of a `TiffFile`, and `ExactPixels` |
 | 0.14.1 | Nothing new. It fixes dark lines around transparent PNG files |
+| 0.14.2 | Nothing new. It fixes layouts that lost content without an error, or failed at a page end |
 
 The releases, with their notes: https://github.com/Maviray/pdf/releases
 
