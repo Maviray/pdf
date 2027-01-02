@@ -23,6 +23,11 @@ namespace Maviray.Pdf.Elements;
 /// <item>An auto item that fills the height, such as a turned picture, is wider in a greater one. On a page whose content
 /// keeps its own heights, the items are as wide and as high as in an unbounded height where the Row fits in full only so
 /// (#285).</item>
+/// <item>A Row that said that it fits in full does so in every space between the size that it took and the one it was asked
+/// in, on the same page, and takes no more there than it said. A column, an alignment and another Row draw it in such a space.
+/// A box of a ratio can fit in a lower height where it didn't in a higher one, so an auto item can be wider and higher there,
+/// and what is below the box have no room. Then the items have the widths that the Row said it fits with. They also have them
+/// where a part of the Row fitted, and with the widths it has there nothing does (#289).</item>
 /// </list>
 /// </summary>
 internal sealed class Row : Element
@@ -34,6 +39,9 @@ internal sealed class Row : Element
     private readonly double[] _finishedWidths;
     private readonly double[] _finishedHeights;
     private readonly double _spacing;
+
+    /// <summary>Where the row said that it fits since it was last drawn or reset, if its widths depend on the height.</summary>
+    private readonly List<Answer> _answers = [];
 
     /// <param name="items">The items, in order.</param>
     /// <param name="spacing">The space in points between two items, zero or more and finite.</param>
@@ -86,6 +94,7 @@ internal sealed class Row : Element
             return false;
         }
 
+        _answers.Clear();
         var height = 0.0;
         for (var i = 0; i < _items.Length; i++)
         {
@@ -127,6 +136,7 @@ internal sealed class Row : Element
         Array.Clear(_finished);
         Array.Clear(_finishedWidths);
         Array.Clear(_finishedHeights);
+        _answers.Clear();
         foreach (var item in _items)
         {
             item.Reset();
@@ -166,21 +176,180 @@ internal sealed class Row : Element
             height = Math.Max(height, measurement.Size.Height);
         }
 
-        if (!LayoutTolerance.Fits(widthsHeight, height) && !HasWidths(widths, available with { Height = height }, page))
-        {
-            height = widthsHeight;
-        }
-
-        var size = new Size(Total(widths), height);
+        var size = new Size(Total(widths), HeightFor(widths, widthsHeight, height, available, page));
+        Remember(available, size, split is null ? Fit.Full : Fit.Partial, widths, page);
         return split is { } partial ? partial.WithSize(size) : Measurement.Full(size, this);
     }
+
+    /// <summary>
+    /// Each item's width in this space, as <see cref="OwnWidths"/> gives them. Where the row said how much of it fits here,
+    /// and with them less does, or the row takes more than it said, it is the width that the row said it with (#289).
+    /// </summary>
+    /// <returns>What <see cref="OwnWidths"/> returns.</returns>
+    private Measurement? Widths(Size available, PageContext page, out double[] widths, out double height)
+    {
+        if (Said(available, available, page) is not { } said)
+        {
+            return OwnWidths(available, page, out widths, out height);
+        }
+
+        var kept = WidthsOf(said, available);
+        try
+        {
+            var none = OwnWidths(available, page, out widths, out height);
+            if (none is null && AreThoseOf(said, widths, available))
+            {
+                // The items are as high as they were. At an infinite width, they can be higher (#280).
+                height = Math.Min(height, said.Size.Height);
+                return null;
+            }
+
+            if ((none is null && IsAsSaid(said, widths, height, available, page)) || FitWith(kept, available, page).Fit > said.Fit)
+            {
+                return none;
+            }
+        }
+        catch (LayoutException) when (FitWith(kept, available, page).Fit <= said.Fit)
+        {
+            // The items' own widths need more than the space, and those that the row said don't.
+        }
+
+        (widths, height) = (kept, 0);
+        return null;
+    }
+
+    /// <summary>
+    /// Whether as much of the row fits with these widths as it said, and it takes no more than it said if all of it does.
+    /// </summary>
+    private bool IsAsSaid(Answer said, double[] widths, double widthsHeight, Size available, PageContext page)
+    {
+        var (fit, height) = FitWith(widths, available, page);
+        return fit <= said.Fit
+            && (said.Fit == Fit.Partial
+                || IsIn(new(Total(widths), HeightFor(widths, widthsHeight, height, available, page)), said.Size));
+    }
+
+    /// <summary>
+    /// What the row said in a space that holds <paramref name="available"/>, where the size that it took fits in
+    /// <paramref name="size"/>: that it fits in full if it said so, and otherwise that a part does. Of several such answers, it
+    /// is the lowest, and the narrowest of those. Null if it said nothing there.
+    /// </summary>
+    private Answer? Said(Size available, Size size, PageContext page)
+    {
+        Answer? said = null;
+        foreach (var answer in _answers)
+        {
+            if (answer.Page == page && IsIn(available, answer.Space) && IsIn(answer.Size, size)
+                && (said is null || (answer.Fit, answer.Size.Height, answer.Size.Width).CompareTo(
+                    (said.Fit, said.Size.Height, said.Size.Width)) < 0))
+            {
+                said = answer;
+            }
+        }
+
+        return said;
+    }
+
+    /// <summary>Whether these widths are those of what the row said. In a bounded width the flex items' follow from the others.</summary>
+    private bool AreThoseOf(Answer said, double[] widths, Size available)
+    {
+        for (var i = 0; i < widths.Length; i++)
+        {
+            if ((_kinds[i] != RowItemKind.Flex || double.IsPositiveInfinity(available.Width)) && !widths[i].Equals(said.Widths[i]))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>The widths of what the row said. In a bounded width, the flex items share what the others leave here.</summary>
+    private double[] WidthsOf(Answer said, Size available)
+    {
+        if (double.IsPositiveInfinity(available.Width))
+        {
+            return said.Widths;
+        }
+
+        var widths = (double[])said.Widths.Clone();
+        var used = _spacing * Math.Max(0, _items.Length - 1);
+        var weights = 0.0;
+        for (var i = 0; i < widths.Length; i++)
+        {
+            if (_kinds[i] == RowItemKind.Flex)
+            {
+                weights += _values[i];
+            }
+            else
+            {
+                used += widths[i];
+            }
+        }
+
+        SetFlexWidths(widths, Math.Max(0, available.Width - used), weights);
+        return widths;
+    }
+
+    /// <summary>Keeps what the row says, if its widths depend on the height, and nothing it said before says as much.</summary>
+    private void Remember(Size space, Size size, Fit fit, double[] widths, PageContext page)
+    {
+        var infinite = double.IsPositiveInfinity(space.Width);
+        for (var i = 0; i < _items.Length; i++)
+        {
+            if (!_finished[i] && (_kinds[i] == RowItemKind.Auto || (infinite && _kinds[i] == RowItemKind.Flex)))
+            {
+                if (Said(space, size, page) is not { } said || said.Fit > fit)
+                {
+                    _answers.Add(new(page, space, size, fit, widths));
+                }
+
+                return;
+            }
+        }
+    }
+
+    private static bool IsIn(Size size, Size space) =>
+        LayoutTolerance.Fits(size.Width, space.Width) && LayoutTolerance.Fits(size.Height, space.Height);
+
+    /// <summary>How much of the items fits with these widths, and how high the tallest is. Where one throws, nothing does.</summary>
+    private (Fit Fit, double Height) FitWith(double[] widths, Size available, PageContext page)
+    {
+        var height = 0.0;
+        var fit = Fit.Full;
+        try
+        {
+            for (var i = 0; i < _items.Length && fit != Fit.None; i++)
+            {
+                if (!_finished[i])
+                {
+                    var measurement = _items[i].Measure(available with { Width = widths[i] }, page);
+                    height = Math.Max(height, measurement.Size.Height);
+                    fit = measurement.Fit > fit ? measurement.Fit : fit;
+                }
+            }
+        }
+        catch (LayoutException)
+        {
+            return (Fit.None, height);
+        }
+
+        return (fit, height);
+    }
+
+    /// <summary>
+    /// The height to give for items that are <paramref name="height"/> high: <paramref name="widthsHeight"/>, in which they
+    /// were measured for these widths, if they would have others in their own height (#280).
+    /// </summary>
+    private double HeightFor(double[] widths, double widthsHeight, double height, Size available, PageContext page) =>
+        LayoutTolerance.Fits(widthsHeight, height) || HasWidths(widths, available with { Height = height }, page) ? height : widthsHeight;
 
     /// <summary>Whether the items have these widths in this space too. An item that throws there hasn't.</summary>
     private bool HasWidths(double[] widths, Size space, PageContext page)
     {
         try
         {
-            return Widths(space, page, out var there, out _) is null && there.AsSpan().SequenceEqual(widths);
+            return OwnWidths(space, page, out var there, out _) is null && there.AsSpan().SequenceEqual(widths);
         }
         catch (LayoutException)
         {
@@ -194,7 +363,7 @@ internal sealed class Row : Element
     /// an unfinished flex item at an infinite width, that fits nothing in the available height, and null otherwise.
     /// </summary>
     /// <exception cref="LayoutException">The fixed and auto items and the spacing need more than the width.</exception>
-    private Measurement? Widths(Size available, PageContext page, out double[] widths, out double height)
+    private Measurement? OwnWidths(Size available, PageContext page, out double[] widths, out double height)
     {
         height = 0;
         var infinite = double.IsPositiveInfinity(available.Width);
@@ -278,4 +447,12 @@ internal sealed class Row : Element
     }
 
     private double Total(double[] widths) => widths.Sum() + (_spacing * Math.Max(0, widths.Length - 1));
+
+    /// <summary>What the row said where it fits.</summary>
+    /// <param name="Page">The page.</param>
+    /// <param name="Space">The space that it was asked in.</param>
+    /// <param name="Size">The size that it took.</param>
+    /// <param name="Fit">Whether it fits in full, or a part of it does.</param>
+    /// <param name="Widths">Each item's width.</param>
+    private sealed record Answer(PageContext Page, Size Space, Size Size, Fit Fit, double[] Widths);
 }
