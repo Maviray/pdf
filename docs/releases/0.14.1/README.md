@@ -29,7 +29,8 @@ Before the release:
 
 ## After the release
 
-- [Maviray/claude-plugins#7](https://github.com/Maviray/claude-plugins/pull/7), into that repository's `develop`, lists the plugin there, as SK-12 says. It was opened on 2026-12-31.
+- [Maviray/claude-plugins#7](https://github.com/Maviray/claude-plugins/pull/7), into that repository's `develop`, lists the plugin there, as SK-12 says. It was opened on 2026-12-31 and merged on 2027-01-02, and [#8](https://github.com/Maviray/claude-plugins/pull/8) took it to `main` the same day.
+- **SK-12's check passed on 2027-01-02.** The plugin was installed from the public list, and its pages are those of v0.14.1. In a scratch project that references the library, "Add an invoice PDF export to this project." and "Our customers want to download their invoices as a file they can print. Show me the code for it." each made Claude load the skill.
 
 ## Layout
 

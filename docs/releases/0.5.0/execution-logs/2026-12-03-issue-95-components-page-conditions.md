@@ -52,7 +52,7 @@ The maintainer approved the spec in #94 and the plan on 2026-12-03. The branch `
     - **Red, then green:** `AnImageAPageComponentPlacesOnEveryPageIsHeldOnce` held 9 copies, three pages times three passes.
   - **Page components in the page header and in a table's header row** now have tests, as the spec's work-item table asks. Both pass, and the mutant that keeps one composition across pages fails both.
 - **Rulings on what the reviewer set aside:**
-  - **`IComponent` and `Component` are also QuestPDF's names.** They are generic, and CO-01 chose them.
+  - **`IComponent` and `Component` are also another library's names.** They are generic, and CO-01 chose them.
   - **A condition or component that keeps state** is the caller's error (CO-03, CO-05). The public docs say so.
   - **A CMYK image composed only under values that never settle is still refused,** as one under `ShowWhen(_ => false)` is.
   - **Reading an image again in every composition** is CO-03's cost, left to the P3 benchmarks.

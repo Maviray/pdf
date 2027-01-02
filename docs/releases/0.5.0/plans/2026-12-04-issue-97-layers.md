@@ -15,7 +15,7 @@
 
 ## Global Constraints
 
-- No runtime dependencies, no native code, trimming- and AOT-safe, `net10.0` only, one type per file, no partial classes, tests first, only the fluent API public, XML docs on every public member, clean-room. `Main` takes the place of QuestPDF's `PrimaryLayer`.
+- No runtime dependencies, no native code, trimming- and AOT-safe, `net10.0` only, one type per file, no partial classes, tests first, only the fluent API public, XML docs on every public member, clean-room. `Main` takes the place of another library's `PrimaryLayer`.
 - **The public API grows by exactly:**
   - `ContainerExtensions.Layers(this IContainer container, Action<LayersBuilder> layers)`, which returns nothing, as `Column` does;
   - `LayersBuilder` with `Layer()` and `Main()`, each returning an `IContainer`.

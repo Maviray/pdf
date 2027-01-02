@@ -60,7 +60,7 @@ The invoice, the library's driving document, uses none of it, and doesn't change
 - a damaged or hostile profile crashes, hangs or takes unbounded memory, or gets its image refused, where it should be ignored with a diagnostic;
 - a CMYK colour is written as anything but the values given, or turned into RGB anywhere in the file;
 - a PDF/A file holds a device CMYK colour, which veraPDF would fail;
-- a public name copies one that is distinctive to QuestPDF.
+- a public name copies one that is distinctive to another library.
 
 ## Constraints
 

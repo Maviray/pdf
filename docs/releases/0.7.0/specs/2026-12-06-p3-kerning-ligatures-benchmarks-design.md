@@ -26,7 +26,7 @@ The maintainer chose P3's order on 2026-12-06:
 | 0.10.0 | Transformations, multi-column and inline flow, page layers and growing pages, rounded corners and shadows |
 | 0.11.0 | OpenType CFF fonts, fuzzed; the system fonts package; the P3 gate |
 
-On the same day the maintainer made two more calls. PDFsharp/MigraDoc is the only reference, and QuestPDF isn't one. Kerning and ligatures are on by default, with a switch for each.
+On the same day the maintainer made two more calls. PDFsharp/MigraDoc is the only reference. Kerning and ligatures are on by default, with a switch for each.
 
 **The gate** of 0.7.0 is RG-02:
 - every gate document matches its approved renders again, approved once in this release;
@@ -57,7 +57,7 @@ On the same day the maintainer made two more calls. PDFsharp/MigraDoc is the onl
 - **Kerning or ligatures across a span or a font change.**
 - **Layout tables in CFF fonts.** CFF fonts come in 0.11.0.
 - **Timing thresholds in CI.** Shared runners are too noisy for them.
-- **QuestPDF as a reference,** at the maintainer's decision.
+- **Any other library as a reference,** at the maintainer's decision.
 
 **Anti-goals.** This work fails, even if every test passes, if:
 
@@ -68,7 +68,7 @@ On the same day the maintainer made two more calls. PDFsharp/MigraDoc is the onl
 - a document whose default style turns kerning and ligatures off isn't 0.6.0's, byte for byte (KL-04);
 - with kerning and ligatures on, the 100-page text report takes more than 25% longer than the baseline;
 - the same document and settings give different bytes in deterministic mode, on any platform;
-- a public name copies one that is distinctive to QuestPDF.
+- a public name copies one that is distinctive to another library.
 
 ## Constraints
 

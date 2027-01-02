@@ -49,7 +49,7 @@ The fonts and text specs supply what it measures and draws with.
 
 - a document that fits loops forever, or a document that can't fit fails without naming where;
 - the same document and settings give different bytes in deterministic mode, on any platform;
-- a public name copies one that is distinctive to QuestPDF (L-02);
+- a public name copies one that is distinctive to another library (L-02);
 - a type below the fluent layer becomes public, or the public API changes without its checked-in listing changing too (L-16);
 - memory grows with the page count rather than with the largest page and the tree (NFR-05).
 
@@ -63,15 +63,15 @@ The fonts and text specs supply what it measures and draws with.
 - **Only the fluent API is public.** The element tree, layout engine and canvas stay `internal`, as the design document's Architecture section says.
 - **XML docs.** Every public type and member has XML documentation, which the build already enforces. The words in it are the words of this spec.
 - **One generation, one thread.** A document is generated on one thread. Separate documents generate in parallel, and they share only the font registry and loaded fonts, which are safe to read concurrently (NFR-04).
-- **Clean-room.** QuestPDF's public documentation may inform the shape of the API, and nothing else of it is used (design document, Packaging and licensing).
+- **Clean-room.** The public documentation of other PDF libraries may inform the shape of the API, and nothing else of them is used (design document, Packaging and licensing).
 
 ## Approaches considered
 
-**Public names.** The design document keeps QuestPDF's shape and its generic layout terms, and gives the names that are distinctive to QuestPDF names of our own.
+**Public names.** The design document keeps the shape and the generic layout terms that users of other PDF libraries know, and gives the names that are distinctive to another library names of our own.
 
 | Approach | Trade-off | Outcome |
 | --- | --- | --- |
-| A. Keep QuestPDF's names wherever they read well | The easiest migration. But names like `RelativeItem`, `ConstantItem`, `GeneratePdf` and `TotalPages` mark the API as a copy | Rejected |
+| A. Keep another library's names wherever they read well | The easiest migration. But names like `RelativeItem`, `ConstantItem`, `GeneratePdf` and `TotalPages` mark the API as a copy | Rejected |
 | **B. Generic terms kept, distinctive names replaced with common .NET or CSS words** | Migration means renaming a known list of calls. The API reads as its own | **Chosen** (L-02) |
 | C. A different shape altogether, such as object initializers | The most distinct. But it gives up the outside-in chaining that makes the API readable, and the migration path the design document wants | Rejected |
 
@@ -107,7 +107,7 @@ Dependencies point downward, as in the design document's diagram: API → elemen
 
 ### L-02 Public names
 
-The names below are the public API of 0.1.0. A row marked *own* replaces a name distinctive to QuestPDF.
+The names below are the public API of 0.1.0. A row marked *own* replaces a name distinctive to another library.
 
 | Concept | Name | |
 | --- | --- | --- |
@@ -147,7 +147,7 @@ The names below are the public API of 0.1.0. A row marked *own* replaces a name 
 
 ### L-03 Element protocol
 
-An element is measured, then drawn. The design document's working names (`SpacePlan`, `Wrap`, `PartialRender`, `FullRender`) are QuestPDF's own internal ones, so the engine uses its own:
+An element is measured, then drawn. The design document's working names (`SpacePlan`, `Wrap`, `PartialRender`, `FullRender`) are another library's own internal ones, so the engine uses its own:
 
 - `Measure(available)` returns a fit and a size. The fit is `Full` (everything left fits), `Partial` (part fits, and the rest continues on the next page) or `None` (nothing fits here).
 - `Draw(available, canvas)` draws exactly what `Measure` said fits at that size, and advances the element's state.

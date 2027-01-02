@@ -69,7 +69,7 @@ Measured on 2026-12-30 with veraPDF 1.28.2 on the PDFs that 0.14.0's CI run wrot
 - a document without the setting changes, but for IM-13;
 - the look of a page changes with the setting;
 - the caller has to tag a table, a paragraph or a link by hand;
-- a public name copies one that is distinctive to QuestPDF.
+- a public name copies one that is distinctive to another library.
 
 ## Constraints
 

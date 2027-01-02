@@ -23,7 +23,7 @@
 - **Builders are single-use** (L-02):
   - a container takes one child, and a second throws `InvalidOperationException`;
   - `IContainer` has no members, and a foreign implementation throws `ArgumentException`.
-- No public name copies one distinctive to QuestPDF (L-02's *own* rows).
+- No public name copies one distinctive to another library (L-02's *own* rows).
 - No reflection in `src/`. The package version for `/Producer` comes from a constant the build writes.
 - Each task ends with one commit, subject `#37 <summary>`. The records are the last commit.
 

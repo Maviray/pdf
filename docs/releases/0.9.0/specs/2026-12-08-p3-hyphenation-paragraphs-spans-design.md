@@ -57,7 +57,7 @@ This spec gives text the typography of a finished document, FR-18, FR-30 and FR-
 - a raised or lowered span, a wavy line or a background overlaps the line above or below;
 - a PDF/A file that uses the new features fails veraPDF;
 - the same document and settings give different bytes in deterministic mode, on any platform;
-- a public name copies one that is distinctive to QuestPDF;
+- a public name copies one that is distinctive to another library;
 - the core package carries pattern data, or the patterns package changes a pattern file.
 
 ## Constraints

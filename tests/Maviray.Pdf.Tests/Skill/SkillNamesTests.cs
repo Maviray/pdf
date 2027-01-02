@@ -7,68 +7,68 @@ namespace Maviray.Pdf.Tests.Skill;
 // capital, follows a dot or is followed by a parenthesis. The listings of the public API hold it, or it is one of Others.
 public sealed class SkillNamesTests
 {
-    private const string AspNet = "from ASP.NET Core";
+    private const string ASP_NET = "from ASP.NET Core";
 
-    private const string DotNet = "from .NET";
+    private const string DOT_NET = "from .NET";
 
-    private const string NuGet = "an error of a NuGet restore";
+    private const string NU_GET = "an error of a NuGet restore";
 
     // Only in the left column of its table.
-    private const string QuestPdf = "from QuestPDF";
+    private const string OTHER_LIBRARY = "from another PDF library";
 
-    private const string ReadersOwn = "a method that the reader writes";
+    private const string OTHER_LIBRARY_TABLE = "| Another library |";
 
-    private const string QuestPdfTable = "| QuestPDF |";
+    private const string READERS_OWN = "a method that the reader writes";
 
     private static readonly Dictionary<string, string> Others = new(StringComparer.Ordinal)
     {
-        ["AppContext"] = DotNet,
-        ["ArgumentException"] = DotNet,
-        ["AutoItem"] = QuestPdf,
-        ["BaseDirectory"] = DotNet,
-        ["BeginPageNumberOfSection"] = QuestPdf,
-        ["Blue"] = QuestPdf,
-        ["Body"] = AspNet,
-        ["BorderColor"] = QuestPdf,
-        ["CellStyle"] = ReadersOwn,
-        ["Colors"] = QuestPdf,
-        ["ColumnSpan"] = QuestPdf,
-        ["Combine"] = DotNet,
-        ["ConstantColumn"] = QuestPdf,
-        ["ConstantItem"] = QuestPdf,
-        ["CurrentPageNumber"] = QuestPdf,
-        ["DocumentOperation"] = QuestPdf,
-        ["Element"] = QuestPdf,
-        ["EnsureSpace"] = QuestPdf,
-        ["Exception"] = DotNet,
-        ["File"] = AspNet,
-        ["FitArea"] = QuestPdf,
-        ["GenerateImages"] = QuestPdf,
-        ["GeneratePdf"] = QuestPdf,
-        ["Globalization"] = DotNet,
-        ["IDynamicComponent"] = QuestPdf,
-        ["Inlined"] = QuestPdf,
-        ["License"] = QuestPdf,
-        ["LineHorizontal"] = QuestPdf,
-        ["LineVertical"] = QuestPdf,
-        ["Medium"] = QuestPdf,
-        ["MultiColumn"] = QuestPdf,
-        ["NU1100"] = NuGet,
-        ["NU1101"] = NuGet,
-        ["NU1301"] = NuGet,
-        ["PageSizes"] = QuestPdf,
-        ["PrimaryLayer"] = QuestPdf,
-        ["RelativeColumn"] = QuestPdf,
-        ["RelativeItem"] = QuestPdf,
-        ["Response"] = AspNet,
-        ["Results"] = AspNet,
-        ["ScaleToFit"] = QuestPdf,
-        ["SectionLink"] = QuestPdf,
-        ["ShowEntire"] = QuestPdf,
-        ["ShowOnce"] = QuestPdf,
-        ["SkipOnce"] = QuestPdf,
-        ["Svg"] = QuestPdf,
-        ["TotalPages"] = QuestPdf,
+        ["AppContext"] = DOT_NET,
+        ["ArgumentException"] = DOT_NET,
+        ["AutoItem"] = OTHER_LIBRARY,
+        ["BaseDirectory"] = DOT_NET,
+        ["BeginPageNumberOfSection"] = OTHER_LIBRARY,
+        ["Blue"] = OTHER_LIBRARY,
+        ["Body"] = ASP_NET,
+        ["BorderColor"] = OTHER_LIBRARY,
+        ["CellStyle"] = READERS_OWN,
+        ["Colors"] = OTHER_LIBRARY,
+        ["ColumnSpan"] = OTHER_LIBRARY,
+        ["Combine"] = DOT_NET,
+        ["ConstantColumn"] = OTHER_LIBRARY,
+        ["ConstantItem"] = OTHER_LIBRARY,
+        ["CurrentPageNumber"] = OTHER_LIBRARY,
+        ["DocumentOperation"] = OTHER_LIBRARY,
+        ["Element"] = OTHER_LIBRARY,
+        ["EnsureSpace"] = OTHER_LIBRARY,
+        ["Exception"] = DOT_NET,
+        ["File"] = ASP_NET,
+        ["FitArea"] = OTHER_LIBRARY,
+        ["GenerateImages"] = OTHER_LIBRARY,
+        ["GeneratePdf"] = OTHER_LIBRARY,
+        ["Globalization"] = DOT_NET,
+        ["IDynamicComponent"] = OTHER_LIBRARY,
+        ["Inlined"] = OTHER_LIBRARY,
+        ["License"] = OTHER_LIBRARY,
+        ["LineHorizontal"] = OTHER_LIBRARY,
+        ["LineVertical"] = OTHER_LIBRARY,
+        ["Medium"] = OTHER_LIBRARY,
+        ["MultiColumn"] = OTHER_LIBRARY,
+        ["NU1100"] = NU_GET,
+        ["NU1101"] = NU_GET,
+        ["NU1301"] = NU_GET,
+        ["PageSizes"] = OTHER_LIBRARY,
+        ["PrimaryLayer"] = OTHER_LIBRARY,
+        ["RelativeColumn"] = OTHER_LIBRARY,
+        ["RelativeItem"] = OTHER_LIBRARY,
+        ["Response"] = ASP_NET,
+        ["Results"] = ASP_NET,
+        ["ScaleToFit"] = OTHER_LIBRARY,
+        ["SectionLink"] = OTHER_LIBRARY,
+        ["ShowEntire"] = OTHER_LIBRARY,
+        ["ShowOnce"] = OTHER_LIBRARY,
+        ["SkipOnce"] = OTHER_LIBRARY,
+        ["Svg"] = OTHER_LIBRARY,
+        ["TotalPages"] = OTHER_LIBRARY,
     };
 
     private static readonly Regex Code = new("`(?<code>[^`]+)`");
@@ -89,7 +89,7 @@ public sealed class SkillNamesTests
         var known = types.Keys
             .Concat(types.Values.SelectMany(members => members))
             .Concat(ApiPage.Packages.SelectMany(package => package.Split('.')))
-            .Concat(Others.Where(other => other.Value != QuestPdf).Select(other => other.Key))
+            .Concat(Others.Where(other => other.Value != OTHER_LIBRARY).Select(other => other.Key))
             .ToHashSet(StringComparer.Ordinal);
         var problems = new List<string>();
         foreach (var path in SkillPages.Paths)
@@ -97,7 +97,7 @@ public sealed class SkillNamesTests
             var inTable = false;
             foreach (var (line, text) in SkillPages.Prose(path))
             {
-                inTable = text.StartsWith(QuestPdfTable, StringComparison.Ordinal) || (inTable && text.StartsWith('|'));
+                inTable = text.StartsWith(OTHER_LIBRARY_TABLE, StringComparison.Ordinal) || (inTable && text.StartsWith('|'));
                 var column = inTable ? text.IndexOf(" | ", StringComparison.Ordinal) : 0;
                 problems.AddRange(Names(text[..column])
                     .Where(name => !known.Contains(name.Member) && !Others.ContainsKey(name.Member))
@@ -163,7 +163,7 @@ public sealed class SkillNamesTests
             }
             else
             {
-                members = new HashSet<string>(StringComparer.Ordinal);
+                members = new(StringComparer.Ordinal);
                 types.Add(line.Split(" : ")[0].Split('.')[^1], members);
             }
         }
