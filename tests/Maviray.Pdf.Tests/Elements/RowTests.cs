@@ -226,12 +226,15 @@ public sealed class RowTests
     }
 
     // Here the row is asked in the 160 that the inner column takes. All of the item fits there too where its box is wider,
-    // but in 150, and then nothing is left for the block.
-    [Fact]
-    public void ARowIsNoHigherThanItSaid()
+    // but in 150, and then nothing is left for the block. With a flex item, the row is as wide as the page in any case.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ARowIsNoHigherThanItSaid(bool flex)
     {
         var item = new Column([new FixedBlock("First", 25, 40, Blue), BoxInABox()], 0);
-        var inner = new Column([new Row([Auto(item)], 0), new FixedBlock("Below", 20, 60, Blue)], 0);
+        var row = new Row(flex ? [Auto(item), Flex(1, new Column([], 0))] : [Auto(item)], 0);
+        var inner = new Column([row, new FixedBlock("Below", 20, 60, Blue)], 0);
 
         var canvas = Generate(new Column([inner, new FixedBlock("Next", 20, 20, Blue)], 0));
 
@@ -255,9 +258,12 @@ public sealed class RowTests
     }
 
     // In 60 the last block would be the widest at an infinite width, and as wide as that, all would be 45 high, as it was.
-    // But in 45 it would have no room at an infinite width, so the row would be 55 high for it (#280).
-    [Fact]
-    public void ARowWithOtherWidthsThatNeedMoreHeightKeepsItsOwn()
+    // But in 45 it would have no room at an infinite width, so the row would be 55 high for it (#280). With a flex item, the
+    // row is as wide as the space in any case.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ARowWithOtherWidthsThatNeedMoreHeightKeepsItsOwn(bool flex)
     {
         var item = new Column(
             [
@@ -267,12 +273,12 @@ public sealed class RowTests
                 new PickyAtInfiniteWidth("Widest", 70, 10, double.PositiveInfinity, Blue),
             ],
             0);
-        var row = new Row([Auto(item)], 0);
+        var row = new Row(flex ? [Auto(item), Flex(1, new Column([], 0))] : [Auto(item)], 0);
         var page = Page();
 
-        Assert.Equal(new(60, 45), row.Measure(new(300, 300), page).Size);
-        Assert.Equal(new(60, 45), row.Measure(new(300, 60), page).Size);
-        Assert.Equal(new(70, 55), row.Measure(new(300, 60), Page()).Size);
+        Assert.Equal(new(flex ? 300 : 60, 45), row.Measure(new(300, 300), page).Size);
+        Assert.Equal(new(flex ? 300 : 60, 45), row.Measure(new(300, 60), page).Size);
+        Assert.Equal(new(flex ? 300 : 70, 55), row.Measure(new(300, 60), Page()).Size);
     }
 
     // What the row said counts until it is drawn or reset, and on that page only.
@@ -344,9 +350,11 @@ public sealed class RowTests
     }
 
     // In 280 the item is 35 wide, and there its last block doesn't fit. In 200 it is 60 wide, and all of it does. In the 75
-    // that this takes, it would be 90 wide, and the space is 85.
-    [Fact]
-    public void ThatARowFitsInFullIsKeptWhereAPartFittedInMore()
+    // that this takes, it would be 90 wide, and the space is 85. It counts whichever the row said first.
+    [Theory]
+    [InlineData(280, 200)]
+    [InlineData(200, 280)]
+    public void ThatARowFitsInFullIsKeptWhereAPartFittedInMore(int first, int second)
     {
         var item = new Column(
             [
@@ -359,12 +367,46 @@ public sealed class RowTests
         var row = new Row([Auto(item)], 0);
         var page = Page();
 
-        foreach (var (height, fit, width, taken) in new[] { (280, Fit.Partial, 35, 55), (200, Fit.Full, 60, 75), (75, Fit.Full, 60, 75) })
+        foreach (var height in new[] { first, second, 75 })
         {
             var measurement = row.Measure(new(85, height), page);
 
+            var (fit, width, taken) = height == 280 ? (Fit.Partial, 35, 55) : (Fit.Full, 60, 75);
             Assert.Equal((height, fit, new Size(width, taken)), (height, measurement.Fit, measurement.Size));
         }
+    }
+
+    // In 120 the box is 40 wide, and in 300 as wide as the block above it. The row is 120 high in both, as the side is.
+    [Fact]
+    public void ARowIsNoWiderThanItSaid()
+    {
+        var item = new Column([new FixedBlock("First", 25, 40, Blue), BoxInABox()], 0);
+        var row = new Row([Auto(item), Fixed(10, new FixedBlock("Side", 10, 120, Blue))], 0);
+        var page = Page();
+
+        Assert.Equal(new(50, 120), row.Measure(new(400, 120), page).Size);
+        Assert.Equal(new(35, 120), row.Measure(new(400, 300), page).Size);
+        Assert.Equal(new(35, 120), row.Measure(new(400, 120), page).Size);
+    }
+
+    // In 150 the item is 60 wide, and its last block 20 high. In 300 it is as wide as its first block, and the last one 30 high.
+    // In 100 both would do, and the row keeps to the lower one.
+    [Fact]
+    public void ARowKeepsToTheLowestThatItSaid()
+    {
+        var item = new Column(
+            [
+                new FixedBlock("First", 35, 40, Blue),
+                new PickyAtInfiniteWidth("Wider", 60, 10, 170, Blue),
+                new LowerWhereWider("Last", 30, 30, 60, 20, Blue),
+            ],
+            0);
+        var row = new Row([Auto(item)], 0);
+        var page = Page();
+
+        Assert.Equal(new(60, 70), row.Measure(new(85, 150), page).Size);
+        Assert.Equal(new(35, 80), row.Measure(new(85, 300), page).Size);
+        Assert.Equal(new(60, 70), row.Measure(new(85, 100), page).Size);
     }
 
     // At an infinite width, a flex item is as wide as it is there, as an auto item is.

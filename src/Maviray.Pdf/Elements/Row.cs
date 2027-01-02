@@ -24,10 +24,10 @@ namespace Maviray.Pdf.Elements;
 /// keeps its own heights, the items are as wide and as high as in an unbounded height where the Row fits in full only so
 /// (#285).</item>
 /// <item>A Row that said that it fits in full does so in every space between the size that it took and the one it was asked
-/// in, on the same page, and measures no higher there. A column, an alignment and another Row draw it in such a space. A box
-/// of a ratio can fit in a lower height where it didn't in a higher one, so an auto item can be wider and higher there, and
-/// what is below the box have no room. Then the items have the widths that the Row said it fits with. They also have them
-/// where a part of the Row fitted, and the widths it has there need more than the space (#289).</item>
+/// in, on the same page, and takes no more there than it said. A column, an alignment and another Row draw it in such a space.
+/// A box of a ratio can fit in a lower height where it didn't in a higher one, so an auto item can be wider and higher there,
+/// and what is below the box have no room. Then the items have the widths that the Row said it fits with. They also have them
+/// where a part of the Row fitted, and with the widths it has there nothing does (#289).</item>
 /// </list>
 /// </summary>
 internal sealed class Row : Element
@@ -182,9 +182,8 @@ internal sealed class Row : Element
     }
 
     /// <summary>
-    /// Each item's width in this space, as <see cref="OwnWidths"/> gives them, unless the row said that it fits in full here
-    /// and with them it doesn't, or is higher than it said, or unless it said that a part fits and the widths need more than
-    /// the space. Then it is the width that the row said it with (#289).
+    /// Each item's width in this space, as <see cref="OwnWidths"/> gives them. Where the row said how much of it fits here,
+    /// and with them less does, or the row takes more than it said, it is the width that the row said it with (#289).
     /// </summary>
     /// <returns>What <see cref="OwnWidths"/> returns.</returns>
     private Measurement? Widths(Size available, PageContext page, out double[] widths, out double height)
@@ -194,39 +193,25 @@ internal sealed class Row : Element
             return OwnWidths(available, page, out widths, out height);
         }
 
-        Measurement? none;
+        var kept = WidthsOf(said, available);
         try
         {
-            none = OwnWidths(available, page, out widths, out height);
-        }
-        catch (LayoutException)
-        {
-            (widths, height) = (WidthsOf(said, available), 0);
-            if (FitWith(widths, available, page, out _) > said.Fit)
+            var none = OwnWidths(available, page, out widths, out height);
+            if (none is null && AreThoseOf(said, widths, available))
             {
-                throw;
+                // The items are as high as they were. At an infinite width, they can be higher (#280).
+                height = Math.Min(height, said.Size.Height);
+                return null;
             }
 
-            return null;
+            if ((none is null && IsAsSaid(said, widths, height, available, page)) || FitWith(kept, available, page, out _) > said.Fit)
+            {
+                return none;
+            }
         }
-
-        if (said.Fit == Fit.Partial)
+        catch (LayoutException) when (FitWith(kept, available, page, out _) <= said.Fit)
         {
-            return none;
-        }
-
-        if (none is null
-            && (AreThoseOf(said, widths, available)
-                || (FitWith(widths, available, page, out var own) == Fit.Full
-                    && LayoutTolerance.Fits(HeightFor(widths, height, own, available, page), said.Size.Height))))
-        {
-            return null;
-        }
-
-        var kept = WidthsOf(said, available);
-        if (FitWith(kept, available, page, out _) != Fit.Full)
-        {
-            return none;
+            // The items' own widths need more than the space, and those that the row said don't.
         }
 
         (widths, height) = (kept, 0);
@@ -234,27 +219,35 @@ internal sealed class Row : Element
     }
 
     /// <summary>
+    /// Whether as much of the row fits with these widths as it said, and it takes no more than it said if all of it does.
+    /// </summary>
+    private bool IsAsSaid(Answer said, double[] widths, double widthsHeight, Size available, PageContext page)
+    {
+        var fit = FitWith(widths, available, page, out var height);
+        return fit <= said.Fit
+            && (said.Fit == Fit.Partial
+                || IsIn(new(Total(widths), HeightFor(widths, widthsHeight, height, available, page)), said.Size));
+    }
+
+    /// <summary>
     /// What the row said in a space that holds <paramref name="available"/>, where the size that it took fits in
-    /// <paramref name="size"/>: that it fits in full if it said so, and otherwise that a part does. Null if it said nothing
-    /// there.
+    /// <paramref name="size"/>: that it fits in full if it said so, and otherwise that a part does. Of several such answers, it
+    /// is the lowest, and the narrowest of those. Null if it said nothing there.
     /// </summary>
     private Answer? Said(Size available, Size size, PageContext page)
     {
-        Answer? partial = null;
+        Answer? said = null;
         foreach (var answer in _answers)
         {
-            if (answer.Page == page && IsIn(available, answer.Space) && IsIn(answer.Size, size))
+            if (answer.Page == page && IsIn(available, answer.Space) && IsIn(answer.Size, size)
+                && (said is null || (answer.Fit, answer.Size.Height, answer.Size.Width).CompareTo(
+                    (said.Fit, said.Size.Height, said.Size.Width)) < 0))
             {
-                if (answer.Fit == Fit.Full)
-                {
-                    return answer;
-                }
-
-                partial = answer;
+                said = answer;
             }
         }
 
-        return partial;
+        return said;
     }
 
     /// <summary>Whether these widths are those of what the row said. In a bounded width the flex items' follow from the others.</summary>
