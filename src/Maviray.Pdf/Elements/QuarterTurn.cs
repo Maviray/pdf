@@ -32,7 +32,19 @@ internal sealed class QuarterTurn : Element
 
     public override Measurement Measure(Size available, PageContext page)
     {
+        available = Space(available, page);
         var measurement = _child.Measure(Turned(available), page);
+        if (measurement.Fit == Fit.Full && available.Height <= LayoutTolerance.Points)
+        {
+            // With no height to take, a picture and a box of a ratio move on rather than vanish, as one that isn't turned does
+            // (P2.11 plan, ruling 9; #285). A child that takes none at its own width fits.
+            var own = OwnHeights.InFull(_child, new Size(double.PositiveInfinity, available.Width), page);
+            if (own is not { Width: <= LayoutTolerance.Points })
+            {
+                return Measurement.None(this, available, own is { } needed ? Turned(needed) : null);
+            }
+        }
+
         return measurement.Fit switch
         {
             Fit.Full => Measurement.Full(Turned(measurement.Size), this),
@@ -40,7 +52,7 @@ internal sealed class QuarterTurn : Element
 
             // Content that knows why it can't fit says so, from where it is (P3.18 review, minor 1).
             _ when measurement.Reason is not null => measurement,
-            _ => Measurement.None(this, available, measurement.Needed is { } needed ? Turned(needed) : null),
+            _ => Measurement.None(this, available, measurement.Needed is { } needs ? Turned(needs) : null),
         };
     }
 
@@ -48,6 +60,7 @@ internal sealed class QuarterTurn : Element
     public override bool Draw(Size available, ICanvas canvas, PageContext page)
     {
         ArgumentNullException.ThrowIfNull(canvas);
+        available = Space(available, page);
         canvas.PushTransform(_left
             ? new Transform(0, -1, 1, 0, 0, available.Height)
             : new Transform(0, 1, -1, 0, available.Width, 0));
@@ -57,6 +70,23 @@ internal sealed class QuarterTurn : Element
     }
 
     public override void Reset() => _child.Reset();
+
+    /// <summary>
+    /// The space for the child, before it is turned. On a page whose content keeps its own heights, that is the child's own
+    /// height in an unbounded one, because it is drawn in that, and where the child doesn't fit in a greater one: a row draws
+    /// its items at the tallest one's height, and a box of a ratio as wide as that is higher than the width (#285).
+    /// </summary>
+    private Size Space(Size available, PageContext page)
+    {
+        if (!page.KeepsOwnHeights || (double.IsFinite(available.Height) && OwnHeights.InFull(_child, Turned(available), page) is not null))
+        {
+            return available;
+        }
+
+        return OwnHeights.InFull(_child, new Size(double.PositiveInfinity, available.Width), page) is { } own && LayoutTolerance.Fits(own.Width, available.Height)
+            ? new Size(available.Width, own.Width)
+            : available;
+    }
 
     private static Size Turned(Size size) => new(size.Height, size.Width);
 }

@@ -218,6 +218,8 @@ Document.Create(doc =>
 - **Layout:** the child is measured with the available height as its width, and the available width as its height. The element's size is the child's, with its sides swapped. In an unbounded width, such as a Row's `Auto` item (L-06), the child's height is unbounded, as an inline element's is when it is measured (IE-01).
 - **It doesn't split.** A child that doesn't fit in full is `Fit.None`, so the element moves to the next page, and one that can't fit an empty page throws `LayoutException`, as content that never fits does (L-04).
 
+*Amended on 2027-01-01, by [#285](https://github.com/Maviray/pdf/issues/285): in an item of a wrap or an element in a line of text, which is drawn with the heights it has in an unbounded height (IE-01), a turned child that doesn't fit in full in the height it is given, such as a box of a ratio in a row with a taller item, is laid out at its own width, as it was measured. Before, the row it is in was lost, or the child was drawn larger than its place. And anywhere, with no height left, a turned child that takes some at its own width doesn't fit, so the element moves to the next page, as a picture that isn't turned does. Before, a turned picture below a turned wrap was drawn without a size there, and so lost.*
+
 ### TR-04 Scale and flip
 
 - **`Scale(x, y)`** draws its child `x` times as wide and `y` times as tall. The child is measured in the available size divided by the factors, and the element's size is the child's multiplied by them. Its fit and splitting are the child's, so a scaled table still splits across pages. `Scale(factor)` is `Scale(factor, factor)`.
@@ -348,6 +350,8 @@ Document.Create(doc =>
 *Amended on 2026-12-16, in P3.22's plan: an item with no width takes no spacing. Before, an empty or hidden item was placed as any other, with the spacing on both sides, so a hidden item left a double gap.*
 
 *Amended on 2026-12-16, after P3.22's review: a line with no height takes no spacing. Before, it took the spacing above it and gave it below, so a line of hidden items left a double gap. The `Justify()` bullet now says "the wrap's last line", which is what it meant: the last line of a page the wrap goes on from is spread as any other.*
+
+*Amended on 2027-01-01, by [#285](https://github.com/Maviray/pdf/issues/285): an item is drawn as IE-01's amendment of the same day says. Before, an item that was a column with a turned wrap above another item lost what was below the turned one, without an error.*
 
 ### MN-01 Content hidden inside a heading, section, tally or link
 

@@ -1,7 +1,9 @@
 using Maviray.Pdf.Drawing;
 using Maviray.Pdf.Elements;
+using Maviray.Pdf.Imaging;
 using Maviray.Pdf.Layout;
 using Maviray.Pdf.Tests.Drawing;
+using Maviray.Pdf.Tests.Imaging;
 using Maviray.Pdf.Tests.Layout;
 using Maviray.Pdf.Writer;
 
@@ -231,6 +233,33 @@ public sealed class RowTests
         Assert.Equal(new Size(140, 40), row.Measure(new Size(double.PositiveInfinity, 600), Page()).Size);
     }
 
+    // In a height of 100 the picture, turned to 32 x 48, grows to 66.7 wide, and the 33.3 that are left are too narrow for
+    // the block. In an unbounded height it keeps its 32 (#285).
+    [Fact]
+    public void WhereContentKeepsItsHeightsTheItemsKeepTheirWidths()
+    {
+        var row = new Row([Auto(TurnedPicture()), Flex(1, new FixedBlock("Block", 50, 90, Blue))], 0);
+        var space = new Size(100, 100);
+
+        var ordinary = row.Measure(space, Page());
+        var (own, x) = BlockOnAKeepingPage(row, space);
+
+        Assert.Equal(Fit.None, ordinary.Fit);
+        Assert.Equal((Fit.Full, new Size(100, 90)), (own.Fit, own.Size));
+        Assert.Equal(32, x);
+    }
+
+    [Fact]
+    public void WhereContentKeepsItsHeightsTheItemsOfARowThatFitsStillFillTheHeight()
+    {
+        var row = new Row([Auto(TurnedPicture()), Flex(1, new FixedBlock("Block", 50, 90, Blue))], 0);
+
+        var (own, x) = BlockOnAKeepingPage(row, new Size(200, 100));
+
+        Assert.Equal((Fit.Full, new Size(200, 100)), (own.Fit, own.Size));
+        Assert.Equal(200 / 3.0, x, 1e-9);
+    }
+
     // At a page's foot an auto item that fits nothing makes the Row None, rather than being measured at width 0.
     [Fact]
     public void AnAutoItemThatFitsNothingMakesTheRowNone()
@@ -307,6 +336,20 @@ public sealed class RowTests
 
     [Fact]
     public void RefusesNegativeSpacing() => Assert.Throws<ArgumentOutOfRangeException>(() => new Row([Auto(Probe(1, 1))], -1));
+
+    /// <summary>The row's measurement and its block's place, in the space, on a page whose content keeps its own heights.</summary>
+    private static (Measurement Measurement, double X) BlockOnAKeepingPage(Row row, Size space)
+    {
+        var page = Page().KeepingOwnHeights();
+        var canvas = new RecordingCanvas();
+        canvas.BeginPage(595, 842);
+        var measurement = row.Measure(space, page);
+        _ = row.Draw(space, canvas, page);
+        canvas.EndPage();
+        return (measurement, Assert.Single(canvas.Pages[0].Calls, call => call.Kind == "Rectangle").X);
+    }
+
+    private static QuarterTurn TurnedPicture() => new(left: true, new ImageElement(RasterImage.Read(TestImages.Bytes("rgb.jpg")), ImageFit.Contain));
 
     private static Column LowerThenWide() =>
         new([new LowerWhereWider("Block", 40, 30, 100, 20, Blue), new FixedBlock("Wide", 100, 10, Blue)], 0);

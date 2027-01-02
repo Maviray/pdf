@@ -29,11 +29,11 @@ internal sealed class PageContext
     /// <param name="label">The page's number in its run, and the run's format (PN-01), or null for its position in
     /// <see cref="NumberFormat.Decimal"/>, as in a document that never restarts the numbering.</param>
     public PageContext(int pageNumber, int pageCount, bool isRenderPass, DiagnosticSink? diagnostics = null, bool isFirst = false, bool isLast = false, PageTallies? tallies = null, TallyRecorder? recorder = null, NavigationRecorder? navigation = null, NavigationRecorder? known = null, PageLabel? label = null)
-        : this(pageNumber, pageCount, isRenderPass, diagnostics, isFirst, isLast, tallies ?? PageTallies.None, recorder, navigation, known, label ?? new PageLabel(pageNumber, NumberFormat.Decimal), None, relaxesEvery: false)
+        : this(pageNumber, pageCount, isRenderPass, diagnostics, isFirst, isLast, tallies ?? PageTallies.None, recorder, navigation, known, label ?? new PageLabel(pageNumber, NumberFormat.Decimal), None, relaxesEvery: false, keepsOwnHeights: false)
     {
     }
 
-    private PageContext(int pageNumber, int pageCount, bool isRenderPass, DiagnosticSink? diagnostics, bool isFirst, bool isLast, PageTallies tallies, TallyRecorder? recorder, NavigationRecorder? navigation, NavigationRecorder? known, PageLabel label, ImmutableHashSet<Element> relaxed, bool relaxesEvery)
+    private PageContext(int pageNumber, int pageCount, bool isRenderPass, DiagnosticSink? diagnostics, bool isFirst, bool isLast, PageTallies tallies, TallyRecorder? recorder, NavigationRecorder? navigation, NavigationRecorder? known, PageLabel label, ImmutableHashSet<Element> relaxed, bool relaxesEvery, bool keepsOwnHeights)
     {
         Navigation = navigation;
         Label = label;
@@ -49,6 +49,7 @@ internal sealed class PageContext
         Info = new PageInfo(label.Number, pageCount, isFirst, isLast, tallies);
         _relaxed = relaxed;
         _relaxesEvery = relaxesEvery;
+        KeepsOwnHeights = keepsOwnHeights;
     }
 
     /// <summary>The page's position, counted from 1 through the whole document (PN-02).</summary>
@@ -89,13 +90,19 @@ internal sealed class PageContext
     public NavigationRecorder? Known { get; }
 
     /// <summary>
+    /// Whether content gets the heights it has in an unbounded height, where they fit. An item of a wrap or an element in a
+    /// line of text, which is measured in one, is drawn so where it doesn't fit in the size that it measured (#285).
+    /// </summary>
+    public bool KeepsOwnHeights { get; }
+
+    /// <summary>
     /// Whether keep-together is relaxed for <paramref name="element"/> on this page: whether a <c>KeepTogether</c> or
     /// <c>RequireSpace</c> acts as its child, because the page's content could be placed no other way.
     /// </summary>
     public bool Relaxes(Element element) => _relaxesEvery || _relaxed.Contains(element);
 
     /// <summary>The same page, with keep-together relaxed for every element (TB-08).</summary>
-    public PageContext Relaxed() => new(PageNumber, PageCount, IsRenderPass, Diagnostics, IsFirst, IsLast, Tallies, Recorder, Navigation, Known, Label, _relaxed, relaxesEvery: true);
+    public PageContext Relaxed() => new(PageNumber, PageCount, IsRenderPass, Diagnostics, IsFirst, IsLast, Tallies, Recorder, Navigation, Known, Label, _relaxed, relaxesEvery: true, KeepsOwnHeights);
 
     /// <summary>
     /// The same page, which records nothing: no diagnostics, tallies or navigation. <c>Columns</c> draw their child again
@@ -103,9 +110,13 @@ internal sealed class PageContext
     /// that keeps answers for a page, each call gives another page, so a <c>ShrinkToFit</c> tries each of its scales on one
     /// (#281).
     /// </summary>
-    public PageContext Quiet() => new(PageNumber, PageCount, IsRenderPass, null, IsFirst, IsLast, Tallies, null, null, Known, Label, _relaxed, _relaxesEvery);
+    public PageContext Quiet() => new(PageNumber, PageCount, IsRenderPass, null, IsFirst, IsLast, Tallies, null, null, Known, Label, _relaxed, _relaxesEvery, KeepsOwnHeights);
 
     /// <summary>The same page, with keep-together relaxed for <paramref name="element"/> too (TB-12).</summary>
     public PageContext Relaxed(Element element) =>
-        new(PageNumber, PageCount, IsRenderPass, Diagnostics, IsFirst, IsLast, Tallies, Recorder, Navigation, Known, Label, _relaxed.Add(element), _relaxesEvery);
+        new(PageNumber, PageCount, IsRenderPass, Diagnostics, IsFirst, IsLast, Tallies, Recorder, Navigation, Known, Label, _relaxed.Add(element), _relaxesEvery, KeepsOwnHeights);
+
+    /// <summary>The same page, whose content keeps its own heights (#285).</summary>
+    public PageContext KeepingOwnHeights() =>
+        new(PageNumber, PageCount, IsRenderPass, Diagnostics, IsFirst, IsLast, Tallies, Recorder, Navigation, Known, Label, _relaxed, _relaxesEvery, keepsOwnHeights: true);
 }

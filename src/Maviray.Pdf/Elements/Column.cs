@@ -49,11 +49,11 @@ internal sealed class Column : Element
 
     public override bool ShowsPageCount => _items.Any(item => item.ShowsPageCount);
 
-    public override Measurement Measure(Size available, PageContext page) => Run(available, page, null, out _);
+    public override Measurement Measure(Size available, PageContext page) => Run(Space(available, page), page, null, out _);
 
     public override bool Draw(Size available, ICanvas canvas, PageContext page)
     {
-        _ = Run(available, page, canvas, out var advanced);
+        _ = Run(Space(available, page), page, canvas, out var advanced);
         return advanced || _cursor == _items.Length;
     }
 
@@ -66,6 +66,9 @@ internal sealed class Column : Element
             item.Reset();
         }
     }
+
+    private Size Space(Size available, PageContext page) =>
+        OwnHeights.Space(this, available, page, static (column, space, on) => column.Run(space, on, null, out _));
 
     /// <summary>
     /// The one loop that both measures and, with a <paramref name="canvas"/>, draws, so the two add up the same lengths
