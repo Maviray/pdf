@@ -28,12 +28,12 @@ internal sealed class TableSection : Element
     public override bool ShowsPageCount => _grid.ShowsPageCount;
 
     public override Measurement Measure(Size available, PageContext page) =>
-        Measure(available, page, new double[_grid.Rows.Count]);
+        MeasureIn(Space(available, page), page, new double[_grid.Rows.Count]);
 
     public override bool Draw(Size available, ICanvas canvas, PageContext page)
     {
         var heights = new double[_grid.Rows.Count];
-        _ = Measure(available, page, heights);
+        _ = MeasureIn(Space(available, page), page, heights);
         _ = _grid.Draw(All, _columns.Widths(available.Width), heights, canvas, page);
         return true;
     }
@@ -45,7 +45,10 @@ internal sealed class TableSection : Element
 
     private TableBand All => new(0, _grid.Rows.Count - 1);
 
-    private Measurement Measure(Size available, PageContext page, double[] heights)
+    private Size Space(Size available, PageContext page) =>
+        OwnHeights.Space(this, available, page, static (section, space, on) => section.MeasureIn(space, on, new double[section._grid.Rows.Count]));
+
+    private Measurement MeasureIn(Size available, PageContext page, double[] heights)
     {
         var measurement = _grid.Measure(All, _columns.Widths(available.Width), available, page, heights);
         return measurement.Fit == Fit.Full ? Measurement.Full(measurement.Size, this) : measurement;

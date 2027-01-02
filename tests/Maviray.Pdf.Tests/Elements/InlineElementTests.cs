@@ -49,7 +49,8 @@ public sealed class InlineElementTests
         Assert.Equal(new[] { "0:0-1", "block", $"0:2-{int.MaxValue}", $"1:0-{int.MaxValue}" }, drawn);
     }
 
-    // An element is measured at an infinite width for its own, then at that width, which the line has room for.
+    // An element is measured at an infinite width for its own, then at that width, which the line has room for. Before it is
+    // drawn, it is asked whether it fits in the size that it measured (#285).
     [Fact]
     public void AnElementIsMeasuredUnboundedThenAtItsOwnWidth()
     {
@@ -57,8 +58,9 @@ public sealed class InlineElementTests
 
         _ = ElementCanvas.Draw(Text("ab", Inline(probe), "cd"), new Size(200, 100));
 
-        Assert.NotEmpty(probe.Spaces);
-        Assert.All(probe.Spaces.Chunk(2), pair => Assert.Equal(new[] { Unbounded, new Size(10, double.PositiveInfinity) }, pair));
+        Assert.Equal(new Size(10, 10), probe.Spaces[^1]);
+        Assert.True(probe.Spaces.Count > 2);
+        Assert.All(probe.Spaces.SkipLast(1).Chunk(2), pair => Assert.Equal(new[] { Unbounded, new Size(10, double.PositiveInfinity) }, pair));
     }
 
     // An image without a size is its own, 48 by 32 pt, as in a Row's Auto item, not the text's width (the final review,
