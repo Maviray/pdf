@@ -12,6 +12,9 @@ namespace Maviray.Pdf.Elements;
 /// break's second part, takes none, so no gap opens at the top of a page (P1.10 plan, ruling 2).</item>
 /// <item>Its width is the widest item's. Each item is drawn at the full width and its own measured height, and a
 /// finished item never draws again.</item>
+/// <item>An alignment and a Row's <c>Auto</c> item ask it in the whole space first, and then in one as wide as its items
+/// on the page. There, an item that is wider can throw. Where the column stopped at or above that item in the whole space,
+/// the item moves on to the next page (#278).</item>
 /// </list>
 /// </summary>
 internal sealed class Column : Element
@@ -19,6 +22,15 @@ internal sealed class Column : Element
     private readonly Slot[] _items;
     private readonly double _spacing;
     private int _cursor;
+
+    /// <summary>
+    /// The item the column stopped at when it was last asked in the whole space, one past the last where all fit, with that
+    /// space and its page. Null where nothing fit, and once the column is drawn.
+    /// </summary>
+    private (int Item, Size Space, PageContext Page)? _stop;
+
+    /// <summary>The height in which the column last said that it fits in full, and the page. Null once it is drawn.</summary>
+    private (double Height, PageContext Page)? _fits;
 
     /// <param name="items">The items, in order.</param>
     /// <param name="spacing">The space in points between two items on one page, zero or more and finite.</param>
@@ -48,6 +60,7 @@ internal sealed class Column : Element
     public override void Reset()
     {
         _cursor = 0;
+        Forget();
         foreach (var item in _items)
         {
             item.Reset();
@@ -76,7 +89,17 @@ internal sealed class Column : Element
 
             var top = tookHeight ? height + _spacing : height;
             var item = _items[i];
-            var measurement = item.Measure(Below(available, top), page);
+            Measurement measurement;
+            try
+            {
+                measurement = item.Measure(Below(available, top), page);
+            }
+            catch (LayoutException) when (i > _cursor && MovesOn(i, available, page))
+            {
+                result = Measurement.Partial(new Size(width, height), this, available);
+                break;
+            }
+
             if (measurement.Fit == Fit.None)
             {
                 result = i == _cursor ? measurement : Measurement.Partial(new Size(width, height), this, available);
@@ -108,13 +131,53 @@ internal sealed class Column : Element
             i++;
         }
 
-        if (canvas is not null && i > _cursor)
+        if (canvas is null)
+        {
+            Remember(result, i, available, page);
+            return result;
+        }
+
+        Forget();
+        if (i > _cursor)
         {
             _cursor = i;
             advanced = true;
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="item"/>, which throws in the narrower <paramref name="space"/>, may move on: in the whole
+    /// space, the column stopped at or above it. Not where the column has said that it fits in full in this height. Its
+    /// parent counts on that, and the item would be lost.
+    /// </summary>
+    private bool MovesOn(int item, Size space, PageContext page) =>
+        IsNarrower(space, page) && _stop?.Item <= item
+        && !(_fits is { } fits && fits.Page == page && LayoutTolerance.Fits(fits.Height, space.Height));
+
+    /// <summary>Whether <paramref name="space"/> is a narrower part of the whole space on the same page.</summary>
+    private bool IsNarrower(Size space, PageContext page) =>
+        _stop is { } stop && stop.Page == page
+        && space.Width < stop.Space.Width && LayoutTolerance.Fits(space.Height, stop.Space.Height);
+
+    private void Remember(Measurement answer, int item, Size space, PageContext page)
+    {
+        if (answer.Fit == Fit.Full)
+        {
+            _fits = (answer.Size.Height, page);
+        }
+
+        if (!IsNarrower(space, page))
+        {
+            _stop = answer.Fit == Fit.None ? null : (item, space, page);
+        }
+    }
+
+    private void Forget()
+    {
+        _stop = null;
+        _fits = null;
     }
 
     /// <summary>The space left below <paramref name="used"/> points, never below 0.</summary>
