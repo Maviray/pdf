@@ -41,6 +41,9 @@ public sealed class TurnedAtPageEndDocumentTests
     [InlineData("row")]
     [InlineData("auto")]
     [InlineData("cell")]
+    [InlineData("table header")]
+    [InlineData("table footer")]
+    [InlineData("row span")]
     [InlineData("padding")]
     [InlineData("centred")]
     [InlineData("layers")]
@@ -52,6 +55,23 @@ public sealed class TurnedAtPageEndDocumentTests
         var path = Save(4, item => Put(item, place, inner => inner.TurnLeft().Text("Total")));
 
         Assert.Equal([["top"], ["Total", "next"]], Pages(path));
+    }
+
+    // The first column has 22 left below "head", and the second has 62. So nothing needs to be shrunk.
+    [Fact]
+    public void InColumnsThatShrinkToFitItGoesToTheNextColumn()
+    {
+        var shrunk = Save(62, item => HeadAndLabel(item.ShrinkToFit()));
+        var plain = Save(62, HeadAndLabel, name: nameof(InColumnsThatShrinkToFitItGoesToTheNextColumn) + "-Plain");
+
+        Assert.Equal([["top", "head", "Total"], ["next"]], Pages(shrunk));
+        Assert.Equal(Poppler.Words(plain, 1), Poppler.Words(shrunk, 1));
+
+        static void HeadAndLabel(IContainer container) => container.Columns(2).Column(column =>
+        {
+            column.Item().Height(40).Text("head");
+            Turn(column.Item(), "row");
+        });
     }
 
     // An Auto item asks its column again, as wide as what it shows. There the box is small enough to fit, and the label isn't.
@@ -124,6 +144,37 @@ public sealed class TurnedAtPageEndDocumentTests
         Assert.Equal($"Page 1 > Content > Column > Item 1 > Wrap > Item 1 > Height > TurnLeft > {reason}", inWrap.Message);
         Assert.Equal($"Page 1 > Content > Column > Item 1 > Text > Inline 1 > Height > TurnLeft > {reason}", inText.Message);
         Assert.Equal($"Page 1 > Header > Height > TurnLeft > {reason}", inHeader.Message);
+    }
+
+    // The element that can't place it may have an error of its own, as it has for content that isn't turned.
+    [Fact]
+    public void AnElementAroundItCanHaveAnErrorOfItsOwn()
+    {
+        var shrunk = Assert.Throws<LayoutException>(() => Create(INNER_HEIGHT, item => Turn(item.ShrinkToFit().Height(50), "row")));
+        var inHeader = Assert.Throws<LayoutException>(() => Create(INNER_HEIGHT, _ => { }, header => header.Height(50).Column(column =>
+        {
+            column.Item().Text("Title");
+            Turn(column.Item(), "row");
+        })));
+
+        Assert.StartsWith("Page 1 > Content > Column > Item 1 > ShrinkToFit: it doesn't fit in full ", shrunk.Message, StringComparison.Ordinal);
+        Assert.StartsWith("Page 1 > Header > Height > Column: the header must fit in full, ", inHeader.Message, StringComparison.Ordinal);
+    }
+
+    // The path names the row, so the width and the height are the row's too, not its layer's.
+    [Fact]
+    public void InALayerTheErrorHasTheSpaceThatTheContentHad()
+    {
+        var error = Assert.Throws<LayoutException>(() => Create(INNER_HEIGHT, item => item.Layers(layers =>
+        {
+            layers.Main().Height(50);
+            Turn(layers.Layer(), "row");
+        })));
+
+        Assert.Equal(
+            "Page 1 > Content > Column > Item 1 > Layers > Layer 2 > TurnLeft > Row: its fixed and auto items and spacing need 60 pt, and the space is 50 pt.",
+            error.Message);
+        Assert.Equal((50, 180), (error.AvailableWidth, error.AvailableHeight));
     }
 
     // A font that isn't there isn't on the next page either.
@@ -284,6 +335,35 @@ public sealed class TurnedAtPageEndDocumentTests
                 {
                     table.Columns(columns => columns.Flex());
                     compose(table.Cell());
+                });
+                break;
+            case "table header":
+                container.Table(table =>
+                {
+                    table.Columns(columns => columns.Flex());
+                    table.Header(header => compose(header.Cell()));
+                    table.Cell().Height(2);
+                });
+                break;
+            case "table footer":
+                container.Table(table =>
+                {
+                    table.Columns(columns => columns.Flex());
+                    table.Cell().Height(2);
+                    table.Footer(footer => compose(footer.Cell()));
+                });
+                break;
+            case "row span":
+                container.Table(table =>
+                {
+                    table.Columns(columns =>
+                    {
+                        columns.Flex();
+                        columns.Flex();
+                    });
+                    compose(table.Cell(rowSpan: 2));
+                    table.Cell().Height(2);
+                    table.Cell().Height(2);
                 });
                 break;
             case "padding":
