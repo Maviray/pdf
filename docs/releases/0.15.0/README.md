@@ -2,7 +2,7 @@
 
 **Status:** in progress, updated 2027-01-02.
 
-Release 0.15.0 is the first part of phase P5 of the [design document](../../design/Maviray.Pdf-Design-Document.md). One setting makes a document accessible: the file carries tags that say what each part is and in which order to read it, and it conforms to PDF/UA-1, the standard for accessible PDF. The library works out the tags itself, and saving fails while something is missing that a program can check. It also adds a list element. The fix for the dark line around transparent PNGs, its first work item, leaves earlier, in [0.14.1](../0.14.1/README.md). Work items are GitHub issues in the milestone [v0.15.0](https://github.com/Maviray/pdf/milestone/15).
+Release 0.15.0 is the first part of phase P5 of the [design document](../../design/Maviray.Pdf-Design-Document.md). One setting makes a document accessible: the file carries tags that say what each part is and in which order to read it, and it conforms to PDF/UA-1, the standard for accessible PDF. The library works out the tags itself, and saving fails while something is missing that a program can check. It also adds a list element. The fix for the dark line around transparent PNGs, its first work item, leaves earlier, in [0.14.1](../0.14.1/README.md), and so do the fixes of the bugs #278, #280, #281, #285 and #286, in [0.14.2](../0.14.2/README.md). Work items are GitHub issues in the milestone [v0.15.0](https://github.com/Maviray/pdf/milestone/15).
 
 | Work item | Scope | Status |
 | --- | --- | --- |

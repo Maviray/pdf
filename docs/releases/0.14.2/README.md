@@ -1,6 +1,6 @@
 # Release 0.14.2: Fixes for lost content
 
-**Status:** in progress, updated 2027-01-02.
+**Status:** released 2027-01-02, as `v0.14.2`, from [#293](https://github.com/Maviray/pdf/pull/293), updated 2027-01-02.
 
 Release 0.14.2 changes nothing in the API. It fixes five faults in the layout: content that was lost without an error, and documents that failed where they could be drawn. All five are in 0.14.1 too. They were found during the work on [0.15.0](../0.15.0/README.md), and are brought over from `develop`, without the list element, which comes with 0.15.0. Their records, with the CI runs and the random tests, are in [0.15.0's index on `develop`](https://github.com/Maviray/pdf/blob/develop/docs/releases/0.15.0/README.md).
 
@@ -15,11 +15,13 @@ Release 0.14.2 changes nothing in the API. It fixes five faults in the layout: c
 
 Before the release:
 
-- **Done, 2027-01-02:** `release/v0.14.2` is cut from `main` at `862c972`, and not from `develop`, which has the list element already. The code differs from `develop`'s only by that element. `next-version` is 0.14.2 on it.
-- **Known:** a build of the release branch itself is called 0.15.0-rc.N, as with 0.14.1, since GitVersion raises the minor version on a release branch. The merge into `main` gives 0.14.2 all the same, as a merge commit and as a squash, tried in a copy of the repository. So no package is published from the branch by hand.
+- **Done, 2027-01-02:** `release/v0.14.2` is cut from `main` at `862c972`, and not from `develop`, which has the list element already. The code differs from `develop`'s only by that element. `next-version` was 0.14.2 on it.
+- **Known:** a build of the release branch itself would have been called 0.15.0-rc.N, as with 0.14.1, since GitVersion raises the minor version on a release branch. The merge into `main` gives 0.14.2 all the same, as a merge commit and as a squash, tried in a copy of the repository. So no package was published from the branch by hand.
 - **Done, 2027-01-02:** the README and `docs/README.md` name 0.14.2 as the published release, and the skill's table of versions has a row for it.
 - **Done, 2027-01-02:** the Release suite passes 7,267 of 7,269 on Windows, and skips the two that run on Linux only. Built as version 0.14.2, it passes 7,260, and also skips the seven that compare hashes of a development build's files.
 - **No viewer check is needed.** Every gate file keeps the SHA-256 value that it had in 0.14.1, so the earlier verdicts cover them all.
+- **Merged into `main`, 2027-01-02,** as `e906298`, from [#293](https://github.com/Maviray/pdf/pull/293), whose tree is `79ba365`'s. Its CI run, [53241230767](https://github.com/Maviray/pdf/actions/runs/53241230767), on `79ba365`, passed 7,295 of 7,295, with none skipped, and 558 of 558 without ICU. The allocation guard was within its ceilings: invoice 1,246,856 bytes, report 142,000,280, table 328,594,120, catalogue 617,947,120. Every gate file has its expected SHA-256 value. *Test as a release build* passed 7,262 of 7,269, and skipped the seven that compare pinned hashes. No fuzz run started, since no font or image parser changes.
+- **Released, 2027-01-02:** the publish run, [53242294087](https://github.com/Maviray/pdf/actions/runs/53242294087), computed `0.14.2`, passed its tests, 7,262 of 7,269, and tagged `v0.14.2` on `e906298`. It pushed the packages to GitHub Packages and made the GitHub release, with `Maviray.Pdf.0.14.2.nupkg`, `Maviray.Pdf.Fonts.Default.0.14.2.nupkg`, `Maviray.Pdf.Fonts.System.0.14.2.nupkg`, `Maviray.Pdf.Hyphenation.0.14.2.nupkg` and `Maviray.Pdf.Images.0.14.2.nupkg`.
 
 ## For the release notes
 
@@ -34,7 +36,7 @@ Before the release:
 
 ## After the release
 
-- The back-merge into `develop` keeps `develop`'s code, tests and 0.15.0 index, and sets `next-version` to 0.15.0 again.
+- **The back-merge into `develop`** keeps `develop`'s code and tests, which have the same fixes and the list element, and its `next-version`, 0.15.0. Four files conflicted: `GitVersion.yml`, the skill's table of versions, `Column.cs` and `OwnHeightDocumentTests.cs`.
 
 ## Layout
 
