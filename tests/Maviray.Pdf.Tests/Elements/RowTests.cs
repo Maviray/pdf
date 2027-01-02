@@ -58,7 +58,7 @@ public sealed class RowTests
             0);
         var canvas = new RecordingCanvas();
 
-        LayoutEngine.Generate([new PageSet(595, 842, new Margins(50, 50, 50, 50), null, null, row, null)], canvas);
+        LayoutEngine.Generate([new(595, 842, new(50, 50, 50, 50), null, null, row, null)], canvas);
 
         Assert.Equal(2, canvas.Pages.Count);
         Assert.Equal(3 + 74, canvas.Pages[0].Calls.Count);
@@ -73,7 +73,7 @@ public sealed class RowTests
         var row = new Row([Auto(new SplittingBlock("Short", 60, 10, 3, Blue)), Flex(1, new SplittingBlock("Long", 100, 10, 100, Blue))], 0);
         var canvas = new RecordingCanvas();
 
-        LayoutEngine.Generate([new PageSet(595, 842, new Margins(50, 50, 50, 50), null, null, row, null)], canvas);
+        LayoutEngine.Generate([new(595, 842, new(50, 50, 50, 50), null, null, row, null)], canvas);
 
         Assert.All(canvas.Pages[1].Calls, call => Assert.Equal(110, call.X));
     }
@@ -85,9 +85,9 @@ public sealed class RowTests
         var inner = new Row([Flex(1, new FixedBlock("Wide", 100, 10, Blue)), Flex(1, new FixedBlock("Narrow", 20, 10, Blue))], 0);
         var row = new Row([Auto(inner), Flex(1, Probe(10, 10))], 0);
 
-        var atInfinity = inner.Measure(new Size(double.PositiveInfinity, 100), Page());
+        var atInfinity = inner.Measure(new(double.PositiveInfinity, 100), Page());
         var canvas = new RecordingCanvas();
-        LayoutEngine.Generate([new PageSet(595, 842, new Margins(50, 50, 50, 50), null, null, row, null)], canvas);
+        LayoutEngine.Generate([new(595, 842, new(50, 50, 50, 50), null, null, row, null)], canvas);
 
         Assert.Equal(200, atInfinity.Size.Width);
         Assert.Single(canvas.Pages);
@@ -101,7 +101,7 @@ public sealed class RowTests
         var row = new Row([Auto(auto), Flex(1, new SplittingBlock("Long", 100, 10, 100, Blue))], 0);
         var canvas = new RecordingCanvas();
 
-        LayoutEngine.Generate([new PageSet(595, 842, new Margins(50, 50, 50, 50), null, null, row, null)], canvas);
+        LayoutEngine.Generate([new(595, 842, new(50, 50, 50, 50), null, null, row, null)], canvas);
 
         Assert.Equal(2, canvas.Pages.Count);
     }
@@ -113,7 +113,9 @@ public sealed class RowTests
         var row = new Row([Auto(new SplittingBlock("Short", 60, 10, 3, Blue)), Auto(new SplittingBlock("Long", 100, 10, 100, Blue))], 5);
         var canvas = new RecordingCanvas();
 
-        LayoutEngine.Generate([new PageSet(595, 842, new Margins(50, 50, 50, 50), null, null, new Align(HorizontalAlignment.Left, null, row), null)], canvas);
+        LayoutEngine.Generate(
+            [new(595, 842, new(50, 50, 50, 50), null, null, new Align(HorizontalAlignment.Left, null, row), null)],
+            canvas);
 
         Assert.All(canvas.Pages[1].Calls, call => Assert.Equal(115, call.X));
     }
@@ -148,7 +150,7 @@ public sealed class RowTests
     {
         var column = new Column([new FixedBlock("Wide", 100, 10, Blue), new LowerWhereWider("Block", 40, 30, 100, 20, Blue)], 0);
 
-        var measurement = new Row([Auto(column), Flex(1, new FixedBlock("Flex", 10, 5, Blue))], 0).Measure(new Size(300, 700), Page());
+        var measurement = new Row([Auto(column), Flex(1, new FixedBlock("Flex", 10, 5, Blue))], 0).Measure(new(300, 700), Page());
 
         Assert.Equal((Fit.Full, new Size(300, 30)), (measurement.Fit, measurement.Size));
     }
@@ -164,10 +166,10 @@ public sealed class RowTests
         var row = new Row([Auto(new Column([inner, new FixedBlock("Wider", 250, 10, Blue)], 0)), Auto(LowerThenWide())], 5);
         for (var height = 100; height >= 40; height--)
         {
-            var measurement = row.Measure(new Size(width, height), Page());
+            var measurement = row.Measure(new(width, height), Page());
             for (var lower = height; lower >= measurement.Size.Height; lower--)
             {
-                var again = row.Measure(new Size(width, lower), Page());
+                var again = row.Measure(new(width, lower), Page());
                 Assert.Equal((height, lower, measurement.Fit, measurement.Size), (height, lower, again.Fit, again.Size));
             }
         }
@@ -179,17 +181,17 @@ public sealed class RowTests
     {
         var row = new Row([Auto(new LowerWhereWider("Line", 0, 30, 0, 20, Blue))], 0);
 
-        Assert.Equal(new Size(0, 30), row.Measure(new Size(300, 700), Page()).Size);
+        Assert.Equal(new(0, 30), row.Measure(new(300, 700), Page()).Size);
     }
 
     // In the 10 that its block needs, the picture's place has no height and so no width, and the row in it throws.
     [Fact]
     public void AnAutoItemThatThrowsInTheLowerHeightKeepsTheHigherOne()
     {
-        var picture = new AspectRatio(1, new Row([new RowItem(RowItemKind.Fixed, 20, new FixedBlock("Picture", 20, 10, Blue))], 0));
+        var picture = new AspectRatio(1, new Row([new(RowItemKind.Fixed, 20, new FixedBlock("Picture", 20, 10, Blue))], 0));
         var row = new Row([Auto(new Column([new FixedBlock("Wide", 100, 10, Blue), picture], 0))], 0);
 
-        var measurement = row.Measure(new Size(300, 60), Page());
+        var measurement = row.Measure(new(300, 60), Page());
 
         Assert.Equal((Fit.Partial, new Size(100, 60)), (measurement.Fit, measurement.Size));
     }
@@ -199,13 +201,13 @@ public sealed class RowTests
     public void AFinishedFlexItemNeedntFitAtInfiniteWidth()
     {
         var row = new Row([Flex(1, new SplittingBlock("Lines", 40, 10, 75, Blue)), Flex(1, new FixedBlock("Side", 60, 700, Blue))], 0);
-        Assert.True(row.Draw(new Size(120, 742), NullCanvas.Instance, Page()));
+        Assert.True(row.Draw(new(120, 742), NullCanvas.Instance, Page()));
 
-        var measurement = row.Measure(new Size(double.PositiveInfinity, 600), Page());
+        var measurement = row.Measure(new(double.PositiveInfinity, 600), Page());
 
         Assert.Equal((Fit.Full, new Size(120, 10)), (measurement.Fit, measurement.Size));
         row.Reset();
-        Assert.Equal(Fit.None, row.Measure(new Size(double.PositiveInfinity, 600), Page()).Fit);
+        Assert.Equal(Fit.None, row.Measure(new(double.PositiveInfinity, 600), Page()).Fit);
     }
 
     // The side was drawn 200 wide and 60 high. At an infinite width it would be 100 high, more than where it was drawn, so it
@@ -215,9 +217,9 @@ public sealed class RowTests
     {
         var side = new LowerWhereWider("Side", 60, 100, 200, 60, Blue);
         var row = new Row([Flex(1, new SplittingBlock("Lines", 40, 10, 7, Blue)), Flex(1, side)], 0);
-        Assert.True(row.Draw(new Size(400, 60), NullCanvas.Instance, Page()));
+        Assert.True(row.Draw(new(400, 60), NullCanvas.Instance, Page()));
 
-        var measurement = row.Measure(new Size(double.PositiveInfinity, 600), Page());
+        var measurement = row.Measure(new(double.PositiveInfinity, 600), Page());
 
         Assert.Equal((Fit.Full, new Size(80, 10)), (measurement.Fit, measurement.Size));
     }
@@ -228,9 +230,9 @@ public sealed class RowTests
     {
         var after = new Column([new PageBreak(), LowerThenWide()], 0);
         var row = new Row([Flex(1, new FixedBlock("Side", 40, 100, Blue)), Auto(after)], 0);
-        Assert.True(row.Draw(new Size(400, 100), NullCanvas.Instance, Page()));
+        Assert.True(row.Draw(new(400, 100), NullCanvas.Instance, Page()));
 
-        Assert.Equal(new Size(140, 40), row.Measure(new Size(double.PositiveInfinity, 600), Page()).Size);
+        Assert.Equal(new(140, 40), row.Measure(new(double.PositiveInfinity, 600), Page()).Size);
     }
 
     // In a height of 100 the picture, turned to 32 x 48, grows to 66.7 wide, and the 33.3 that are left are too narrow for
@@ -254,7 +256,7 @@ public sealed class RowTests
     {
         var row = new Row([Auto(TurnedPicture()), Flex(1, new FixedBlock("Block", 50, 90, Blue))], 0);
 
-        var (own, x) = BlockOnAKeepingPage(row, new Size(200, 100));
+        var (own, x) = BlockOnAKeepingPage(row, new(200, 100));
 
         Assert.Equal((Fit.Full, new Size(200, 100)), (own.Fit, own.Size));
         Assert.Equal(200 / 3.0, x, 1e-9);
@@ -266,7 +268,7 @@ public sealed class RowTests
     {
         var row = new Row([Auto(new NarrowThrower("Text", 50, 100)), Flex(1, Probe(10, 10))], 0);
 
-        var measurement = row.Measure(new Size(495, 50), Page());
+        var measurement = row.Measure(new(495, 50), Page());
 
         Assert.Equal((Fit.None, "Row > Auto 1 > Text"), (measurement.Fit, measurement.Source.Path));
     }
@@ -298,7 +300,7 @@ public sealed class RowTests
     {
         var row = new Row([Fixed(100, Probe(10, 10)), Flex(1, Probe(60, 10))], 5);
 
-        var measurement = row.Measure(new Size(double.PositiveInfinity, 100), Page());
+        var measurement = row.Measure(new(double.PositiveInfinity, 100), Page());
 
         Assert.Equal((Fit.Full, new Size(165, 10)), (measurement.Fit, measurement.Size));
     }
@@ -357,7 +359,7 @@ public sealed class RowTests
     private static RecordingCanvas Generate(Element content)
     {
         var canvas = new RecordingCanvas();
-        LayoutEngine.Generate([new PageSet(595, 842, new Margins(50, 50, 50, 50), null, null, content, null)], canvas);
+        LayoutEngine.Generate([new(595, 842, new(50, 50, 50, 50), null, null, content, null)], canvas);
         return canvas;
     }
 
