@@ -42,7 +42,7 @@ Work item [#200](https://github.com/Maviray/pdf/issues/200). Branch `feature/200
   - the only environment read is `XDG_DATA_HOME`, `XDG_DATA_DIRS`, and the special folders for `%LOCALAPPDATA%`, the Windows fonts folder and the home folder;
   - trimming- and AOT-safe, which `IsAotCompatible` checks with warnings as errors;
   - the core still never scans.
-- **No public name** copies one that is distinctive to QuestPDF, and no type is called `SystemFonts`.
+- **No public name** copies one that is distinctive to another library, and no type is called `SystemFonts`.
 - **The process rules hold:**
   - one type per file;
   - tests first;

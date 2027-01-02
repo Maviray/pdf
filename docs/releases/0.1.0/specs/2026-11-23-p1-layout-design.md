@@ -49,7 +49,7 @@ The fonts and text specs supply what it measures and draws with.
 
 - a document that fits loops forever, or a document that can't fit fails without naming where;
 - the same document and settings give different bytes in deterministic mode, on any platform;
-- a public name copies one that is distinctive to QuestPDF (L-02);
+- a public name copies one that is distinctive to another library (L-02);
 - a type below the fluent layer becomes public, or the public API changes without its checked-in listing changing too (L-16);
 - memory grows with the page count rather than with the largest page and the tree (NFR-05).
 
@@ -63,15 +63,15 @@ The fonts and text specs supply what it measures and draws with.
 - **Only the fluent API is public.** The element tree, layout engine and canvas stay `internal`, as the design document's Architecture section says.
 - **XML docs.** Every public type and member has XML documentation, which the build already enforces. The words in it are the words of this spec.
 - **One generation, one thread.** A document is generated on one thread. Separate documents generate in parallel, and they share only the font registry and loaded fonts, which are safe to read concurrently (NFR-04).
-- **Clean-room.** QuestPDF's public documentation may inform the shape of the API, and nothing else of it is used (design document, Packaging and licensing).
+- **Clean-room.** The public documentation of other PDF libraries may inform the shape of the API, and nothing else of them is used (design document, Packaging and licensing).
 
 ## Approaches considered
 
-**Public names.** The design document keeps QuestPDF's shape and its generic layout terms, and gives the names that are distinctive to QuestPDF names of our own.
+**Public names.** The design document keeps the shape and the generic layout terms that users of other PDF libraries know, and gives the names that are distinctive to another library names of our own.
 
 | Approach | Trade-off | Outcome |
 | --- | --- | --- |
-| A. Keep QuestPDF's names wherever they read well | The easiest migration. But names like `RelativeItem`, `ConstantItem`, `GeneratePdf` and `TotalPages` mark the API as a copy | Rejected |
+| A. Keep another library's names wherever they read well | The easiest migration. But names like `RelativeItem`, `ConstantItem`, `GeneratePdf` and `TotalPages` mark the API as a copy | Rejected |
 | **B. Generic terms kept, distinctive names replaced with common .NET or CSS words** | Migration means renaming a known list of calls. The API reads as its own | **Chosen** (L-02) |
 | C. A different shape altogether, such as object initializers | The most distinct. But it gives up the outside-in chaining that makes the API readable, and the migration path the design document wants | Rejected |
 
@@ -107,7 +107,7 @@ Dependencies point downward, as in the design document's diagram: API → elemen
 
 ### L-02 Public names
 
-The names below are the public API of 0.1.0. A row marked *own* replaces a name distinctive to QuestPDF.
+The names below are the public API of 0.1.0. A row marked *own* replaces a name distinctive to another library.
 
 | Concept | Name | |
 | --- | --- | --- |
@@ -147,7 +147,7 @@ The names below are the public API of 0.1.0. A row marked *own* replaces a name 
 
 ### L-03 Element protocol
 
-An element is measured, then drawn. The design document's working names (`SpacePlan`, `Wrap`, `PartialRender`, `FullRender`) are QuestPDF's own internal ones, so the engine uses its own:
+An element is measured, then drawn. The design document's working names (`SpacePlan`, `Wrap`, `PartialRender`, `FullRender`) are another library's own internal ones, so the engine uses its own:
 
 - `Measure(available)` returns a fit and a size. The fit is `Full` (everything left fits), `Partial` (part fits, and the rest continues on the next page) or `None` (nothing fits here).
 - `Draw(available, canvas)` draws exactly what `Measure` said fits at that size, and advances the element's state.
@@ -220,6 +220,10 @@ For example: `Page 3 > Content > Column > Item 2 > Row > Fixed 1 > Text: a chara
 At infinite width, a Row measures its `Flex` items like `Auto` items, a horizontal line has width 0, and `Width(w)` gives w.
 
 *Amended 2026-11-24, during P1.10, by the maintainer's decision:* a background or border fills the height it is drawn at, so the cells of a Row line up to the row's height rather than coming out ragged. In a Column item or under an alignment that height is the child's own, so nothing changes there. `stretch: false` keeps the effect on the child's height, as first written. On a page's top-level content, a stretching background fills the whole content area.
+
+*Amended 2026-12-31, by [#278](https://github.com/Maviray/pdf/issues/278):* an alignment and a Row's `Auto` item ask a column in the whole space first, and then draw it as wide as its items on the page. An item that throws in that narrower space moves on to the next page, where the column stopped at or above it in the whole space of the same page. The first item on a page still throws, and so does an item of a column that has said it fits in full in that height, because it would be lost.
+
+*Amended 2026-12-31, by [#280](https://github.com/Maviray/pdf/issues/280):* an `Auto` item can be higher at the infinite width than at its own, as a column is whose table needs less width than the text below it. Where the `Auto` widths would then be others in the Row's height, the Row is as high as its items are at the infinite width. So at the size it measured, a Row has the same widths, as L-03 asks. Until then it was drawn with other widths, or with none, and content that `Measure` had said fits was lost. A finished `Flex` item is measured at the infinite width in the height it was drawn in. It no longer has to fit there, and its height doesn't count, as at a finite width.
 
 ### L-07 Text element
 

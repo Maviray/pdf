@@ -42,7 +42,7 @@ Tables come before images because every business document has them, while images
 - a header row is drawn on a page without a row of its table below it;
 - a table that fits loops forever, or one that can't fit fails without naming its row;
 - a document without a table, `KeepTogether` or `RequireSpace` comes out different from 0.2.0 by a byte;
-- a public name copies one that is distinctive to QuestPDF, such as `ShowEntire`, `EnsureSpace`, `ConstantColumn` or `RelativeColumn` (L-02);
+- a public name copies one that is distinctive to another library, such as `ShowEntire`, `EnsureSpace`, `ConstantColumn` or `RelativeColumn` (L-02);
 - the same document and settings give different bytes in deterministic mode, on any platform.
 
 ## Constraints

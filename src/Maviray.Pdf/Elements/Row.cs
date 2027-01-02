@@ -17,6 +17,12 @@ namespace Maviray.Pdf.Elements;
 /// <item>Every unfinished item draws at its width and the row's height. An item that finished on an earlier page
 /// draws nothing, and its height doesn't count. An auto item keeps the width it finished at, so the items after it
 /// keep their places.</item>
+/// <item>An item can be higher at an infinite width than at its own, such as a column whose table needs less width than the
+/// text below it. If the auto widths would then be others in the Row's height, the Row is as high as the items are at an
+/// infinite width. So it is drawn with the widths it was measured with, and all that it said fits is drawn (#280).</item>
+/// <item>An auto item that fills the height, such as a turned picture, is wider in a greater one. On a page whose content
+/// keeps its own heights, the items are as wide and as high as in an unbounded height where the Row fits in full only so
+/// (#285).</item>
 /// </list>
 /// </summary>
 internal sealed class Row : Element
@@ -26,6 +32,7 @@ internal sealed class Row : Element
     private readonly Slot[] _items;
     private readonly bool[] _finished;
     private readonly double[] _finishedWidths;
+    private readonly double[] _finishedHeights;
     private readonly double _spacing;
 
     /// <param name="items">The items, in order.</param>
@@ -63,48 +70,18 @@ internal sealed class Row : Element
 
         _finished = new bool[list.Length];
         _finishedWidths = new double[list.Length];
+        _finishedHeights = new double[list.Length];
         _spacing = spacing;
     }
 
     public override bool ShowsPageCount => _items.Any(item => item.ShowsPageCount);
 
-    public override Measurement Measure(Size available, PageContext page)
-    {
-        if (Widths(available, page, out var widths) is { } none)
-        {
-            return none;
-        }
-
-        var height = 0.0;
-        Measurement? split = null;
-        for (var i = 0; i < _items.Length; i++)
-        {
-            if (_finished[i])
-            {
-                continue;
-            }
-
-            var measurement = _items[i].Measure(new Size(widths[i], available.Height), page);
-            if (measurement.Fit == Fit.None)
-            {
-                return measurement;
-            }
-
-            if (measurement.Fit == Fit.Partial)
-            {
-                split ??= measurement;
-            }
-
-            height = Math.Max(height, measurement.Size.Height);
-        }
-
-        var size = new Size(Total(widths), height);
-        return split is { } partial ? partial.WithSize(size) : Measurement.Full(size, this);
-    }
+    public override Measurement Measure(Size available, PageContext page) => MeasureIn(Space(available, page), page);
 
     public override bool Draw(Size available, ICanvas canvas, PageContext page)
     {
-        if (Widths(available, page, out var widths) is not null)
+        available = Space(available, page);
+        if (Widths(available, page, out var widths, out _) is not null)
         {
             return false;
         }
@@ -134,6 +111,7 @@ internal sealed class Row : Element
                 {
                     _finished[i] = true;
                     _finishedWidths[i] = widths[i];
+                    _finishedHeights[i] = available.Height;
                     advanced = true;
                 }
             }
@@ -148,19 +126,77 @@ internal sealed class Row : Element
     {
         Array.Clear(_finished);
         Array.Clear(_finishedWidths);
+        Array.Clear(_finishedHeights);
         foreach (var item in _items)
         {
             item.Reset();
         }
     }
 
+    private Size Space(Size available, PageContext page) =>
+        OwnHeights.Space(this, available, page, static (row, space, on) => row.MeasureIn(space, on));
+
+    private Measurement MeasureIn(Size available, PageContext page)
+    {
+        if (Widths(available, page, out var widths, out var widthsHeight) is { } none)
+        {
+            return none;
+        }
+
+        var height = 0.0;
+        Measurement? split = null;
+        for (var i = 0; i < _items.Length; i++)
+        {
+            if (_finished[i])
+            {
+                continue;
+            }
+
+            var measurement = _items[i].Measure(new Size(widths[i], available.Height), page);
+            if (measurement.Fit == Fit.None)
+            {
+                return measurement;
+            }
+
+            if (measurement.Fit == Fit.Partial)
+            {
+                split ??= measurement;
+            }
+
+            height = Math.Max(height, measurement.Size.Height);
+        }
+
+        if (!LayoutTolerance.Fits(widthsHeight, height) && !HasWidths(widths, new Size(available.Width, height), page))
+        {
+            height = widthsHeight;
+        }
+
+        var size = new Size(Total(widths), height);
+        return split is { } partial ? partial.WithSize(size) : Measurement.Full(size, this);
+    }
+
+    /// <summary>Whether the items have these widths in this space too. An item that throws there hasn't.</summary>
+    private bool HasWidths(double[] widths, Size space, PageContext page)
+    {
+        try
+        {
+            return Widths(space, page, out var there, out _) is null && there.AsSpan().SequenceEqual(widths);
+        }
+        catch (LayoutException)
+        {
+            return false;
+        }
+    }
+
     /// <summary>
-    /// Each item's width. Returns the measurement of an auto item, or of a flex item at an infinite width, that fits
-    /// nothing in the available height, and null otherwise. Each such item is measured once.
+    /// Each item's width, and the height of the tallest item that was measured at an infinite width for it: in every height
+    /// from that one to the available one, the widths are the same. Returns the measurement of an unfinished auto item, or of
+    /// an unfinished flex item at an infinite width, that fits nothing in the available height, and null otherwise.
     /// </summary>
     /// <exception cref="LayoutException">The fixed and auto items and the spacing need more than the width.</exception>
-    private Measurement? Widths(Size available, PageContext page, out double[] widths)
+    private Measurement? Widths(Size available, PageContext page, out double[] widths, out double height)
     {
+        height = 0;
         var infinite = double.IsPositiveInfinity(available.Width);
         widths = new double[_items.Length];
         var used = _spacing * Math.Max(0, _items.Length - 1);
@@ -189,12 +225,16 @@ internal sealed class Row : Element
                 continue;
             }
 
-            var measurement = _items[i].Measure(new Size(double.PositiveInfinity, available.Height), page);
-            if (measurement.Fit == Fit.None)
+            // A finished flex item has the width it had where it was drawn, whatever the height, and needn't fit.
+            var finished = _finished[i];
+            var space = new Size(double.PositiveInfinity, finished ? _finishedHeights[i] : available.Height);
+            var measurement = _items[i].Measure(space, page);
+            if (measurement.Fit == Fit.None && !finished)
             {
                 return measurement;
             }
 
+            height = finished ? height : Math.Max(height, measurement.Size.Height);
             if (kind == RowItemKind.Flex)
             {
                 weights += _values[i];

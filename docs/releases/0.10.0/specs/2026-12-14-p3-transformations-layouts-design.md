@@ -58,7 +58,7 @@ It also closes the review minors that 0.7.0 and 0.8.0 left open: four of #135's,
 - content is lost, drawn twice or put out of order in columns or a wrap, within a page or across pages;
 - a tally, section, heading or link is recorded twice, or on the wrong page, because columns measure by drawing again (FL-01);
 - a PDF/A file that uses the new features fails veraPDF;
-- a public name copies one that is distinctive to QuestPDF, such as `MultiColumn`, `Inlined`, `ContinuousSize`, `ScaleToFit`, `RotateLeft` or `RotateRight`.
+- a public name copies one that is distinctive to another library, such as `MultiColumn`, `Inlined`, `ContinuousSize`, `ScaleToFit`, `RotateLeft` or `RotateRight`.
 
 ## Constraints
 
@@ -86,7 +86,7 @@ It also closes the review minors that 0.7.0 and 0.8.0 left open: four of #135's,
 
 | Approach | Trade-off | Outcome |
 | --- | --- | --- |
-| **A. A greyscale mask image, blurred, through which the shadow's colour is drawn** | Looks as CSS's and QuestPDF's shadows do, and stays smooth when zoomed. PDF/A-2 allows soft masks. One small compressed image for each different shadow | **Chosen** |
+| **A. A greyscale mask image, blurred, through which the shadow's colour is drawn** | Looks as CSS's shadows do, and stays smooth when zoomed. PDF/A-2 allows soft masks. One small compressed image for each different shadow | **Chosen** |
 | B. A sharp shadow: the shape, offset, in a transparent colour | Pure vector and tiny, but flat | Rejected, though it is what a blur of 0 draws (DC-02) |
 | C. A blur built from PDF shadings in a soft mask | Vector at any zoom, but the most work, and radial shadings only approximate a blurred corner | Rejected |
 
@@ -146,7 +146,7 @@ The decisions have ids, so plans and tests can refer to them. NA is the public n
 
 *Amended on 2026-12-16, in P3.22's plan: `Spacing(double horizontal, double vertical)` became `HorizontalSpacing` and `VerticalSpacing`, because `Spacing(10, 0)` was ambiguous with `Spacing(double spacing, Unit unit)` and didn't compile.*
 
-The container methods are extension methods on `IContainer`, as today's are. `Rotate`, `Scale`, `Translate`, `FlipHorizontal`, `FlipVertical`, `AspectRatio`, `CornerRadius`, `Shadow`, `Background` and `Foreground` are generic graphics and CSS terms, and stay. QuestPDF's distinctive names get names of our own: `Columns`, `Wrap`, `AutoHeight`, `ShrinkToFit`, `TurnLeft` and `TurnRight`, as the design document's API principles ask.
+The container methods are extension methods on `IContainer`, as today's are. `Rotate`, `Scale`, `Translate`, `FlipHorizontal`, `FlipVertical`, `AspectRatio`, `CornerRadius`, `Shadow`, `Background` and `Foreground` are generic graphics and CSS terms, and stay. Names that are distinctive to another library get names of our own: `Columns`, `Wrap`, `AutoHeight`, `ShrinkToFit`, `TurnLeft` and `TurnRight`, as the design document's API principles ask.
 
 ```csharp
 Document.Create(doc =>
@@ -218,6 +218,8 @@ Document.Create(doc =>
 - **Layout:** the child is measured with the available height as its width, and the available width as its height. The element's size is the child's, with its sides swapped. In an unbounded width, such as a Row's `Auto` item (L-06), the child's height is unbounded, as an inline element's is when it is measured (IE-01).
 - **It doesn't split.** A child that doesn't fit in full is `Fit.None`, so the element moves to the next page, and one that can't fit an empty page throws `LayoutException`, as content that never fits does (L-04).
 
+*Amended on 2027-01-01, by [#285](https://github.com/Maviray/pdf/issues/285): in an item of a wrap or an element in a line of text, which is drawn with the heights it has in an unbounded height (IE-01), a turned child that doesn't fit in full in the height it is given, such as a box of a ratio in a row with a taller item, is laid out at its own width, as it was measured. Before, the row it is in was lost, or the child was drawn larger than its place. And anywhere, with no height left, a turned child that takes some at its own width doesn't fit, so the element moves to the next page, as a picture that isn't turned does. Before, a turned picture below a turned wrap was drawn without a size there, and so lost.*
+
 ### TR-04 Scale and flip
 
 - **`Scale(x, y)`** draws its child `x` times as wide and `y` times as tall. The child is measured in the available size divided by the factors, and the element's size is the child's multiplied by them. Its fit and splitting are the child's, so a scaled table still splits across pages. `Scale(factor)` is `Scale(factor, factor)`.
@@ -229,6 +231,10 @@ Document.Create(doc =>
 - **Its size** is the child's at that scale, multiplied by the scale. It never splits.
 - **Where no scale fits,** down to 1/1024, it is `Fit.None` and moves to the next page. On a page where it could never fit, it throws `LayoutException`, naming its path, as content that never fits does (L-04). Content with a page break inside is such a child.
 - **It shrinks into the space it is given.** In an open column, that is what is left of the page, so near a page's foot the child is drawn small rather than moved on. It is meant for a box of a known size, such as one set by `Height` or `AspectRatio`, and a `RequireSpace` around it moves it on when too little is left. *The author's call, after the builder check.*
+
+*Amended on 2027-01-01, by [#281](https://github.com/Maviray/pdf/issues/281): at the size it measured, the element finds a scale again, as L-03 asks, because an alignment, a row and a column draw it there. Where the child doesn't fit in that size at 1/1024, as a box of a ratio with a padding around it doesn't, the element is as large as both scales need, or else as the whole space. In an unbounded width or height it then takes the size at 1/1024, and is `Fit.None` where no other scale fits in that. A child that throws at a scale, as a row whose widths need more than the space, doesn't fit there. Where it throws at 1/1024 too, its error is the one at full size. A row draws its items at its own height, and where no scale fits there, the element is drawn in the size it took. Where none fits in that either, it throws. Each scale is tried on a page context of its own, as `Columns` draws its trials (FL-01), and what is found in a space is kept until the element is drawn or reset. Before, a row wider than the space failed the document, and a child without a scale at its own size was drawn there at full size: outside its box, or with a part of it lost without an error.*
+
+*Amended on 2027-01-02, by [#286](https://github.com/Maviray/pdf/issues/286): in a space between the size it gave and the space that it searched last on the page, the element keeps its scale and its size. It is wider only where it was asked in an unbounded width, and a row with a `Flex` item in it takes the width that it gets now. Where the content doesn't fit there at that scale, or is higher than it was, the element looks for its scale again. The scales that fit can have gaps between them, as the lines of a text with an element in a line are others at each scale, and a `ShrinkToFit` inside takes the space that it gets. So a search in a narrower space could end at another scale. Before, a column under an alignment or in an `Auto` item drew the element higher than it had measured, and the item below it was lost without an error.*
 
 ### TR-06 AspectRatio
 
@@ -346,6 +352,8 @@ Document.Create(doc =>
 *Amended on 2026-12-16, in P3.22's plan: an item with no width takes no spacing. Before, an empty or hidden item was placed as any other, with the spacing on both sides, so a hidden item left a double gap.*
 
 *Amended on 2026-12-16, after P3.22's review: a line with no height takes no spacing. Before, it took the spacing above it and gave it below, so a line of hidden items left a double gap. The `Justify()` bullet now says "the wrap's last line", which is what it meant: the last line of a page the wrap goes on from is spread as any other.*
+
+*Amended on 2027-01-01, by [#285](https://github.com/Maviray/pdf/issues/285): an item is drawn as IE-01's amendment of the same day says. Before, an item that was a column with a turned wrap above another item lost what was below the turned one, without an error.*
 
 ### MN-01 Content hidden inside a heading, section, tally or link
 

@@ -181,7 +181,7 @@ internal sealed class Wrap : Element
                 _ => 0,
             };
             canvas.PushOffset(x, line.Top + y);
-            _ = _items[k].Draw(size, canvas, page);
+            InlineSizing.Draw(_items[k], size, canvas, page);
             canvas.PopOffset();
             x += size.Width;
         }

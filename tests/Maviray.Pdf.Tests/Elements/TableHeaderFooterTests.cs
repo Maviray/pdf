@@ -3,6 +3,7 @@ using Maviray.Pdf.Elements;
 using Maviray.Pdf.Layout;
 using Maviray.Pdf.Tests.Drawing;
 using Maviray.Pdf.Tests.Layout;
+using Maviray.Pdf.Text;
 using Maviray.Pdf.Writer;
 
 namespace Maviray.Pdf.Tests.Elements;
@@ -33,6 +34,20 @@ public sealed class TableHeaderFooterTests
         Assert.Equal(Call(50, 50, 100, 40, Red), pages[1][0]);
         Assert.Equal(6, pages[1].Count(call => call.Color == Blue));
         Assert.Equal(Call(50, 210, 100, 22, Green), pages[1][^1]);
+    }
+
+    // The turned wrap fills a bounded height, so the row below it has no room there. Its own height is 30 (#285).
+    [Fact]
+    public void WhereContentKeepsItsHeightsTheRowsOfAHeaderKeepTheirs()
+    {
+        var turned = new QuarterTurn(left: true, new Wrap([Probe(30, 10, Red)], 0, 0, TextAlignment.Left, VerticalAlignment.Top));
+        var section = new TableSection("Header", new TableColumns([Fixed(100)]), [Cell(turned), Cell(Probe(10, 20, Red))]);
+
+        var ordinary = section.Measure(new Size(100, 50), Page());
+        var own = section.Measure(new Size(100, 50), Page().KeepingOwnHeights());
+
+        Assert.Equal(Fit.Partial, ordinary.Fit);
+        Assert.Equal((Fit.Full, new Size(100, 50)), (own.Fit, own.Size));
     }
 
     // Header and footer cells hold content that draws a part of itself at a time, as text does, so the table resets them

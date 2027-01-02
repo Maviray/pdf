@@ -6,9 +6,10 @@ description: >-
   letter, report, contract, certificate or price list, tables that run over
   several pages, headers, footers and page numbers, fonts, images, links, a
   contents page, PDF/A, a Factur-X or ZUGFeRD e-invoice, a web endpoint that
-  returns a PDF, code moved from QuestPDF, or an error from the library such as
-  a LayoutException. Applies even when the request only says "export this as
-  PDF" or "add a PDF download" in a project that references Maviray.Pdf.
+  returns a PDF, code moved from another PDF library, or an error from the
+  library such as a LayoutException. Applies even when the request only says
+  "export this as PDF" or "add a PDF download" in a project that references
+  Maviray.Pdf.
 ---
 
 # Maviray.Pdf
@@ -16,8 +17,8 @@ description: >-
 Maviray.Pdf creates PDF files in C#, on .NET 10, with no native dependencies. You describe a document in a callback, with a
 fluent API, and the library lays it out and breaks it into pages. Every type is in the namespace `Maviray.Pdf`.
 
-**Don't guess a name.** The API looks like QuestPDF's, and many names differ. Take names from these pages, and look up
-the rest in [references/api.md](references/api.md), which lists every public type and member.
+**Don't guess a name.** The API looks like those of other PDF libraries, and many names differ. Take names from these
+pages, and look up the rest in [references/api.md](references/api.md), which lists every public type and member.
 
 This skill describes the latest release. The installed version is in the project's `Directory.Packages.props` or
 `.csproj`; for an older one, [references/installing.md](references/installing.md) lists which release brought what.
@@ -156,9 +157,9 @@ static byte[] CreateInvoice(Invoice invoice)
 | saving is slow | Move the loading of data out of the callback. |
 | two saves differ | A file has a date and an ID of its own. For equal bytes, call `Deterministic()` in the settings. |
 
-## Coming from QuestPDF
+## Coming from another PDF library
 
-| QuestPDF | Maviray.Pdf |
+| Another library | Maviray.Pdf |
 | --- | --- |
 | `Settings.License` | None: see the licence in [references/installing.md](references/installing.md) |
 | `PageSizes.A4` | `PageSize.A4` |

@@ -3,6 +3,7 @@ using Maviray.Pdf.Elements;
 using Maviray.Pdf.Layout;
 using Maviray.Pdf.Tests.Drawing;
 using Maviray.Pdf.Tests.Layout;
+using Maviray.Pdf.Text;
 using Maviray.Pdf.Writer;
 
 namespace Maviray.Pdf.Tests.Elements;
@@ -79,6 +80,98 @@ public sealed class QuarterTurnTests
         var measurement = new QuarterTurn(left: true, Block(30, 200)).Measure(new Size(100, 40), Page());
 
         Assert.Equal((Fit.None, "TurnLeft", (Size?)new Size(200, 30)), (measurement.Fit, measurement.Source.Path, measurement.Needed));
+    }
+
+    // 200 high, the box would be 100 wide, and the width is 40. In its own height of 80 it fits (#285).
+    [Fact]
+    public void WhereContentKeepsItsHeightsAChildThatDoesntFitGetsItsOwn()
+    {
+        var turn = new QuarterTurn(left: true, new AspectRatio(2, new FillingBlock("Box", 10, Blue)));
+        var space = new Size(40, 200);
+        var canvas = new RecordingCanvas();
+        canvas.BeginPage(595, 842);
+
+        var ordinary = turn.Measure(space, Page());
+        var own = turn.Measure(space, Page().KeepingOwnHeights());
+        _ = turn.Draw(space, canvas, Page().KeepingOwnHeights());
+        canvas.EndPage();
+
+        Assert.Equal(Fit.None, ordinary.Fit);
+        Assert.Equal((Fit.Full, new Size(40, 80)), (own.Fit, own.Size));
+        CanvasCall[] expected =
+        [
+            new("Transform", 0, 0, Transform: new Transform(0, -1, 1, 0, 0, 80)),
+            new("Rectangle", 0, 0, 80, 40, Blue),
+            new("EndTransform", 0, 0),
+        ];
+        Assert.Equal(expected, canvas.Pages[0].Calls);
+    }
+
+    [Fact]
+    public void WhereContentKeepsItsHeightsAChildThatFitsStillFillsTheHeight()
+    {
+        var probe = new SpaceProbe("Probe", 30, 10, Blue);
+        var wrap = new Wrap([probe], 0, 0, TextAlignment.Left, VerticalAlignment.Top);
+
+        var measurement = new QuarterTurn(left: true, wrap).Measure(new Size(40, 200), Page().KeepingOwnHeights());
+
+        Assert.Equal((Fit.Full, new Size(10, 200)), (measurement.Fit, measurement.Size));
+    }
+
+    // In an unbounded height it answers for the height that it is then drawn in, and not for more than the space.
+    [Fact]
+    public void WhereContentKeepsItsHeightsAChildMustFitInItsOwn()
+    {
+        var turn = new QuarterTurn(left: true, new Column([SizeLimit.Height(40, new AspectRatio(2, Block(10, 10))), Block(200, 10)], 0));
+        var unbounded = new Size(50, double.PositiveInfinity);
+
+        Assert.Equal((Fit.Full, new Size(50, 200)), (turn.Measure(unbounded, Page()).Fit, turn.Measure(unbounded, Page()).Size));
+        Assert.Equal(Fit.None, turn.Measure(unbounded, Page().KeepingOwnHeights()).Fit);
+        Assert.Equal(Fit.None, turn.Measure(new Size(50, 150), Page().KeepingOwnHeights()).Fit);
+    }
+
+    // A picture or a box of a ratio takes no space in a width of 0, and would be lost without an error (#285).
+    [Fact]
+    public void WithNoHeightLeftAChildThatTakesOneDoesntFit()
+    {
+        var turn = new QuarterTurn(left: true, new AspectRatio(2, Block(0, 0)));
+
+        var ordinary = turn.Measure(new Size(40, 0), Page());
+        var own = turn.Measure(new Size(40, 0), Page().KeepingOwnHeights());
+
+        Assert.Equal((Fit.None, "TurnLeft", (Size?)new Size(40, 80)), (ordinary.Fit, ordinary.Source.Path, ordinary.Needed));
+        Assert.Equal((Fit.None, (Size?)new Size(40, 80)), (own.Fit, own.Needed));
+        Assert.Equal((Fit.Full, new Size(2, 4)), (turn.Measure(new Size(40, 4), Page()).Fit, turn.Measure(new Size(40, 4), Page()).Size));
+    }
+
+    // In its own width the first box takes the whole height, and the block below it doesn't fit.
+    [Fact]
+    public void WithNoHeightLeftAChildThatDoesntFitAtItsOwnWidthDoesntFit()
+    {
+        var turn = new QuarterTurn(left: true, new Column([new AspectRatio(2, Block(0, 0)), Block(0, 10)], 0));
+
+        Assert.Equal((Fit.None, "TurnLeft"), (turn.Measure(new Size(40, 0), Page()).Fit, turn.Measure(new Size(40, 0), Page()).Source.Path));
+    }
+
+    [Fact]
+    public void WithNoHeightLeftAChildThatTakesNoneFits()
+    {
+        var measurement = new QuarterTurn(left: true, Block(0, 10)).Measure(new Size(40, 0), Page());
+
+        Assert.Equal((Fit.Full, new Size(10, 0)), (measurement.Fit, measurement.Size));
+    }
+
+    // The block is 100 wide, so turned it is 100 high.
+    [Fact]
+    public void WhereContentKeepsItsHeightsAChildWiderThanTheHeightDoesntFit()
+    {
+        var turn = new QuarterTurn(left: true, Block(100, 10));
+
+        var tooLow = turn.Measure(new Size(50, 60), Page().KeepingOwnHeights());
+        var highEnough = turn.Measure(new Size(50, 100), Page().KeepingOwnHeights());
+
+        Assert.Equal((Fit.None, (Size?)new Size(10, 100)), (tooLow.Fit, tooLow.Needed));
+        Assert.Equal((Fit.Full, new Size(10, 100)), (highEnough.Fit, highEnough.Size));
     }
 
     private static FixedBlock Block(double width, double height) => new("Block", width, height, Blue);

@@ -4,7 +4,7 @@
 
 ## Intent
 
-A developer who uses Maviray.Pdf with Claude Code should get correct code the first time. They ask for an invoice, a letter or a report, and Claude writes it against the real API. Without help, Claude guesses. The library is too new for it to know, and the nearest thing it knows is QuestPDF, whose API has a similar shape and other names.
+A developer who uses Maviray.Pdf with Claude Code should get correct code the first time. They ask for an invoice, a letter or a report, and Claude writes it against the real API. Without help, Claude guesses. The library is too new for it to know, and the nearest thing it knows is another library, whose API has a similar shape and other names.
 
 Every Maviray library teaches Claude its API in the same way: a plugin in the library's own repository, which the public marketplace [Maviray/claude-plugins](https://github.com/Maviray/claude-plugins) lists. This spec adds one here.
 
@@ -61,7 +61,7 @@ What isn't in that list is the author's call.
 - the set-up: the packages, the font registration, `Document.Create`, and `Save` or `ToBytes`, with how a web application returns the file;
 - one complete invoice: header, table, totals, page numbers;
 - the rules that explain most surprises: a container takes one child, the order of a chain is the order from the outside in, a style function returns the new style, and the callback runs again on every save;
-- a table from task to page, a table of common mistakes (SK-05), and a table for code moved from QuestPDF (SK-07).
+- a table from task to page, a table of common mistakes (SK-05), and a table for code moved from another library (SK-07).
 
 The reference pages, in `references/`, each linked from `SKILL.md` with when to read it:
 
@@ -81,9 +81,9 @@ The reference pages, in `references/`, each linked from `SKILL.md` with when to 
 
 **SK-05, the mistakes are real.** The table of common mistakes has a row for each mistake that a new user is likely to make. Where the library throws, the row quotes its message, and a test runs the mistake and finds the quoted words in the exception. Where it doesn't throw, the test pins what happens instead.
 
-**SK-06, the names exist.** A test reads each method and type that the pages name in code style, and finds it in the listings. Names from .NET and the left column of the QuestPDF table are listed as exceptions, by name.
+**SK-06, the names exist.** A test reads each method and type that the pages name in code style, and finds it in the listings. Names from .NET and the left column of SK-07's table are listed as exceptions, by name.
 
-**SK-07, coming from QuestPDF.** A table gives this library's name for each common QuestPDF name, such as `Flex` for `RelativeItem`, and names what has no counterpart. The design document says that the API is similar so that users can migrate easily. The table uses only QuestPDF's public API and documentation, which the clean-room rule allows.
+**SK-07, coming from another library.** A table gives this library's name for each common name of another library, such as `Flex` for `RelativeItem`, and names what has no counterpart. The design document says that the API is similar so that users can migrate easily. The table uses only that library's public API and documentation, which the clean-room rule allows.
 
 **SK-08, the trial.** Fresh agents, on the model `sonnet`, do six tasks in a scratch project that has the packages from a local feed and no library source beside it:
 1. an invoice of several pages, with a logo, a table, totals and page numbers, as a console program;

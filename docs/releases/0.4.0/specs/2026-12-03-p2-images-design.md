@@ -48,7 +48,7 @@ Fuzzing comes with images because images add more untrusted parsing than any rel
 - a photo's location, camera details or thumbnails reach the PDF;
 - one document holds the same file twice;
 - a document without an image comes out different from 0.3.0 by a byte;
-- a public name copies one that is distinctive to QuestPDF, such as `FitWidth`, `FitHeight` or `FitArea` (L-02);
+- a public name copies one that is distinctive to another library, such as `FitWidth`, `FitHeight` or `FitArea` (L-02);
 - the same document and settings give different bytes in deterministic mode, on any platform;
 - a fuzzing tool reaches a package.
 
@@ -83,7 +83,7 @@ Fuzzing comes with images because images add more untrusted parsing than any rel
 
 | Approach | Trade-off | Outcome |
 | --- | --- | --- |
-| A. The design document's four: FitWidth, FitHeight, FitArea and Stretch | The names are QuestPDF's (L-02). And fitting the height gives what fitting the area gives wherever the image fits, and an error elsewhere | Rejected |
+| A. The design document's four: FitWidth, FitHeight, FitArea and Stretch | The names are another library's (L-02). And fitting the height gives what fitting the area gives wherever the image fits, and an error elsewhere | Rejected |
 | **B. Three of our own: `Width`, `Contain` and `Stretch`** | Each behaves differently. `Contain` is CSS's name for the same fit | **Chosen** (IM-03) |
 | C. CSS's five, with `cover`, `none` and `scale-down` | `cover` needs clipping. `none` and `scale-down` size an image by its pixels, which a print layout seldom wants | Rejected |
 
@@ -91,7 +91,7 @@ Fuzzing comes with images because images add more untrusted parsing than any rel
 
 | Approach | Trade-off | Outcome |
 | --- | --- | --- |
-| A. A descriptor that the call returns, `Image(data).FitWidth()`, QuestPDF's shape | Room for more settings later. But a public type for one setting today | Rejected |
+| A. A descriptor that the call returns, `Image(data).FitWidth()`, another library's shape | Room for more settings later. But a public type for one setting today | Rejected |
 | **B. A parameter, `Image(data, ImageFit.Contain)`** | One method per source, as `Cell(columnSpan: 2)` is (TB-01) | **Chosen** (IM-01) |
 
 **Where a damaged PNG is found.**

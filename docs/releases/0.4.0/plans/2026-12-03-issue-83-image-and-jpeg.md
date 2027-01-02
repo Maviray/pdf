@@ -19,7 +19,7 @@
 
 - No runtime dependencies, no native code, trimming- and AOT-safe, `net10.0` only, one type per file, tests first, only the fluent API public, XML docs on every public member, clean-room. The JPEG reader is written from ITU-T T.81, JFIF 1.02, Adobe Technical Note 5116, Exif (CIPA DC-008) and TIFF 6.0.
 - The digest is `SHA256.HashData`, from the base class library.
-- No public name copies QuestPDF's: not `FitWidth`, `FitHeight` or `FitArea` (L-02).
+- No public name copies another library's: not `FitWidth`, `FitHeight` or `FitArea` (L-02).
 - The element protocol is L-03's, and `LayoutEngine` doesn't change. Every comparison of a length with its space goes through `LayoutTolerance.Fits`.
 - A document without an image is written byte for byte as in 0.3.0 (IM-10). The log compares the hello-world, fonts, text, invoice and e-invoice gate files with the SHA-256 values of the [0.3.0 index](../../0.3.0/README.md).
 - Each task ends with one commit, subject `#83 <summary>`. The records are the last commit.
