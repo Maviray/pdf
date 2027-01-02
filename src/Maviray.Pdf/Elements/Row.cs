@@ -255,7 +255,7 @@ internal sealed class Row : Element
 
         if (!LayoutTolerance.Fits(used, available.Width))
         {
-            throw LayoutErrors.Error(
+            throw LayoutErrors.TooNarrow(
                 page,
                 this,
                 $"its fixed and auto items and spacing need {LayoutErrors.Length(used)}, and the space is {LayoutErrors.Length(available.Width)}.",

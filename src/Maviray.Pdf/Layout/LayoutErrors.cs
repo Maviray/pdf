@@ -17,6 +17,17 @@ internal static class LayoutErrors
     }
 
     /// <summary>
+    /// The error for <paramref name="source"/> that needs more width than <paramref name="space"/> has. An upright element
+    /// has the same width on every page, so this is an error, and a turned one moves on (TR-03, #288).
+    /// </summary>
+    public static LayoutException TooNarrow(PageContext page, Element source, string reason, Size space)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        ArgumentNullException.ThrowIfNull(source);
+        return new($"Page {page.PageNumber} > {source.Path}", reason, space.Width, space.Height) { TooNarrow = (source, reason) };
+    }
+
+    /// <summary>
     /// ", and it needs" and the size <paramref name="measurement"/> needs, for a message that ends with its space, or nothing
     /// when it names none.
     /// </summary>

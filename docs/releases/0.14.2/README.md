@@ -36,7 +36,7 @@ Before the release:
 
 ## After the release
 
-- **The back-merge into `develop`** keeps `develop`'s code and tests, which have the same fixes and the list element, and its `next-version`, 0.15.0. Four files conflicted: `GitVersion.yml`, the skill's table of versions, `Column.cs` and `OwnHeightDocumentTests.cs`.
+- **The back-merge into `develop`** keeps `develop`'s code and tests, which have the same fixes and the list element, and its `next-version`, 0.15.0. Four files conflicted: `GitVersion.yml`, the skill's table of versions, `Column.cs` and `OwnHeightDocumentTests.cs`. [#294](https://github.com/Maviray/pdf/pull/294) brought it, merged 2027-01-02 as `d3e64b0`. Its CI run [53281079878](https://github.com/Maviray/pdf/actions/runs/53281079878), on `b41a06b`, passed 7,369 of 7,369 and 558 of 558 without ICU, and the allocation guard was within its ceilings: invoice 1,246,912 bytes, report 142,084,872, table 328,769,576, catalogue 617,957,384. Every gate file keeps its SHA-256 value.
 
 ## Layout
 

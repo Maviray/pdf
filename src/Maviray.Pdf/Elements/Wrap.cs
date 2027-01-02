@@ -195,10 +195,10 @@ internal sealed class Wrap : Element
         var measurement = InlineSizing.Measure(item, width, width, page);
         if (measurement.Fit != Fit.Full)
         {
-            throw LayoutErrors.Error(
+            throw LayoutErrors.TooNarrow(
                 page,
                 measurement.Source,
-                $"an item of a wrap must fit in full, because it is set in a line whole. The space is {LayoutErrors.Size(measurement.Space)}{LayoutErrors.Needs(measurement)}.",
+                measurement.WidthReason ?? $"an item of a wrap must fit in full, because it is set in a line whole. The space is {LayoutErrors.Size(measurement.Space)}{LayoutErrors.Needs(measurement)}.",
                 measurement.Space);
         }
 

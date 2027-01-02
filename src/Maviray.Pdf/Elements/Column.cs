@@ -14,7 +14,8 @@ namespace Maviray.Pdf.Elements;
 /// finished item never draws again.</item>
 /// <item>An alignment and a Row's <c>Auto</c> item ask it in the whole space first, and then in one as wide as its items
 /// on the page. There, an item that is wider can throw. Where the column stopped at or above that item in the whole space,
-/// the item moves on to the next page (#278).</item>
+/// the item moves on to the next page (#278). So does one that holds a turned element that is too narrow there and wasn't
+/// reached in the whole space (#288). Otherwise a box above that element, small enough to fit there, would stay.</item>
 /// </list>
 /// A list is a column of items with markers, under a name of its own (LS-01).
 /// </summary>
@@ -25,13 +26,20 @@ internal class Column : Element
     private int _cursor;
 
     /// <summary>
-    /// The item the column stopped at when it was last asked in the whole space, one past the last where all fit, with that
-    /// space and its page. Null where nothing fit, and once the column is drawn.
+    /// The item the column stopped at when it was last asked in the whole space, one past the last where all fit, and whether
+    /// a turned element in it was too narrow, with that space and its page. Null where nothing fit, and once the column is
+    /// drawn.
     /// </summary>
-    private (int Item, Size Space, PageContext Page)? _stop;
+    private (int Item, bool HasNarrowTurn, Size Space, PageContext Page)? _stop;
 
     /// <summary>The height in which the column last said that it fits in full, and the page. Null once it is drawn.</summary>
     private (double Height, PageContext Page)? _fits;
+
+    /// <summary>Whether the item that is being measured moves on whole if something in it throws.</summary>
+    private bool _movesItemOn;
+
+    /// <summary>Whether the item that was measured last holds a turned element that is too narrow.</summary>
+    private bool _hasNarrowTurn;
 
     /// <param name="items">The items, in order.</param>
     /// <param name="spacing">The space in points between two items on one page, zero or more and finite.</param>
@@ -74,6 +82,16 @@ internal class Column : Element
         }
     }
 
+    /// <summary>
+    /// Tells the column that a turned element in the item it is measuring is too narrow. Returns whether the item moves on
+    /// whole for it, and the element must throw. Anywhere else, the element says that it doesn't fit (#288).
+    /// </summary>
+    internal bool MovesOnFor()
+    {
+        _hasNarrowTurn = true;
+        return _movesItemOn;
+    }
+
     /// <summary>The name in paths of the item at <paramref name="index"/>, from 0: <c>Item n</c>, from 1.</summary>
     internal static string ItemName(int index) => $"Item {index + 1}";
 
@@ -108,15 +126,22 @@ internal class Column : Element
 
             var top = tookHeight ? height + _spacing : height;
             var item = _items[i];
+            var movesOn = i > _cursor && MovesOn(i, available, page);
             Measurement measurement;
             try
             {
+                _hasNarrowTurn = false;
+                _movesItemOn = movesOn && !(_stop is { HasNarrowTurn: true } stop && stop.Item == i);
                 measurement = item.Measure(Below(available, top), page);
             }
-            catch (LayoutException) when (i > _cursor && MovesOn(i, available, page))
+            catch (LayoutException) when (movesOn)
             {
                 result = Measurement.Partial(new Size(width, height), this, available);
                 break;
+            }
+            finally
+            {
+                _movesItemOn = false;
             }
 
             if (measurement.Fit == Fit.None)
@@ -189,7 +214,7 @@ internal class Column : Element
 
         if (!IsNarrower(space, page))
         {
-            _stop = answer.Fit == Fit.None ? null : (item, space, page);
+            _stop = answer.Fit == Fit.None ? null : (item, _hasNarrowTurn, space, page);
         }
     }
 

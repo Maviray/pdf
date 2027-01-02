@@ -82,6 +82,18 @@ public sealed class QuarterTurnTests
         Assert.Equal((Fit.None, "TurnLeft", (Size?)new Size(200, 30)), (measurement.Fit, measurement.Source.Path, measurement.Needed));
     }
 
+    // The row needs 60 of the 40. A page with more height left has them, so this isn't an error yet (#288).
+    [Fact]
+    public void AChildThatNeedsMoreWidthThanTheHeightDoesntFit()
+    {
+        var row = new Row([new RowItem(RowItemKind.Fixed, 60, Block(60, 10))], 0);
+
+        var measurement = new QuarterTurn(left: true, row).Measure(new Size(100, 40), Page());
+
+        Assert.Equal((Fit.None, "TurnLeft > Row", new Size(40, 100)), (measurement.Fit, measurement.Source.Path, measurement.Space));
+        Assert.Equal("its fixed and auto items and spacing need 60 pt, and the space is 40 pt.", measurement.Reason);
+    }
+
     // 200 high, the box would be 100 wide, and the width is 40. In its own height of 80 it fits (#285).
     [Fact]
     public void WhereContentKeepsItsHeightsAChildThatDoesntFitGetsItsOwn()

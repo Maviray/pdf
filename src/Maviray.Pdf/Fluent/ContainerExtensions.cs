@@ -927,7 +927,8 @@ public static class ContainerExtensions
     /// Turns the content a quarter counter-clockwise, so its text reads upward (spec TR-03). It is laid out turned: the
     /// content gets the height as its width, and the width as its height. So in a Column item, which is as wide as the
     /// column, a background or border inside the turn stretches to the column's width. It doesn't split, so content that
-    /// doesn't fit in full moves to the next page.
+    /// doesn't fit in full moves to the next page. So does content that needs more width than the height left on the page.
+    /// A word that needs more is cut, as in any narrow box, and a <c>MinHeight</c> around the turn moves it on instead.
     /// </summary>
     /// <param name="container">The container to fill.</param>
     /// <returns>The container of the content.</returns>
@@ -937,7 +938,8 @@ public static class ContainerExtensions
     /// Turns the content a quarter clockwise, so its text reads downward (spec TR-03). It is laid out turned: the content
     /// gets the height as its width, and the width as its height. So in a Column item, which is as wide as the column, a
     /// background or border inside the turn stretches to the column's width. It doesn't split, so content that doesn't fit
-    /// in full moves to the next page.
+    /// in full moves to the next page. So does content that needs more width than the height left on the page. A word that
+    /// needs more is cut, as in any narrow box, and a <c>MinHeight</c> around the turn moves it on instead.
     /// </summary>
     /// <param name="container">The container to fill.</param>
     /// <returns>The container of the content.</returns>

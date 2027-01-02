@@ -146,7 +146,17 @@ internal static class LayoutEngine
                 var recorder = new TallyRecorder();
                 // PN-03: a run's first page labels the pages from it on, when the numbering restarts anywhere.
                 var labels = runs.Restarts && runs.StartsRun(s) && pageNumber == first ? numbering : null;
-                done = RunPage(set, canvas, labels, new PageContext(pageNumber, count, isRenderPass, diagnostics, pageNumber == first, isLast, told, recorder, navigation, given?.Navigation, label));
+                try
+                {
+                    done = RunPage(set, canvas, labels, new PageContext(pageNumber, count, isRenderPass, diagnostics, pageNumber == first, isLast, told, recorder, navigation, given?.Navigation, label));
+                }
+                catch (LayoutException error)
+                {
+                    // A caller that keeps the error mustn't keep the document.
+                    error.TooNarrow = null;
+                    throw;
+                }
+
                 tallies.Add(new Dictionary<string, decimal>(recorder.Amounts, StringComparer.Ordinal));
             }
             while (!done);
@@ -348,7 +358,7 @@ internal static class LayoutEngine
             throw Error(
                 page,
                 measurement,
-                $"the {kind} must fit in full, because it repeats on every page. The space is {LayoutErrors.Size(measurement.Space)}{LayoutErrors.Needs(measurement)}.");
+                measurement.WidthReason ?? $"the {kind} must fit in full, because it repeats on every page. The space is {LayoutErrors.Size(measurement.Space)}{LayoutErrors.Needs(measurement)}.");
         }
 
         return measurement.Size.Height;

@@ -366,7 +366,7 @@ internal sealed class TextElement : Element
             var extent = Extent(lines[i]);
             if (!LayoutTolerance.Fits(extent, available.Width))
             {
-                throw LayoutErrors.Error(page, this, TooWide(layout, i, available.Width), available);
+                throw LayoutErrors.TooNarrow(page, this, TooWide(layout, i, available.Width), available);
             }
 
             width = Math.Max(width, extent);
@@ -639,10 +639,10 @@ internal sealed class TextElement : Element
             var measurement = InlineSizing.Measure(_inlines![n].Element, width, width - indent, page);
             if (measurement.Fit != Fit.Full)
             {
-                throw LayoutErrors.Error(
+                throw LayoutErrors.TooNarrow(
                     page,
                     measurement.Source,
-                    $"an inline element must fit in full, because it is set in a line whole. The space is {LayoutErrors.Size(measurement.Space)}{LayoutErrors.Needs(measurement)}.",
+                    measurement.WidthReason ?? $"an inline element must fit in full, because it is set in a line whole. The space is {LayoutErrors.Size(measurement.Space)}{LayoutErrors.Needs(measurement)}.",
                     measurement.Space);
             }
 

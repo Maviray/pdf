@@ -6,7 +6,7 @@ namespace Maviray.Pdf.Layout;
 /// </summary>
 internal readonly struct Measurement
 {
-    private Measurement(Fit fit, Size size, Element source, Size space, Size? needed, string? reason)
+    private Measurement(Fit fit, Size size, Element source, Size space, Size? needed, string? reason, bool isTooNarrow = false)
     {
         ArgumentNullException.ThrowIfNull(source);
         Fit = fit;
@@ -15,6 +15,7 @@ internal readonly struct Measurement
         Space = space;
         Needed = needed;
         Reason = reason;
+        IsTooNarrow = isTooNarrow;
     }
 
     public Fit Fit { get; }
@@ -40,6 +41,14 @@ internal readonly struct Measurement
     /// </summary>
     public string? Reason { get; }
 
+    /// <summary>
+    /// <see cref="Reason"/> where the source, in a turned element, needs more width than it has (#288), and null otherwise. An
+    /// element whose error has a text of its own, such as a wrap, gives this instead, as where the source isn't turned.
+    /// </summary>
+    public string? WidthReason => IsTooNarrow ? Reason : null;
+
+    private bool IsTooNarrow { get; }
+
     public static Measurement Full(Size size, Element source) => new(Fit.Full, size, source, default, null, null);
 
     /// <summary>Part of <paramref name="source"/> fits in <paramref name="space"/>, taking <paramref name="size"/>.</summary>
@@ -49,6 +58,10 @@ internal readonly struct Measurement
     public static Measurement None(Element source, Size space, Size? needed = null, string? reason = null) =>
         new(Fit.None, default, source, space, needed, reason);
 
+    /// <summary>Nothing of a turned element fits, because <paramref name="source"/> in it needs more width than it has.</summary>
+    public static Measurement TooNarrow(Element source, Size space, string reason) =>
+        new(Fit.None, default, source, space, null, reason, isTooNarrow: true);
+
     /// <summary>The same answer with another size, for a container that passes a child's split up with its own size.</summary>
-    public Measurement WithSize(Size size) => new(Fit, Fit == Fit.None ? default : size, Source, Space, Needed, Reason);
+    public Measurement WithSize(Size size) => new(Fit, Fit == Fit.None ? default : size, Source, Space, Needed, Reason, IsTooNarrow);
 }

@@ -75,7 +75,7 @@ container.Column(column =>
 | Place in a box | `AlignLeft`, `AlignCenter`, `AlignRight`, `AlignTop`, `AlignMiddle`, `AlignBottom` |
 | Rounded box with a shadow | `Shadow(...).CornerRadius(8).Background(...)`, in this order |
 | Tags or badges, line after line | `Wrap`, whose items go on in the next line |
-| Text that reads upwards or downwards | `TurnLeft`, `TurnRight`; the layout turns with it |
+| Text that reads upwards or downwards | `TurnLeft`, `TurnRight`; the layout turns with it. Near a page's end, a long word is cut to fit: `MinHeight(60)` before the turn moves it to the next page |
 | Any angle, or a shift | `Rotate`, `Translate`; the layout stays, so neighbours may be drawn over |
 | Smaller or larger | `Scale`; `ShrinkToFit` inside a box with a `Height` |
 | Things on top of each other | `Layers`, with exactly one `Main()`, which sets the size, and any number of `Layer()` |

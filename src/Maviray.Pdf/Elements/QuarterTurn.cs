@@ -7,7 +7,8 @@ namespace Maviray.Pdf.Elements;
 /// Content turned a quarter and laid out turned (spec TR-03; P3.18 plan, ruling 7): left, counter-clockwise, so its text
 /// reads upward, or right, clockwise, so it reads downward. The child is measured and drawn in the space with its sides
 /// swapped, and the size is the child's, turned. It doesn't split: a child that doesn't fit in full doesn't fit, so the
-/// element moves to the next page.
+/// element moves to the next page. So does one whose child throws because it needs more width, which is the height left on
+/// the page (#288). In an item that a column would move on whole, it throws, so that the column does.
 /// </summary>
 internal sealed class QuarterTurn : Element
 {
@@ -33,7 +34,22 @@ internal sealed class QuarterTurn : Element
     public override Measurement Measure(Size available, PageContext page)
     {
         available = Space(available, page);
-        var measurement = _child.Measure(Turned(available), page);
+        Measurement measurement;
+        try
+        {
+            measurement = _child.Measure(Turned(available), page);
+        }
+        catch (LayoutException error) when (error.TooNarrow is not null)
+        {
+            if (IsMovedOnWhole())
+            {
+                throw;
+            }
+
+            var (source, reason) = error.TooNarrow.Value;
+            return Measurement.TooNarrow(source, new Size(error.AvailableWidth, error.AvailableHeight), reason);
+        }
+
         if (measurement.Fit == Fit.Full && available.Height <= LayoutTolerance.Points)
         {
             // With no height to take, a picture and a box of a ratio move on rather than vanish, as one that isn't turned does
@@ -70,6 +86,18 @@ internal sealed class QuarterTurn : Element
     }
 
     public override void Reset() => _child.Reset();
+
+    /// <summary>Tells every column above that the child is too narrow, and returns whether one moves its item on whole for it.</summary>
+    private bool IsMovedOnWhole()
+    {
+        var movesOn = false;
+        for (var above = Parent; above is not null; above = above.Parent)
+        {
+            movesOn |= above is Column column && column.MovesOnFor();
+        }
+
+        return movesOn;
+    }
 
     /// <summary>
     /// The space for the child, before it is turned. On a page whose content keeps its own heights, that is the child's own

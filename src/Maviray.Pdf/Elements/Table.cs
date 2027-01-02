@@ -105,7 +105,7 @@ internal sealed class Table : Element
             : available.Width;
         if (!LayoutTolerance.Fits(_columns.FixedWidth, width))
         {
-            throw LayoutErrors.Error(
+            throw LayoutErrors.TooNarrow(
                 page,
                 this,
                 $"its fixed columns need {LayoutErrors.Length(_columns.FixedWidth)}, and the space is {LayoutErrors.Length(width)}.",

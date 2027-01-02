@@ -1,3 +1,5 @@
+using Maviray.Pdf.Layout;
+
 namespace Maviray.Pdf;
 
 /// <summary>
@@ -58,4 +60,11 @@ public sealed class LayoutException : Exception
 
     /// <summary>The height the element had, in points. NaN when the error isn't about one space.</summary>
     public double AvailableHeight { get; }
+
+    /// <summary>
+    /// The element and the reason, where more width would help, and null for any other error. In a turned element the width
+    /// is the height left on the page, so another page can have more (#288). The layout engine clears it before the error
+    /// leaves the layout, because the element holds the whole document.
+    /// </summary>
+    internal (Element Source, string Reason)? TooNarrow { get; set; }
 }
